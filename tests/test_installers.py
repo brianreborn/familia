@@ -70,7 +70,8 @@ def test_installer_shapes():
         assert "--uninstall" in s and "--dry-run" in s and "host_measure.py" in s
         assert subprocess.run(["sh", "-n", os.path.join(ROOT, p)]).returncode == 0
     lin = open(os.path.join(ROOT, "install/linux/install.sh")).read()
-    assert "digest" in lin and "sha256 mismatch" in lin and "refusing unverified" in lin
+    # llama-server only via the pinned engine, one call site (scripts/engine-llama.sh)
+    assert lin.count('sh "$ENGINE_SH"') == 2 and "api.github.com" not in lin and "--expect" in lin
     assert 'git -C "$SOURCE_ROOT" branch --show-current' in lin
     assert 'git -C "$PREFIX/repo" pull --ff-only' in lin
     assert '--set-upstream-to="origin/$BRANCH"' in lin

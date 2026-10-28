@@ -286,7 +286,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/watchdog/kill-watch.sh` | long-running journal follower started by its systemd user unit |
 | `scripts/watchdog/mem-snapshot.sh` | helper called by kill-watch.sh |
 | `scripts/dogfood/install-loop-unit.sh` | operator installer for the dogfood loop systemd user unit (#112) |
-| `build-automation.sh` | Legacy llama.cpp v0.7.0 patch/build helper (not menu) | — | — |
+| `scripts/engine-llama.sh` | llama-server from the pinned code-bootstraps-llama.cpp; called by `install/linux/install.sh` (not menu) | — | — |
 | `install/deps.sh` | Unified OS-deps dispatcher (safe-mode bootstrap; [safe-mode-bootstrap.md](safe-mode-bootstrap.md)) | — | — |
 | `install/linux/deps.sh` | Linux/macOS OS-deps helper (apt/dnf/pacman/zypper/brew); called via `install/deps.sh` | — | — |
 | `install/termux/deps.sh` | Termux OS-deps helper (`getconf`, pytest, …) | — | — |

@@ -7,17 +7,18 @@
 #        --uninstall remove what this script installed (models dir kept unless --purge)
 #        --name NAME host name for graph.yaml (default: short hostname, lowercased)
 #                     interactive installs prompt with this hostname as the default
-#        --build bNNNN llama.cpp release tag (default b11539, familia's verified build;
-#                     'latest' = newest bNNNN release that has this platform's asset)
-#        --no-runtime  skip the llama.cpp download     --systemd  install a systemd --user unit
+#        --build bNNNN llama.cpp tag this install accepts (default b11539, familia's verified
+#                     build); the binary always comes from the pinned code-bootstraps-llama.cpp
+#                     (scripts/engine-llama.sh), and a different pinned tag stops the install
+#        --no-runtime  skip the llama.cpp runtime      --systemd  install a systemd --user unit
 #        --branch BRANCH  select the familia branch (default: checkout branch, else main)
 #        --force-host  replace an existing hosts.NAME block
 #        --yes         accept the license review without a prompt (summary still printed); also attests root
 #        --accept-unknown  also accept components whose license could not be found
 #        --allow-root  attest running as root (or FAMILIA_ALLOW_ROOT=yes; interactive: type yes)
 #        --no-path     do not put `familia` on PATH (default: 2-line shim ~/.local/bin/familia, scripts/install-cli.sh)
-# Safety: llama.cpp assets are verified against the sha256 digest published by
-# the GitHub release API at install time. No hash is hardcoded. Idempotent.
+# Safety: llama-server comes only from the pinned code-bootstraps-llama.cpp, which checks
+# each archive against its sha256 before unpacking; a sha256 mismatch stops it. Idempotent.
 # Example: sh install/linux/install.sh --dry-run
 set -eu
 
@@ -34,7 +35,6 @@ fi
 BRANCH=${FAMILIA_BRANCH:-${SOURCE_BRANCH:-main}}
 SELECT_BRANCH=0
 { [ -n "${FAMILIA_BRANCH:-}" ] || [ -n "$SOURCE_BRANCH" ]; } && SELECT_BRANCH=1
-API=${FAMILIA_LLAMA_API:-https://api.github.com/repos/ggml-org/llama.cpp/releases}
 DRY=0; UNINSTALL=0; PURGE=0; NAME=""; BUILD=${FAMILIA_LLAMA_BUILD:-b11539}; RUNTIME=1; SYSTEMD=0; FORCE_HOST=""; NOPATH=0
 
 say() { echo "familia-install: $*" >&2; }
@@ -138,10 +138,10 @@ python3 -c 'import yaml' 2>/dev/null || say "warning: python3-yaml missing; grap
 
 OS=$(uname -s); ARCH=$(uname -m)
 case "$OS/$ARCH" in
-  Linux/x86_64) ASSET_RE='bin-ubuntu-x64\.(tar\.gz|zip)$' ;;
-  Linux/aarch64) ASSET_RE='bin-ubuntu-arm64\.(tar\.gz|zip)$' ;;
-  Darwin/arm64) ASSET_RE='bin-macos-arm64\.(tar\.gz|zip)$' ;;
-  Darwin/x86_64) ASSET_RE='bin-macos-x64\.(tar\.gz|zip)$' ;;
+  Linux/x86_64) ;;
+  Linux/aarch64) ;;
+  Darwin/arm64) ;;
+  Darwin/x86_64) ;;
   FreeBSD/amd64) die "FreeBSD is source-build-only; install no packages. Run ./familia sync --branch $BRANCH, then build from code-bootstraps-llama.cpp with BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh" ;;
   *) die "unsupported platform $OS/$ARCH (Termux: use install/termux/install.sh)" ;;
 esac
@@ -196,51 +196,21 @@ elif [ "$UNINSTALL" != 1 ] && [ -f "$PREFIX/repo/scripts/sync_pins.py" ]; then
   python3 "$PREFIX/repo/scripts/sync_pins.py" --root "$PREFIX/repo" --install-hooks || true
 fi
 
-# 2. llama.cpp CPU runtime, sha256 verified against the release API digest
+# 2. llama.cpp CPU runtime from the pinned engine (code-bootstraps-llama.cpp), one call site.
+#    scripts/engine-llama.sh: inputs --dest, --backend, --expect; output "<tag> <dir>".
 if [ "$RUNTIME" = 1 ]; then
-  if [ "$BUILD" = latest ]; then URL="$API?per_page=30"; else URL="$API/tags/$BUILD"; fi
-  say "querying $URL"
-  JSON=$(curl -fsSL -H 'Accept: application/vnd.github+json' "$URL") || die "release API query failed"
-  SEL=$(printf '%s' "$JSON" | ASSET_RE="$ASSET_RE" python3 -c '
-import json, os, re, sys
-j = json.load(sys.stdin)
-for r in (j if isinstance(j, list) else [j]):
-    if not re.fullmatch(r"b[0-9]+", r.get("tag_name", "")):
-        continue
-    hit = [a for a in r.get("assets", []) if re.search(os.environ["ASSET_RE"], a["name"])]
-    if hit:
-        a = hit[0]; d = a.get("digest") or ""
-        print(r["tag_name"], a["name"], a["browser_download_url"], d.split(":", 1)[1] if d.startswith("sha256:") else "")
-        break
-')
-  [ -n "$SEL" ] || die "no asset matching $ASSET_RE in release"
-  # shellcheck disable=SC2086 # intentional split of four space-free fields
-  set -- $SEL
-  TAG=$1; ANAME=$2; AURL=$3; SHA=${4:-}
-  [ -n "$SHA" ] || die "release API published no sha256 digest for $ANAME; refusing unverified download"
-  DEST="$PREFIX/runtime/$TAG"
-  if [ -x "$DEST/llama-server" ] || [ -x "$DEST/build/bin/llama-server" ]; then
-    say "runtime $TAG already installed"
+  [ "$BUILD" != latest ] || die "--build latest is no longer supported: the pinned engine decides the version (see: sh $PREFIX/repo/scripts/engine-llama.sh --print-tags)"
+  ENGINE_SH="$PREFIX/repo/scripts/engine-llama.sh"
+  if [ "$DRY" = 1 ] && [ ! -f "$ENGINE_SH" ]; then
+    say "[dry-run] would get llama.cpp $BUILD from the pinned code-bootstraps-llama.cpp: sh $ENGINE_SH --dest $PREFIX/runtime/$BUILD --backend cpu --expect $BUILD"
   elif [ "$DRY" = 1 ]; then
-    say "[dry-run] download $AURL, verify sha256 $SHA, extract to $DEST"
+    sh "$ENGINE_SH" --dest "$PREFIX/runtime/$BUILD" --backend cpu --expect "$BUILD" --dry-run || die "the pinned engine does not provide llama.cpp $BUILD (see above)"
+    say "[dry-run] link $PREFIX/runtime/current -> $BUILD"
   else
-    TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-    curl -fL --retry 3 -o "$TMP/$ANAME" "$AURL"
-    if command -v sha256sum >/dev/null 2>&1; then GOT=$(sha256sum "$TMP/$ANAME" | cut -d' ' -f1)
-    else GOT=$(shasum -a 256 "$TMP/$ANAME" | cut -d' ' -f1); fi
-    [ "$GOT" = "$SHA" ] || die "sha256 mismatch for $ANAME: got $GOT want $SHA"
-    say "sha256 ok ($SHA)"
-    mkdir -p "$DEST"
-    case "$ANAME" in
-      *.zip) command -v unzip >/dev/null 2>&1 || die "unzip required for $ANAME"; unzip -q -o "$TMP/$ANAME" -d "$DEST" ;;
-      *) tar -xzf "$TMP/$ANAME" -C "$DEST" ;;
-    esac
-    # flatten a single top-level directory so llama-server sits at $DEST or $DEST/build/bin
-    S=$(find "$DEST" -name llama-server -type f | head -n 1)
-    [ -n "$S" ] || die "llama-server not found in $ANAME"
-    D=$(dirname "$S"); [ "$D" = "$DEST" ] || ln -sfn "$S" "$DEST/llama-server"
+    ENG=$(sh "$ENGINE_SH" --dest "$PREFIX/runtime/$BUILD" --backend cpu --expect "$BUILD") || die "no llama.cpp runtime (see above); nothing after the pinned parts was installed"
+    TAG=${ENG%% *}
+    run ln -sfn "$TAG" "$PREFIX/runtime/current"
   fi
-  run ln -sfn "$TAG" "$PREFIX/runtime/current"
 fi
 
 # 3. measured host entry (never guessed) + graph validation

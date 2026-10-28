@@ -53,7 +53,7 @@ scripts/watchdog/install-kill-watch.sh|operator installer for the kill-watch use
 scripts/watchdog/kill-watch.sh|long-running journal follower started by its systemd user unit
 scripts/watchdog/mem-snapshot.sh|helper called by kill-watch.sh
 scripts/dogfood/install-loop-unit.sh|operator installer for the dogfood loop systemd user unit (#112)
-build-automation.sh|legacy one-off llama.cpp v0.7.0 patch/build helper for a green host; not an end-user task
+scripts/engine-llama.sh|installer step: llama-server from the pinned code-bootstraps-llama.cpp (install/linux/install.sh); not an end-user task
 install/linux/deps.sh|Linux/macOS helper behind install/deps.sh; not a separate menu action
 install/termux/deps.sh|Termux helper behind install/deps.sh; Termux install.sh also installs default PKGS
 install/freebsd/deps.sh|FreeBSD helper behind install/deps.sh (opt-in pkg); not a separate menu action

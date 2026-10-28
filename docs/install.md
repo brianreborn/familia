@@ -59,11 +59,19 @@ The top-level bootstrap `install.sh` (clones into `~/familia`, configure + start
 
 1. Clones (or fast-forwards) the repo. Re-running is safe.
 2. Gets a llama.cpp CPU runtime:
-   - Windows/Linux/macOS: the official ggml-org release asset (default build
-     `b11539`, `--build latest` / `-Build latest` for the newest). The sha256 is
-     read from the GitHub release API's `digest` field **at install time** and
-     checked before extraction. No hash is stored in this repo; if the API
-     publishes no digest the installer stops.
+   - Linux/macOS (`install/linux/install.sh`): from the pinned
+     code-bootstraps-llama.cpp (`pins.txt`), the engine layer, through one call
+     site, `scripts/engine-llama.sh --dest DIR --backend cpu --expect TAG`. It runs
+     cbl's `scripts/fetch-llama.sh` (release binary, sha256 from cbl's
+     `config/llama-release.json`, checked before unpacking) and only when no asset
+     fits, cbl's `scripts/build-linux.sh` (source tarball sha256 from
+     `config/llama-pin.env`). `--build bNNNN` (default `b11539`) is the tag this
+     install accepts; when the pinned engine ships a different tag the installer
+     stops and says so instead of changing versions silently. `--build latest` is
+     no longer supported on Linux/macOS.
+   - Windows (`install.ps1`): still the official ggml-org release asset (default
+     `b11539`, `-Build latest` for the newest), sha256 from the GitHub release
+     API's `digest` field at install time; no digest, no install.
    - The Windows `win-cpu-x64` build selects its CPU backend at runtime and runs
      without AVX (verified on qodesh, Athlon II X2).
    - Termux: `pkg install llama-cpp` (signature-checked by pkg).
