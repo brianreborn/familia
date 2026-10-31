@@ -1,0 +1,868 @@
+{
+ "schema": 2,
+ "id": "mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF--Huihui-Qwen3.5-9B-abliterated.Q4_K_M",
+ "repo": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+ "revision": "419ca34f424adbd9276c09e0271cb6b718e8da1d",
+ "file": "Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf",
+ "sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+ "bytes": 5627045248,
+ "quant": "Q4_K_M",
+ "arch": "qwen35",
+ "roles": [
+  "coder"
+ ],
+ "license": "apache-2.0",
+ "license_source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license",
+ "ctx": 262144,
+ "ctx_source": "GGUF qwen35.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+ "base_revision": "05b9e7c9b978ba29bdb8f50a49c30e4b91183339",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": null,
+ "card_commands": [
+  {
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated README.md:L26-26",
+   "file": "README.md",
+   "lines": [
+    26,
+    26
+   ],
+   "lang": null,
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama run huihui_ai/qwen3.5-abliterated:9b",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run huihui_ai/qwen3.5-abliterated:9b",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "05b9e7c9b978ba29bdb8f50a49c30e4b91183339",
+   "scope": "model"
+  },
+  {
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated README.md:L49-49",
+   "file": "README.md",
+   "lines": [
+    49,
+    49
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "  bc1qqnkhuchxw0zqjh2ku3lu4hq45hc6gy84uk70ge",
+   "doc": "base-card",
+   "doc_sha": "05b9e7c9b978ba29bdb8f50a49c30e4b91183339",
+   "scope": "model"
+  }
+ ],
+ "card_notes": null,
+ "chat_template": {
+  "gguf_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+  "repo_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+  "repo_file": "chat_template.jinja",
+  "same": true,
+  "gguf_chars": 7756,
+  "repo_chars": 7756,
+  "repo_label": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": 248046,
+  "eos_token_id_source": "GGUF",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 248046,
+     "text": "<|im_end|>",
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated tokenizer_config.json eos_token",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 248046
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000000.0,
+  "config": {
+   "mrope_interleaved": true,
+   "mrope_section": [
+    11,
+    11,
+    10
+   ],
+   "rope_type": "default",
+   "rope_theta": 10000000,
+   "partial_rotary_factor": 0.25
+  }
+ },
+ "aux": [
+  {
+   "kind": "mmproj",
+   "file": "Huihui-Qwen3.5-9B-abliterated.mmproj-Q8_0.gguf",
+   "size": 624229760,
+   "sha256": "cf54897b6bbfa89c809fdc2b8236e0977bed70760b39ee8f11d87296e1d0e046",
+   "fetched": false,
+   "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF repo file"
+  },
+  {
+   "kind": "mmproj",
+   "file": "Huihui-Qwen3.5-9B-abliterated.mmproj-f16.gguf",
+   "size": 918166016,
+   "sha256": "56f07ff42fc9ab24fc06a93dce5a48fb2dbe08bff1a1c6e519d50af450820148",
+   "fetched": false,
+   "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF repo file"
+  }
+ ],
+ "gguf": {
+  "general.architecture": "qwen35",
+  "general.name": "Huihui Qwen3.5 9B Abliterated",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF/419ca34f424adbd9276c09e0271cb6b718e8da1d",
+  "fetched_bytes": 7200,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "huihui-ai--Huihui-Qwen3.5-9B-abliterated/05b9e7c9b978ba29bdb8f50a49c30e4b91183339",
+  "fetched_bytes": 23007611,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 2611,
+   "sha256": null,
+   "blob": "0cd9430dec86df3863c646a9dc1d903c6f70fb39",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.IQ4_XS.gguf": {
+   "size": 5102069120,
+   "sha256": "6c01a4bdf987e208327aa1bb3a56c9e32b05a807966aa762cc8b750eb32bc1f5",
+   "blob": "c1e72c9a970fb8c3a7df12de78fa6f9d2a446fd0",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5102 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q2_K.gguf": {
+   "size": 3638519168,
+   "sha256": "1043af53783b2411aae54d935fb77e424441442e81d67031d759caee6232e1e7",
+   "blob": "be31fe6ddbb675608c01a79c44617e2646c3d8ca",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3638 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q3_K_L.gguf": {
+   "size": 4824851840,
+   "sha256": "6e375b3ccacae32081a3f204ebeb9f0d4381c0ae4ba5c8d0a09e29acc0d331b6",
+   "blob": "59d95c045d5582ac286f3400116bed8ea54c6d05",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4824 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q3_K_M.gguf": {
+   "size": 4616185216,
+   "sha256": "5a9dd2c815674a38ee8f1d8c5beddda609dd6ae8a3142e451de45333a074cfd0",
+   "blob": "d2195202b3a7bc2086a746677b7065d88ba77168",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4616 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q3_K_S.gguf": {
+   "size": 4259407232,
+   "sha256": "8df3a2273931efc33bf84a0dccc4050dbc4f369357872e0f7fbc473111ac9b24",
+   "blob": "bc2ffac09dafa5cce72abc83690dcdce7c8c2efb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4259 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf": {
+   "size": 5627045248,
+   "sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+   "blob": "2c75ef324078659a0733b54e659f4ba738cb3a05",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5627 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q4_K_S.gguf": {
+   "size": 5340620160,
+   "sha256": "11218317133c009d31bf467cf784627883e7645d029c4a06e2cc39bca2a1ef9a",
+   "blob": "2a90d4b20d012faa030fb2944f86e1ea1269d8f1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5340 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q5_K_M.gguf": {
+   "size": 6522004864,
+   "sha256": "946072b16f5d672e60357410f900888f6522b3ae49f241b5bf2142cb89637fb6",
+   "blob": "711f415ffe3fdae108296810a8efd26d03adb307",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (6522 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q5_K_S.gguf": {
+   "size": 6305310080,
+   "sha256": "a4b79c77f99ca053baae296ff1b8a0da74d924a0be340080ab314c46d81645e5",
+   "blob": "3c2402f45928c872ef96c2e70b6caa66639a667e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (6305 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf": {
+   "size": 7359260032,
+   "sha256": "c57ef5dc56ead87f054e808c14e4edbd4be60b3a32717cc38ea54e90dc296d2c",
+   "blob": "4e525d69928adce0dff3c44b9d67e2977a94c86e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (7359 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf": {
+   "size": 9527502208,
+   "sha256": "9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f",
+   "blob": "7ff179ae610a236e9aa439e8f10bcb1a9dd47fe0",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (9527 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.f16.gguf": {
+   "size": 17920697728,
+   "sha256": "55dd915569943104d59d5e3e8f2323a628cfb906d21354f047744a18dd26cd0a",
+   "blob": "095e71dc390e7728dd7d100b7a134ac506fd5bf8",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (17920 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.mmproj-Q8_0.gguf": {
+   "size": 624229760,
+   "sha256": "cf54897b6bbfa89c809fdc2b8236e0977bed70760b39ee8f11d87296e1d0e046",
+   "blob": "42884d4a877bb1f65d5a86494635c2e78f683894",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (624 MB)"
+  },
+  "Huihui-Qwen3.5-9B-abliterated.mmproj-f16.gguf": {
+   "size": 918166016,
+   "sha256": "56f07ff42fc9ab24fc06a93dce5a48fb2dbe08bff1a1c6e519d50af450820148",
+   "blob": "8835ef079dbef1f258c7c2a49d90f838a4f88f35",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (918 MB)"
+  },
+  "README.md": {
+   "size": 4589,
+   "sha256": null,
+   "blob": "1c6bfce104050f2c4e73ccaa7253ddda879f53cc",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1570,
+   "sha256": null,
+   "blob": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "LICENSE": {
+   "size": 11544,
+   "sha256": null,
+   "blob": "f938136e3adacfd92be087f6e113b5d6d97f678f",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 2473,
+   "sha256": null,
+   "blob": "bd4baa2df708dadfc98914de3748dc5e7dd66a49",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "chat_template.jinja": {
+   "size": 7756,
+   "sha256": null,
+   "blob": "a585dec894e63da457d9440ec6aa7caa16d20860",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "config.json": {
+   "size": 3126,
+   "sha256": null,
+   "blob": "273ce437e01baf96a07cd9eb3d5f48bac8d7c657",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "merges.txt": {
+   "size": 3353259,
+   "sha256": null,
+   "blob": "a494e019ca1502219fd0128658b979e5f05ae8e8",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "model.safetensors-00001-of-00004.safetensors": {
+   "size": 5276436216,
+   "sha256": "919d422e1522951d441157378518e3a0c61c0b5abc94ce9d1f5ba38d2cdae69d",
+   "blob": "0ffb3d9fa62d1abb329ad4153ffbabb3ce80eff1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5276 MB)"
+  },
+  "model.safetensors-00002-of-00004.safetensors": {
+   "size": 5335161512,
+   "sha256": "fd66bab5b3ed0cb96bf263a64b406934d0cff09dedae0488cd7bb9fa0e7639f8",
+   "blob": "7ea94536a80f7bf8c3c090bfbad53fffc01691d4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5335 MB)"
+  },
+  "model.safetensors-00003-of-00004.safetensors": {
+   "size": 5368717440,
+   "sha256": "582ddb2558d0fe05170073d8646bb5f752fbb731995c42194641fb0610722061",
+   "blob": "b44bb1907a8273e7e357666dc394d7d95def45fb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5368 MB)"
+  },
+  "model.safetensors-00004-of-00004.safetensors": {
+   "size": 3325995712,
+   "sha256": "f95d920ce0073a8aa97827e791e639d44efeac47b7fc5fd99a417bb6838e364f",
+   "blob": "1fca9fa168c5da1de2a2b523e987ec1fe18bc882",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3325 MB)"
+  },
+  "model.safetensors.index.json": {
+   "size": 79657,
+   "sha256": null,
+   "blob": "e4c1cb7dba5096b43b9d92bc781aba5e3aa8acd8",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "preprocessor_config.json": {
+   "size": 390,
+   "sha256": null,
+   "blob": "2ea84a437d448ff71b08df68fdd949d5cc4ebb64",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer.json": {
+   "size": 12807982,
+   "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+   "blob": "a73a846725794819aa6e1c9e97d8dc9671c2006d",
+   "fetched": true,
+   "verified": "lfs-sha256"
+  },
+  "tokenizer_config.json": {
+   "size": 16710,
+   "sha256": null,
+   "blob": "eda48d3e75a8e59a8479ee4ec8b37f76e711d9c1",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "video_preprocessor_config.json": {
+   "size": 385,
+   "sha256": null,
+   "blob": "3ba673a5ad7d4d13f54155ecd38b2a94a6dac8fe",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "vocab.json": {
+   "size": 6722759,
+   "sha256": null,
+   "blob": "0aa0ce0658d60ac4a5d609f4eadb0e8e43514176",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen35",
+  "general.type": "model",
+  "general.name": "Huihui Qwen3.5 9B Abliterated",
+  "general.finetune": "abliterated",
+  "general.basename": "Huihui-Qwen3.5",
+  "general.size_label": "9B",
+  "general.license": "apache-2.0",
+  "general.license.link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Qwen3.5 9B",
+  "general.base_model.0.organization": "Qwen",
+  "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen3.5-9B",
+  "general.tags": [
+   "abliterated",
+   "uncensored",
+   "image-text-to-text"
+  ],
+  "qwen35.block_count": 32,
+  "qwen35.context_length": 262144,
+  "qwen35.embedding_length": 4096,
+  "qwen35.feed_forward_length": 12288,
+  "qwen35.attention.head_count": 16,
+  "qwen35.attention.head_count_kv": 4,
+  "qwen35.rope.dimension_sections": {
+   "array_len": 4
+  },
+  "qwen35.rope.freq_base": 10000000.0,
+  "qwen35.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen35.attention.key_length": 256,
+  "qwen35.attention.value_length": 256,
+  "qwen35.ssm.conv_kernel": 4,
+  "qwen35.ssm.state_size": 128,
+  "qwen35.ssm.group_count": 16,
+  "qwen35.ssm.time_step_rank": 32,
+  "qwen35.ssm.inner_size": 4096,
+  "qwen35.full_attention_interval": 4,
+  "qwen35.rope.dimension_count": 64,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen35",
+  "tokenizer.ggml.tokens": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 247587
+  },
+  "tokenizer.ggml.eos_token_id": 248046,
+  "tokenizer.ggml.padding_token_id": 248044,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+   "chars": 7756
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 15,
+  "general.url": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+  "mradermacher.quantize_version": "2",
+  "mradermacher.quantized_by": "mradermacher",
+  "mradermacher.quantized_at": "2026-03-10T07:25:34+01:00",
+  "mradermacher.quantized_on": "nico1",
+  "general.source.url": "https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+  "mradermacher.convert_type": "hf",
+  "_gguf_version": 3,
+  "_n_tensors": 427
+ },
+ "base_chain": [
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+   "api_id": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+   "revision": "05b9e7c9b978ba29bdb8f50a49c30e4b91183339",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+    "base_model": [
+     "Qwen/Qwen3.5-9B"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen3.5-9B",
+   "api_id": "Qwen/Qwen3.5-9B",
+   "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+   "via": "huihui-ai/Huihui-Qwen3.5-9B-abliterated card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+    "base_model": [
+     "Qwen/Qwen3.5-9B-Base"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen3.5-9B-Base",
+   "api_id": "Qwen/Qwen3.5-9B-Base",
+   "revision": "68c46c4b3498877f3ef123c856ecfde50c39f404",
+   "via": "Qwen/Qwen3.5-9B card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/main/LICENSE",
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": null,
+ "github_dropped": [
+  {
+   "repo": "Sumandora/remove-refusals-with-transformers",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "ollama/ollama",
+   "why": "inference/training tool repo"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "419ca34f424adbd9276c09e0271cb6b718e8da1d",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 5627045248,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3.5-9B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3.5-9B-Base card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+   "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license_link",
+   "values": [
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+     "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+     "source": "Qwen/Qwen3.5-9B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/main/LICENSE",
+     "source": "Qwen/Qwen3.5-9B-Base card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+     "source": "GGUF general.license.link"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "huihui-ai/Huihui-Qwen3.5-9B-abliterated@05b9e7c9b978/LICENSE",
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated repo file",
+   "values": [
+    {
+     "value": "huihui-ai/Huihui-Qwen3.5-9B-abliterated@05b9e7c9b978/LICENSE",
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated repo file"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B@c20223623576/LICENSE",
+     "source": "Qwen/Qwen3.5-9B repo file"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B-Base@68c46c4b3498/LICENSE",
+     "source": "Qwen/Qwen3.5-9B-Base repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+     "source": "card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B",
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B-Base",
+     "source": "Qwen/Qwen3.5-9B card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Qwen3.5 9B",
+    "organization": "Qwen",
+    "repo_url": "https://huggingface.co/Qwen/Qwen3.5-9B"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen35",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen35",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen35",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen3_5ForConditionalGeneration"
+   ],
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen3_5",
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated config.json model_type"
+  },
+  "parameters": {
+   "effective": 8953803264,
+   "source": "HF API gguf.total (mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF)",
+   "values": [
+    {
+     "value": 8953803264,
+     "source": "HF API gguf.total (mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (huihui-ai/Huihui-Qwen3.5-9B-abliterated)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (Qwen/Qwen3.5-9B)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (Qwen/Qwen3.5-9B-Base)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "9B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 262144,
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 262144,
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated config.json max_position_embeddings"
+    },
+    {
+     "value": 262144,
+     "source": "GGUF qwen35.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "image-text-to-text",
+   "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated HF API pipeline_tag",
+   "values": [
+    {
+     "value": "image-text-to-text",
+     "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "Qwen/Qwen3.5-9B HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "Qwen/Qwen3.5-9B-Base HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en"
+   ],
+   "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card language"
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 262144,
+  "native_ctx_source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (a4aee8afcf2e)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 262144,
+ "native_ctx_source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license",
+  "link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+  "link_source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license_link",
+  "texts": [
+   {
+    "file": "huihui-ai/Huihui-Qwen3.5-9B-abliterated@05b9e7c9b978/LICENSE",
+    "path": "/home/box/.local/share/gguf/hf-meta/huihui-ai--Huihui-Qwen3.5-9B-abliterated/05b9e7c9b978ba29bdb8f50a49c30e4b91183339/LICENSE",
+    "url": "https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated/blob/05b9e7c9b978ba29bdb8f50a49c30e4b91183339/LICENSE",
+    "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    "bytes": 11544,
+    "what": "model"
+   }
+  ],
+  "obligations": [
+   {
+    "quote": "(a) You must give any other recipients of the Work or",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L95"
+   },
+   {
+    "quote": "(b) You must cause any modified files to carry prominent notices",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L98"
+   },
+   {
+    "quote": "(c) You must retain, in the Source form of any Derivative Works",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L101"
+   },
+   {
+    "quote": "attribution notices from the Source form of the Work,",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L103"
+   },
+   {
+    "quote": "include a readable copy of the attribution notices contained",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L109"
+   },
+   {
+    "quote": "within such NOTICE file, excluding those notices that do not",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L110"
+   },
+   {
+    "quote": "of the NOTICE file are for informational purposes only and",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L117"
+   },
+   {
+    "quote": "do not modify the License. You may add Your own attribution",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated LICENSE:L118"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "huihui-ai/Huihui-Qwen3.5-9B-abliterated card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3.5-9B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3.5-9B-Base card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}
