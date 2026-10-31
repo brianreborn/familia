@@ -47,8 +47,8 @@ hosts:
 runtimes:
   rt:
     kind: llama-server
-    build: TODO-pin            # pin a real llama.cpp build with qwen35/qwen3/qwen2/granite support
-    commit: abcdef1            # TODO: real commit
+    build: b12023              # ggml-org llama.cpp b12023 (llama-server --version on sysrescue, 2026-10-31)
+    commit: f3586e66b
     hosts: [sysrescue, qodesh, angel]
     supported_archs: [qwen35, qwen3, qwen2, granite, llama]
     backends: [cpu]

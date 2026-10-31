@@ -125,3 +125,9 @@ def test_familia_front_door():
     r = subprocess.run(["sh", str(ROOT / "familia"), "graph", "routes", str(G)], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr
     assert "sr-coder" in r.stdout
+
+
+def test_unencumbered_runtime_is_pinned():
+    import yaml
+    rt = yaml.safe_load(G.read_text())["runtimes"]["rt"]
+    assert rt["build"] == "b12023" and rt["commit"] == "f3586e66b" and "TODO" not in str(rt)
