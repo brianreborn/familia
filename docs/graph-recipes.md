@@ -22,3 +22,37 @@ and preview what `familia start` would do with
 ## Not available yet (SPEC in docs/config/routing-spec.md)
 - An alias naming several nodes with a policy (`competing | tandem | escalate | first-active`), CFG-SPEC-ALIAS-001.
 - A pipeline (output of node A fed to node B). `councils: mode: cascade` validates but nothing runs it.
+
+## Graph UI: `familia graph show|validate|hosts|nodes|routes|plan|start|status|stop|set|ui`
+
+`scripts/graph_ui.py` puts a command-line and an interactive face on any graph file. It reuses
+`validate_graph` (load, validate, `tool_route`, `explain`), `start_graph` (`local_topology`,
+`--dry-run`) and `familia_yaml` (comment-safe edits); it has no extra dependencies.
+
+```sh
+familia graph show   examples/graphs/unencumbered.yaml          # ASCII network view
+familia graph show   examples/graphs/unencumbered.yaml --json   # same data as JSON
+familia graph validate examples/graphs/unencumbered.yaml        # --no-files by default; --files checks GGUFs
+familia graph hosts|nodes|routes|plan examples/graphs/unencumbered.yaml [--json]
+familia graph start  examples/graphs/unencumbered.yaml [--host H]   # DRY RUN per host (default)
+familia graph start  examples/graphs/unencumbered.yaml --host angel --launch   # really starts, on THIS machine
+familia graph status examples/graphs/unencumbered.yaml --host angel # /health of local nodes; remote rows say skip
+familia graph stop   examples/graphs/unencumbered.yaml --host angel [--yes]  # lists local llama-server; --yes SIGTERMs
+familia graph set    examples/graphs/unencumbered.yaml --node math --host angel [--write]
+familia graph set    examples/graphs/unencumbered.yaml --node math --alias tools=toolbox | --alias-target secops=math
+familia graph ui     examples/graphs/unencumbered.yaml          # interactive menu (also menu item adv.graph-ui)
+```
+
+`show` draws each host as a box (gateway first, then nodes with size, port and extra aliases;
+`*` = fans out via `escalates_to`, `T` = tool-capable), then the router fan-out with each hop marked
+`local`, `=ssh=` (a declared `transports:` ssh link) or `NO LINK`, then the ssh links and tool routes.
+RAM shows `est n/a` unless the GGUFs are present (the estimate is validate_graph's, not a measurement).
+
+`set` (and the interactive edit) changes one node's `host`, renames an alias, or points an alias at
+another node, then re-runs `validate` and `validate_transports` on the edited text; an invalid result
+is refused. It prints the diff and writes only with `--write` (interactive: after `y`).
+`start` never launches without `--launch --host H`; `familia graph edit` stays modify_graph's model assign.
+
+The interactive `ui` is a plain numbered prompt: 1 diagram, 2 hosts, 3 nodes, 4 node detail
+(+ `explain`), 5 routes, 6 validate, 7 move a node to another host, 8 rename an alias, 9 point an alias
+at a node, p plan, s dry-run start, q quit.

@@ -54,6 +54,17 @@ graph explain|models.explain
 graph args|adv.args
 graph generate|hosts.generate
 graph edit|adv.graph-edit
+graph show|raw|PY scripts/graph_ui.py show||python scripts\graph_ui.py show|ASCII network view of a graph (hosts, nodes, router fan-out, ssh links): [GRAPH] [--json]
+graph validate|raw|PY scripts/graph_ui.py validate||python scripts\graph_ui.py validate|validate a graph (no GGUF checks unless --files): [GRAPH] [--host H] [--files]
+graph hosts|raw|PY scripts/graph_ui.py hosts||python scripts\graph_ui.py hosts|hosts, RAM budget and placed nodes: [GRAPH] [--json]
+graph nodes|raw|PY scripts/graph_ui.py nodes||python scripts\graph_ui.py nodes|nodes with host, port, size, aliases, tool route: [GRAPH] [--json]
+graph routes|raw|PY scripts/graph_ui.py routes||python scripts\graph_ui.py routes|alias -> node -> host, router fan-out, tool routes: [GRAPH] [--json]
+graph plan|raw|PY scripts/graph_ui.py plan||python scripts\graph_ui.py plan|what start would bring up per host (no launch): [GRAPH] [--json]
+graph start|raw|PY scripts/graph_ui.py start||python scripts\graph_ui.py start|dry run of start_graph per host (default); --launch --host H really starts on this machine: [GRAPH]
+graph status|raw|PY scripts/graph_ui.py status||python scripts\graph_ui.py status|probe /health of the nodes for --host H on this machine: [GRAPH] [--json]
+graph stop|raw|PY scripts/graph_ui.py stop||python scripts\graph_ui.py stop|list local llama-server on --host H node ports; --yes sends SIGTERM: [GRAPH]
+graph set|raw|PY scripts/graph_ui.py edit||python scripts\graph_ui.py edit|edit a node host / alias, validated before save (dry run; --write saves): [GRAPH] --node N [--host H] [--alias OLD=NEW] [--alias-target A=N]
+graph ui|raw|PY scripts/graph_ui.py ui||python scripts\graph_ui.py ui|interactive graph menu: browse, diagram, validate, edit, dry-run start: [GRAPH]
 hermes|agents.hermes
 hermes model|agents.hermes-model
 hermes graph|agents.hermes-graph
