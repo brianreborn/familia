@@ -1,0 +1,1031 @@
+{
+ "schema": 2,
+ "id": "ggml-org--SmolVLM2-500M-Video-Instruct-GGUF--SmolVLM2-500M-Video-Instruct-Q8_0",
+ "repo": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF",
+ "revision": "ccd7aae53bcb1997355c2f094959e72b3642ce17",
+ "file": "SmolVLM2-500M-Video-Instruct-Q8_0.gguf",
+ "sha256": "6f67b8036b2469fcd71728702720c6b51aebd759b78137a8120733b4d66438bc",
+ "bytes": 436808704,
+ "quant": "Q8_0",
+ "arch": "llama",
+ "roles": [
+  "vision"
+ ],
+ "license": "apache-2.0",
+ "license_source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF card license",
+ "ctx": 8192,
+ "ctx_source": "GGUF llama.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+ "base_revision": "7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": null,
+ "card_commands": [
+  {
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct README.md:L65-74",
+   "file": "README.md",
+   "lines": [
+    65,
+    74
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoProcessor, AutoModelForImageTextToText\nimport torch\n\nmodel_path = \"HuggingFaceTB/SmolVLM2-500M-Video-Instruct\"\nprocessor = AutoProcessor.from_pretrained(model_path)\nmodel = AutoModelForImageTextToText.from_pretrained(\n    model_path,\n    torch_dtype=torch.bfloat16,\n    _attn_implementation=\"flash_attention_2\"\n).to(\"cuda\")",
+   "doc": "base-card",
+   "doc_sha": "7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+   "scope": "model"
+  },
+  {
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct README.md:L82-105",
+   "file": "README.md",
+   "lines": [
+    82,
+    105
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "messages = [\n    {\n        \"role\": \"user\",\n        \"content\": [\n            {\"type\": \"image\", \"url\": \"https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/bee.jpg\"},\n            {\"type\": \"text\", \"text\": \"Can you describe this image?\"},\n        ]\n    },\n]\n\ninputs = processor.apply_chat_template(\n    messages,\n    add_generation_prompt=True,\n    tokenize=True,\n    return_dict=True,\n    return_tensors=\"pt\",\n).to(model.device, dtype=torch.bfloat16)\n\ngenerated_ids = model.generate(**inputs, do_sample=False, max_new_tokens=64)\ngenerated_texts = processor.batch_decode(\n    generated_ids,\n    skip_special_tokens=True,\n)\nprint(generated_texts[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "64",
+      "from": "max_new_tokens: 64"
+     },
+     {
+      "flag": "--temp",
+      "value": "0",
+      "from": "do_sample=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+   "scope": "model"
+  },
+  {
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct README.md:L113-137",
+   "file": "README.md",
+   "lines": [
+    113,
+    137
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "messages = [\n    {\n        \"role\": \"user\",\n        \"content\": [\n            {\"type\": \"video\", \"path\": \"path_to_video.mp4\"},\n            {\"type\": \"text\", \"text\": \"Describe this video in detail\"}\n        ]\n    },\n]\n\ninputs = processor.apply_chat_template(\n    messages,\n    add_generation_prompt=True,\n    tokenize=True,\n    return_dict=True,\n    return_tensors=\"pt\",\n).to(model.device, dtype=torch.bfloat16)\n\ngenerated_ids = model.generate(**inputs, do_sample=False, max_new_tokens=64)\ngenerated_texts = processor.batch_decode(\n    generated_ids,\n    skip_special_tokens=True,\n)\n\nprint(generated_texts[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "64",
+      "from": "max_new_tokens: 64"
+     },
+     {
+      "flag": "--temp",
+      "value": "0",
+      "from": "do_sample=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+   "scope": "model"
+  },
+  {
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct README.md:L144-171",
+   "file": "README.md",
+   "lines": [
+    144,
+    171
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "import torch\n\n\nmessages = [\n    {\n        \"role\": \"user\",\n        \"content\": [\n          {\"type\": \"text\", \"text\": \"What is the similarity between these two images?\"},\n          {\"type\": \"image\", \"url\": \"https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/bee.jpg\"},\n          {\"type\": \"image\", \"url\": \"https://huggingface.co/datasets/huggingface/documentation-images/resolve/0052a70beed5bf71b92610a43a52df6d286cd5f3/diffusers/rabbit.jpg\"},            \n        ]\n    },\n]\n\ninputs = processor.apply_chat_template(\n    messages,\n    add_generation_prompt=True,\n    tokenize=True,\n    return_dict=True,\n    return_tensors=\"pt\",\n).to(model.device, dtype=torch.bfloat16)\n\ngenerated_ids = model.generate(**inputs, do_sample=False, max_new_tokens=64)\ngenerated_texts = processor.batch_decode(\n    generated_ids,\n    skip_special_tokens=True,\n)\nprint(generated_texts[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "64",
+      "from": "max_new_tokens: 64"
+     },
+     {
+      "flag": "--temp",
+      "value": "0",
+      "from": "do_sample=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "You preprocess your inputs directly using chat templates and directly passing them",
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct README.md:L79"
+  },
+  {
+   "text": "You can interleave multiple media with text using chat templates.",
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct README.md:L141"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "830005085ddd94cec605b6e21b885b28ffad6e3f82ee6a212c523533e8f04f01",
+  "repo_sha256": "830005085ddd94cec605b6e21b885b28ffad6e3f82ee6a212c523533e8f04f01",
+  "repo_file": "tokenizer_config.json:chat_template",
+  "same": true,
+  "gguf_chars": 403,
+  "repo_chars": 403,
+  "repo_label": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<end_of_utterance>",
+  "eos_token_id": 49279,
+  "eos_token_id_source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 49279,
+     "text": "<end_of_utterance>",
+     "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 49279
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 100000.0
+ },
+ "aux": [
+  {
+   "kind": "mmproj",
+   "file": "mmproj-SmolVLM2-500M-Video-Instruct-Q8_0.gguf",
+   "size": 108785184,
+   "sha256": "921dc7e259f308e5b027111fa185efcbf33db13f6e35749ddf7f5cdb60ef520b",
+   "fetched": false,
+   "source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF repo file"
+  },
+  {
+   "kind": "mmproj",
+   "file": "mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf",
+   "size": 199470624,
+   "sha256": "b5dc8ebe7cbeab66a5369693960a52515d7824f13d4063ceca78431f2a6b59b0",
+   "fetched": false,
+   "source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF repo file"
+  }
+ ],
+ "gguf": {
+  "general.architecture": "llama",
+  "general.name": "SmolVLM2 500M Video Instruct",
+  "general.file_type": 7,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "ggml-org--SmolVLM2-500M-Video-Instruct-GGUF/ccd7aae53bcb1997355c2f094959e72b3642ce17",
+  "fetched_bytes": 2120,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "HuggingFaceTB--SmolVLM2-500M-Video-Instruct/7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+  "fetched_bytes": 4866925,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 1831,
+   "sha256": null,
+   "blob": "cc667147927313123dd29540152da3e6ea70b05a",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 289,
+   "sha256": null,
+   "blob": "5c4633e98e963349265dbd434dcc30a45d724586",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "SmolVLM2-500M-Video-Instruct-Q8_0.gguf": {
+   "size": 436808704,
+   "sha256": "6f67b8036b2469fcd71728702720c6b51aebd759b78137a8120733b4d66438bc",
+   "blob": "c5c2517b8e4026d2ccfd9f28c5b669be7bfd76fc",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (436 MB)"
+  },
+  "SmolVLM2-500M-Video-Instruct-f16.gguf": {
+   "size": 820424704,
+   "sha256": "80f7e3f04bc2d3324ac1a9f52f5776fe13a69912adf74f8e7edacf773d140d77",
+   "blob": "bd3e6cb72ae82cb271e8c89b54b8605bef30371f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (820 MB)"
+  },
+  "mmproj-SmolVLM2-500M-Video-Instruct-Q8_0.gguf": {
+   "size": 108785184,
+   "sha256": "921dc7e259f308e5b027111fa185efcbf33db13f6e35749ddf7f5cdb60ef520b",
+   "blob": "4c4cff6daaeb1d1f440bee2d22cbb39c4bb1beb3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (108 MB)"
+  },
+  "mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf": {
+   "size": 199470624,
+   "sha256": "b5dc8ebe7cbeab66a5369693960a52515d7824f13d4063ceca78431f2a6b59b0",
+   "blob": "46fdfa35bccc874eac65ebb4d705cbc4a6486c4f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (199 MB)"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1519,
+   "sha256": null,
+   "blob": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 10865,
+   "sha256": null,
+   "blob": "6121eec63636b076e23d9e2ceb019d5029cb73fb",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "added_tokens.json": {
+   "size": 4739,
+   "sha256": null,
+   "blob": "71dc811700b6aa9274d3697ee7d4fb2d5375e766",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "chat_template.json": {
+   "size": 430,
+   "sha256": null,
+   "blob": "1d342e4f070c962a14ba4ece4e06212bc70d8e36",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "config.json": {
+   "size": 3767,
+   "sha256": null,
+   "blob": "2463e842695989a207176fdb249327a494b05cfb",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "generation_config.json": {
+   "size": 136,
+   "sha256": null,
+   "blob": "eace9aa6d392fd94dbe0c90825074c53fd7ecd4a",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "merges.txt": {
+   "size": 466391,
+   "sha256": null,
+   "blob": "69503b13f727ba3812b6803e97442a6de05ef5eb",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "model.safetensors": {
+   "size": 2029990624,
+   "sha256": "b9bfd456c9472c0acd5719d6e514c4b859891af205ee1a736552fd3497b8b0c3",
+   "blob": "b460cb276cab4cf02bd94e661a52b7b3a14998d6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (2029 MB)"
+  },
+  "onnx/decoder_model_merged.onnx": {
+   "size": 1450426001,
+   "sha256": "2c8743f020606f401ffa0c0ec7a7055da6ad7518b981ecdb060b62da3a60ec45",
+   "blob": "40153952efa3abdd0c2ed537d4dbf13f5200c291",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1450 MB)"
+  },
+  "onnx/decoder_model_merged_bnb4.onnx": {
+   "size": 206503532,
+   "sha256": "c20111c92ecee932e85de34e0afd9341f60bb210456bc5d8a4809c055dd5bc15",
+   "blob": "2260579bf482200daa56a3686b9c32506cb115b6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (206 MB)"
+  },
+  "onnx/decoder_model_merged_fp16.onnx": {
+   "size": 725489385,
+   "sha256": "ace259f4ff3a070cfcefc41c6b4ddaf52a5c1b988348004da13043ff4a6de5ae",
+   "blob": "276a8abbde5c163c4a8bcb4ed87809a3660a68df",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (725 MB)"
+  },
+  "onnx/decoder_model_merged_int8.onnx": {
+   "size": 365039224,
+   "sha256": "7d0a356562c7e474012c5e383de58d44d487a517c04190d26e5891db86cb2b1f",
+   "blob": "11c819afe959a313803889014672c60e2b0c0ada",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (365 MB)"
+  },
+  "onnx/decoder_model_merged_q4.onnx": {
+   "size": 229119396,
+   "sha256": "69561703c23810bf58cd4fe81b2427df95339a5b55743f62d1e767bd4a83a1e2",
+   "blob": "6cd86673828351eb3fbdd9853ef29a78d93d0409",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (229 MB)"
+  },
+  "onnx/decoder_model_merged_q4f16.onnx": {
+   "size": 205328508,
+   "sha256": "6265f0aa571ad624f67b5f19b79f1562b4bfd4e6db812815c1794172985b3e5e",
+   "blob": "d7ed2e1fc2d7e703f64a38bcb2f4379b9dbe6e75",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (205 MB)"
+  },
+  "onnx/decoder_model_merged_quantized.onnx": {
+   "size": 365039344,
+   "sha256": "a5aaa12d62d43a05a4a7456864c508d0b3c17c55a654c05fb568f6da0b7d212d",
+   "blob": "4e7e58cc669f57293b557699b2a3cb10607708d1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (365 MB)"
+  },
+  "onnx/decoder_model_merged_uint8.onnx": {
+   "size": 365039344,
+   "sha256": "a5aaa12d62d43a05a4a7456864c508d0b3c17c55a654c05fb568f6da0b7d212d",
+   "blob": "4e7e58cc669f57293b557699b2a3cb10607708d1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (365 MB)"
+  },
+  "onnx/embed_tokens.onnx": {
+   "size": 189235499,
+   "sha256": "4696831e7181d72fd7736b0c119cd53141a46c940ca24c03ce05ba623b402dd4",
+   "blob": "e09650dafabe83e3896a31decaa72ffd720ea25c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (189 MB)"
+  },
+  "onnx/embed_tokens_bnb4.onnx": {
+   "size": 189235518,
+   "sha256": "dc09c2b3264365dcc8de8cae7513b640a40624cd038ede20a0ffcac0f82ecb11",
+   "blob": "e62a4984e0bbf5acd4ced2ba0263f489bd0677d3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (189 MB)"
+  },
+  "onnx/embed_tokens_fp16.onnx": {
+   "size": 94617986,
+   "sha256": "bc9e790f2e90ebf3b1efe84ec82530d6c12e27b0a103703fe865a5faf24f2336",
+   "blob": "8f37bc2a14ac1e9a277753fc9fa18687410e7033",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (94 MB)"
+  },
+  "onnx/embed_tokens_int8.onnx": {
+   "size": 47309344,
+   "sha256": "0e6d275190cd1cdf3339225b98b42116871ddc4e0c3210801f02bf2a1d2e164a",
+   "blob": "a29c94ef0295f731974217b7d4f61ad12fed9d23",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (47 MB)"
+  },
+  "onnx/embed_tokens_q4.onnx": {
+   "size": 189235518,
+   "sha256": "dc09c2b3264365dcc8de8cae7513b640a40624cd038ede20a0ffcac0f82ecb11",
+   "blob": "e62a4984e0bbf5acd4ced2ba0263f489bd0677d3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (189 MB)"
+  },
+  "onnx/embed_tokens_q4f16.onnx": {
+   "size": 94618005,
+   "sha256": "a330cc444671c47e6a2de559405404043b2a49b015188250eca8c0c88d263b73",
+   "blob": "f2b6941ad880e07f963c94c89f5fa642a050f319",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (94 MB)"
+  },
+  "onnx/embed_tokens_quantized.onnx": {
+   "size": 47309344,
+   "sha256": "0e6d275190cd1cdf3339225b98b42116871ddc4e0c3210801f02bf2a1d2e164a",
+   "blob": "a29c94ef0295f731974217b7d4f61ad12fed9d23",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (47 MB)"
+  },
+  "onnx/embed_tokens_uint8.onnx": {
+   "size": 47309344,
+   "sha256": "0e6d275190cd1cdf3339225b98b42116871ddc4e0c3210801f02bf2a1d2e164a",
+   "blob": "a29c94ef0295f731974217b7d4f61ad12fed9d23",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (47 MB)"
+  },
+  "onnx/vision_encoder.onnx": {
+   "size": 393190822,
+   "sha256": "d4797cdad0ba1958e7dfcc5e074d0b02ae3c4df80cce17ecab282dde37e0ddc1",
+   "blob": "97e2247ec15ec8e6a3609d85f7cbde37cba27d1a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (393 MB)"
+  },
+  "onnx/vision_encoder_bnb4.onnx": {
+   "size": 60688904,
+   "sha256": "749b03c76adc0311fdc2d347ace3c9f78c792816e519c3e28a17f12f27cd496d",
+   "blob": "4741cfb2533cfdf492a935d2bcbacb72a7a7204b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (60 MB)"
+  },
+  "onnx/vision_encoder_fp16.onnx": {
+   "size": 196731834,
+   "sha256": "9faa8f3b4a922514a2e7773f20e99fdf7dc7b4eeeeaca1fb82cf18f7945ca23a",
+   "blob": "8dd3420501dfcc21d33fd466b06ba8e906a83224",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (196 MB)"
+  },
+  "onnx/vision_encoder_int8.onnx": {
+   "size": 98966476,
+   "sha256": "d931eb204e21ab4d905d62976aeaefe20360076f52760ba55b84a5b35088284f",
+   "blob": "0b9177048ec6118c23bbf602ec97e737cd9b7ea1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (98 MB)"
+  },
+  "onnx/vision_encoder_q4.onnx": {
+   "size": 66734064,
+   "sha256": "2fb71423919f04851bdac96588267e6a9db95903ca94fcd7b7a0f51b5cd53d8a",
+   "blob": "ac33ddd2b02e3f0a8dd25b43bc21b12b3b108fd9",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (66 MB)"
+  },
+  "onnx/vision_encoder_q4f16.onnx": {
+   "size": 57691749,
+   "sha256": "f7e811e4cef2c214c80ea7572eacb102ea396a881fb9170577b20c10fe4fa485",
+   "blob": "32c0dc6fcd80b5f7ad08f7fa06cbd1801f478355",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (57 MB)"
+  },
+  "onnx/vision_encoder_quantized.onnx": {
+   "size": 98966521,
+   "sha256": "8e8e2950e6837a71a3d972a14eb287d8875c4c2d5e8cfd6001bf185115295cdd",
+   "blob": "a12c510a95537497845fe0ed327e0bcbef9e5934",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (98 MB)"
+  },
+  "onnx/vision_encoder_uint8.onnx": {
+   "size": 98966521,
+   "sha256": "8e8e2950e6837a71a3d972a14eb287d8875c4c2d5e8cfd6001bf185115295cdd",
+   "blob": "a12c510a95537497845fe0ed327e0bcbef9e5934",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (98 MB)"
+  },
+  "preprocessor_config.json": {
+   "size": 599,
+   "sha256": null,
+   "blob": "bf7669a38692ad141d333db3be18bd55cb6e2c59",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "processor_config.json": {
+   "size": 67,
+   "sha256": null,
+   "blob": "83df8c48da1f41e1a9129a4bc2aba000eb2b529f",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "special_tokens_map.json": {
+   "size": 868,
+   "sha256": null,
+   "blob": "2b5aee28d56c0e9d89ff6bc70818fba986a90ca9",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer.json": {
+   "size": 3548256,
+   "sha256": null,
+   "blob": "a4005d1cf3170a31600a5c96f95768166cbc2b28",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer_config.json": {
+   "size": 28626,
+   "sha256": null,
+   "blob": "e4042a1126290fdb96ece2a4ad8dd7108c5de484",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "vocab.json": {
+   "size": 800662,
+   "sha256": null,
+   "blob": "0ad5ecc2035b7031b88afb544ee95e2d49baa484",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "llama",
+  "general.type": "model",
+  "general.name": "SmolVLM2 500M Video Instruct",
+  "general.finetune": "Video-Instruct",
+  "general.basename": "SmolVLM2",
+  "general.size_label": "500M",
+  "general.license": "apache-2.0",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "SmolVLM 500M Instruct",
+  "general.base_model.0.organization": "HuggingFaceTB",
+  "general.base_model.0.repo_url": "https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct",
+  "general.dataset.count": 12,
+  "general.dataset.0.name": "The_Cauldron",
+  "general.dataset.0.organization": "HuggingFaceM4",
+  "general.dataset.0.repo_url": "https://huggingface.co/HuggingFaceM4/the_cauldron",
+  "general.dataset.1.name": "Docmatix",
+  "general.dataset.1.organization": "HuggingFaceM4",
+  "general.dataset.1.repo_url": "https://huggingface.co/HuggingFaceM4/Docmatix",
+  "general.dataset.2.name": "LLaVA OneVision Data",
+  "general.dataset.2.organization": "Lmms Lab",
+  "general.dataset.2.repo_url": "https://huggingface.co/lmms-lab/LLaVA-OneVision-Data",
+  "general.dataset.3.name": "M4 Instruct Data",
+  "general.dataset.3.organization": "Lmms Lab",
+  "general.dataset.3.repo_url": "https://huggingface.co/lmms-lab/M4-Instruct-Data",
+  "general.dataset.4.name": "Finevideo",
+  "general.dataset.4.organization": "HuggingFaceFV",
+  "general.dataset.4.repo_url": "https://huggingface.co/HuggingFaceFV/finevideo",
+  "general.dataset.5.name": "MAmmoTH VL Instruct 12M",
+  "general.dataset.5.organization": "MAmmoTH VL",
+  "general.dataset.5.repo_url": "https://huggingface.co/MAmmoTH-VL/MAmmoTH-VL-Instruct-12M",
+  "general.dataset.6.name": "LLaVA Video 178K",
+  "general.dataset.6.organization": "Lmms Lab",
+  "general.dataset.6.repo_url": "https://huggingface.co/lmms-lab/LLaVA-Video-178K",
+  "general.dataset.7.name": "Video STaR",
+  "general.dataset.7.organization": "Orrzohar",
+  "general.dataset.7.repo_url": "https://huggingface.co/orrzohar/Video-STaR",
+  "general.dataset.8.name": "Vript",
+  "general.dataset.8.organization": "Mutonix",
+  "general.dataset.8.repo_url": "https://huggingface.co/Mutonix/Vript",
+  "general.dataset.9.name": "VISTA 400K",
+  "general.dataset.9.organization": "TIGER Lab",
+  "general.dataset.9.repo_url": "https://huggingface.co/TIGER-Lab/VISTA-400K",
+  "general.dataset.10.name": "MovieChat 1K_train",
+  "general.dataset.10.organization": "Enxin",
+  "general.dataset.10.repo_url": "https://huggingface.co/Enxin/MovieChat-1K_train",
+  "general.dataset.11.name": "ShareGPT4Video",
+  "general.dataset.11.organization": "ShareGPT4Video",
+  "general.dataset.11.repo_url": "https://huggingface.co/ShareGPT4Video/ShareGPT4Video",
+  "general.tags": [
+   "image-text-to-text"
+  ],
+  "general.languages": [
+   "en"
+  ],
+  "llama.block_count": 32,
+  "llama.context_length": 8192,
+  "llama.embedding_length": 960,
+  "llama.feed_forward_length": 2560,
+  "llama.attention.head_count": 15,
+  "llama.attention.head_count_kv": 5,
+  "llama.rope.freq_base": 100000.0,
+  "llama.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "llama.attention.key_length": 64,
+  "llama.attention.value_length": 64,
+  "llama.vocab_size": 49280,
+  "llama.rope.dimension_count": 64,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "smollm",
+  "tokenizer.ggml.tokens": {
+   "array_len": 49280
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 49280
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 48900
+  },
+  "tokenizer.ggml.bos_token_id": 1,
+  "tokenizer.ggml.eos_token_id": 49279,
+  "tokenizer.ggml.unknown_token_id": 0,
+  "tokenizer.ggml.padding_token_id": 2,
+  "tokenizer.chat_template": {
+   "sha256": "830005085ddd94cec605b6e21b885b28ffad6e3f82ee6a212c523533e8f04f01",
+   "chars": 403
+  },
+  "tokenizer.ggml.add_space_prefix": false,
+  "general.quantization_version": 2,
+  "general.file_type": 7,
+  "_gguf_version": 3,
+  "_n_tensors": 291
+ },
+ "base_chain": [
+  {
+   "repo": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+   "api_id": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+   "revision": "7b375e1b73b11138ff12fe22c8f2822d8fe03467",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "language": [
+     "en"
+    ],
+    "base_model": [
+     "HuggingFaceTB/SmolVLM-500M-Instruct"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "F32": 507482304
+    },
+    "total": 507482304
+   },
+   "license_files": null
+  },
+  {
+   "repo": "HuggingFaceTB/SmolVLM-500M-Instruct",
+   "api_id": "HuggingFaceTB/SmolVLM-500M-Instruct",
+   "revision": "a7da5b986cb59b408707209984f360a5f4ad7e47",
+   "via": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "language": [
+     "en"
+    ],
+    "base_model": [
+     "HuggingFaceTB/SmolLM2-360M-Instruct",
+     "google/siglip-base-patch16-512"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 507482304
+    },
+    "total": 507482304
+   },
+   "license_files": null
+  },
+  {
+   "repo": "HuggingFaceTB/SmolLM2-360M-Instruct",
+   "api_id": "HuggingFaceTB/SmolLM2-360M-Instruct",
+   "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+   "via": "HuggingFaceTB/SmolVLM-500M-Instruct card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "language": [
+     "en"
+    ],
+    "base_model": [
+     "HuggingFaceTB/SmolLM2-360M"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 361821120
+    },
+    "total": 361821120
+   },
+   "license_files": null
+  },
+  {
+   "repo": "HuggingFaceTB/SmolLM2-360M",
+   "api_id": "HuggingFaceTB/SmolLM2-360M",
+   "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49",
+   "via": "HuggingFaceTB/SmolLM2-360M-Instruct card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "language": [
+     "en"
+    ],
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 361821120
+    },
+    "total": 361821120
+   },
+   "license_files": null
+  }
+ ],
+ "github": null,
+ "github_dropped": [
+  {
+   "repo": "ggml-org/llama.cpp",
+   "why": "inference/training tool repo"
+  },
+  {
+   "repo": "huggingface/smollm",
+   "why": "Hugging Face tool repo"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "ccd7aae53bcb1997355c2f094959e72b3642ce17",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "SmolVLM2-500M-Video-Instruct-Q8_0.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 436808704,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "6f67b8036b2469fcd71728702720c6b51aebd759b78137a8120733b4d66438bc",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q8_0",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q8_0",
+     "source": "file name"
+    },
+    {
+     "value": "Q8_0",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "HuggingFaceTB/SmolVLM-500M-Instruct card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "HuggingFaceTB/SmolLM2-360M-Instruct card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "HuggingFaceTB/SmolLM2-360M card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+     "source": "card base_model"
+    },
+    {
+     "value": "HuggingFaceTB/SmolVLM-500M-Instruct",
+     "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct card base_model"
+    },
+    {
+     "value": "HuggingFaceTB/SmolLM2-360M-Instruct",
+     "source": "HuggingFaceTB/SmolVLM-500M-Instruct card base_model"
+    },
+    {
+     "value": "HuggingFaceTB/SmolLM2-360M",
+     "source": "HuggingFaceTB/SmolLM2-360M-Instruct card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "SmolVLM 500M Instruct",
+    "organization": "HuggingFaceTB",
+    "repo_url": "https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "llama",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "llama",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "llama",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "SmolVLMForConditionalGeneration"
+   ],
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "smolvlm",
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct config.json model_type"
+  },
+  "parameters": {
+   "effective": 409252800,
+   "source": "HF API gguf.total (ggml-org/SmolVLM2-500M-Video-Instruct-GGUF)",
+   "values": [
+    {
+     "value": 409252800,
+     "source": "HF API gguf.total (ggml-org/SmolVLM2-500M-Video-Instruct-GGUF)"
+    },
+    {
+     "value": 507482304,
+     "source": "HF API safetensors.total (HuggingFaceTB/SmolVLM2-500M-Video-Instruct)"
+    },
+    {
+     "value": 507482304,
+     "source": "HF API safetensors.total (HuggingFaceTB/SmolVLM-500M-Instruct)"
+    },
+    {
+     "value": 361821120,
+     "source": "HF API safetensors.total (HuggingFaceTB/SmolLM2-360M-Instruct)"
+    },
+    {
+     "value": 361821120,
+     "source": "HF API safetensors.total (HuggingFaceTB/SmolLM2-360M)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "500M",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 8192,
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 8192,
+     "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct config.json max_position_embeddings"
+    },
+    {
+     "value": 8192,
+     "source": "GGUF llama.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "image-text-to-text",
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct HF API pipeline_tag",
+   "values": [
+    {
+     "value": "image-text-to-text",
+     "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "HuggingFaceTB/SmolVLM-500M-Instruct HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "HuggingFaceTB/SmolLM2-360M-Instruct HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "HuggingFaceTB/SmolLM2-360M HF API pipeline_tag"
+    }
+   ],
+   "conflict": true
+  },
+  "languages": {
+   "effective": [
+    "en"
+   ],
+   "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct card language",
+   "values": [
+    {
+     "value": [
+      "en"
+     ],
+     "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "HuggingFaceTB/SmolVLM-500M-Instruct card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "HuggingFaceTB/SmolLM2-360M-Instruct card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "HuggingFaceTB/SmolLM2-360M card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "GGUF general.languages"
+    }
+   ]
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 8192,
+  "native_ctx_source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (830005085ddd)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 8192,
+ "native_ctx_source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF card license",
+  "link": "https://spdx.org/licenses/Apache-2.0.html",
+  "link_source": "SPDX license list (standard text of apache-2.0)",
+  "texts": null,
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "HuggingFaceTB/SmolVLM-500M-Instruct card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "HuggingFaceTB/SmolLM2-360M-Instruct card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "HuggingFaceTB/SmolLM2-360M card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

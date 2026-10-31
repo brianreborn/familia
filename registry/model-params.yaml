@@ -258,3 +258,10 @@ unsloth--Qwen3.5-9B-GGUF--Qwen3.5-9B-Q4_K_M:
     sha256: a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715
     reason: "same case as Qwen3.5-4B: unsloth's 9B GGUF embeds the small-model template (7f0e529032c2) that forces non-thinking unless enable_thinking is set; Qwen's 9B repo template (a4aee8afcf2e) matches the card's think-by-default behaviour"
     verified: "TODO: not yet rendered on llama-server /apply-template (proposal for examples/graphs/unencumbered.yaml, 2026-10-31)"
+
+ggml-org--Qwen3-Reranker-0.6B-Q8_0-GGUF--qwen3-reranker-0.6b-q8_0:
+  template:
+    use: gguf
+    sha256: 6f682162495ec5b39fd9005c01b6aa2a74669379fe967039f1e2cbbe8752369d
+    reason: "reranker: llama-server --reranking scores query/document pairs from the GGUF's own rerank prompt; the repo chat_template.jinja is the base Qwen3 chat template and is not used for scoring"
+    verified: "TODO: not yet run on llama-server /rerank (test specialist in examples/graphs/unencumbered.yaml, 2026-10-31)"

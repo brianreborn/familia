@@ -1,0 +1,918 @@
+{
+ "schema": 2,
+ "id": "ggml-org--Qwen3-Reranker-0.6B-Q8_0-GGUF--qwen3-reranker-0.6b-q8_0",
+ "repo": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+ "revision": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+ "file": "qwen3-reranker-0.6b-q8_0.gguf",
+ "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+ "bytes": 639153184,
+ "quant": "Q8_0",
+ "arch": "qwen3",
+ "roles": [
+  "reranker"
+ ],
+ "license": "apache-2.0",
+ "license_source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF card license",
+ "ctx": 40960,
+ "ctx_source": "GGUF qwen3.context_length",
+ "card_ctx": 32768,
+ "card_ctx_source": "Qwen/Qwen3-Reranker-0.6B README.md:L33",
+ "base_model": "Qwen/Qwen3-Reranker-0.6B",
+ "base_revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+ "card_defaults": {
+  "temp": 0.6,
+  "top-p": 0.95,
+  "top-k": 20
+ },
+ "card_defaults_source": {
+  "temp": "Qwen/Qwen3-Reranker-0.6B generation_config.json",
+  "top-p": "Qwen/Qwen3-Reranker-0.6B generation_config.json",
+  "top-k": "Qwen/Qwen3-Reranker-0.6B generation_config.json"
+ },
+ "card_default_set": "generation_config.json",
+ "card_defaults_how": "generation_config.json",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "vLLM Usage",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 0
+   },
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L239"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L60-60",
+   "file": "README.md",
+   "lines": [
+    60,
+    60
+   ],
+   "lang": "bash",
+   "tool": "sentence-transformers",
+   "kind": "code",
+   "text": "pip install sentence_transformers",
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L64-81",
+   "file": "README.md",
+   "lines": [
+    64,
+    81
+   ],
+   "lang": "python",
+   "tool": "sentence-transformers",
+   "kind": "code",
+   "text": "from sentence_transformers import CrossEncoder\n\nmodel = CrossEncoder(\"Qwen/Qwen3-Reranker-0.6B\")\n\nquery = \"What is the capital of China?\"\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = [(query, doc) for doc in documents]\nscores = model.predict(pairs)\nprint(scores)\n# [ 7.625 -11.375]\n\nrankings = model.rank(query, documents)\nprint(rankings)\n# [{'corpus_id': 0, 'score': 7.625}, {'corpus_id': 1, 'score': -11.375}]",
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L86-86",
+   "file": "README.md",
+   "lines": [
+    86,
+    86
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "scores = model.predict([(query, doc) for doc in documents], activation_fn=torch.nn.Sigmoid())",
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L91-95",
+   "file": "README.md",
+   "lines": [
+    91,
+    95
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "model = CrossEncoder(\n    \"Qwen/Qwen3-Reranker-0.6B\",\n    prompts={\"classification\": \"Classify whether the document matches the query topic\"},\n    default_prompt_name=\"classification\",\n)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "@prompt",
+      "value": "classification",
+      "from": "prompt_name=\"classification\""
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L102-102",
+   "file": "README.md",
+   "lines": [
+    102,
+    102
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "KeyError: 'qwen3'",
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L106-168",
+   "file": "README.md",
+   "lines": [
+    106,
+    168
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\nimport torch\nfrom transformers import AutoModel, AutoTokenizer, AutoModelForCausalLM\n\ndef format_instruction(instruction, query, doc):\n    if instruction is None:\n        instruction = 'Given a web search query, retrieve relevant passages that answer the query'\n    output = \"<Instruct>: {instruction}\\n<Query>: {query}\\n<Document>: {doc}\".format(instruction=instruction,query=query, doc=doc)\n    return output\n\ndef process_inputs(pairs):\n    inputs = tokenizer(\n        pairs, padding=False, truncation='longest_first',\n        return_attention_mask=False, max_length=max_length - len(prefix_tokens) - len(suffix_tokens)\n    )\n    for i, ele in enumerate(inputs['input_ids']):\n        inputs['input_ids'][i] = prefix_tokens + ele + suffix_tokens\n    inputs = tokenizer.pad(inputs, padding=True, return_tensors=\"pt\", max_length=max_length)\n    for key in inputs:\n        inputs[key] = inputs[key].to(model.device)\n    return inputs\n\n@torch.no_grad()\ndef compute_logits(inputs, **kwargs):\n    batch_scores = model(**inputs).logits[:, -1, :]\n    true_vector = batch_scores[:, token_true_id]\n    false_vector = batch_scores[:, token_false_id]\n    batch_scores = torch.stack([false_vector, true_vector], dim=1)\n    batch_scores = torch.nn.functional.log_softmax(batch_scores, dim=1)\n    scores = batch_scores[:, 1].exp().tolist()\n    return scores\n\ntokenizer = AutoTokenizer.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\", padding_side='left')\nmodel = AutoModelForCausalLM.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\").eval()\n# We recommend enabling flash_attention_2 for better acceleration and memory saving.\n# model = AutoModelForCausalLM.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\", torch_dtype=torch.float16, attn_implementation=\"flash_attention_2\").cuda().eval()\ntoken_false_id = tokenizer.convert_tokens_to_ids(\"no\")\ntoken_true_id = tokenizer.convert_tokens_to_ids(\"yes\")\nmax_length = 8192\n\nprefix = \"<|im_start|>system\\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \\\"yes\\\" or \\\"no\\\".<|im_end|>\\n<|im_start|>user\\n\"\nsuffix = \"<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n\"\nprefix_tokens = tokenizer.encode(prefix, add_special_tokens=False)\nsuffix_tokens = tokenizer.encode(suffix, add_special_tokens=False)\n        \ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\"What is the capital of China?\",\n    \"Explain gravity\",\n]\n\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = [format_instruction(task, query, doc) for query, doc in zip(queries, documents)]\n\n# Tokenize the input texts\ninputs = process_inputs(pairs)\nscores = compute_logits(inputs)\n\nprint(\"scores: \", scores)",
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L175-260",
+   "file": "README.md",
+   "lines": [
+    175,
+    260
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "# Requires vllm>=0.8.5\nimport logging\nfrom typing import Dict, Optional, List\n\nimport json\nimport logging\n\nimport torch\n\nfrom transformers import AutoTokenizer, is_torch_npu_available\nfrom vllm import LLM, SamplingParams\nfrom vllm.distributed.parallel_state import destroy_model_parallel\nimport gc\nimport math\nfrom vllm.inputs.data import TokensPrompt\n\n\n        \ndef format_instruction(instruction, query, doc):\n    text = [\n        {\"role\": \"system\", \"content\": \"Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \\\"yes\\\" or \\\"no\\\".\"},\n        {\"role\": \"user\", \"content\": f\"<Instruct>: {instruction}\\n\\n<Query>: {query}\\n\\n<Document>: {doc}\"}\n    ]\n    return text\n\ndef process_inputs(pairs, instruction, max_length, suffix_tokens):\n    messages = [format_instruction(instruction, query, doc) for query, doc in pairs]\n    messages =  tokenizer.apply_chat_template(\n        messages, tokenize=True, add_generation_prompt=False, enable_thinking=False\n    )\n    messages = [ele[:max_length] + suffix_tokens for ele in messages]\n    messages = [TokensPrompt(prompt_token_ids=ele) for ele in messages]\n    return messages\n\ndef compute_logits(model, messages, sampling_params, true_token, false_token):\n    outputs = model.generate(messages, sampling_params, use_tqdm=False)\n    scores = []\n    for i in range(len(outputs)):\n        final_logits = outputs[i].outputs[0].logprobs[-1]\n        token_count = len(outputs[i].outputs[0].token_ids)\n        if true_token not in final_logits:\n            true_logit = -10\n        else:\n            true_logit = final_logits[true_token].logprob\n        if false_token not in final_logits:\n            false_logit = -10\n        else:\n            false_logit = final_logits[false_token].logprob\n        true_score = math.exp(true_logit)\n        false_score = math.exp(false_logit)\n        score = true_score / (true_score + false_score)\n        scores.append(score)\n    return scores\n\nnumber_of_gpu = torch.cuda.device_count()\ntokenizer = AutoTokenizer.from_pretrained('Qwen/Qwen3-Reranker-0.6B')\nmodel = LLM(model='Qwen/Qwen3-Reranker-0.6B', tensor_parallel_size=number_of_gpu, max_model_len=10000, enable_prefix_caching=True, gpu_memory_utilization=0.8)\ntokenizer.padding_side = \"left\"\ntokenizer.pad_token = tokenizer.eos_token\nsuffix = \"<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n\"\nmax_length=8192\nsuffix_tokens = tokenizer.encode(suffix, add_special_tokens=False)\ntrue_token = tokenizer(\"yes\", add_special_tokens=False).input_ids[0]\nfalse_token = tokenizer(\"no\", add_special_tokens=False).input_ids[0]\nsampling_params = SamplingParams(temperature=0, \n    max_tokens=1,\n    logprobs=20, \n    allowed_token_ids=[true_token, false_token],\n)\n\n        \ntask = 'Given a web search query, retrieve relevant passages that answer the query'\nqueries = [\"What is the capital of China?\",\n    \"Explain gravity\",\n]\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = list(zip(queries, documents))\ninputs = process_inputs(pairs, task, max_length-len(suffix_tokens), suffix_tokens)\nscores = compute_logits(model, inputs, sampling_params, true_token, false_token)\nprint('scores', scores)\n\ndestroy_model_parallel()",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0",
+      "from": "temperature: 0"
+     },
+     {
+      "flag": "-n",
+      "value": "1",
+      "from": "max_tokens: 1"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "enable_thinking=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L66-66",
+   "file": "README.md",
+   "lines": [
+    66,
+    66
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "KeyError: 'qwen3'",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L73-136",
+   "file": "README.md",
+   "lines": [
+    73,
+    136
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\n\nimport torch\nimport torch.nn.functional as F\n\nfrom torch import Tensor\nfrom transformers import AutoTokenizer, AutoModel\n\n\ndef last_token_pool(last_hidden_states: Tensor,\n                 attention_mask: Tensor) -> Tensor:\n    left_padding = (attention_mask[:, -1].sum() == attention_mask.shape[0])\n    if left_padding:\n        return last_hidden_states[:, -1]\n    else:\n        sequence_lengths = attention_mask.sum(dim=1) - 1\n        batch_size = last_hidden_states.shape[0]\n        return last_hidden_states[torch.arange(batch_size, device=last_hidden_states.device), sequence_lengths]\n\n\ndef get_detailed_instruct(task_description: str, query: str) -> str:\n    return f'Instruct: {task_description}\\nQuery:{query}'\n\n# Each query must come with a one-sentence instruction that describes the task\ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\n    get_detailed_instruct(task, 'What is the capital of China?'),\n    get_detailed_instruct(task, 'Explain gravity')\n]\n# No need to add instruction for retrieval documents\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\"\n]\ninput_texts = queries + documents\n\ntokenizer = AutoTokenizer.from_pretrained('Qwen/Qwen3-Embedding-0.6B', padding_side='left')\nmodel = AutoModel.from_pretrained('Qwen/Qwen3-Embedding-0.6B')\n\n# We recommend enabling flash_attention_2 for better acceleration and memory saving.\n# model = AutoModel.from_pretrained('Qwen/Qwen3-Embedding-0.6B', attn_implementation=\"flash_attention_2\", torch_dtype=torch.float16).cuda()\n\nmax_length = 8192\n\n# Tokenize the input texts\nbatch_dict = tokenizer(\n    input_texts,\n    padding=True,\n    truncation=True,\n    max_length=max_length,\n    return_tensors=\"pt\",\n)\nbatch_dict.to(model.device)\nwith torch.no_grad():\n    outputs = model(**batch_dict)\n    embeddings = last_token_pool(outputs.last_hidden_state, batch_dict['attention_mask'])\n\n    # normalize embeddings\n    embeddings = F.normalize(embeddings, p=2, dim=1)\n    scores = (embeddings[:2] @ embeddings[2:].T)\n\nprint(scores.tolist())\n# [[0.7645568251609802, 0.14142508804798126], [0.13549736142158508, 0.5999549627304077]]",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Embedding-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L141-169",
+   "file": "README.md",
+   "lines": [
+    141,
+    169
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "# Requires vllm>=0.8.5\nimport torch\nimport vllm\nfrom vllm import LLM\n\ndef get_detailed_instruct(task_description: str, query: str) -> str:\n    return f'Instruct: {task_description}\\nQuery:{query}'\n\n# Each query must come with a one-sentence instruction that describes the task\ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\n    get_detailed_instruct(task, 'What is the capital of China?'),\n    get_detailed_instruct(task, 'Explain gravity')\n]\n# No need to add instruction for retrieval documents\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\"\n]\ninput_texts = queries + documents\n\nmodel = LLM(model=\"Qwen/Qwen3-Embedding-0.6B\", task=\"embed\")\n\noutputs = model.embed(input_texts)\nembeddings = torch.tensor([o.outputs.embedding for o in outputs])\nscores = (embeddings[:2] @ embeddings[2:].T)\nprint(scores.tolist())\n# [[0.7620252966880798, 0.14078938961029053], [0.1358368694782257, 0.6013815999031067]]",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Embedding-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L174-211",
+   "file": "README.md",
+   "lines": [
+    174,
+    211
+   ],
+   "lang": "python",
+   "tool": "sentence-transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\n# Requires sentence-transformers>=2.7.0\n\nfrom sentence_transformers import SentenceTransformer\n\n# Load the model\nmodel = SentenceTransformer(\"Qwen/Qwen3-Embedding-0.6B\")\n\n# We recommend enabling flash_attention_2 for better acceleration and memory saving,\n# together with setting `padding_side` to \"left\":\n# model = SentenceTransformer(\n#     \"Qwen/Qwen3-Embedding-0.6B\",\n#     model_kwargs={\"attn_implementation\": \"flash_attention_2\", \"device_map\": \"auto\"},\n#     tokenizer_kwargs={\"padding_side\": \"left\"},\n# )\n\n# The queries and documents to embed\nqueries = [\n    \"What is the capital of China?\",\n    \"Explain gravity\",\n]\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\nwith torch.no_grad():\n    # Encode the queries and documents. Note that queries benefit from using a prompt\n    # Here we use the prompt called \"query\" stored under `model.prompts`, but you can\n    # also pass your own prompt via the `prompt` argument\n    query_embeddings = model.encode(queries, prompt_name=\"query\")\n    document_embeddings = model.encode(documents)\n\n    # Compute the (cosine) similarity between the query and document embeddings\n    similarity = model.similarity(query_embeddings, document_embeddings)\n\nprint(similarity)\n# tensor([[0.7646, 0.1414], [0.1355, 0.6000]])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "@prompt",
+      "value": "query",
+      "from": "prompt_name=\"query\""
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Embedding-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L218-282",
+   "file": "README.md",
+   "lines": [
+    218,
+    282
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\nimport torch\nfrom transformers import AutoModel, AutoTokenizer, AutoModelForCausalLM\n\ndef format_instruction(instruction, query, doc):\n    if instruction is None:\n        instruction = 'Given a web search query, retrieve relevant passages that answer the query'\n    output = \"<Instruct>: {instruction}\\n<Query>: {query}\\n<Document>: {doc}\".format(instruction=instruction,query=query, doc=doc)\n    return output\n\ndef process_inputs(pairs):\n    inputs = tokenizer(\n        pairs, padding=False, truncation='longest_first',\n        return_attention_mask=False, max_length=max_length - len(prefix_tokens) - len(suffix_tokens)\n    )\n    for i, ele in enumerate(inputs['input_ids']):\n        inputs['input_ids'][i] = prefix_tokens + ele + suffix_tokens\n    inputs = tokenizer.pad(inputs, padding=True, return_tensors=\"pt\", max_length=max_length)\n    for key in inputs:\n        inputs[key] = inputs[key].to(model.device)\n    return inputs\n\n@torch.no_grad()\ndef compute_logits(inputs, **kwargs):\n    batch_scores = model(**inputs).logits[:, -1, :]\n    true_vector = batch_scores[:, token_true_id]\n    false_vector = batch_scores[:, token_false_id]\n    batch_scores = torch.stack([false_vector, true_vector], dim=1)\n    batch_scores = torch.nn.functional.log_softmax(batch_scores, dim=1)\n    scores = batch_scores[:, 1].exp().tolist()\n    return scores\n\ntokenizer = AutoTokenizer.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\", padding_side='left')\nmodel = AutoModelForCausalLM.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\").eval()\n\n# We recommend enabling flash_attention_2 for better acceleration and memory saving.\n# model = AutoModelForCausalLM.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\", torch_dtype=torch.float16, attn_implementation=\"flash_attention_2\").cuda().eval()\n\ntoken_false_id = tokenizer.convert_tokens_to_ids(\"no\")\ntoken_true_id = tokenizer.convert_tokens_to_ids(\"yes\")\nmax_length = 8192\n\nprefix = \"<|im_start|>system\\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \\\"yes\\\" or \\\"no\\\".<|im_end|>\\n<|im_start|>user\\n\"\nsuffix = \"<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n\"\nprefix_tokens = tokenizer.encode(prefix, add_special_tokens=False)\nsuffix_tokens = tokenizer.encode(suffix, add_special_tokens=False)\n        \ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\"What is the capital of China?\",\n    \"Explain gravity\",\n]\n\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = [format_instruction(task, query, doc) for query, doc in zip(queries, documents)]\n\n# Tokenize the input texts\ninputs = process_inputs(pairs)\nscores = compute_logits(inputs)\n\nprint(\"scores: \", scores)",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L288-371",
+   "file": "README.md",
+   "lines": [
+    288,
+    371
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "# Requires vllm>=0.8.5\nimport logging\nfrom typing import Dict, Optional, List\n\nimport json\nimport logging\n\nimport torch\n\nfrom transformers import AutoTokenizer, is_torch_npu_available\nfrom vllm import LLM, SamplingParams\nfrom vllm.distributed.parallel_state import destroy_model_parallel\nimport gc\nimport math\nfrom vllm.inputs.data import TokensPrompt\n\ndef format_instruction(instruction, query, doc):\n    text = [\n        {\"role\": \"system\", \"content\": \"Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \\\"yes\\\" or \\\"no\\\".\"},\n        {\"role\": \"user\", \"content\": f\"<Instruct>: {instruction}\\n\\n<Query>: {query}\\n\\n<Document>: {doc}\"}\n    ]\n    return text\n\ndef process_inputs(pairs, instruction, max_length, suffix_tokens):\n    messages = [format_instruction(instruction, query, doc) for query, doc in pairs]\n    messages =  tokenizer.apply_chat_template(\n        messages, tokenize=True, add_generation_prompt=False, enable_thinking=False\n    )\n    messages = [ele[:max_length] + suffix_tokens for ele in messages]\n    messages = [TokensPrompt(prompt_token_ids=ele) for ele in messages]\n    return messages\n\ndef compute_logits(model, messages, sampling_params, true_token, false_token):\n    outputs = model.generate(messages, sampling_params, use_tqdm=False)\n    scores = []\n    for i in range(len(outputs)):\n        final_logits = outputs[i].outputs[0].logprobs[-1]\n        token_count = len(outputs[i].outputs[0].token_ids)\n        if true_token not in final_logits:\n            true_logit = -10\n        else:\n            true_logit = final_logits[true_token].logprob\n        if false_token not in final_logits:\n            false_logit = -10\n        else:\n            false_logit = final_logits[false_token].logprob\n        true_score = math.exp(true_logit)\n        false_score = math.exp(false_logit)\n        score = true_score / (true_score + false_score)\n        scores.append(score)\n    return scores\n\nnumber_of_gpu = torch.cuda.device_count()\ntokenizer = AutoTokenizer.from_pretrained('Qwen/Qwen3-Reranking-4B')\nmodel = LLM(model='Qwen/Qwen3-Reranking-0.6B', tensor_parallel_size=number_of_gpu, max_model_len=10000, enable_prefix_caching=True, gpu_memory_utilization=0.8)\ntokenizer.padding_side = \"left\"\ntokenizer.pad_token = tokenizer.eos_token\nsuffix = \"<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n\"\nmax_length=8192\nsuffix_tokens = tokenizer.encode(suffix, add_special_tokens=False)\ntrue_token = tokenizer(\"yes\", add_special_tokens=False).input_ids[0]\nfalse_token = tokenizer(\"no\", add_special_tokens=False).input_ids[0]\nsampling_params = SamplingParams(temperature=0, \n    max_tokens=1,\n    logprobs=20, \n    allowed_token_ids=[true_token, false_token],\n)\n\n        \ntask = 'Given a web search query, retrieve relevant passages that answer the query'\nqueries = [\"What is the capital of China?\",\n    \"Explain gravity\",\n]\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = list(zip(queries, documents))\ninputs = process_inputs(pairs, task, max_length-len(suffix_tokens), suffix_tokens)\nscores = compute_logits(model, inputs, sampling_params, true_token, false_token)\nprint('scores', scores)\n\ndestroy_model_parallel()",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0",
+      "from": "temperature: 0"
+     },
+     {
+      "flag": "-n",
+      "value": "1",
+      "from": "max_tokens: 1"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "enable_thinking=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Reranking-4B"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "- Context Length: 32k",
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L33"
+  },
+  {
+   "text": "The model uses a default prompt `\"query\"` which injects the instruction `\"Given a web search query, retrieve relevant passages that answer the query\"` into the chat template. You can provide a custom instruction via the `prompts` parameter:",
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L89"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+  "repo_sha256": "6f682162495ec5b39fd9005c01b6aa2a74669379fe967039f1e2cbbe8752369d",
+  "repo_file": "chat_template.jinja",
+  "same": false,
+  "gguf_chars": 4116,
+  "repo_chars": 741,
+  "repo_label": "Qwen/Qwen3-Reranker-0.6B",
+  "use": "gguf",
+  "reason": "reranker: llama-server --reranking scores query/document pairs from the GGUF's own rerank prompt; the repo chat_template.jinja is the base Qwen3 chat template and is not used for scoring",
+  "verified": "TODO: not yet run on llama-server /rerank (test specialist in examples/graphs/unencumbered.yaml, 2026-10-31)"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   151645,
+   151643
+  ],
+  "eos_token_id_source": "Qwen/Qwen3-Reranker-0.6B generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 151645,
+     "text": "<|im_end|>",
+     "source": "Qwen/Qwen3-Reranker-0.6B generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 151643,
+     "text": "<|endoftext|>",
+     "source": "Qwen/Qwen3-Reranker-0.6B generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 151645
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 1000000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "qwen3",
+  "general.name": "Qwen3 Reranker 0.6B",
+  "general.file_type": 7,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "ggml-org--Qwen3-Reranker-0.6B-Q8_0-GGUF/a02f48bb4f057028298c21fa033da2b30d7742d5",
+  "fetched_bytes": 2125,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "Qwen--Qwen3-Reranker-0.6B/e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "fetched_bytes": 15900064,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 1585,
+   "sha256": null,
+   "blob": "ea5b5b1c0a5d8a1db54a87dc6703cae34ddae1f0",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 540,
+   "sha256": null,
+   "blob": "1abc50611ba24b654b0af245c86e16bff758e8cd",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "qwen3-reranker-0.6b-q8_0.gguf": {
+   "size": 639153184,
+   "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+   "blob": "544b7b7ccf8506f63c4214259c7dfe717465d60a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (639 MB)"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1570,
+   "sha256": null,
+   "blob": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "1_LogitScore/config.json": {
+   "size": 57,
+   "sha256": null,
+   "blob": "d2c77fa4fc4e2bdba0fbd2caa97f7272f7c9e967",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 14742,
+   "sha256": null,
+   "blob": "b8bfdef6c3cd9297bf8f5965c87edbee65a444aa",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "chat_template.jinja": {
+   "size": 741,
+   "sha256": null,
+   "blob": "63b97f268a9ddb9c6b34e6d7d8ef531d1fee9cf4",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 727,
+   "sha256": null,
+   "blob": "39784456e9de7a06590f8a4a38760ac1fb38d65e",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config_sentence_transformers.json": {
+   "size": 325,
+   "sha256": null,
+   "blob": "c6f8a7e0240028086cbce6b5c018874cf48cbeb7",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 214,
+   "sha256": null,
+   "blob": "e4f1d3193e99a3e5d7047edf56e93a6e933fa31b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "merges.txt": {
+   "size": 1671853,
+   "sha256": null,
+   "blob": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model.safetensors": {
+   "size": 1191588280,
+   "sha256": "27cd75a405b9c1b46b59abfd88aaa209e6fed2a1972cde9b70e7659537c5e65b",
+   "blob": "c2009afdaf622dc596bec224a625daa46a2b4cc9",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1191 MB)"
+  },
+  "modules.json": {
+   "size": 280,
+   "sha256": null,
+   "blob": "008ceadb8aca5de2810344509a4ac73352f23428",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "sentence_bert_config.json": {
+   "size": 362,
+   "sha256": null,
+   "blob": "813a773d3bf36aa61b1760d80070c9d72c87e270",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer.json": {
+   "size": 11422654,
+   "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+   "blob": "cd71f61a15a522601badb3dc960d800d9cb3766c",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 9706,
+   "sha256": null,
+   "blob": "7345216a0785dc7086e8c245b2a9d3896ce2b756",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "vocab.json": {
+   "size": 2776833,
+   "sha256": null,
+   "blob": "4783fe10ac3adce15ac8f358ef5462739852c569",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": null,
+ "warnings": [
+  "card states context 32768 (Qwen/Qwen3-Reranker-0.6B README.md:L33) but GGUF qwen3.context_length is 40960"
+ ],
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen3",
+  "general.type": "model",
+  "general.name": "Qwen3 Reranker 0.6B",
+  "general.basename": "Qwen3-Reranker",
+  "general.size_label": "0.6B",
+  "general.license": "apache-2.0",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Qwen3 0.6B Base",
+  "general.base_model.0.organization": "Qwen",
+  "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen3-0.6B-Base",
+  "general.tags": [
+   "text-ranking"
+  ],
+  "qwen3.block_count": 28,
+  "qwen3.context_length": 40960,
+  "qwen3.embedding_length": 1024,
+  "qwen3.feed_forward_length": 3072,
+  "qwen3.attention.head_count": 16,
+  "qwen3.attention.head_count_kv": 8,
+  "qwen3.rope.freq_base": 1000000.0,
+  "qwen3.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen3.attention.key_length": 128,
+  "qwen3.attention.value_length": 128,
+  "qwen3.pooling_type": 4,
+  "qwen3.classifier.output_labels": [
+   "yes",
+   "no"
+  ],
+  "tokenizer.chat_template.rerank": "<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: {query}\n<Document>: {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+  "tokenizer.chat_templates": [
+   "rerank"
+  ],
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen2",
+  "tokenizer.ggml.tokens": {
+   "array_len": 151669
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 151669
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 151387
+  },
+  "tokenizer.ggml.eos_token_id": 151645,
+  "tokenizer.ggml.padding_token_id": 151643,
+  "tokenizer.ggml.bos_token_id": 151643,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+   "chars": 4116
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 7,
+  "_gguf_version": 3,
+  "_n_tensors": 311
+ },
+ "base_chain": [
+  {
+   "repo": "Qwen/Qwen3-Reranker-0.6B",
+   "api_id": "Qwen/Qwen3-Reranker-0.6B",
+   "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "base_model": [
+     "Qwen/Qwen3-0.6B-Base"
+    ],
+    "pipeline_tag": "text-ranking",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-ranking",
+   "safetensors": {
+    "parameters": {
+     "BF16": 595776512
+    },
+    "total": 595776512
+   },
+   "license_files": null
+  },
+  {
+   "repo": "Qwen/Qwen3-0.6B-Base",
+   "api_id": "Qwen/Qwen3-0.6B-Base",
+   "revision": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+   "via": "Qwen/Qwen3-Reranker-0.6B card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 596049920
+    },
+    "total": 596049920
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": [
+  {
+   "repo": "QwenLM/Qwen3-Embedding",
+   "resolved": "QwenLM/Qwen3-Embedding",
+   "sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "renamed": null,
+   "description": null,
+   "license_spdx": null,
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "cb77a65d92c429684ce41c839f959d151021b9fc37a40b9dfddfdb7449790599",
+     "bytes": 26235
+    }
+   },
+   "extra": null,
+   "snapshot": "github/QwenLM--Qwen3-Embedding/44548aa5f0a0aed1c76d64e19afe47727a325b8f"
+  }
+ ],
+ "github_dropped": null,
+ "descriptor": {
+  "repo_id": {
+   "effective": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "qwen3-reranker-0.6b-q8_0.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 639153184,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q8_0",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q8_0",
+     "source": "file name"
+    },
+    {
+     "value": "Q8_0",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3-Reranker-0.6B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3-0.6B-Base card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "Qwen/Qwen3-0.6B-Base@da87bfb608c1/LICENSE",
+   "source": "Qwen/Qwen3-0.6B-Base repo file"
+  },
+  "base_model_chain": {
+   "effective": "Qwen/Qwen3-Reranker-0.6B",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "Qwen/Qwen3-Reranker-0.6B",
+     "source": "card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3-0.6B-Base",
+     "source": "Qwen/Qwen3-Reranker-0.6B card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Qwen3 0.6B Base",
+    "organization": "Qwen",
+    "repo_url": "https://huggingface.co/Qwen/Qwen3-0.6B-Base"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen3",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen3",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen3",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen3ForCausalLM"
+   ],
+   "source": "Qwen/Qwen3-Reranker-0.6B config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen3",
+   "source": "Qwen/Qwen3-Reranker-0.6B config.json model_type"
+  },
+  "parameters": {
+   "effective": 595778560,
+   "source": "HF API gguf.total (ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF)",
+   "values": [
+    {
+     "value": 595778560,
+     "source": "HF API gguf.total (ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF)"
+    },
+    {
+     "value": 595776512,
+     "source": "HF API safetensors.total (Qwen/Qwen3-Reranker-0.6B)"
+    },
+    {
+     "value": 596049920,
+     "source": "HF API safetensors.total (Qwen/Qwen3-0.6B-Base)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "0.6B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 32768,
+    "quote": "- Context Length: 32k"
+   },
+   "source": "Qwen/Qwen3-Reranker-0.6B README.md:L33"
+  },
+  "ctx": {
+   "effective": 32768,
+   "source": "card: Qwen/Qwen3-Reranker-0.6B README.md:L33",
+   "values": [
+    {
+     "value": 32768,
+     "source": "card: Qwen/Qwen3-Reranker-0.6B README.md:L33"
+    },
+    {
+     "value": 40960,
+     "source": "Qwen/Qwen3-Reranker-0.6B config.json max_position_embeddings"
+    },
+    {
+     "value": 40960,
+     "source": "GGUF qwen3.context_length"
+    }
+   ],
+   "conflict": true,
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-ranking",
+   "source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-ranking",
+     "source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "text-ranking",
+     "source": "Qwen/Qwen3-Reranker-0.6B HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "Qwen/Qwen3-0.6B-Base HF API pipeline_tag"
+    }
+   ],
+   "conflict": true
+  }
+ },
+ "required_params": {
+  "kind": "embed",
+  "native_ctx": 32768,
+  "native_ctx_source": "card: Qwen/Qwen3-Reranker-0.6B README.md:L33",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--embeddings",
+    "value": null,
+    "source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF pipeline_tag / GGUF qwen3.pooling_type",
+    "why_required": "an embedding model: serve /v1/embeddings, no text generation"
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--pooling",
+    "value": "rank",
+    "source": "GGUF qwen3.pooling_type = 4",
+    "why_required": "sentence embeddings are the rank-pooled token states, as the model was trained"
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--ubatch-size",
+    "value": "${slot_ctx}",
+    "source": "llama.cpp tools/server/server-context.cpp (b11374): \"input (%d tokens) is too large to process. increase the physical batch size\" for inputs that cannot be split",
+    "why_required": "non-causal encoder: the whole input must fit in one micro-batch: -ub must be at least the longest input (the slot context)"
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--batch-size",
+    "value": "${slot_ctx}",
+    "source": "llama.cpp tools/server/server-context.cpp (b11374): \"input (%d tokens) is too large to process. increase the physical batch size\" for inputs that cannot be split",
+    "why_required": "llama.cpp caps -ub at -b, so -b must be at least -ub"
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "@prompt",
+    "value": "Given a web search query, retrieve relevant passages that answer the query",
+    "source": "Qwen/Qwen3-Reranker-0.6B config_sentence_transformers.json prompts.query",
+    "why_required": "client: prefix every query input with this text before embedding (the model was trained with it)",
+    "name": "query",
+    "client": true
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "0.6",
+    "source": "Qwen/Qwen3-Reranker-0.6B generation_config.json",
+    "why_required": "the card's recommended sampling (generation_config.json)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.95",
+    "source": "Qwen/Qwen3-Reranker-0.6B generation_config.json",
+    "why_required": "the card's recommended sampling (generation_config.json)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-k",
+    "value": "20",
+    "source": "Qwen/Qwen3-Reranker-0.6B generation_config.json",
+    "why_required": "the card's recommended sampling (generation_config.json)"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 32768,
+ "native_ctx_source": "card: Qwen/Qwen3-Reranker-0.6B README.md:L33",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF card license",
+  "link": "https://spdx.org/licenses/Apache-2.0.html",
+  "link_source": "SPDX license list (standard text of apache-2.0)",
+  "texts": null,
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3-Reranker-0.6B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3-0.6B-Base card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

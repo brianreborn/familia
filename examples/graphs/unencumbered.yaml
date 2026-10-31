@@ -50,7 +50,7 @@ runtimes:
     build: TODO-pin            # pin a real llama.cpp build with qwen35/qwen3/qwen2/granite support
     commit: abcdef1            # TODO: real commit
     hosts: [sysrescue, qodesh, angel]
-    supported_archs: [qwen35, qwen3, qwen2, granite]
+    supported_archs: [qwen35, qwen3, qwen2, granite, llama]
     backends: [cpu]
     spec_types: []
 models:
@@ -74,6 +74,14 @@ models:
     arch: granite, trained_ctx: 131072, role: chat, db: ibm-granite--granite-4.0-1b-GGUF--granite-4.0-1b-Q4_K_M}
   secops: {gguf: /models/Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M.gguf, sha256: 7adf2422ea65686ad6a5c604d109d6886207e181b012392b400be44bcb0e5f8b,
     arch: qwen3, trained_ctx: 40960, role: chat, db: mradermacher--Huihui-Qwen3-1.7B-abliterated-v2-GGUF--Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M}
+  rerank: {gguf: /models/qwen3-reranker-0.6b-q8_0.gguf, sha256: 22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48,
+    arch: qwen3, trained_ctx: 40960, role: embed, db: ggml-org--Qwen3-Reranker-0.6B-Q8_0-GGUF--qwen3-reranker-0.6b-q8_0, notes: "tag: test specialist"}
+  sql: {gguf: /models/XiYanSQL-QwenCoder-3B-2504.Q4_K_M.gguf, sha256: de8d9ca0af1c4e0596d5b3fea836204f875458ef1e5b7cf68b21578dcf937a47,
+    arch: qwen2, trained_ctx: 32768, role: coder, db: mradermacher--XiYanSQL-QwenCoder-3B-2504-GGUF--XiYanSQL-QwenCoder-3B-2504.Q4_K_M, notes: "tag: test specialist"}
+  vision: {gguf: /models/SmolVLM2-500M-Video-Instruct-Q8_0.gguf, sha256: 6f67b8036b2469fcd71728702720c6b51aebd759b78137a8120733b4d66438bc,
+    arch: llama, trained_ctx: 8192, role: chat, db: ggml-org--SmolVLM2-500M-Video-Instruct-GGUF--SmolVLM2-500M-Video-Instruct-Q8_0, notes: "test specialist; serve with --mmproj mmproj-SmolVLM2-500M-Video-Instruct-Q8_0.gguf sha256 921dc7e259f308e5b027111fa185efcbf33db13f6e35749ddf7f5cdb60ef520b"}
+  translate: {gguf: /models/Huihui-Qwen3-0.6B-abliterated-v2.Q4_K_M.gguf, sha256: c11db99f54750f60dae1c6a429a72055ff5d5a04684a06392075d8441354afba,
+    arch: qwen3, trained_ctx: 40960, role: chat, db: mradermacher--Huihui-Qwen3-0.6B-abliterated-v2-GGUF--Huihui-Qwen3-0.6B-abliterated-v2.Q4_K_M, notes: "tag: test specialist"}
 nodes:
   sr_coder:
     model: sr_coder
@@ -234,6 +242,66 @@ nodes:
     cache_ram_mib: 0
     status: active
     server_tools: [read_file, grep_search]
+  rerank:   # test specialist
+    model: rerank
+    host: angel
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "test specialist: small ctx to fit fleet RAM budget"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9037
+    cache_ram_mib: 0
+    status: active
+    server_tools: none
+    embeddings: true
+  sql:   # test specialist
+    model: sql
+    host: angel
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "test specialist: small ctx to fit fleet RAM budget"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9038
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]
+  vision:   # test specialist
+    model: vision
+    host: angel
+    runtime: rt
+    ctx: 8192
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9039
+    cache_ram_mib: 0
+    status: active
+    server_tools: none
+  translate:   # test specialist
+    model: translate
+    host: qodesh
+    runtime: rt
+    ctx: 4096
+    override_reasons: {ctx: "test specialist: small ctx to fit fleet RAM budget"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9024
+    cache_ram_mib: 0
+    status: active
+    server_tools: none
 gateways:
   gw: {kind: green-roomz, host: angel, port: 8080}
 aliases:
@@ -247,6 +315,9 @@ aliases:
   shell: {node: shell, gateway: gw}
   extract: {node: extract, gateway: gw}
   tools: {node: extract, gateway: gw}
+  sql: {node: sql, gateway: gw}
+  vision: {node: vision, gateway: gw}
+  translate: {node: translate, gateway: gw}
 transports:
   angel-sysrescue: {kind: ssh, from: angel, to: sysrescue}
   angel-qodesh: {kind: ssh, from: angel, to: qodesh}
