@@ -251,3 +251,10 @@ prism-ml--Ternary-Bonsai-2-4B-gguf--Ternary-Bonsai-2-4B-Q2_0:
       source: "prism-ml/Ternary-Bonsai-2-4B-gguf README.md:L130"
       quote: "Non-thinking mode: `temperature=0.7`"
       why: "PrismML card, same for every packing; presence_penalty has no GGUF key so it is passed on the command line (#93)"
+
+unsloth--Qwen3.5-9B-GGUF--Qwen3.5-9B-Q4_K_M:
+  template:
+    use: repo
+    sha256: a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715
+    reason: "same case as Qwen3.5-4B: unsloth's 9B GGUF embeds the small-model template (7f0e529032c2) that forces non-thinking unless enable_thinking is set; Qwen's 9B repo template (a4aee8afcf2e) matches the card's think-by-default behaviour"
+    verified: "TODO: not yet rendered on llama-server /apply-template (proposal for examples/graphs/unencumbered.yaml, 2026-10-31)"

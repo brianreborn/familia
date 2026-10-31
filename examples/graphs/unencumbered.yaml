@@ -1,0 +1,174 @@
+# Example graph: "unencumbered" fleet graph. Every model is Apache-2.0 on its Hugging Face card
+# (verified 2026-10-31 PT); no Llama/Gemma/RAIL/non-commercial terms. See docs/graph-recipes.md.
+# Light -> heavy escalation: router (sysrescue) -> general (phone7) -> reasoning (qodesh) -> coder (angel).
+# sysrescue: NO swap, 7.3 GB RAM live system -> only the 0.53 GB router there, ctx 4096 (<1 GB total).
+# Host specs copied from graph.yaml; sysrescue measured 2026-10-31 (live SystemRescue, RAM-only).
+# sha256: real values for registry entries (registry/models/*.json); "unmeasured" = TODO hash after download.
+# Validate: python3 scripts/validate_graph.py examples/graphs/unencumbered.yaml --no-files
+version: 2
+hosts:
+  sysrescue:
+    kind: desktop
+    measured: true
+    os: linux
+    cpu: AMD Athlon II X2 (2 cores)
+    threads: 2
+    ram_mib: 7475
+    reserve_ram_mib: 2048          # policy: live system, $HOME in RAM
+    gpus: []
+  phone7:
+    kind: phone
+    measured: true
+    os: android-16
+    cpu: 8 cores ARMv8 (Galaxy A57, Termux)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus: []
+  qodesh:
+    kind: desktop
+    measured: true
+    os: windows
+    cpu: AMD Athlon II X2 B24
+    threads: 2
+    ram_mib: 16379
+    reserve_ram_mib: 4096
+    gpus: []
+    windows:
+      repo_path: TBD
+      models_path: TBD
+      runtime_path: TBD
+      startup: start.bat
+      start_script: 'scripts\windows\start.bat'
+      wake: TBD
+  angel:
+    kind: desktop
+    measured: true
+    os: linux
+    cpu: Intel Core i5-4570
+    threads: 4
+    ram_mib: 24442
+    reserve_ram_mib: 4096
+    gpus: []
+runtimes:
+  rt:
+    kind: llama-server
+    build: TODO-pin            # pin a real llama.cpp build with qwen35 + qwen3 support
+    commit: abcdef1            # TODO: real commit
+    hosts: [sysrescue, phone7, qodesh, angel]
+    supported_archs: [qwen35, qwen3]
+    backends: [cpu]
+    spec_types: []
+models:
+  router: {gguf: /models/Qwen3.5-0.8B-Q4_K_M.gguf, sha256: bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517,
+    arch: qwen35, trained_ctx: 262144, role: chat, db: unsloth--Qwen3.5-0.8B-GGUF--Qwen3.5-0.8B-Q4_K_M}
+  general: {gguf: /models/Qwen3.5-2B-Q4_K_M.gguf, sha256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223,
+    arch: qwen35, trained_ctx: 262144, role: chat, db: unsloth--Qwen3.5-2B-GGUF--Qwen3.5-2B-Q4_K_M}
+  reasoning: {gguf: /models/Qwen3.5-4B-Q4_K_M.gguf, sha256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4,
+    arch: qwen35, trained_ctx: 262144, role: reasoning, db: unsloth--Qwen3.5-4B-GGUF--Qwen3.5-4B-Q4_K_M}
+  coder: {gguf: /models/Qwen3.5-9B-Q4_K_M.gguf, sha256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8,
+    arch: qwen35, trained_ctx: 262144, role: coder, db: unsloth--Qwen3.5-9B-GGUF--Qwen3.5-9B-Q4_K_M}
+  embed: {gguf: /models/Qwen3-Embedding-0.6B-Q8_0.gguf, sha256: 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439,
+    arch: qwen3, trained_ctx: 32768, role: embed, db: Qwen--Qwen3-Embedding-0.6B-GGUF--Qwen3-Embedding-0.6B-Q8_0}
+nodes:
+  router:
+    model: router
+    host: sysrescue
+    runtime: rt
+    ctx: 4096
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9001
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]   # explicit read-only (H4)
+    escalates_to: [general, reasoning, coder]
+    escalation: {mode: suggest}
+  embed:
+    model: embed
+    host: angel
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9032
+    cache_ram_mib: 0
+    status: active
+    server_tools: none
+    embeddings: true
+  general:
+    model: general
+    host: phone7
+    role: general
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9011
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]
+    escalates_to: [reasoning, coder]
+    escalation: {mode: suggest}
+  reasoning:
+    model: reasoning
+    host: qodesh
+    runtime: rt
+    ctx: 16384
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9021
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]
+    escalates_to: [coder]
+    escalation: {mode: suggest}
+  coder:
+    model: coder
+    host: angel
+    runtime: rt
+    ctx: 32768
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9031
+    cache_ram_mib: 0
+    status: active
+    server_tools: all                        # only node with shell/write tools (explicit, H4)
+gateways:
+  gw: {kind: green-roomz, host: sysrescue, port: 8080}
+aliases:
+  chat: {node: router, gateway: gw}
+  general: {node: general, gateway: gw}
+  reasoning: {node: reasoning, gateway: gw}
+  coder: {node: coder, gateway: gw}
+transports:
+  sr-phone7: {kind: ssh, from: sysrescue, to: phone7}
+  sr-qodesh: {kind: ssh, from: sysrescue, to: qodesh}
+  sr-angel: {kind: ssh, from: sysrescue, to: angel}
+agents:
+  ag:
+    kind: hermes-agent
+    host: sysrescue
+    min_ctx: 1024
+    context_length: 4096
+    aliases: {main: chat, auxiliary: chat}

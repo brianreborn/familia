@@ -1105,6 +1105,15 @@ def argv_values(argv, build=None):
     return out
 
 
+def template_file_matches(path, want_sha):
+    """True when the resolved --chat-template-file at `path` hashes to the ${template:SHA} it stands for."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return sha256s(fh.read()) == want_sha
+    except OSError:
+        return False
+
+
 def missing_required(rp, argv, ctx, parallel=1, build=None, overrides=None):
     """REQUIRED items absent from argv (or with another value); RECOMMENDED ones too unless overridden.
     -> list of error strings ("" when fine)."""
@@ -1135,6 +1144,8 @@ def missing_required(rp, argv, ctx, parallel=1, build=None, overrides=None):
         if k not in have:
             out.append("%s %s%s missing" % (c, k, "" if v is True else " " + str(v)))
         elif v is not True and str(have[k]) != str(v):
+            if str(v).startswith("${template:") and template_file_matches(have[k], str(v)[11:-1]):
+                continue
             if k in ("--ubatch-size", "--batch-size") and str(have[k]).isdigit() and str(v).isdigit() and int(have[k]) >= int(v):
                 continue
             try:

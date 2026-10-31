@@ -1,0 +1,1491 @@
+{
+ "schema": 2,
+ "id": "Qwen--Qwen3-Embedding-0.6B-GGUF--Qwen3-Embedding-0.6B-Q8_0",
+ "repo": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+ "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+ "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+ "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+ "bytes": 639150592,
+ "quant": "Q8_0",
+ "arch": "qwen3",
+ "roles": [
+  "embed"
+ ],
+ "license": "apache-2.0",
+ "license_source": "Qwen/Qwen3-Embedding-0.6B-GGUF card license",
+ "ctx": 32768,
+ "ctx_source": "GGUF qwen3.context_length",
+ "card_ctx": 32768,
+ "card_ctx_source": "Qwen/Qwen3-0.6B-Base README.md:L27",
+ "base_model": "Qwen/Qwen3-0.6B-Base",
+ "base_revision": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": null,
+ "card_commands": [
+  {
+   "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L64-64",
+   "file": "README.md",
+   "lines": [
+    64,
+    64
+   ],
+   "lang": "shell",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./build/bin/llama-embedding -m model.gguf  -p \"<your context here>\"  --pooling last --verbose-prompt",
+   "llama": [
+    {
+     "tool": "llama-embedding",
+     "raw": "./build/bin/llama-embedding -m model.gguf  -p \"<your context here>\"  --pooling last --verbose-prompt",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "model.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-p",
+       "canonical": "--prompt",
+       "value": "<your context here>",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--pooling",
+       "canonical": "--pooling",
+       "value": "last",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--verbose-prompt",
+       "canonical": "--verbose-prompt",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L69-69",
+   "file": "README.md",
+   "lines": [
+    69,
+    69
+   ],
+   "lang": "shell",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./build/bin/llama-server -m model.gguf --embedding --pooling last -ub 8192 --verbose-prompt",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./build/bin/llama-server -m model.gguf --embedding --pooling last -ub 8192 --verbose-prompt",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "model.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--embedding",
+       "canonical": "--embedding",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--pooling",
+       "canonical": "--pooling",
+       "value": "last",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ub",
+       "canonical": "--ubatch-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--verbose-prompt",
+       "canonical": "--verbose-prompt",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen3-0.6B-Base README.md:L37-37",
+   "file": "README.md",
+   "lines": [
+    37,
+    37
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "KeyError: 'qwen3'",
+   "doc": "base-card",
+   "doc_sha": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L66-66",
+   "file": "README.md",
+   "lines": [
+    66,
+    66
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "KeyError: 'qwen3'",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L73-136",
+   "file": "README.md",
+   "lines": [
+    73,
+    136
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\n\nimport torch\nimport torch.nn.functional as F\n\nfrom torch import Tensor\nfrom transformers import AutoTokenizer, AutoModel\n\n\ndef last_token_pool(last_hidden_states: Tensor,\n                 attention_mask: Tensor) -> Tensor:\n    left_padding = (attention_mask[:, -1].sum() == attention_mask.shape[0])\n    if left_padding:\n        return last_hidden_states[:, -1]\n    else:\n        sequence_lengths = attention_mask.sum(dim=1) - 1\n        batch_size = last_hidden_states.shape[0]\n        return last_hidden_states[torch.arange(batch_size, device=last_hidden_states.device), sequence_lengths]\n\n\ndef get_detailed_instruct(task_description: str, query: str) -> str:\n    return f'Instruct: {task_description}\\nQuery:{query}'\n\n# Each query must come with a one-sentence instruction that describes the task\ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\n    get_detailed_instruct(task, 'What is the capital of China?'),\n    get_detailed_instruct(task, 'Explain gravity')\n]\n# No need to add instruction for retrieval documents\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\"\n]\ninput_texts = queries + documents\n\ntokenizer = AutoTokenizer.from_pretrained('Qwen/Qwen3-Embedding-0.6B', padding_side='left')\nmodel = AutoModel.from_pretrained('Qwen/Qwen3-Embedding-0.6B')\n\n# We recommend enabling flash_attention_2 for better acceleration and memory saving.\n# model = AutoModel.from_pretrained('Qwen/Qwen3-Embedding-0.6B', attn_implementation=\"flash_attention_2\", torch_dtype=torch.float16).cuda()\n\nmax_length = 8192\n\n# Tokenize the input texts\nbatch_dict = tokenizer(\n    input_texts,\n    padding=True,\n    truncation=True,\n    max_length=max_length,\n    return_tensors=\"pt\",\n)\nbatch_dict.to(model.device)\nwith torch.no_grad():\n    outputs = model(**batch_dict)\n    embeddings = last_token_pool(outputs.last_hidden_state, batch_dict['attention_mask'])\n\n    # normalize embeddings\n    embeddings = F.normalize(embeddings, p=2, dim=1)\n    scores = (embeddings[:2] @ embeddings[2:].T)\n\nprint(scores.tolist())\n# [[0.7645568251609802, 0.14142508804798126], [0.13549736142158508, 0.5999549627304077]]",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Embedding-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L141-169",
+   "file": "README.md",
+   "lines": [
+    141,
+    169
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "# Requires vllm>=0.8.5\nimport torch\nimport vllm\nfrom vllm import LLM\n\ndef get_detailed_instruct(task_description: str, query: str) -> str:\n    return f'Instruct: {task_description}\\nQuery:{query}'\n\n# Each query must come with a one-sentence instruction that describes the task\ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\n    get_detailed_instruct(task, 'What is the capital of China?'),\n    get_detailed_instruct(task, 'Explain gravity')\n]\n# No need to add instruction for retrieval documents\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\"\n]\ninput_texts = queries + documents\n\nmodel = LLM(model=\"Qwen/Qwen3-Embedding-0.6B\", task=\"embed\")\n\noutputs = model.embed(input_texts)\nembeddings = torch.tensor([o.outputs.embedding for o in outputs])\nscores = (embeddings[:2] @ embeddings[2:].T)\nprint(scores.tolist())\n# [[0.7620252966880798, 0.14078938961029053], [0.1358368694782257, 0.6013815999031067]]",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Embedding-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L174-211",
+   "file": "README.md",
+   "lines": [
+    174,
+    211
+   ],
+   "lang": "python",
+   "tool": "sentence-transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\n# Requires sentence-transformers>=2.7.0\n\nfrom sentence_transformers import SentenceTransformer\n\n# Load the model\nmodel = SentenceTransformer(\"Qwen/Qwen3-Embedding-0.6B\")\n\n# We recommend enabling flash_attention_2 for better acceleration and memory saving,\n# together with setting `padding_side` to \"left\":\n# model = SentenceTransformer(\n#     \"Qwen/Qwen3-Embedding-0.6B\",\n#     model_kwargs={\"attn_implementation\": \"flash_attention_2\", \"device_map\": \"auto\"},\n#     tokenizer_kwargs={\"padding_side\": \"left\"},\n# )\n\n# The queries and documents to embed\nqueries = [\n    \"What is the capital of China?\",\n    \"Explain gravity\",\n]\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\nwith torch.no_grad():\n    # Encode the queries and documents. Note that queries benefit from using a prompt\n    # Here we use the prompt called \"query\" stored under `model.prompts`, but you can\n    # also pass your own prompt via the `prompt` argument\n    query_embeddings = model.encode(queries, prompt_name=\"query\")\n    document_embeddings = model.encode(documents)\n\n    # Compute the (cosine) similarity between the query and document embeddings\n    similarity = model.similarity(query_embeddings, document_embeddings)\n\nprint(similarity)\n# tensor([[0.7646, 0.1414], [0.1355, 0.6000]])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "@prompt",
+      "value": "query",
+      "from": "prompt_name=\"query\""
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Embedding-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L218-282",
+   "file": "README.md",
+   "lines": [
+    218,
+    282
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "# Requires transformers>=4.51.0\nimport torch\nfrom transformers import AutoModel, AutoTokenizer, AutoModelForCausalLM\n\ndef format_instruction(instruction, query, doc):\n    if instruction is None:\n        instruction = 'Given a web search query, retrieve relevant passages that answer the query'\n    output = \"<Instruct>: {instruction}\\n<Query>: {query}\\n<Document>: {doc}\".format(instruction=instruction,query=query, doc=doc)\n    return output\n\ndef process_inputs(pairs):\n    inputs = tokenizer(\n        pairs, padding=False, truncation='longest_first',\n        return_attention_mask=False, max_length=max_length - len(prefix_tokens) - len(suffix_tokens)\n    )\n    for i, ele in enumerate(inputs['input_ids']):\n        inputs['input_ids'][i] = prefix_tokens + ele + suffix_tokens\n    inputs = tokenizer.pad(inputs, padding=True, return_tensors=\"pt\", max_length=max_length)\n    for key in inputs:\n        inputs[key] = inputs[key].to(model.device)\n    return inputs\n\n@torch.no_grad()\ndef compute_logits(inputs, **kwargs):\n    batch_scores = model(**inputs).logits[:, -1, :]\n    true_vector = batch_scores[:, token_true_id]\n    false_vector = batch_scores[:, token_false_id]\n    batch_scores = torch.stack([false_vector, true_vector], dim=1)\n    batch_scores = torch.nn.functional.log_softmax(batch_scores, dim=1)\n    scores = batch_scores[:, 1].exp().tolist()\n    return scores\n\ntokenizer = AutoTokenizer.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\", padding_side='left')\nmodel = AutoModelForCausalLM.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\").eval()\n\n# We recommend enabling flash_attention_2 for better acceleration and memory saving.\n# model = AutoModelForCausalLM.from_pretrained(\"Qwen/Qwen3-Reranker-0.6B\", torch_dtype=torch.float16, attn_implementation=\"flash_attention_2\").cuda().eval()\n\ntoken_false_id = tokenizer.convert_tokens_to_ids(\"no\")\ntoken_true_id = tokenizer.convert_tokens_to_ids(\"yes\")\nmax_length = 8192\n\nprefix = \"<|im_start|>system\\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \\\"yes\\\" or \\\"no\\\".<|im_end|>\\n<|im_start|>user\\n\"\nsuffix = \"<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n\"\nprefix_tokens = tokenizer.encode(prefix, add_special_tokens=False)\nsuffix_tokens = tokenizer.encode(suffix, add_special_tokens=False)\n        \ntask = 'Given a web search query, retrieve relevant passages that answer the query'\n\nqueries = [\"What is the capital of China?\",\n    \"Explain gravity\",\n]\n\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = [format_instruction(task, query, doc) for query, doc in zip(queries, documents)]\n\n# Tokenize the input texts\ninputs = process_inputs(pairs)\nscores = compute_logits(inputs)\n\nprint(\"scores: \", scores)",
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Reranker-0.6B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3-Embedding README.md:L288-371",
+   "file": "README.md",
+   "lines": [
+    288,
+    371
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "# Requires vllm>=0.8.5\nimport logging\nfrom typing import Dict, Optional, List\n\nimport json\nimport logging\n\nimport torch\n\nfrom transformers import AutoTokenizer, is_torch_npu_available\nfrom vllm import LLM, SamplingParams\nfrom vllm.distributed.parallel_state import destroy_model_parallel\nimport gc\nimport math\nfrom vllm.inputs.data import TokensPrompt\n\ndef format_instruction(instruction, query, doc):\n    text = [\n        {\"role\": \"system\", \"content\": \"Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \\\"yes\\\" or \\\"no\\\".\"},\n        {\"role\": \"user\", \"content\": f\"<Instruct>: {instruction}\\n\\n<Query>: {query}\\n\\n<Document>: {doc}\"}\n    ]\n    return text\n\ndef process_inputs(pairs, instruction, max_length, suffix_tokens):\n    messages = [format_instruction(instruction, query, doc) for query, doc in pairs]\n    messages =  tokenizer.apply_chat_template(\n        messages, tokenize=True, add_generation_prompt=False, enable_thinking=False\n    )\n    messages = [ele[:max_length] + suffix_tokens for ele in messages]\n    messages = [TokensPrompt(prompt_token_ids=ele) for ele in messages]\n    return messages\n\ndef compute_logits(model, messages, sampling_params, true_token, false_token):\n    outputs = model.generate(messages, sampling_params, use_tqdm=False)\n    scores = []\n    for i in range(len(outputs)):\n        final_logits = outputs[i].outputs[0].logprobs[-1]\n        token_count = len(outputs[i].outputs[0].token_ids)\n        if true_token not in final_logits:\n            true_logit = -10\n        else:\n            true_logit = final_logits[true_token].logprob\n        if false_token not in final_logits:\n            false_logit = -10\n        else:\n            false_logit = final_logits[false_token].logprob\n        true_score = math.exp(true_logit)\n        false_score = math.exp(false_logit)\n        score = true_score / (true_score + false_score)\n        scores.append(score)\n    return scores\n\nnumber_of_gpu = torch.cuda.device_count()\ntokenizer = AutoTokenizer.from_pretrained('Qwen/Qwen3-Reranking-4B')\nmodel = LLM(model='Qwen/Qwen3-Reranking-0.6B', tensor_parallel_size=number_of_gpu, max_model_len=10000, enable_prefix_caching=True, gpu_memory_utilization=0.8)\ntokenizer.padding_side = \"left\"\ntokenizer.pad_token = tokenizer.eos_token\nsuffix = \"<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n\"\nmax_length=8192\nsuffix_tokens = tokenizer.encode(suffix, add_special_tokens=False)\ntrue_token = tokenizer(\"yes\", add_special_tokens=False).input_ids[0]\nfalse_token = tokenizer(\"no\", add_special_tokens=False).input_ids[0]\nsampling_params = SamplingParams(temperature=0, \n    max_tokens=1,\n    logprobs=20, \n    allowed_token_ids=[true_token, false_token],\n)\n\n        \ntask = 'Given a web search query, retrieve relevant passages that answer the query'\nqueries = [\"What is the capital of China?\",\n    \"Explain gravity\",\n]\ndocuments = [\n    \"The capital of China is Beijing.\",\n    \"Gravity is a force that attracts two bodies towards each other. It gives weight to physical objects and is responsible for the movement of planets around the sun.\",\n]\n\npairs = list(zip(queries, documents))\ninputs = process_inputs(pairs, task, max_length-len(suffix_tokens), suffix_tokens)\nscores = compute_logits(model, inputs, sampling_params, true_token, false_token)\nprint('scores', scores)\n\ndestroy_model_parallel()",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0",
+      "from": "temperature: 0"
+     },
+     {
+      "flag": "-n",
+      "value": "1",
+      "from": "max_tokens: 1"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "enable_thinking=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "scope": "family: Qwen/Qwen3-Reranking-4B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L96-129",
+   "file": "README.md",
+   "lines": [
+    96,
+    129
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen3-30B-A3B-Instruct-2507\"\n\n# load the tokenizer and the model\ntokenizer = AutoTokenizer.from_pretrained(model_name)\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_name,\n    torch_dtype=\"auto\",\n    device_map=\"auto\"\n)\n\n# prepare the model input\nprompt = \"Give me a short introduction to large language model.\"\nmessages = [\n    {\"role\": \"user\", \"content\": prompt}\n]\ntext = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n)\nmodel_inputs = tokenizer([text], return_tensors=\"pt\").to(model.device)\n\n# conduct text completion\ngenerated_ids = model.generate(\n    **model_inputs,\n    max_new_tokens=16384\n)\noutput_ids = generated_ids[0][len(model_inputs.input_ids[0]):].tolist() \n\ncontent = tokenizer.decode(output_ids, skip_special_tokens=True)\n\nprint(\"content:\", content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "16384",
+      "from": "max_new_tokens: 16384"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Instruct-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L140-183",
+   "file": "README.md",
+   "lines": [
+    140,
+    183
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen3-30B-A3B-Thinking-2507\"\n\n# load the tokenizer and the model\ntokenizer = AutoTokenizer.from_pretrained(model_name)\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_name,\n    torch_dtype=\"auto\",\n    device_map=\"auto\"\n)\n\n# prepare the model input\nprompt = \"Give me a short introduction to large language model.\"\nmessages = [\n    {\"role\": \"user\", \"content\": prompt}\n]\ntext = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n)\nmodel_inputs = tokenizer([text], return_tensors=\"pt\").to(model.device)\n\n# conduct text completion\ngenerated_ids = model.generate(\n    **model_inputs,\n    max_new_tokens=32768\n)\noutput_ids = generated_ids[0][len(model_inputs.input_ids[0]):].tolist() \n\n# parsing thinking content\ntry:\n    # rindex finding 151668 (</think>)\n    index = len(output_ids) - output_ids[::-1].index(151668)\nexcept ValueError:\n    index = 0\n\nthinking_content = tokenizer.decode(output_ids[:index], skip_special_tokens=True).strip(\"\\n\")\ncontent = tokenizer.decode(output_ids[index:], skip_special_tokens=True).strip(\"\\n\")\n\nprint(\"thinking content:\", thinking_content)  # no opening <think> tag\nprint(\"content:\", content)\n",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_new_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Thinking-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L222-223",
+   "file": "README.md",
+   "lines": [
+    222,
+    223
+   ],
+   "lang": "shell",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-cli -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --color -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift\n# CTRL+C to exit",
+   "llama": [
+    {
+     "tool": "llama-cli",
+     "raw": "./llama-cli -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --color -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "Qwen/Qwen3-8B-GGUF:Q8_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--color",
+       "canonical": "--color",
+       "value": null,
+       "known": true,
+       "note": "given without a value (older llama.cpp syntax); this build's --color takes a value"
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": null,
+       "known": true,
+       "note": "given without a value (older llama.cpp syntax); this build's -fa takes a value"
+      },
+      {
+       "flag": "-sm",
+       "canonical": "--split-mode",
+       "value": "row",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.6",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-k",
+       "canonical": "--top-k",
+       "value": "20",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.95",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "40960",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-n",
+       "canonical": "--predict",
+       "value": "32768",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--no-context-shift",
+       "canonical": "--no-context-shift",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B-GGUF:Q8_0"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L228-228",
+   "file": "README.md",
+   "lines": [
+    228,
+    228
+   ],
+   "lang": "shell",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "Qwen/Qwen3-8B-GGUF:Q8_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--reasoning-format",
+       "canonical": "--reasoning-format",
+       "value": "deepseek",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": null,
+       "known": true,
+       "note": "given without a value (older llama.cpp syntax); this build's -fa takes a value"
+      },
+      {
+       "flag": "-sm",
+       "canonical": "--split-mode",
+       "value": "row",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.6",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-k",
+       "canonical": "--top-k",
+       "value": "20",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.95",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "40960",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-n",
+       "canonical": "--predict",
+       "value": "32768",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--no-context-shift",
+       "canonical": "--no-context-shift",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B-GGUF:Q8_0"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L243-244",
+   "file": "README.md",
+   "lines": [
+    243,
+    244
+   ],
+   "lang": "shell",
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama serve\n# You need to keep this service running whenever you are using ollama",
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L249-254",
+   "file": "README.md",
+   "lines": [
+    249,
+    254
+   ],
+   "lang": "shell",
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama run qwen3:8b\n# Setting parameters, type \"/set parameter num_ctx 40960\" and \"/set parameter num_predict 32768\"\n# To exit, type \"/bye\" and press ENTER\n# For Qwen3-2504 models,\n# - To enable thinking, which is the default, type \"/set think\"\n# - To disable thinking, type \"/set nothink\"",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run qwen3:8b",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L258",
+   "file": "README.md",
+   "lines": [
+    258,
+    258
+   ],
+   "lang": null,
+   "tool": "ollama",
+   "kind": "inline",
+   "text": "ollama run qwen3:8b",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run qwen3:8b",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L314-314",
+   "file": "README.md",
+   "lines": [
+    314,
+    314
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Instruct-2507 --port 30000 --context-length 262144",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--context-length 262144"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path Qwen/Qwen3-30B-A3B-Instruct-2507",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Instruct-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L319-319",
+   "file": "README.md",
+   "lines": [
+    319,
+    319
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Thinking-2507 --port 30000 --context-length 262144 --reasoning-parser deepseek-r1",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--context-length 262144"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser deepseek-r1"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path Qwen/Qwen3-30B-A3B-Thinking-2507",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Thinking-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L324-324",
+   "file": "README.md",
+   "lines": [
+    324,
+    324
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000 --context-length 131072 --reasoning-parser qwen3",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "131072",
+      "from": "--context-length 131072"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser qwen3"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path Qwen/Qwen3-8B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L339-339",
+   "file": "README.md",
+   "lines": [
+    339,
+    339
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve Qwen/Qwen3-30B-A3B-Instruct-2507 --port 8000 --max-model-len 262144",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--max-model-len 262144"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Instruct-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L344-344",
+   "file": "README.md",
+   "lines": [
+    344,
+    344
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve Qwen/Qwen3-30B-A3B-Thinking-2507 --port 8000 --max-model-len 262144 --enable-reasoning --reasoning-parser deepseek_r1",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--max-model-len 262144"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser deepseek_r1"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--enable-reasoning",
+      "why": "reasoning extraction is on by default in llama-server (--reasoning-format deepseek)"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Thinking-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L349-349",
+   "file": "README.md",
+   "lines": [
+    349,
+    349
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 131072 --enable-reasoning --reasoning-parser qwen3",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "131072",
+      "from": "--max-model-len 131072"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser qwen3"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--enable-reasoning",
+      "why": "reasoning extraction is on by default in llama-server (--reasoning-format deepseek)"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L361-361",
+   "file": "README.md",
+   "lines": [
+    361,
+    361
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "trtllm-serve Qwen/Qwen3-8B --host localhost --port 8000 --backend pytorch",
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen3 README.md:L375-375",
+   "file": "README.md",
+   "lines": [
+    375,
+    375
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "openllm serve qwen2.5:7b",
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "- Context Length: 32,768",
+   "source": "Qwen/Qwen3-0.6B-Base README.md:L27"
+  },
+  {
+   "text": "- Context Length: 32k",
+   "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L29"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+  "repo_sha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+  "repo_file": "tokenizer_config.json:chat_template",
+  "same": true,
+  "gguf_chars": 4116,
+  "repo_chars": 4116,
+  "repo_label": "Qwen/Qwen3-0.6B-Base",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|endoftext|>",
+  "eos_token_id": 151643,
+  "eos_token_id_source": "Qwen/Qwen3-0.6B-Base generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 151643,
+     "text": "<|endoftext|>",
+     "source": "Qwen/Qwen3-0.6B-Base generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 151643,
+    "eot": 151645
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 1000000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "qwen3",
+  "general.name": "Qwen3 Embedding 0.6b",
+  "general.file_type": 7,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "Qwen--Qwen3-Embedding-0.6B-GGUF/370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+  "fetched_bytes": 13541,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "Qwen--Qwen3-0.6B-Base/da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "fetched_bytes": 11506709,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 1652,
+   "sha256": null,
+   "blob": "fe7f3d6499d64bc5e6f398fcbc6a5329a479371c",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "Qwen3-Embedding-0.6B-Q8_0.gguf": {
+   "size": 639150592,
+   "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+   "blob": "5215861ec1bfeb5671562017009558588b1cb0d8",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (639 MB)"
+  },
+  "Qwen3-Embedding-0.6B-f16.gguf": {
+   "size": 1197629632,
+   "sha256": "421a27e58d165478cc7acb984a688c2aa41404968b0203e7cd743ece44c54340",
+   "blob": "87bccb7ebce8dd0aec914559343e6803ab85b7e4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1197 MB)"
+  },
+  "README.md": {
+   "size": 11889,
+   "sha256": null,
+   "blob": "7c61a2fd3e95c941b3e42eae96e9a264c299a6f0",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1519,
+   "sha256": null,
+   "blob": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "LICENSE": {
+   "size": 11343,
+   "sha256": null,
+   "blob": "6634c8cc3133b3848ec74b9f275acaaa1ea618ab",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 2973,
+   "sha256": null,
+   "blob": "36876348676f6ec4efed9edccdf2cd1ea01e365f",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 727,
+   "sha256": null,
+   "blob": "43c79dcb3766612b23cbed17d0a56ce63efe4e74",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 138,
+   "sha256": null,
+   "blob": "cbbb3133034e192527e5321b4c679154e4819ab8",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "merges.txt": {
+   "size": 1671853,
+   "sha256": null,
+   "blob": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model.safetensors": {
+   "size": 1192135096,
+   "sha256": "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba",
+   "blob": "a3d64c4f6cf2400d4fd37953c3bc8ade675fe97b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1192 MB)"
+  },
+  "tokenizer.json": {
+   "size": 7031645,
+   "sha256": null,
+   "blob": "443909a61d429dff23010e5bddd28ff530edda00",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 9678,
+   "sha256": null,
+   "blob": "6a3829ee9491f36113e64df37573be81df0366f5",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "vocab.json": {
+   "size": 2776833,
+   "sha256": null,
+   "blob": "4783fe10ac3adce15ac8f358ef5462739852c569",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen3",
+  "general.type": "model",
+  "general.name": "Qwen3 Embedding 0.6b",
+  "general.basename": "qwen3-embedding",
+  "general.size_label": "0.6B",
+  "general.license": "apache-2.0",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Qwen3 0.6B Base",
+  "general.base_model.0.organization": "Qwen",
+  "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen3-0.6B-Base",
+  "general.tags": [
+   "transformers",
+   "sentence-transformers",
+   "sentence-similarity",
+   "feature-extraction",
+   "text-embeddings-inference"
+  ],
+  "qwen3.block_count": 28,
+  "qwen3.context_length": 32768,
+  "qwen3.embedding_length": 1024,
+  "qwen3.feed_forward_length": 3072,
+  "qwen3.attention.head_count": 16,
+  "qwen3.attention.head_count_kv": 8,
+  "qwen3.rope.freq_base": 1000000.0,
+  "qwen3.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen3.attention.key_length": 128,
+  "qwen3.attention.value_length": 128,
+  "qwen3.pooling_type": 3,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen2",
+  "tokenizer.ggml.tokens": {
+   "array_len": 151669
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 151669
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 151387
+  },
+  "tokenizer.ggml.eos_token_id": 151643,
+  "tokenizer.ggml.padding_token_id": 151643,
+  "tokenizer.ggml.eot_token_id": 151645,
+  "tokenizer.ggml.bos_token_id": 151643,
+  "tokenizer.ggml.add_eos_token": true,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+   "chars": 4116
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 7,
+  "_gguf_version": 3,
+  "_n_tensors": 310
+ },
+ "base_chain": [
+  {
+   "repo": "Qwen/Qwen3-0.6B-Base",
+   "api_id": "Qwen/Qwen3-0.6B-Base",
+   "revision": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 596049920
+    },
+    "total": 596049920
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": [
+  {
+   "repo": "QwenLM/Qwen3-Embedding",
+   "resolved": "QwenLM/Qwen3-Embedding",
+   "sha": "44548aa5f0a0aed1c76d64e19afe47727a325b8f",
+   "renamed": null,
+   "description": null,
+   "license_spdx": null,
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "cb77a65d92c429684ce41c839f959d151021b9fc37a40b9dfddfdb7449790599",
+     "bytes": 26235
+    }
+   },
+   "extra": null,
+   "snapshot": "github/QwenLM--Qwen3-Embedding/44548aa5f0a0aed1c76d64e19afe47727a325b8f"
+  },
+  {
+   "repo": "QwenLM/Qwen3",
+   "resolved": "QwenLM/Qwen3",
+   "sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "renamed": null,
+   "description": "Qwen3 is the large language model series developed by Qwen team, Alibaba Cloud.",
+   "license_spdx": null,
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "0b2c2bb11806f7a00c8465f2586e2e99f15de28622fd5c9b70b83ae1ab18c75d",
+     "bytes": 24732
+    }
+   },
+   "extra": null,
+   "snapshot": "github/QwenLM--Qwen3/7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e"
+  }
+ ],
+ "github_dropped": [
+  {
+   "repo": "ggerganov/llama.cpp",
+   "why": "inference/training tool repo"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 639150592,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q8_0",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q8_0",
+     "source": "file name"
+    },
+    {
+     "value": "Q8_0",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "Qwen/Qwen3-Embedding-0.6B-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3-Embedding-0.6B-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3-0.6B-Base card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "Qwen/Qwen3-0.6B-Base@da87bfb608c1/LICENSE",
+   "source": "Qwen/Qwen3-0.6B-Base repo file"
+  },
+  "base_model_chain": {
+   "effective": "Qwen/Qwen3-0.6B-Base",
+   "source": "card base_model"
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Qwen3 0.6B Base",
+    "organization": "Qwen",
+    "repo_url": "https://huggingface.co/Qwen/Qwen3-0.6B-Base"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen3",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen3",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen3",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen3ForCausalLM"
+   ],
+   "source": "Qwen/Qwen3-0.6B-Base config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen3",
+   "source": "Qwen/Qwen3-0.6B-Base config.json model_type"
+  },
+  "parameters": {
+   "effective": 595776512,
+   "source": "HF API gguf.total (Qwen/Qwen3-Embedding-0.6B-GGUF)",
+   "values": [
+    {
+     "value": 595776512,
+     "source": "HF API gguf.total (Qwen/Qwen3-Embedding-0.6B-GGUF)"
+    },
+    {
+     "value": 596049920,
+     "source": "HF API safetensors.total (Qwen/Qwen3-0.6B-Base)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "0.6B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 32768,
+    "quote": "- Context Length: 32k"
+   },
+   "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L29",
+   "values": [
+    {
+     "value": {
+      "value": 32768,
+      "quote": "- Context Length: 32k"
+     },
+     "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L29"
+    },
+    {
+     "value": {
+      "value": 32768,
+      "quote": "- Context Length: 32,768"
+     },
+     "source": "Qwen/Qwen3-0.6B-Base README.md:L27"
+    },
+    {
+     "value": {
+      "value": 8080,
+      "quote": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080"
+     },
+     "source": "github.com/QwenLM/Qwen3 README.md:L228"
+    },
+    {
+     "value": {
+      "value": 2048,
+      "quote": "> However, its default settings (`num_ctx` 2048 and `num_predict` -1), suggesting infinite generation with a 2048-token context,"
+     },
+     "source": "github.com/QwenLM/Qwen3 README.md:L271"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Instruct-2507 --port 30000 --context-length 262144"
+     },
+     "source": "github.com/QwenLM/Qwen3 README.md:L314"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Thinking-2507 --port 30000 --context-length 262144 --reasoning-parser deepseek-r1"
+     },
+     "source": "github.com/QwenLM/Qwen3 README.md:L319"
+    },
+    {
+     "value": {
+      "value": 131072,
+      "quote": "python -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000 --context-length 131072 --reasoning-parser qwen3"
+     },
+     "source": "github.com/QwenLM/Qwen3 README.md:L324"
+    }
+   ]
+  },
+  "ctx": {
+   "effective": 32768,
+   "source": "card: Qwen/Qwen3-0.6B-Base README.md:L27",
+   "values": [
+    {
+     "value": 32768,
+     "source": "card: Qwen/Qwen3-0.6B-Base README.md:L27"
+    },
+    {
+     "value": 32768,
+     "source": "Qwen/Qwen3-0.6B-Base config.json max_position_embeddings"
+    },
+    {
+     "value": 32768,
+     "source": "GGUF qwen3.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "Qwen/Qwen3-0.6B-Base HF API pipeline_tag"
+  }
+ },
+ "required_params": {
+  "kind": "embed",
+  "native_ctx": 32768,
+  "native_ctx_source": "card: Qwen/Qwen3-0.6B-Base README.md:L27",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--embeddings",
+    "value": null,
+    "source": "Qwen/Qwen3-Embedding-0.6B-GGUF pipeline_tag / GGUF qwen3.pooling_type",
+    "why_required": "an embedding model: serve /v1/embeddings, no text generation"
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--pooling",
+    "value": "last",
+    "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L64: ./build/bin/llama-embedding -m model.gguf  -p \"<your context here>\"  --pooling l",
+    "why_required": "sentence embeddings are the last-pooled token states, as the model was trained",
+    "also": [
+     "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L64-64",
+     "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L69-69"
+    ]
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--ubatch-size",
+    "value": "${slot_ctx}",
+    "source": "llama.cpp tools/server/server-context.cpp (b11374): \"input (%d tokens) is too large to process. increase the physical batch size\" for inputs that cannot be split",
+    "why_required": "non-causal encoder: the whole input must fit in one micro-batch: -ub must be at least the longest input (the slot context)"
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--batch-size",
+    "value": "${slot_ctx}",
+    "source": "llama.cpp tools/server/server-context.cpp (b11374): \"input (%d tokens) is too large to process. increase the physical batch size\" for inputs that cannot be split",
+    "why_required": "llama.cpp caps -ub at -b, so -b must be at least -ub"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--verbose-prompt",
+    "value": null,
+    "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L64-64",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L69-69"
+    ]
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--embedding",
+    "value": null,
+    "source": "Qwen/Qwen3-Embedding-0.6B-GGUF README.md:L69-69",
+    "why_required": "the card's llama-server command sets it"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 32768,
+ "native_ctx_source": "card: Qwen/Qwen3-0.6B-Base README.md:L27",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "Qwen/Qwen3-Embedding-0.6B-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "Qwen/Qwen3-Embedding-0.6B-GGUF card license",
+  "link": "https://huggingface.co/Qwen/Qwen3-0.6B-Base/blob/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/LICENSE",
+  "link_source": "license file in the repo",
+  "texts": [
+   {
+    "file": "Qwen/Qwen3-0.6B-Base@da87bfb608c1/LICENSE",
+    "path": "/home/box/.local/share/gguf/hf-meta/Qwen--Qwen3-0.6B-Base/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/LICENSE",
+    "url": "https://huggingface.co/Qwen/Qwen3-0.6B-Base/blob/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/LICENSE",
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "bytes": 11343,
+    "what": "model"
+   }
+  ],
+  "obligations": [
+   {
+    "quote": "(a) You must give any other recipients of the Work or",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L95"
+   },
+   {
+    "quote": "(b) You must cause any modified files to carry prominent notices",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L98"
+   },
+   {
+    "quote": "(c) You must retain, in the Source form of any Derivative Works",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L101"
+   },
+   {
+    "quote": "attribution notices from the Source form of the Work,",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L103"
+   },
+   {
+    "quote": "include a readable copy of the attribution notices contained",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L109"
+   },
+   {
+    "quote": "within such NOTICE file, excluding those notices that do not",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L110"
+   },
+   {
+    "quote": "of the NOTICE file are for informational purposes only and",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L117"
+   },
+   {
+    "quote": "do not modify the License. You may add Your own attribution",
+    "source": "Qwen/Qwen3-0.6B-Base LICENSE:L118"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3-Embedding-0.6B-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3-0.6B-Base card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}
