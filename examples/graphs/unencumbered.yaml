@@ -3,7 +3,8 @@
 # no abliterated embedding exists). Licenses
 # (verified 2026-10-31 PT); no Llama/Gemma/RAIL/non-commercial terms. See docs/graph-recipes.md.
 # Light -> heavy escalation: router (sysrescue) -> general (phone7) -> reasoning (qodesh) -> coder (angel).
-# sysrescue: NO swap, 7.3 GB RAM live system -> only the 0.53 GB router there, ctx 4096 (<1 GB total).
+# sysrescue: NO swap, 7.3 GB RAM live system -> one model only: Huihui-Qwen3.5-4B-abliterated coder
+# (2.71 GB file, ctx 8192, q8_0 KV; ~3.3 GB total est). Router moved to phone8; specialists on qodesh/angel.
 # Host specs copied from graph.yaml; sysrescue measured 2026-10-31 (live SystemRescue, RAM-only).
 # sha256: real values for registry entries (registry/models/*.json); "unmeasured" = TODO hash after download.
 # Validate: python3 scripts/validate_graph.py examples/graphs/unencumbered.yaml --no-files
@@ -23,6 +24,15 @@ hosts:
     measured: true
     os: android-16
     cpu: 8 cores ARMv8 (Galaxy A57, Termux)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus: []
+  phone8:
+    kind: phone
+    measured: true
+    os: android-16
+    cpu: 8 cores ARMv8 (second Galaxy A57, Termux)
     threads: 3
     ram_mib: 7430
     reserve_ram_mib: 5120
@@ -55,13 +65,15 @@ hosts:
 runtimes:
   rt:
     kind: llama-server
-    build: TODO-pin            # pin a real llama.cpp build with qwen35 + qwen3 support
+    build: TODO-pin            # pin a real llama.cpp build with qwen35/qwen3/qwen2/granite support
     commit: abcdef1            # TODO: real commit
-    hosts: [sysrescue, phone7, qodesh, angel]
-    supported_archs: [qwen35, qwen3]
+    hosts: [sysrescue, phone7, phone8, qodesh, angel]
+    supported_archs: [qwen35, qwen3, qwen2, granite]
     backends: [cpu]
     spec_types: []
 models:
+  sr_coder: {gguf: /models/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf, sha256: 423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c,
+    arch: qwen35, trained_ctx: 262144, role: coder, db: mradermacher--Huihui-Qwen3.5-4B-abliterated-GGUF--Huihui-Qwen3.5-4B-abliterated.Q4_K_M}
   router: {gguf: /models/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf, sha256: 411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0,
     arch: qwen35, trained_ctx: 262144, role: chat, db: mradermacher--Huihui-Qwen3.5-0.8B-abliterated-GGUF--Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M}
   general: {gguf: /models/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf, sha256: aa25eea787afe56a097268f7ed3460cb623e1901d2e89cd2b654cabb42f80636,
@@ -72,47 +84,56 @@ models:
     arch: qwen35, trained_ctx: 262144, role: coder, db: mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF--Huihui-Qwen3.5-9B-abliterated.Q4_K_M}
   embed: {gguf: /models/Qwen3-Embedding-0.6B-Q8_0.gguf, sha256: 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439,
     arch: qwen3, trained_ctx: 32768, role: embed, db: Qwen--Qwen3-Embedding-0.6B-GGUF--Qwen3-Embedding-0.6B-Q8_0}
+  math: {gguf: /models/Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf, sha256: 9614a50f03c897028920ca0dc4365da570bf587f9ee7768261216fe370b37e8e,
+    arch: qwen2, trained_ctx: 4096, role: reasoning, db: bartowski--Qwen2.5-Math-1.5B-Instruct-GGUF--Qwen2.5-Math-1.5B-Instruct-Q4_K_M}
+  shell: {gguf: /models/Qwen2.5-Coder-1.5B-Instruct-abliterated-Q4_K_M.gguf, sha256: 389b8172028c874b79a11358d258222dbce272b56ab3512ccc743893a25e06b4,
+    arch: qwen2, trained_ctx: 32768, role: coder, db: bartowski--Qwen2.5-Coder-1.5B-Instruct-abliterated-GGUF--Qwen2.5-Coder-1.5B-Instruct-abliterated-Q4_K_M}
+  extract: {gguf: /models/granite-4.0-1b-Q4_K_M.gguf, sha256: 22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1,
+    arch: granite, trained_ctx: 131072, role: chat, db: ibm-granite--granite-4.0-1b-GGUF--granite-4.0-1b-Q4_K_M}
+  secops: {gguf: /models/Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M.gguf, sha256: 7adf2422ea65686ad6a5c604d109d6886207e181b012392b400be44bcb0e5f8b,
+    arch: qwen3, trained_ctx: 40960, role: chat, db: mradermacher--Huihui-Qwen3-1.7B-abliterated-v2-GGUF--Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M}
 nodes:
-  router:
-    model: router
+  sr_coder:
+    model: sr_coder
     host: sysrescue
     runtime: rt
-    ctx: 4096
-    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
     parallel: 1
-    kv_type: f16
+    kv_type: q8_0
     flash_attn: false
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 9001
     cache_ram_mib: 0
     status: active
-    server_tools: [read_file, grep_search]   # explicit read-only (H4)
-    escalates_to: [general, reasoning, coder]
+    server_tools: [read_file, grep_search]
+    escalates_to: [coder]
     escalation: {mode: suggest}
-  embed:
-    model: embed
-    host: angel
+  router:
+    model: router
+    host: phone8
     runtime: rt
-    ctx: 8192
-    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    ctx: 4096
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
     parallel: 1
     kv_type: f16
     flash_attn: false
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
-    port: 9032
+    port: 9041
     cache_ram_mib: 0
     status: active
-    server_tools: none
-    embeddings: true
+    server_tools: [read_file, grep_search]
+    escalates_to: [general, reasoning, sr_coder, coder]
+    escalation: {mode: suggest}
   general:
     model: general
     host: phone7
     role: general
     runtime: rt
     ctx: 8192
-    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
     parallel: 1
     kv_type: f16
     flash_attn: false
@@ -129,7 +150,7 @@ nodes:
     host: qodesh
     runtime: rt
     ctx: 16384
-    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
     parallel: 1
     kv_type: f16
     flash_attn: false
@@ -141,12 +162,41 @@ nodes:
     server_tools: [read_file, grep_search]
     escalates_to: [coder]
     escalation: {mode: suggest}
+  math:
+    model: math
+    host: qodesh
+    runtime: rt
+    ctx: 4096
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9022
+    cache_ram_mib: 0
+    status: active
+    server_tools: none
+  secops:
+    model: secops
+    host: qodesh
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9023
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]
   coder:
     model: coder
     host: angel
     runtime: rt
     ctx: 32768
-    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon) - card ctx 262144 too large"}
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
     parallel: 1
     kv_type: f16
     flash_attn: false
@@ -155,22 +205,76 @@ nodes:
     port: 9031
     cache_ram_mib: 0
     status: active
-    server_tools: all                        # only node with shell/write tools (explicit, H4)
+    server_tools: all
+  embed:
+    model: embed
+    host: angel
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9032
+    cache_ram_mib: 0
+    status: active
+    server_tools: none
+    embeddings: true
+  shell:
+    model: shell
+    host: angel
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9033
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]
+  extract:
+    model: extract
+    host: angel
+    runtime: rt
+    ctx: 8192
+    override_reasons: {ctx: "fleet RAM budget (sysrescue no swap, phones, Athlon); card ctx too large"}
+    parallel: 1
+    kv_type: f16
+    flash_attn: false
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 9034
+    cache_ram_mib: 0
+    status: active
+    server_tools: [read_file, grep_search]
 gateways:
-  gw: {kind: green-roomz, host: sysrescue, port: 8080}
+  gw: {kind: green-roomz, host: angel, port: 8080}
 aliases:
   chat: {node: router, gateway: gw}
   general: {node: general, gateway: gw}
   reasoning: {node: reasoning, gateway: gw}
+  sr-coder: {node: sr_coder, gateway: gw}
   coder: {node: coder, gateway: gw}
+  math: {node: math, gateway: gw}
+  secops: {node: secops, gateway: gw}
+  shell: {node: shell, gateway: gw}
+  extract: {node: extract, gateway: gw}
+  tools: {node: extract, gateway: gw}
 transports:
-  sr-phone7: {kind: ssh, from: sysrescue, to: phone7}
-  sr-qodesh: {kind: ssh, from: sysrescue, to: qodesh}
-  sr-angel: {kind: ssh, from: sysrescue, to: angel}
+  angel-sysrescue: {kind: ssh, from: angel, to: sysrescue}
+  angel-phone7: {kind: ssh, from: angel, to: phone7}
+  angel-phone8: {kind: ssh, from: angel, to: phone8}
+  angel-qodesh: {kind: ssh, from: angel, to: qodesh}
+  angel-local: {kind: local, from: angel, to: angel}
 agents:
   ag:
     kind: hermes-agent
-    host: sysrescue
+    host: angel
     min_ctx: 1024
     context_length: 4096
     aliases: {main: chat, auxiliary: chat}

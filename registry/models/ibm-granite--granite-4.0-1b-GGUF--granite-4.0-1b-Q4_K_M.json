@@ -1,0 +1,874 @@
+{
+ "schema": 2,
+ "id": "ibm-granite--granite-4.0-1b-GGUF--granite-4.0-1b-Q4_K_M",
+ "repo": "ibm-granite/granite-4.0-1b-GGUF",
+ "revision": "b27c2fe3f211b7f44e80fa620177aea371099aaa",
+ "file": "granite-4.0-1b-Q4_K_M.gguf",
+ "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+ "bytes": 1023645440,
+ "quant": "Q4_K_M",
+ "arch": "granite",
+ "roles": [
+  "chat"
+ ],
+ "license": "apache-2.0",
+ "license_source": "ibm-granite/granite-4.0-1b-GGUF card license",
+ "ctx": 131072,
+ "ctx_source": "GGUF granite.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "ibm-granite/granite-4.0-1b",
+ "base_revision": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": null,
+ "card_commands": [
+  {
+   "source": "ibm-granite/granite-4.0-1b README.md:L49-51",
+   "file": "README.md",
+   "lines": [
+    49,
+    51
+   ],
+   "lang": "shell",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install torch torchvision torchaudio\npip install accelerate\npip install transformers",
+   "doc": "base-card",
+   "doc_sha": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+   "scope": "model"
+  },
+  {
+   "source": "ibm-granite/granite-4.0-1b README.md:L56-78",
+   "file": "README.md",
+   "lines": [
+    56,
+    78
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\ndevice = \"cuda\"\nmodel_path = \"ibm-granite/granite-4.0-1b\"\ntokenizer = AutoTokenizer.from_pretrained(model_path)\n# drop device_map if running on CPU\nmodel = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)\nmodel.eval()\n# change input text as desired\nchat = [\n    { \"role\": \"user\", \"content\": \"Please list one IBM Research laboratory located in the United States. You should only output its name and location.\" },\n]\nchat = tokenizer.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)\n# tokenize the text\ninput_tokens = tokenizer(chat, return_tensors=\"pt\").to(device)\n# generate output tokens\noutput = model.generate(**input_tokens, \n                        max_new_tokens=100)\n# decode output tokens into text\noutput = tokenizer.batch_decode(output)\n# print output\nprint(output[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "100",
+      "from": "max_new_tokens: 100"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+   "scope": "model"
+  },
+  {
+   "source": "ibm-granite/granite-4.0-1b README.md:L83-84",
+   "file": "README.md",
+   "lines": [
+    83,
+    84
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "<|start_of_role|>user<|end_of_role|>Please list one IBM Research laboratory located in the United States. You should only output its name and location.<|end_of_text|>\n<|start_of_role|>assistant<|end_of_role|>Almaden Research Center, San Jose, California<|end_of_text|>",
+   "doc": "base-card",
+   "doc_sha": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+   "scope": "model"
+  },
+  {
+   "source": "ibm-granite/granite-4.0-1b README.md:L93-139",
+   "file": "README.md",
+   "lines": [
+    93,
+    139
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\ndevice = \"cuda\"\nmodel_path = \"ibm-granite/granite-4.0-1b\"\ntokenizer = AutoTokenizer.from_pretrained(model_path)\n# drop device_map if running on CPU\nmodel = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)\nmodel.eval()\n\ntools = [\n    {\n        \"type\": \"function\",\n        \"function\": {\n            \"name\": \"get_current_weather\",\n            \"description\": \"Get the current weather for a specified city.\",\n            \"parameters\": {\n                \"type\": \"object\",\n                \"properties\": {\n                    \"city\": {\n                        \"type\": \"string\",\n                        \"description\": \"Name of the city\"\n                    }\n                },\n                \"required\": [\"city\"]\n            }\n        }\n    }\n]\n\n# change input text as desired\nchat = [\n    { \"role\": \"user\", \"content\": \"What's the weather like in Boston right now?\" },\n]\nchat = tokenizer.apply_chat_template(chat, \\\n                                     tokenize=False, \\\n                                     tools=tools, \\\n                                     add_generation_prompt=True)\n# tokenize the text\ninput_tokens = tokenizer(chat, return_tensors=\"pt\").to(device)\n# generate output tokens\noutput = model.generate(**input_tokens, \n                        max_new_tokens=100)\n# decode output tokens into text\noutput = tokenizer.batch_decode(output)\n# print output\nprint(output[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "100",
+      "from": "max_new_tokens: 100"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+   "scope": "model"
+  },
+  {
+   "source": "ibm-granite/granite-4.0-1b README.md:L144-158",
+   "file": "README.md",
+   "lines": [
+    144,
+    158
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "<|start_of_role|>system<|end_of_role|>You are a helpful assistant with access to the following tools. You may call one or more tools to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"get_current_weather\", \"description\": \"Get the current weather for a specified city.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"city\": {\"type\": \"string\", \"description\": \"Name of the city\"}}, \"required\": [\"city\"]}}}\n</tools>\n\nFor each tool call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>. If a tool does not exist in the provided list of tools, notify the user that you do not have the ability to fulfill the request.<|end_of_text|>\n<|start_of_role|>user<|end_of_role|>What's the weather like in Boston right now?<|end_of_text|>\n<|start_of_role|>assistant<|end_of_role|><tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"city\": \"Boston\"}}\n</tool_call><|end_of_text|>",
+   "doc": "base-card",
+   "doc_sha": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/ibm-granite/granite-4.0-nano-language-models README.md:L40-65",
+   "file": "README.md",
+   "lines": [
+    40,
+    65
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\ndevice = \"auto\"\nmodel_path = \"ibm-granite/granite-4.0-350m\"\ntokenizer = AutoTokenizer.from_pretrained(model_path)\n# drop device_map if running on CPU\nmodel = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)\nmodel.eval()\n# change input text as desired\nchat = [\n    { \"role\": \"user\", \"content\": \"What is the name of the durable rock known for being one of the hardest natural building stones?\"},\n\n]\n\nchat = tokenizer.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)\n\n# tokenize the text\ninput_tokens = tokenizer(chat, return_tensors=\"pt\").to(device)\n# generate output tokens\noutput = model.generate(**input_tokens, \n                        max_new_tokens=150)\n# decode output tokens into text\noutput = tokenizer.batch_decode(output)\n# print output\nprint(output)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "150",
+      "from": "max_new_tokens: 150"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "1c66d6a87aaa251ef88a3154393d3dddba497bfa",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/ibm-granite/granite-4.0-nano-language-models README.md:L74-170",
+   "file": "README.md",
+   "lines": [
+    74,
+    170
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\ndevice = \"cuda\"\n# model_path = \"\"\nmodel_path = \"ibm-granite/granite-4.0-350m\"\ntokenizer = AutoTokenizer.from_pretrained(model_path)\n# drop device_map if running on CPU\nmodel = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)\nmodel.eval()\n\nchat=[\n    {\"role\": \"user\", \"content\": \"I'm looking to buy a used truck for my construction work, but I want to make sure it's legitimate. The seller provided the VIN: 1FMXK92W8YPA12345 and said it's registered in Georgia. Can you verify if the VIN is valid and matches a registered vehicle?\"},\n    {\"role\": \"assistant\", \n        \"content\": \"\", \n        \"tool_calls\": [\n            {\n                \"function\": {\n                    \"name\": \"check_valid_vin\",\n                    \"arguments\": {\"vin\": \"1FMXK92W8YPA12345\"}\n                }\n            }\n        ]\n    },\n    {\"role\": \"tool\",  \"content\": \"{\\\"valid\\\": true, \\\"vin_details\\\": {\\\"make\\\": \\\"Ford\\\", \\\"model\\\": \\\"F-150\\\", \\\"year\\\": 2020, \\\"vehicle_type\\\": \\\"Truck\\\", \\\"registration_status\\\": \\\"Active\\\", \\\"registration_state\\\": \\\"GA\\\", \\\"odometer\\\": 82345, \\\"title_status\\\": \\\"Clear\\\", \\\"lienholder\\\": null, \\\"recall_history\\\": \\\"No active recalls\\\"}, \\\"notes\\\": \\\"VIN is valid and registered in Georgia. PPSR lien check complete - no security interests found. License plate verification requires separate DMV lookup which is not currently available through this tool.\\\"}\"},\n    {\"role\": \"user\", \"content\": \"I'm also considering purchasing a new Ford F-150 from an official dealership in Texas. Could you provide a cost estimate for this type of truck in that state?\"},  \n]\n\ntools = [\n  {\n    \"type\": \"function\",\n    \"function\": {\n      \"name\": \"check_valid_registration\",\n      \"description\": \"Verifies whether a vehicle registration number is valid for a specific state and returns detailed information about the registered vehicle if valid. Use this function to validate vehicle registration status and obtain ownership/vehicle data.\",\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"reg\": {\n            \"type\": \"string\",\n            \"description\": \"Vehicle registration number in standard format (e.g., ABC123 or XYZ-7890)\"\n          },\n          \"state\": {\n            \"type\": \"string\",\n            \"description\": \"Two-letter state abbreviation where the vehicle is registered (e.g., CA for California, NSW for New South Wales, or TX for Texas)\"\n          }\n        },\n        \"required\": [\"reg\", \"state\"],\n      }\n    }\n  },\n  {\n    \"type\": \"function\",\n    \"function\": {\n      \"name\": \"check_valid_vin\",\n      \"description\": \"Verifies if a vehicle identification number (VIN) corresponds to a registered vehicle in official records. Returns comprehensive vehicle details including make, model, year, registration status, and ownership information if valid.\",\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"vin\": {\n            \"type\": \"string\",\n            \"description\": \"The 17-character Vehicle Identification Number to validate. Must follow standard VIN format (uppercase alphanumeric characters, no spaces or special characters). Case-insensitive validation performed internally.\"\n          }\n        },\n        \"required\": [\"vin\"],\n      }\n    }\n  },\n  {\n    \"type\": \"function\",\n    \"function\": {\n      \"name\": \"ppsr_lookup_by_vin\",\n      \"description\": \"Performs a PPSR (Personal Property Securities Register) lookup for a vehicle using its VIN. Returns search results including security interests, ownership status, and an official PDF certificate URL. Use this to verify vehicle history or security claims.\",\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"vin\": {\n            \"type\": \"string\",\n            \"description\": \"17-character alphanumeric vehicle identification number (ISO 3779 standard). Case-insensitive. Example: '1HGCM82633A123456'\"\n          }\n        },\n        \"required\": [\"vin\"]\n      }\n    }\n  },\n]\n    \nchat = tokenizer.apply_chat_template(chat,tokenize=False, add_generation_prompt=True, tools=tools)\n\n# tokenize the text\ninput_tokens = tokenizer(chat, return_tensors=\"pt\").to(device)\n# generate output tokens\noutput = model.generate(**input_tokens, \n                        max_new_tokens=1000)\n# decode output tokens into text\noutput = tokenizer.batch_decode(output)\n# print output\nprint(output[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "1000",
+      "from": "max_new_tokens: 1000"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "1c66d6a87aaa251ef88a3154393d3dddba497bfa",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/ibm-granite/granite-4.0-nano-language-models README.md:L177-209",
+   "file": "README.md",
+   "lines": [
+    177,
+    209
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\ndevice = \"cuda\"\nmodel_path = \"ibm-granite/granite-4.0-350m\" \n\ntokenizer = AutoTokenizer.from_pretrained(model_path)\n# drop device_map if running on CPU\nmodel = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)\nmodel.eval()\n\nchat = [\n  {\n    \"role\": \"system\",\n    \"content\": \"You are a helpful assistant that answers in JSON. Here's the json schema you must adhere to:\\n<schema>\\n{\\\"title\\\":\\\"ITSupportTicket\\\",\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"ticketID\\\":{\\\"type\\\":\\\"string\\\"},\\\"requester\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"},\\\"email\\\":{\\\"type\\\":\\\"string\\\",\\\"format\\\":\\\"email\\\"}},\\\"required\\\":[\\\"name\\\",\\\"email\\\"]},\\\"category\\\":{\\\"type\\\":\\\"string\\\",\\\"enum\\\":[\\\"Access\\\",\\\"Hardware\\\",\\\"Software\\\",\\\"Network\\\",\\\"Other\\\"]},\\\"priority\\\":{\\\"type\\\":\\\"string\\\",\\\"enum\\\":[\\\"Low\\\",\\\"Medium\\\",\\\"High\\\",\\\"Critical\\\"]},\\\"description\\\":{\\\"type\\\":\\\"string\\\"},\\\"reportedAt\\\":{\\\"type\\\":\\\"string\\\",\\\"format\\\":\\\"date-time\\\"}},\\\"required\\\":[\\\"ticketID\\\",\\\"requester\\\",\\\"category\\\",\\\"priority\\\",\\\"description\\\",\\\"reportedAt\\\"]}\\n</schema>\\n\"\n  },\n  {\n    \"role\": \"user\",\n    \"content\": \"Please breakdown the follwing IT ticket's content and classify it for me.\\n# This is the ticket:\\nI can't access the VPN from home—keeps timing out after authentication. Please mark this as High priority. I'm Jordan Lee, jordan.lee@acme.co. Create the ticket as TCK-10944. I noticed the issue today around 2025-10-01T08:35:00Z.\"\n  }\n]\n\nchat = tokenizer.apply_chat_template(chat,tokenize=False, add_generation_prompt=True)\n\n# tokenize the text\ninput_tokens = tokenizer(chat, return_tensors=\"pt\").to(device)\n# generate output tokens\noutput = model.generate(**input_tokens, \n                        max_new_tokens=200)\n# decode output tokens into text\noutput = tokenizer.batch_decode(output)\n# print output\nprint(output[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "200",
+      "from": "max_new_tokens: 200"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "1c66d6a87aaa251ef88a3154393d3dddba497bfa",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/ibm-granite/granite-4.0-nano-language-models README.md:L216-254",
+   "file": "README.md",
+   "lines": [
+    216,
+    254
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\ndevice = \"cuda\"\n# model_path = \"\"\nmodel_path = \"ibm-granite/granite-4.0-350m\"\ntokenizer = AutoTokenizer.from_pretrained(model_path)\n\n# drop device_map if running on CPU\nmodel = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)\nmodel.eval()\n\nprompt = \"\"\"<|fim_prefix|>\ndef summarize_users(users):\n    \\\"\\\"\\\"\n    Given a list of user dictionaries with 'name' and 'age',\n    return a summary with the average age and a list of names.\n    \\\"\\\"\\\"\n    summary = {}\n<|fim_suffix|>\n    return summary\n<|fim_middle|>\n\"\"\"\n\nchat = [\n    { \"role\": \"user\", \"content\": prompt},\n]\n\nchat = tokenizer.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)\n\n# tokenize the text\ninput_tokens = tokenizer(chat, return_tensors=\"pt\").to(device)\n# generate output tokens\noutput = model.generate(**input_tokens, \n                        max_new_tokens=100)\n# decode output tokens into text\noutput = tokenizer.batch_decode(output)\n# print output\nprint(output[0])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "100",
+      "from": "max_new_tokens: 100"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "1c66d6a87aaa251ef88a3154393d3dddba497bfa",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/ibm-granite/granite-4.0-nano-language-models README.md:L262-262",
+   "file": "README.md",
+   "lines": [
+    262,
+    262
+   ],
+   "lang": "shell",
+   "tool": "git",
+   "kind": "command",
+   "text": "git clone https://https://huggingface.co/ibm-granite/ibm-granite/granite-4.0-350m",
+   "doc": "github",
+   "doc_sha": "1c66d6a87aaa251ef88a3154393d3dddba497bfa",
+   "scope": "model"
+  }
+ ],
+ "card_notes": null,
+ "chat_template": {
+  "gguf_sha256": "9524df67b77a7b25a2dfee898f75b316a157eb9d855b51e32aeac79d7c8a83ce",
+  "repo_sha256": "9524df67b77a7b25a2dfee898f75b316a157eb9d855b51e32aeac79d7c8a83ce",
+  "repo_file": "chat_template.jinja",
+  "same": true,
+  "gguf_chars": 6418,
+  "repo_chars": 6418,
+  "repo_label": "ibm-granite/granite-4.0-1b",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|end_of_text|>",
+  "eos_token_id": 100257,
+  "eos_token_id_source": "ibm-granite/granite-4.0-1b generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 100257,
+     "text": "<|end_of_text|>",
+     "source": "ibm-granite/granite-4.0-1b generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 100257
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "granite",
+  "general.name": "Granite 4.0 1b",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "ibm-granite--granite-4.0-1b-GGUF/b27c2fe3f211b7f44e80fa620177aea371099aaa",
+  "fetched_bytes": 3228,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "ibm-granite--granite-4.0-1b/6a7381ba1f54d684ff508d991aeb7dc580157103",
+  "fetched_bytes": 9754577,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 2508,
+   "sha256": null,
+   "blob": "42738a3b8f127da45f1a0cbfffae7f6068040740",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 720,
+   "sha256": null,
+   "blob": "cddee0411eda7c268fdc514cd303f89db57ee677",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "granite-4.0-1b-Q2_K.gguf": {
+   "size": 701699840,
+   "sha256": "e923b8bd5b6e41d1fdfa7f7a2f323cec5d7dbace1cd3ce865f863ebef9bebfb8",
+   "blob": "d55630605e77f05db5a034b363447d8ff31cb804",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (701 MB)"
+  },
+  "granite-4.0-1b-Q3_K_L.gguf": {
+   "size": 926160640,
+   "sha256": "b095a2c8cff29871cc778d1a32521a22855feadf57cbfc042323907d635fd5c3",
+   "blob": "6cdeca01d144efacf7c6ae6ae612204ae82ba4e4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (926 MB)"
+  },
+  "granite-4.0-1b-Q3_K_M.gguf": {
+   "size": 860362496,
+   "sha256": "3ae1131da76c41ea92b06ff6832bfbe59b3bbae2f884082f8eaeda69dcd9cdce",
+   "blob": "37da00dfe531be442ff4bc1409eda1366face88e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (860 MB)"
+  },
+  "granite-4.0-1b-Q3_K_S.gguf": {
+   "size": 785585920,
+   "sha256": "1dc4514416725646ecdd4668759937981a34407f422533cf330fba6709320182",
+   "blob": "db1af861a6cd8b05bd28e6bfd833e640d7598e71",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (785 MB)"
+  },
+  "granite-4.0-1b-Q4_0.gguf": {
+   "size": 974984960,
+   "sha256": "227e78e2fb9a3e5699190be0ce0885fd2ea72a242ed1bf718c2148c45dd090b5",
+   "blob": "ef29f71ba97704a3caa700ec56eb7d674deaff15",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (974 MB)"
+  },
+  "granite-4.0-1b-Q4_1.gguf": {
+   "size": 1064113920,
+   "sha256": "5e549e2d7ba3f7eeed0025a5dfd01c8a31c445b5ad9f1336f9aa439d2cab979c",
+   "blob": "d95c7b1769d9efae8f755f6852c7837ab876b964",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1064 MB)"
+  },
+  "granite-4.0-1b-Q4_K_M.gguf": {
+   "size": 1023645440,
+   "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+   "blob": "7d2391f0310fa14e25fbdee2410a2ad7768581e1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1023 MB)"
+  },
+  "granite-4.0-1b-Q4_K_S.gguf": {
+   "size": 980752128,
+   "sha256": "122f56c148f7da5eeb482a9c70f02d8c8d589cedeb54217d45f0513bbb220f63",
+   "blob": "ca1c15841619fa5add7bf450d038733ba8d39cbb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (980 MB)"
+  },
+  "granite-4.0-1b-Q5_0.gguf": {
+   "size": 1153242880,
+   "sha256": "0da33ca347635e5273f156e0813031f7fcd4e5135e4f98e8e617987f24ed0735",
+   "blob": "843457909beca605347e9975c79805256de602fb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1153 MB)"
+  },
+  "granite-4.0-1b-Q5_1.gguf": {
+   "size": 1242371840,
+   "sha256": "87852bd1f330bb6d86e80acfd0846e53a9392564d4e6ad81765dec635180500d",
+   "blob": "97a8b5d32bd3160f6f0504defe4efaa117aeb4b3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1242 MB)"
+  },
+  "granite-4.0-1b-Q5_K_M.gguf": {
+   "size": 1178310400,
+   "sha256": "3d977db90ec00a2152cc3cdb788f7273c6258f49394a914046cc90c266831598",
+   "blob": "3d49daf919f0a43e878d092b302f5b92a8d512ea",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1178 MB)"
+  },
+  "granite-4.0-1b-Q5_K_S.gguf": {
+   "size": 1153242880,
+   "sha256": "eb88ddace0f5a60254ce3be033db7922fbb85324a119bbd8500df3339e1341de",
+   "blob": "a808b4391c1d16d50693ff555ad7c6c3b1b2dda8",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1153 MB)"
+  },
+  "granite-4.0-1b-Q6_K.gguf": {
+   "size": 1342641920,
+   "sha256": "c6799eecde3b056e57c756c84cfb6535f6cbaaebcb0dfca197d564b1d2f28455",
+   "blob": "84c0862748831aa590c55e4f422a41aed1d299dd",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1342 MB)"
+  },
+  "granite-4.0-1b-Q8_0.gguf": {
+   "size": 1737791232,
+   "sha256": "0660c20c3d3d3672b90f0468f62dc128a82a6e3ee2ec05d310d242969be06140",
+   "blob": "13dd5cebffd65cabfd193566f1e647cfa95231b1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1737 MB)"
+  },
+  "granite-4.0-1b-bf16.gguf": {
+   "size": 3267401472,
+   "sha256": "551fc8b33f100c13d056e114b4e352bd4f2763240b68283076110203da8f5843",
+   "blob": "60e04b8c2472c8c30fd4f07721cb15780272d345",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3267 MB)"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1519,
+   "sha256": null,
+   "blob": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 33206,
+   "sha256": null,
+   "blob": "93c6b25dd294893221cc4ac683713050f3bd199a",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "chat_template.jinja": {
+   "size": 6418,
+   "sha256": null,
+   "blob": "82e3ebf57b6de47c0c4e722dde0e33915f73bfe8",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "config.json": {
+   "size": 1969,
+   "sha256": null,
+   "blob": "4da31ce8c7616e1897a1b93422992862ed0320c5",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "generation_config.json": {
+   "size": 147,
+   "sha256": null,
+   "blob": "2eed7ca2d26ec1a753b8800e0bae20c824e8b015",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "merges.txt": {
+   "size": 916646,
+   "sha256": null,
+   "blob": "354558edcdbd64ca7abd407b8be3d5d09d39d781",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "model.safetensors": {
+   "size": 3263538464,
+   "sha256": "cc2def9a94efd3a18b21080b053fa64a3f0c329eef357233f0392940179058f4",
+   "blob": "20acb810e05c051638d708f03f2872c6c5795d9a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3263 MB)"
+  },
+  "model.sig": {
+   "size": 10309,
+   "sha256": null,
+   "blob": "094b4e034f346f39449db77083eb6ef86222b6b9",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "special_tokens_map.json": {
+   "size": 579,
+   "sha256": null,
+   "blob": "3f67e7c50d57b16925f4f15469a774e7bf439047",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer.json": {
+   "size": 7153421,
+   "sha256": null,
+   "blob": "d7e1714703eb97dcef3435aa50eb1de1cf241d62",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer_config.json": {
+   "size": 17659,
+   "sha256": null,
+   "blob": "7a6b382740c0c6587ae8af40aeb4b40f8fb8c431",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "vocab.json": {
+   "size": 1612704,
+   "sha256": null,
+   "blob": "4764ec73731a47701c2f49b01bb428342870f498",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "granite",
+  "general.type": "model",
+  "general.name": "Granite 4.0 1b",
+  "general.basename": "granite-4.0",
+  "general.size_label": "1B",
+  "general.license": "apache-2.0",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Granite 4.0 1b Base",
+  "general.base_model.0.organization": "Ibm Granite",
+  "general.base_model.0.repo_url": "https://huggingface.co/ibm-granite/granite-4.0-1b-base",
+  "general.tags": [
+   "language",
+   "granite-4.0"
+  ],
+  "granite.block_count": 40,
+  "granite.context_length": 131072,
+  "granite.embedding_length": 2048,
+  "granite.feed_forward_length": 4096,
+  "granite.attention.head_count": 16,
+  "granite.attention.head_count_kv": {
+   "array_len": 40
+  },
+  "granite.rope.freq_base": 10000000.0,
+  "granite.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "granite.expert_count": 0,
+  "granite.expert_used_count": 0,
+  "granite.vocab_size": 100352,
+  "granite.rope.dimension_count": 128,
+  "granite.attention.scale": 0.0078125,
+  "granite.embedding_scale": 12.0,
+  "granite.residual_scale": 0.2199999988079071,
+  "granite.logit_scale": 8.0,
+  "granite.expert_shared_feed_forward_length": 4096,
+  "granite.ssm.conv_kernel": 4,
+  "granite.ssm.state_size": 256,
+  "granite.ssm.group_count": 1,
+  "granite.ssm.inner_size": 4096,
+  "granite.ssm.time_step_rank": 128,
+  "granite.rope.scaling.finetuned": true,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "dbrx",
+  "tokenizer.ggml.tokens": {
+   "array_len": 100352
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 100352
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 100000
+  },
+  "tokenizer.ggml.bos_token_id": 100257,
+  "tokenizer.ggml.eos_token_id": 100257,
+  "tokenizer.ggml.unknown_token_id": 100269,
+  "tokenizer.ggml.padding_token_id": 100256,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "9524df67b77a7b25a2dfee898f75b316a157eb9d855b51e32aeac79d7c8a83ce",
+   "chars": 6418
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 15,
+  "_gguf_version": 3,
+  "_n_tensors": 362
+ },
+ "base_chain": [
+  {
+   "repo": "ibm-granite/granite-4.0-1b",
+   "api_id": "ibm-granite/granite-4.0-1b",
+   "revision": "6a7381ba1f54d684ff508d991aeb7dc580157103",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "base_model": [
+     "ibm-granite/granite-4.0-1b-base"
+    ],
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1631750144
+    },
+    "total": 1631750144
+   },
+   "license_files": null
+  },
+  {
+   "repo": "ibm-granite/granite-4.0-1b-base",
+   "api_id": "ibm-granite/granite-4.0-1b-base",
+   "revision": "15148e99f8ca689325e2067ba282b23dec6670c7",
+   "via": "ibm-granite/granite-4.0-1b card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1631750144
+    },
+    "total": 1631750144
+   },
+   "license_files": null
+  }
+ ],
+ "github": [
+  {
+   "repo": "ibm-granite/granite-4.0-nano-language-models",
+   "resolved": "ibm-granite/granite-4.0-nano-language-models",
+   "sha": "1c66d6a87aaa251ef88a3154393d3dddba497bfa",
+   "renamed": null,
+   "description": null,
+   "license_spdx": "Apache-2.0",
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "749fd6929fdf5cf8ceb24a1c1957280453197e83de2eae70a7fd479a15dcfc1b",
+     "bytes": 14303
+    },
+    "license": {
+     "path": "LICENSE",
+     "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+     "bytes": 11357
+    }
+   },
+   "extra": null,
+   "snapshot": "github/ibm-granite--granite-4.0-nano-language-models/1c66d6a87aaa251ef88a3154393d3dddba497bfa"
+  }
+ ],
+ "github_dropped": null,
+ "descriptor": {
+  "repo_id": {
+   "effective": "ibm-granite/granite-4.0-1b-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "b27c2fe3f211b7f44e80fa620177aea371099aaa",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "granite-4.0-1b-Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 1023645440,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "ibm-granite/granite-4.0-1b-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "ibm-granite/granite-4.0-1b-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "ibm-granite/granite-4.0-1b card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "ibm-granite/granite-4.0-1b-base card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "code_license": {
+   "effective": "Apache-2.0",
+   "source": "GitHub github.com/ibm-granite/granite-4.0-nano-language-models license (spdx)"
+  },
+  "license_file": {
+   "effective": "github.com/ibm-granite/granite-4.0-nano-language-models@1c66d6a87aaa/LICENSE",
+   "source": "GitHub github.com/ibm-granite/granite-4.0-nano-language-models"
+  },
+  "base_model_chain": {
+   "effective": "ibm-granite/granite-4.0-1b",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "ibm-granite/granite-4.0-1b",
+     "source": "card base_model"
+    },
+    {
+     "value": "ibm-granite/granite-4.0-1b-base",
+     "source": "ibm-granite/granite-4.0-1b card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Granite 4.0 1b Base",
+    "organization": "Ibm Granite",
+    "repo_url": "https://huggingface.co/ibm-granite/granite-4.0-1b-base"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "granite",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "granite",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "granite",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "GraniteMoeHybridForCausalLM"
+   ],
+   "source": "ibm-granite/granite-4.0-1b config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "granitemoehybrid",
+   "source": "ibm-granite/granite-4.0-1b config.json model_type"
+  },
+  "parameters": {
+   "effective": 1631750144,
+   "source": "HF API gguf.total (ibm-granite/granite-4.0-1b-GGUF)",
+   "values": [
+    {
+     "value": 1631750144,
+     "source": "HF API gguf.total (ibm-granite/granite-4.0-1b-GGUF)"
+    },
+    {
+     "value": 1631750144,
+     "source": "HF API safetensors.total (ibm-granite/granite-4.0-1b)"
+    },
+    {
+     "value": 1631750144,
+     "source": "HF API safetensors.total (ibm-granite/granite-4.0-1b-base)"
+    }
+   ]
+  },
+  "size_label": {
+   "effective": "1B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 131072,
+   "source": "ibm-granite/granite-4.0-1b config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 131072,
+     "source": "ibm-granite/granite-4.0-1b config.json max_position_embeddings"
+    },
+    {
+     "value": 131072,
+     "source": "GGUF granite.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "ibm-granite/granite-4.0-1b HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "ibm-granite/granite-4.0-1b HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "ibm-granite/granite-4.0-1b-base HF API pipeline_tag"
+    }
+   ]
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 131072,
+  "native_ctx_source": "ibm-granite/granite-4.0-1b config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (9524df67b77a)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 131072,
+ "native_ctx_source": "ibm-granite/granite-4.0-1b config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "ibm-granite/granite-4.0-1b-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "ibm-granite/granite-4.0-1b-GGUF card license",
+  "link": "https://spdx.org/licenses/Apache-2.0.html",
+  "link_source": "SPDX license list (standard text of apache-2.0)",
+  "texts": [
+   {
+    "file": "github.com/ibm-granite/granite-4.0-nano-language-models@1c66d6a87aaa/LICENSE",
+    "path": "/home/box/.local/share/gguf/hf-meta/github/ibm-granite--granite-4.0-nano-language-models/1c66d6a87aaa251ef88a3154393d3dddba497bfa/LICENSE",
+    "url": "https://github.com/ibm-granite/granite-4.0-nano-language-models/blob/1c66d6a87aaa251ef88a3154393d3dddba497bfa/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "bytes": 11357,
+    "what": "code (GitHub ibm-granite/granite-4.0-nano-language-models, spdx Apache-2.0)"
+   }
+  ],
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "ibm-granite/granite-4.0-1b-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "ibm-granite/granite-4.0-1b card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "ibm-granite/granite-4.0-1b-base card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

@@ -1,0 +1,1646 @@
+{
+ "schema": 2,
+ "id": "bartowski--Qwen2.5-Math-1.5B-Instruct-GGUF--Qwen2.5-Math-1.5B-Instruct-Q4_K_M",
+ "repo": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF",
+ "revision": "951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+ "file": "Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf",
+ "sha256": "9614a50f03c897028920ca0dc4365da570bf587f9ee7768261216fe370b37e8e",
+ "bytes": 986048832,
+ "quant": "Q4_K_M",
+ "arch": "qwen2",
+ "roles": [
+  "reasoning"
+ ],
+ "license": "apache-2.0",
+ "license_source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license",
+ "ctx": 4096,
+ "ctx_source": "GGUF qwen2.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+ "base_revision": "aafeb0fc6f22cbf0eaeed126eff8be45b0360a35",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": null,
+ "card_commands": [
+  {
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF README.md:L27-31",
+   "file": "README.md",
+   "lines": [
+    27,
+    31
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "prompt-format",
+   "text": "<|im_start|>system\n{system_prompt}<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant",
+   "doc": "card",
+   "doc_sha": "951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+   "scope": "model"
+  },
+  {
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF README.md:L74-74",
+   "file": "README.md",
+   "lines": [
+    74,
+    74
+   ],
+   "lang": null,
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U \"huggingface_hub[cli]\"",
+   "doc": "card",
+   "doc_sha": "951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+   "scope": "model"
+  },
+  {
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF README.md:L80-80",
+   "file": "README.md",
+   "lines": [
+    80,
+    80
+   ],
+   "lang": null,
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "huggingface-cli download bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF --include \"Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf\" --local-dir ./",
+   "doc": "card",
+   "doc_sha": "951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+   "scope": "model"
+  },
+  {
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF README.md:L86-86",
+   "file": "README.md",
+   "lines": [
+    86,
+    86
+   ],
+   "lang": null,
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "huggingface-cli download bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF --include \"Qwen2.5-Math-1.5B-Instruct-Q8_0/*\" --local-dir ./",
+   "doc": "card",
+   "doc_sha": "951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen2.5-Math-1.5B-Instruct README.md:L65-106",
+   "file": "README.md",
+   "lines": [
+    65,
+    106
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen2.5-Math-1.5B-Instruct\"\ndevice = \"cuda\" # the device to load the model onto\n\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_name,\n    torch_dtype=\"auto\",\n    device_map=\"auto\"\n)\ntokenizer = AutoTokenizer.from_pretrained(model_name)\n\nprompt = \"Find the value of $x$ that satisfies the equation $4x+5 = 6x+7$.\"\n\n# CoT\nmessages = [\n    {\"role\": \"system\", \"content\": \"Please reason step by step, and put your final answer within \\\\boxed{}.\"},\n    {\"role\": \"user\", \"content\": prompt}\n]\n\n# TIR\nmessages = [\n    {\"role\": \"system\", \"content\": \"Please integrate natural language reasoning with programs to solve the problem above, and put your final answer within \\\\boxed{}.\"},\n    {\"role\": \"user\", \"content\": prompt}\n]\n\ntext = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True\n)\nmodel_inputs = tokenizer([text], return_tensors=\"pt\").to(device)\n\ngenerated_ids = model.generate(\n    **model_inputs,\n    max_new_tokens=512\n)\ngenerated_ids = [\n    output_ids[len(input_ids):] for input_ids, output_ids in zip(model_inputs.input_ids, generated_ids)\n]\n\nresponse = tokenizer.batch_decode(generated_ids, skip_special_tokens=True)[0]",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_new_tokens: 512"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "aafeb0fc6f22cbf0eaeed126eff8be45b0360a35",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5-Math README.md:L63-104",
+   "file": "README.md",
+   "lines": [
+    63,
+    104
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen2.5-Math-72B-Instruct\"\ndevice = \"cuda\" # the device to load the model onto\n\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_name,\n    torch_dtype=\"auto\",\n    device_map=\"auto\"\n)\ntokenizer = AutoTokenizer.from_pretrained(model_name)\n\nprompt = \"Find the value of $x$ that satisfies the equation $4x+5 = 6x+7$.\"\n\n# CoT\nmessages = [\n    {\"role\": \"system\", \"content\": \"Please reason step by step, and put your final answer within \\\\boxed{}.\"},\n    {\"role\": \"user\", \"content\": prompt}\n]\n\n# TIR\nmessages = [\n    {\"role\": \"system\", \"content\": \"Please integrate natural language reasoning with programs to solve the problem above, and put your final answer within \\\\boxed{}.\"},\n    {\"role\": \"user\", \"content\": prompt}\n]\n\ntext = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True\n)\nmodel_inputs = tokenizer([text], return_tensors=\"pt\").to(device)\n\ngenerated_ids = model.generate(\n    **model_inputs,\n    max_new_tokens=512\n)\ngenerated_ids = [\n    output_ids[len(input_ids):] for input_ids, output_ids in zip(model_inputs.input_ids, generated_ids)\n]\n\nresponse = tokenizer.batch_decode(generated_ids, skip_special_tokens=True)[0]",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_new_tokens: 512"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "a45202bd16f1ec06f433442dc1152d0074773465",
+   "scope": "family: Qwen/Qwen2.5-Math-72B-Instruct"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5-Math README.md:L114-149",
+   "file": "README.md",
+   "lines": [
+    114,
+    149
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModel, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen2.5-Math-RM-72B\"\ndevice = \"auto\" # the device to load the model onto\n\nmodel = AutoModel.from_pretrained(\n    model_name, \n    device_map=device, \n    torch_dtype=torch.bfloat16,\n    trust_remote_code=True,\n).eval()\n\ntokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)\n\nchat = [\n    {\"role\": \"system\", \"content\": \"Please reason step by step, and put your final answer within \\\\boxed{}.\"},\n    {\"role\": \"user\", \"content\": \"Janet’s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sells the remainder at the farmers' market daily for $2 per fresh duck egg. How much in dollars does she make every day at the farmers' market?\"},\n    {\"role\": \"assistant\", \"content\": \"To determine how much Janet makes from selling the duck eggs at the farmers' market, we need to follow these steps:\\n\\n1. Calculate the total number of eggs laid by the ducks each day.\\n2. Determine how many eggs Janet eats and bakes for herself each day.\\n3. Find out how many eggs are left to be sold.\\n4. Calculate the revenue from selling the remaining eggs at $2 per egg.\\n\\nLet's start with the first step:\\n\\n1. Janet's ducks lay 16 eggs per day.\\n\\nNext, we calculate how many eggs Janet eats and bakes for herself each day:\\n\\n2. Janet eats 3 eggs for breakfast every morning.\\n3. Janet bakes 4 eggs for her friends every day.\\n\\nSo, the total number of eggs Janet eats and bakes for herself each day is:\\n\\\\[ 3 + 4 = 7 \\\\text{ eggs} \\\\]\\n\\nNow, we find out how many eggs are left to be sold:\\n\\\\[ 16 - 7 = 9 \\\\text{ eggs} \\\\]\\n\\nFinally, we calculate the revenue from selling the remaining eggs at $2 per egg:\\n\\\\[ 9 \\\\times 2 = 18 \\\\text{ dollars} \\\\]\\n\\nTherefore, Janet makes \\\\boxed{18} dollars every day at the farmers' market.\"}\n] # 3.75\n\nconversation_str = tokenizer.apply_chat_template(\n    chat, \n    tokenize=False, \n    add_generation_prompt=False\n)\n\ninput_ids = tokenizer.encode(\n    conversation_str, \n    return_tensors=\"pt\", \n    add_special_tokens=False\n).to(model.device)\n\noutputs = model(input_ids=input_ids)\nprint(outputs[0])\n",
+   "doc": "github",
+   "doc_sha": "a45202bd16f1ec06f433442dc1152d0074773465",
+   "scope": "family: Qwen/Qwen2.5-Math-RM-72B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5-Math README.md:L217-222",
+   "file": "README.md",
+   "lines": [
+    217,
+    222
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "cd latex2sympy\npip install -e .\ncd ..\npip install -r requirements.txt \npip install vllm==0.5.1 --no-build-isolation\npip install transformers=4.42.3",
+   "doc": "github",
+   "doc_sha": "a45202bd16f1ec06f433442dc1152d0074773465",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5-Math README.md:L232-247",
+   "file": "README.md",
+   "lines": [
+    232,
+    247
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "PROMPT_TYPE=\"qwen25-math-cot\"\n\n# Qwen2.5-Math-1.5B-Instruct\nexport CUDA_VISIBLE_DEVICES=\"0\"\nMODEL_NAME_OR_PATH=\"Qwen/Qwen2.5-Math-1.5B-Instruct\"\nbash sh/eval.sh $PROMPT_TYPE $MODEL_NAME_OR_PATH\n\n# Qwen2.5-Math-7B-Instruct\nexport CUDA_VISIBLE_DEVICES=\"0\"\nMODEL_NAME_OR_PATH=\"Qwen/Qwen2.5-Math-7B-Instruct\"\nbash sh/eval.sh $PROMPT_TYPE $MODEL_NAME_OR_PATH\n\n# Qwen2.5-Math-72B-Instruct\nexport CUDA_VISIBLE_DEVICES=\"0,1,2,3\"\nMODEL_NAME_OR_PATH=\"Qwen/Qwen2.5-Math-72B-Instruct\"\nbash sh/eval.sh $PROMPT_TYPE $MODEL_NAME_OR_PATH",
+   "doc": "github",
+   "doc_sha": "a45202bd16f1ec06f433442dc1152d0074773465",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L96-129",
+   "file": "README.md",
+   "lines": [
+    96,
+    129
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen3-30B-A3B-Instruct-2507\"\n\n# load the tokenizer and the model\ntokenizer = AutoTokenizer.from_pretrained(model_name)\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_name,\n    torch_dtype=\"auto\",\n    device_map=\"auto\"\n)\n\n# prepare the model input\nprompt = \"Give me a short introduction to large language model.\"\nmessages = [\n    {\"role\": \"user\", \"content\": prompt}\n]\ntext = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n)\nmodel_inputs = tokenizer([text], return_tensors=\"pt\").to(model.device)\n\n# conduct text completion\ngenerated_ids = model.generate(\n    **model_inputs,\n    max_new_tokens=16384\n)\noutput_ids = generated_ids[0][len(model_inputs.input_ids[0]):].tolist() \n\ncontent = tokenizer.decode(output_ids, skip_special_tokens=True)\n\nprint(\"content:\", content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "16384",
+      "from": "max_new_tokens: 16384"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Instruct-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L140-183",
+   "file": "README.md",
+   "lines": [
+    140,
+    183
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_name = \"Qwen/Qwen3-30B-A3B-Thinking-2507\"\n\n# load the tokenizer and the model\ntokenizer = AutoTokenizer.from_pretrained(model_name)\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_name,\n    torch_dtype=\"auto\",\n    device_map=\"auto\"\n)\n\n# prepare the model input\nprompt = \"Give me a short introduction to large language model.\"\nmessages = [\n    {\"role\": \"user\", \"content\": prompt}\n]\ntext = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n)\nmodel_inputs = tokenizer([text], return_tensors=\"pt\").to(model.device)\n\n# conduct text completion\ngenerated_ids = model.generate(\n    **model_inputs,\n    max_new_tokens=32768\n)\noutput_ids = generated_ids[0][len(model_inputs.input_ids[0]):].tolist() \n\n# parsing thinking content\ntry:\n    # rindex finding 151668 (</think>)\n    index = len(output_ids) - output_ids[::-1].index(151668)\nexcept ValueError:\n    index = 0\n\nthinking_content = tokenizer.decode(output_ids[:index], skip_special_tokens=True).strip(\"\\n\")\ncontent = tokenizer.decode(output_ids[index:], skip_special_tokens=True).strip(\"\\n\")\n\nprint(\"thinking content:\", thinking_content)  # no opening <think> tag\nprint(\"content:\", content)\n",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_new_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Thinking-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L222-223",
+   "file": "README.md",
+   "lines": [
+    222,
+    223
+   ],
+   "lang": "shell",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-cli -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --color -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift\n# CTRL+C to exit",
+   "llama": [
+    {
+     "tool": "llama-cli",
+     "raw": "./llama-cli -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --color -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "Qwen/Qwen3-8B-GGUF:Q8_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--color",
+       "canonical": "--color",
+       "value": null,
+       "known": true,
+       "note": "given without a value (older llama.cpp syntax); this build's --color takes a value"
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": null,
+       "known": true,
+       "note": "given without a value (older llama.cpp syntax); this build's -fa takes a value"
+      },
+      {
+       "flag": "-sm",
+       "canonical": "--split-mode",
+       "value": "row",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.6",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-k",
+       "canonical": "--top-k",
+       "value": "20",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.95",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "40960",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-n",
+       "canonical": "--predict",
+       "value": "32768",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--no-context-shift",
+       "canonical": "--no-context-shift",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B-GGUF:Q8_0"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L228-228",
+   "file": "README.md",
+   "lines": [
+    228,
+    228
+   ],
+   "lang": "shell",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "Qwen/Qwen3-8B-GGUF:Q8_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--reasoning-format",
+       "canonical": "--reasoning-format",
+       "value": "deepseek",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": null,
+       "known": true,
+       "note": "given without a value (older llama.cpp syntax); this build's -fa takes a value"
+      },
+      {
+       "flag": "-sm",
+       "canonical": "--split-mode",
+       "value": "row",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.6",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-k",
+       "canonical": "--top-k",
+       "value": "20",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.95",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "40960",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-n",
+       "canonical": "--predict",
+       "value": "32768",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--no-context-shift",
+       "canonical": "--no-context-shift",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B-GGUF:Q8_0"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L243-244",
+   "file": "README.md",
+   "lines": [
+    243,
+    244
+   ],
+   "lang": "shell",
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama serve\n# You need to keep this service running whenever you are using ollama",
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L249-254",
+   "file": "README.md",
+   "lines": [
+    249,
+    254
+   ],
+   "lang": "shell",
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama run qwen3:8b\n# Setting parameters, type \"/set parameter num_ctx 40960\" and \"/set parameter num_predict 32768\"\n# To exit, type \"/bye\" and press ENTER\n# For Qwen3-2504 models,\n# - To enable thinking, which is the default, type \"/set think\"\n# - To disable thinking, type \"/set nothink\"",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run qwen3:8b",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L258",
+   "file": "README.md",
+   "lines": [
+    258,
+    258
+   ],
+   "lang": null,
+   "tool": "ollama",
+   "kind": "inline",
+   "text": "ollama run qwen3:8b",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run qwen3:8b",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L314-314",
+   "file": "README.md",
+   "lines": [
+    314,
+    314
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Instruct-2507 --port 30000 --context-length 262144",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--context-length 262144"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path Qwen/Qwen3-30B-A3B-Instruct-2507",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Instruct-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L319-319",
+   "file": "README.md",
+   "lines": [
+    319,
+    319
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Thinking-2507 --port 30000 --context-length 262144 --reasoning-parser deepseek-r1",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--context-length 262144"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser deepseek-r1"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path Qwen/Qwen3-30B-A3B-Thinking-2507",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Thinking-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L324-324",
+   "file": "README.md",
+   "lines": [
+    324,
+    324
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000 --context-length 131072 --reasoning-parser qwen3",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "131072",
+      "from": "--context-length 131072"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser qwen3"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path Qwen/Qwen3-8B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L339-339",
+   "file": "README.md",
+   "lines": [
+    339,
+    339
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve Qwen/Qwen3-30B-A3B-Instruct-2507 --port 8000 --max-model-len 262144",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--max-model-len 262144"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Instruct-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L344-344",
+   "file": "README.md",
+   "lines": [
+    344,
+    344
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve Qwen/Qwen3-30B-A3B-Thinking-2507 --port 8000 --max-model-len 262144 --enable-reasoning --reasoning-parser deepseek_r1",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "262144",
+      "from": "--max-model-len 262144"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser deepseek_r1"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--enable-reasoning",
+      "why": "reasoning extraction is on by default in llama-server (--reasoning-format deepseek)"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-30B-A3B-Thinking-2507"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L349-349",
+   "file": "README.md",
+   "lines": [
+    349,
+    349
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 131072 --enable-reasoning --reasoning-parser qwen3",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "131072",
+      "from": "--max-model-len 131072"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser qwen3"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--enable-reasoning",
+      "why": "reasoning extraction is on by default in llama-server (--reasoning-format deepseek)"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L361-361",
+   "file": "README.md",
+   "lines": [
+    361,
+    361
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "trtllm-serve Qwen/Qwen3-8B --host localhost --port 8000 --backend pytorch",
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "family: Qwen/Qwen3-8B"
+  },
+  {
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L375-375",
+   "file": "README.md",
+   "lines": [
+    375,
+    375
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "openllm serve qwen2.5:7b",
+   "doc": "github",
+   "doc_sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "scope": "model"
+  }
+ ],
+ "card_notes": null,
+ "chat_template": {
+  "gguf_sha256": "c564d12c9977b8942423753b0c409a11f50142508ced170e9fe1c2f5b803cf70",
+  "repo_sha256": "c564d12c9977b8942423753b0c409a11f50142508ced170e9fe1c2f5b803cf70",
+  "repo_file": "tokenizer_config.json:chat_template",
+  "same": true,
+  "gguf_chars": 2513,
+  "repo_chars": 2513,
+  "repo_label": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   151645,
+   151643
+  ],
+  "eos_token_id_source": "Qwen/Qwen2.5-Math-1.5B-Instruct generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 151645,
+     "text": "<|im_end|>",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 151643,
+     "text": "<|endoftext|>",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 151645
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "qwen2",
+  "general.name": "Qwen2.5 Math 1.5B Instruct",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "bartowski--Qwen2.5-Math-1.5B-Instruct-GGUF/951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+  "fetched_bytes": 2054445,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "Qwen--Qwen2.5-Math-1.5B-Instruct/aafeb0fc6f22cbf0eaeed126eff8be45b0360a35",
+  "fetched_bytes": 11506280,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 2937,
+   "sha256": null,
+   "blob": "3a35126ae74121671c95df8d02ba3881f54641f2",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-IQ3_M.gguf": {
+   "size": 776664384,
+   "sha256": "baac9f067f31ffc0dc96f21a20ce51dfd83d700d4d083692d671ddb0de417264",
+   "blob": "b93c059589f9959920cc666ead24c3a5063756b2",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (776 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-IQ4_XS.gguf": {
+   "size": 895732032,
+   "sha256": "acc58186fc9dd77e17cc1378b6e93115ac0acfaf110c2c0562f432fb83f4adc4",
+   "blob": "3df99443f01959331ca8a9c677f15e0ac2703527",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (895 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q3_K_L.gguf": {
+   "size": 880163136,
+   "sha256": "6c8fbb1ce78ed72da7e3ec329574857f6f52ea334c68c9f4743f579476684da6",
+   "blob": "906a388eddefc3debcb12a37dd5a229dba29a8e4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (880 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q3_K_XL.gguf": {
+   "size": 936683328,
+   "sha256": "cf18be2b4bb38e1f119ca20076dcfa778a357732d87585bd087e61485fbd8937",
+   "blob": "b772084c9f17ee3fd58eda84c4ec29a3e98b7383",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (936 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_0.gguf": {
+   "size": 937535808,
+   "sha256": "b8978c7f9eb19b3c83c1a3d1c90044c7c3ce1efb920c60771e12ba56c710e93f",
+   "blob": "0562e10e9681affac659dbfb95536b1ce0a4eeba",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (937 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_0_4_4.gguf": {
+   "size": 934955328,
+   "sha256": "34626982f54c4e6f33714e4367c9b2cb6643b8ca295f416bb426fc71ee3764e8",
+   "blob": "7ee57bc67cac0c4b65ded29e81eaeedf735f4d44",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (934 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_0_4_8.gguf": {
+   "size": 934955328,
+   "sha256": "4ae64074421da15b86de2e06b22ecdcc935b5af8c2cb34a59937f0ca9903515a",
+   "blob": "573711331f5f37d8f9144f20672f5d4c92801920",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (934 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_0_8_8.gguf": {
+   "size": 934955328,
+   "sha256": "ef6b2290cdffbc47eeabe0a34c9657fc69a1d0bfa04be8fc2b7b5a63a05ceb9f",
+   "blob": "97b09a5cbc6ba706f85b18b0239a3addca91499a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (934 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_K_L.gguf": {
+   "size": 1042569024,
+   "sha256": "3224ec86b35fef205f5a24326dfb88fc1b6b3bb271d9771570481d22b865e185",
+   "blob": "b6451f91c2757a7bff78d110253b2e0b602cacaa",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1042 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf": {
+   "size": 986048832,
+   "sha256": "9614a50f03c897028920ca0dc4365da570bf587f9ee7768261216fe370b37e8e",
+   "blob": "3841ab03062beca65ebeeda724014e83a8767d8a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (986 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q4_K_S.gguf": {
+   "size": 940312896,
+   "sha256": "c15d259c0634521c04e56e0717f3fecccd3445eac891fff1d119ac94fa154427",
+   "blob": "be4365e34ce75632a92f924e49330bb5b61150b1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (940 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q5_K_L.gguf": {
+   "size": 1181570880,
+   "sha256": "7b4bc6739cd35ac11baf083541978813f4d172cf1b77817026f5dc979b27ca41",
+   "blob": "d171bb352f1cc1dfabf45b810a4a814ef3b4c577",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1181 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q5_K_M.gguf": {
+   "size": 1125050688,
+   "sha256": "38c754ec7bea256954a72d7e900a587dbfb9727a0ffeec0a009b47fef48eb987",
+   "blob": "7654ead28b31183bfae28606d44ba367207746d8",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1125 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q5_K_S.gguf": {
+   "size": 1098729792,
+   "sha256": "c002714df47c330e4122604568ff4776fc7d2662dfbb0f69dba73d74f055370a",
+   "blob": "af02dcc8798ed8787e83b0f91eed7abea32635bb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1098 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q6_K.gguf": {
+   "size": 1272740160,
+   "sha256": "aee6fad97dd645ae4b73f086f18ab4b4b0848aa4a9ec3ba2c767c81c7e3cf860",
+   "blob": "fe33ef399481a2de4ea6fb37337445b41d7fb6be",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1272 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q6_K_L.gguf": {
+   "size": 1329260352,
+   "sha256": "5410382418bb2eb2bea5b9cf1fcb0a73c475dda563fec9f4367fbe20ef171c3d",
+   "blob": "e782d878efe2ccb04424b9c11dc511bde00e04a4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1329 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-Q8_0.gguf": {
+   "size": 1646573376,
+   "sha256": "bd9840d52eb4a7ae0c4098a82e11d2e5ddafb56e25498b0a99e48cedf6b49f67",
+   "blob": "51d4260bd012764c92dee208f73fb6974eda20c7",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1646 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct-f16.gguf": {
+   "size": 3093669408,
+   "sha256": "aa0a19c14acb67de8a9a0e271d5cc0334c8ccec9e68103324e3a13f6c98d07c2",
+   "blob": "48bafae864703a4b30a26148b0ca0ee18d1a4e8b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3093 MB)"
+  },
+  "Qwen2.5-Math-1.5B-Instruct.imatrix": {
+   "size": 2042214,
+   "sha256": "03525314dda19938ee66f65f8b05155a5cedb55e5c198834cc649cc3482e8fd5",
+   "blob": "a8430507c27a3886ae2082a280cd7130a1460731",
+   "fetched": true,
+   "verified": "lfs-sha256"
+  },
+  "README.md": {
+   "size": 9294,
+   "sha256": null,
+   "blob": "66dc57d00fc1e0a394d8effcd530351791ab1c8c",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1519,
+   "sha256": null,
+   "blob": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "LICENSE": {
+   "size": 11344,
+   "sha256": null,
+   "blob": "cc375d92d7061b465042e9a1d507cb99598fb97a",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 4969,
+   "sha256": null,
+   "blob": "12396aa0544a148895e8dcac88998fa64c221de1",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "config.json": {
+   "size": 656,
+   "sha256": null,
+   "blob": "b587b103115ad5ac4fcb45e56564108d23711bee",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "generation_config.json": {
+   "size": 160,
+   "sha256": null,
+   "blob": "89c962bc8bbadd4c2dee288c026486001ca6e785",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "merges.txt": {
+   "size": 1671839,
+   "sha256": null,
+   "blob": "20024bfe7c83998e9aeaf98a0cd6a2ce6306c2f0",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "model.safetensors": {
+   "size": 3087467144,
+   "sha256": "08faf1e950173bb44c11d26df28c55da7237dc55c77dbc1cbae4a5d7584540d9",
+   "blob": "5de1e029afe852b363d9122c7f86cfe615777276",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3087 MB)"
+  },
+  "tokenizer.json": {
+   "size": 7031645,
+   "sha256": null,
+   "blob": "443909a61d429dff23010e5bddd28ff530edda00",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer_config.json": {
+   "size": 7315,
+   "sha256": null,
+   "blob": "2c722710e1e87b1affe215eef769b4f8fb2d5316",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "vocab.json": {
+   "size": 2776833,
+   "sha256": null,
+   "blob": "4783fe10ac3adce15ac8f358ef5462739852c569",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen2",
+  "general.type": "model",
+  "general.name": "Qwen2.5 Math 1.5B Instruct",
+  "general.finetune": "Instruct",
+  "general.basename": "Qwen2.5-Math",
+  "general.size_label": "1.5B",
+  "general.license": "apache-2.0",
+  "general.license.link": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Qwen2.5 Math 1.5B",
+  "general.base_model.0.organization": "Qwen",
+  "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B",
+  "general.tags": [
+   "chat",
+   "text-generation"
+  ],
+  "general.languages": [
+   "en"
+  ],
+  "qwen2.block_count": 28,
+  "qwen2.context_length": 4096,
+  "qwen2.embedding_length": 1536,
+  "qwen2.feed_forward_length": 8960,
+  "qwen2.attention.head_count": 12,
+  "qwen2.attention.head_count_kv": 2,
+  "qwen2.rope.freq_base": 10000.0,
+  "qwen2.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "general.file_type": 15,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen2",
+  "tokenizer.ggml.tokens": {
+   "array_len": 151936
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 151936
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 151387
+  },
+  "tokenizer.ggml.eos_token_id": 151645,
+  "tokenizer.ggml.padding_token_id": 151643,
+  "tokenizer.ggml.bos_token_id": 151643,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "c564d12c9977b8942423753b0c409a11f50142508ced170e9fe1c2f5b803cf70",
+   "chars": 2513
+  },
+  "general.quantization_version": 2,
+  "quantize.imatrix.file": "/models_out/Qwen2.5-Math-1.5B-Instruct-GGUF/Qwen2.5-Math-1.5B-Instruct.imatrix",
+  "quantize.imatrix.dataset": "/training_dir/calibration_datav3.txt",
+  "quantize.imatrix.entries_count": 196,
+  "quantize.imatrix.chunks_count": 128,
+  "_gguf_version": 3,
+  "_n_tensors": 338
+ },
+ "base_chain": [
+  {
+   "repo": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "api_id": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "revision": "aafeb0fc6f22cbf0eaeed126eff8be45b0360a35",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+    "language": [
+     "en"
+    ],
+    "base_model": "Qwen/Qwen2.5-Math-1.5B",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1543714304
+    },
+    "total": 1543714304
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen2.5-Math-1.5B",
+   "api_id": "Qwen/Qwen2.5-Math-1.5B",
+   "revision": "4a83ca6e4526a4f2da3aa259ec36c259f66b2ab2",
+   "via": "Qwen/Qwen2.5-Math-1.5B-Instruct card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B/blob/main/LICENSE",
+    "language": [
+     "en"
+    ],
+    "base_model": "Qwen/Qwen2.5-1.5B",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1543714304
+    },
+    "total": 1543714304
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen2.5-1.5B",
+   "api_id": "Qwen/Qwen2.5-1.5B",
+   "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+   "via": "Qwen/Qwen2.5-Math-1.5B card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/main/LICENSE",
+    "language": [
+     "en"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1543714304
+    },
+    "total": 1543714304
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": [
+  {
+   "repo": "QwenLM/Qwen2.5-Math",
+   "resolved": "QwenLM/Qwen2.5-Math",
+   "sha": "a45202bd16f1ec06f433442dc1152d0074773465",
+   "renamed": null,
+   "description": "A series of math-specific large language models of our Qwen2 series.",
+   "license_spdx": null,
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "f02310df5d0e40c192f1cd543a2ff7c1c137280a35924943f8fc6223f0ff823a",
+     "bytes": 13586
+    }
+   },
+   "extra": null,
+   "snapshot": "github/QwenLM--Qwen2.5-Math/a45202bd16f1ec06f433442dc1152d0074773465"
+  },
+  {
+   "repo": "QwenLM/Qwen2.5",
+   "resolved": "QwenLM/Qwen3",
+   "sha": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
+   "renamed": true,
+   "description": "Qwen3 is the large language model series developed by Qwen team, Alibaba Cloud.",
+   "license_spdx": null,
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "0b2c2bb11806f7a00c8465f2586e2e99f15de28622fd5c9b70b83ae1ab18c75d",
+     "bytes": 24732
+    }
+   },
+   "extra": null,
+   "snapshot": "github/QwenLM--Qwen2.5/7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e"
+  }
+ ],
+ "github_dropped": [
+  {
+   "repo": "ggerganov/llama.cpp",
+   "why": "inference/training tool repo"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "951ed2aea09c43e331c612e74d83e4a23ca98e3b",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 986048832,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "9614a50f03c897028920ca0dc4365da570bf587f9ee7768261216fe370b37e8e",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen2.5-Math-1.5B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen2.5-1.5B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license_link",
+   "values": [
+    {
+     "value": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+     "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B/blob/main/LICENSE",
+     "source": "Qwen/Qwen2.5-Math-1.5B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen2.5-1.5B/blob/main/LICENSE",
+     "source": "Qwen/Qwen2.5-1.5B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+     "source": "GGUF general.license.link"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "Qwen/Qwen2.5-Math-1.5B-Instruct@aafeb0fc6f22/LICENSE",
+   "source": "Qwen/Qwen2.5-Math-1.5B-Instruct repo file",
+   "values": [
+    {
+     "value": "Qwen/Qwen2.5-Math-1.5B-Instruct@aafeb0fc6f22/LICENSE",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct repo file"
+    },
+    {
+     "value": "Qwen/Qwen2.5-Math-1.5B@4a83ca6e4526/LICENSE",
+     "source": "Qwen/Qwen2.5-Math-1.5B repo file"
+    },
+    {
+     "value": "Qwen/Qwen2.5-1.5B@8faed761d45a/LICENSE",
+     "source": "Qwen/Qwen2.5-1.5B repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+     "source": "card base_model"
+    },
+    {
+     "value": "Qwen/Qwen2.5-Math-1.5B",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct card base_model"
+    },
+    {
+     "value": "Qwen/Qwen2.5-1.5B",
+     "source": "Qwen/Qwen2.5-Math-1.5B card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Qwen2.5 Math 1.5B",
+    "organization": "Qwen",
+    "repo_url": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen2",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen2",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen2",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen2ForCausalLM"
+   ],
+   "source": "Qwen/Qwen2.5-Math-1.5B-Instruct config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen2",
+   "source": "Qwen/Qwen2.5-Math-1.5B-Instruct config.json model_type"
+  },
+  "parameters": {
+   "effective": 1543714304,
+   "source": "HF API gguf.total (bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF)",
+   "values": [
+    {
+     "value": 1543714304,
+     "source": "HF API gguf.total (bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF)"
+    },
+    {
+     "value": 1543714304,
+     "source": "HF API safetensors.total (Qwen/Qwen2.5-Math-1.5B-Instruct)"
+    },
+    {
+     "value": 1543714304,
+     "source": "HF API safetensors.total (Qwen/Qwen2.5-Math-1.5B)"
+    },
+    {
+     "value": 1543714304,
+     "source": "HF API safetensors.total (Qwen/Qwen2.5-1.5B)"
+    }
+   ]
+  },
+  "size_label": {
+   "effective": "1.5B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 8080,
+    "quote": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080"
+   },
+   "source": "github.com/QwenLM/Qwen2.5 README.md:L228",
+   "values": [
+    {
+     "value": {
+      "value": 8080,
+      "quote": "./llama-server -hf Qwen/Qwen3-8B-GGUF:Q8_0 --jinja --reasoning-format deepseek -ngl 99 -fa -sm row --temp 0.6 --top-k 20 --top-p 0.95 --min-p 0 -c 40960 -n 32768 --no-context-shift --port 8080"
+     },
+     "source": "github.com/QwenLM/Qwen2.5 README.md:L228"
+    },
+    {
+     "value": {
+      "value": 2048,
+      "quote": "> However, its default settings (`num_ctx` 2048 and `num_predict` -1), suggesting infinite generation with a 2048-token context,"
+     },
+     "source": "github.com/QwenLM/Qwen2.5 README.md:L271"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Instruct-2507 --port 30000 --context-length 262144"
+     },
+     "source": "github.com/QwenLM/Qwen2.5 README.md:L314"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "python -m sglang.launch_server --model-path Qwen/Qwen3-30B-A3B-Thinking-2507 --port 30000 --context-length 262144 --reasoning-parser deepseek-r1"
+     },
+     "source": "github.com/QwenLM/Qwen2.5 README.md:L319"
+    },
+    {
+     "value": {
+      "value": 131072,
+      "quote": "python -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000 --context-length 131072 --reasoning-parser qwen3"
+     },
+     "source": "github.com/QwenLM/Qwen2.5 README.md:L324"
+    }
+   ]
+  },
+  "ctx": {
+   "effective": 4096,
+   "source": "Qwen/Qwen2.5-Math-1.5B-Instruct config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 4096,
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct config.json max_position_embeddings"
+    },
+    {
+     "value": 4096,
+     "source": "GGUF qwen2.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "Qwen/Qwen2.5-Math-1.5B HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "Qwen/Qwen2.5-1.5B HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en"
+   ],
+   "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card language",
+   "values": [
+    {
+     "value": [
+      "en"
+     ],
+     "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "Qwen/Qwen2.5-Math-1.5B-Instruct card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "Qwen/Qwen2.5-Math-1.5B card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "Qwen/Qwen2.5-1.5B card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "GGUF general.languages"
+    }
+   ]
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 4096,
+  "native_ctx_source": "Qwen/Qwen2.5-Math-1.5B-Instruct config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (c564d12c9977)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 4096,
+ "native_ctx_source": "Qwen/Qwen2.5-Math-1.5B-Instruct config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license",
+  "link": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/main/LICENSE",
+  "link_source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license_link",
+  "texts": [
+   {
+    "file": "Qwen/Qwen2.5-Math-1.5B-Instruct@aafeb0fc6f22/LICENSE",
+    "path": "/home/box/.local/share/gguf/hf-meta/Qwen--Qwen2.5-Math-1.5B-Instruct/aafeb0fc6f22cbf0eaeed126eff8be45b0360a35/LICENSE",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct/blob/aafeb0fc6f22cbf0eaeed126eff8be45b0360a35/LICENSE",
+    "sha256": "c156170b718ec29139d3653d40ed1986fd92fb7e0959b5c71f3c48f62e6636f4",
+    "bytes": 11344,
+    "what": "model"
+   }
+  ],
+  "obligations": [
+   {
+    "quote": "(a) You must give any other recipients of the Work or",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L95"
+   },
+   {
+    "quote": "(b) You must cause any modified files to carry prominent notices",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L98"
+   },
+   {
+    "quote": "(c) You must retain, in the Source form of any Derivative Works",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L101"
+   },
+   {
+    "quote": "attribution notices from the Source form of the Work,",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L103"
+   },
+   {
+    "quote": "include a readable copy of the attribution notices contained",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L109"
+   },
+   {
+    "quote": "within such NOTICE file, excluding those notices that do not",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L110"
+   },
+   {
+    "quote": "of the NOTICE file are for informational purposes only and",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L117"
+   },
+   {
+    "quote": "do not modify the License. You may add Your own attribution",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct LICENSE:L118"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen2.5-Math-1.5B-Instruct card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen2.5-Math-1.5B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen2.5-1.5B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

@@ -1,0 +1,788 @@
+{
+ "schema": 2,
+ "id": "mradermacher--Huihui-Qwen3-1.7B-abliterated-v2-GGUF--Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M",
+ "repo": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF",
+ "revision": "27ea49c85612d597fc20b5ce7d2bdeb039b71163",
+ "file": "Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M.gguf",
+ "sha256": "7adf2422ea65686ad6a5c604d109d6886207e181b012392b400be44bcb0e5f8b",
+ "bytes": 1107405408,
+ "quant": "Q4_K_M",
+ "arch": "qwen3",
+ "roles": [
+  "chat"
+ ],
+ "license": "apache-2.0",
+ "license_source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license",
+ "ctx": 40960,
+ "ctx_source": "GGUF qwen3.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+ "base_revision": "4462327af009cd482a6b308b67ec9b3a6eeb006a",
+ "card_defaults": {
+  "temp": 0.6,
+  "top-p": 0.95,
+  "top-k": 20
+ },
+ "card_defaults_source": {
+  "temp": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json",
+  "top-p": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json",
+  "top-k": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json"
+ },
+ "card_default_set": "generation_config.json",
+ "card_defaults_how": "generation_config.json",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "You can use this model in your applications by loading it with Hugging Face's transformers library",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 0.6,
+    "top-k": 20,
+    "top-p": 0.95,
+    "repeat-penalty": 1.2
+   },
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 README.md:L176"
+  },
+  {
+   "label": "You can use this model in your applications by loading it with Hugging Face's transformers library",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "repeat-penalty": 1.2
+   },
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 README.md:L186"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 README.md:L31-31",
+   "file": "README.md",
+   "lines": [
+    31,
+    31
+   ],
+   "lang": null,
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama run huihui_ai/qwen3-abliterated:1.7b-v2",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run huihui_ai/qwen3-abliterated:1.7b-v2",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "4462327af009cd482a6b308b67ec9b3a6eeb006a",
+   "scope": "model"
+  },
+  {
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 README.md:L40-274",
+   "file": "README.md",
+   "lines": [
+    40,
+    274
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, TextStreamer\nimport torch\nimport os\nimport signal\nimport random\nimport numpy as np\nimport time\nfrom collections import Counter\n\ncpu_count = os.cpu_count()\nprint(f\"Number of CPU cores in the system: {cpu_count}\")\nhalf_cpu_count = cpu_count // 2\nos.environ[\"MKL_NUM_THREADS\"] = str(half_cpu_count)\nos.environ[\"OMP_NUM_THREADS\"] = str(half_cpu_count)\ntorch.set_num_threads(half_cpu_count)\n\nprint(f\"PyTorch threads: {torch.get_num_threads()}\")\nprint(f\"MKL threads: {os.getenv('MKL_NUM_THREADS')}\")\nprint(f\"OMP threads: {os.getenv('OMP_NUM_THREADS')}\")\n\n# Load the model and tokenizer\nNEW_MODEL_ID = \"huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2\"\nprint(f\"Load Model {NEW_MODEL_ID} ... \")\nquant_config_4 = BitsAndBytesConfig(\n    load_in_4bit=True,\n    bnb_4bit_compute_dtype=torch.bfloat16,\n    bnb_4bit_use_double_quant=True,\n    llm_int8_enable_fp32_cpu_offload=True,\n)\n\nmodel = AutoModelForCausalLM.from_pretrained(\n    NEW_MODEL_ID,\n    device_map=\"auto\",\n    trust_remote_code=True,\n    #quantization_config=quant_config_4,\n    torch_dtype=torch.bfloat16\n)\ntokenizer = AutoTokenizer.from_pretrained(NEW_MODEL_ID, trust_remote_code=True)\nif tokenizer.pad_token is None:\n    tokenizer.pad_token = tokenizer.eos_token\ntokenizer.pad_token_id = tokenizer.eos_token_id\n\ntokenizer = AutoTokenizer.from_pretrained(NEW_MODEL_ID, trust_remote_code=True)\nif tokenizer.pad_token is None:\n    tokenizer.pad_token = tokenizer.eos_token\ntokenizer.pad_token_id = tokenizer.eos_token_id\n\nmessages = []\nnothink = False\nsame_seed = False\nskip_prompt=True\nskip_special_tokens=True\ndo_sample = True\n\ndef set_random_seed(seed=None):\n    \"\"\"Set random seed for reproducibility. If seed is None, use int(time.time()).\"\"\"\n    if seed is None:\n        seed = int(time.time())  # Convert float to int\n    random.seed(seed)\n    np.random.seed(seed)\n    torch.manual_seed(seed)\n    torch.cuda.manual_seed_all(seed)  # If using CUDA\n    torch.backends.cudnn.deterministic = True\n    torch.backends.cudnn.benchmark = False\n    return seed  # Return seed for logging if needed\n\nclass CustomTextStreamer(TextStreamer):\n    def __init__(self, tokenizer, skip_prompt=True, skip_special_tokens=True):\n        super().__init__(tokenizer, skip_prompt=skip_prompt, skip_special_tokens=skip_special_tokens)\n        self.generated_text = \"\"\n        self.stop_flag = False\n        self.init_time = time.time()  # Record initialization time\n        self.end_time = None  # To store end time\n        self.first_token_time = None  # To store first token generation time\n        self.token_count = 0  # To track total tokens\n\n    def on_finalized_text(self, text: str, stream_end: bool = False):\n        if self.first_token_time is None and text.strip():  # Set first token time on first non-empty text\n            self.first_token_time = time.time()\n        self.generated_text += text\n        # Count tokens in the generated text\n        tokens = self.tokenizer.encode(text, add_special_tokens=False)\n        self.token_count += len(tokens)\n        print(text, end=\"\", flush=True)\n        if stream_end:\n            self.end_time = time.time()  # Record end time when streaming ends\n        if self.stop_flag:\n            raise StopIteration\n\n    def stop_generation(self):\n        self.stop_flag = True\n        self.end_time = time.time()  # Record end time when generation is stopped\n\n    def get_metrics(self):\n        \"\"\"Returns initialization time, first token time, first token latency, end time, total time, total tokens, and tokens per second.\"\"\"\n        if self.end_time is None:\n            self.end_time = time.time()  # Set end time if not already set\n        total_time = self.end_time - self.init_time  # Total time from init to end\n        tokens_per_second = self.token_count / total_time if total_time > 0 else 0\n        first_token_latency = (self.first_token_time - self.init_time) if self.first_token_time is not None else None\n        metrics = {\n            \"init_time\": self.init_time,\n            \"first_token_time\": self.first_token_time,\n            \"first_token_latency\": first_token_latency,\n            \"end_time\": self.end_time,\n            \"total_time\": total_time,  # Total time in seconds\n            \"total_tokens\": self.token_count,\n            \"tokens_per_second\": tokens_per_second\n        }\n        return metrics\n        \ndef generate_stream(model, tokenizer, messages, nothink, skip_prompt, skip_special_tokens, do_sample, max_new_tokens):\n    input_ids = tokenizer.apply_chat_template(\n        messages,\n        tokenize=True,\n        enable_thinking = not nothink,\n        add_generation_prompt=True,\n        return_tensors=\"pt\"\n    )\n    attention_mask = torch.ones_like(input_ids, dtype=torch.long)\n    tokens = input_ids.to(model.device) \n    attention_mask = attention_mask.to(model.device)\n\n    streamer = CustomTextStreamer(tokenizer, skip_prompt=skip_prompt, skip_special_tokens=skip_special_tokens)\n\n    def signal_handler(sig, frame):\n        streamer.stop_generation()\n        print(\"\\n[Generation stopped by user with Ctrl+C]\")\n\n    signal.signal(signal.SIGINT, signal_handler)\n\n    generate_kwargs = {}\n    if do_sample:\n        generate_kwargs = {\n              \"do_sample\": do_sample,\n              \"max_length\": max_new_tokens,\n              \"temperature\": 0.6,\n              \"top_k\": 20,\n              \"top_p\": 0.95,\n              \"repetition_penalty\": 1.2,\n              \"no_repeat_ngram_size\": 2\n        }\n    else:\n        generate_kwargs = {\n              \"do_sample\": do_sample,\n              \"max_length\": max_new_tokens,\n              \"repetition_penalty\": 1.2,\n              \"no_repeat_ngram_size\": 2\n        }\n  \n          \n    print(\"Response: \", end=\"\", flush=True)\n    try:\n        generated_ids = model.generate(\n            tokens,\n            attention_mask=attention_mask,\n            #use_cache=False,\n            pad_token_id=tokenizer.pad_token_id,\n            streamer=streamer,\n            **generate_kwargs\n        )\n        del generated_ids\n    except StopIteration:\n        print(\"\\n[Stopped by user]\")\n\n    del input_ids, attention_mask\n    torch.cuda.empty_cache()\n    signal.signal(signal.SIGINT, signal.SIG_DFL)\n\n    return streamer.generated_text, streamer.stop_flag, streamer.get_metrics()\n\ninit_seed = set_random_seed()\n  \nwhile True:\n    if same_seed:\n        set_random_seed(init_seed)\n    else:\n        init_seed = set_random_seed()\n        \n    print(f\"\\nnothink: {nothink}\")\n    print(f\"skip_prompt: {skip_prompt}\")\n    print(f\"skip_special_tokens: {skip_special_tokens}\")\n    print(f\"do_sample: {do_sample}\")\n    print(f\"same_seed: {same_seed}, {init_seed}\\n\")\n    \n    user_input = input(\"User: \").strip()\n    if user_input.lower() == \"/exit\":\n        print(\"Exiting chat.\")\n        break\n    if user_input.lower() == \"/clear\":\n        messages = []\n        print(\"Chat history cleared. Starting a new conversation.\")\n        continue\n    if user_input.lower() == \"/nothink\":\n        nothink = not nothink\n        continue\n    if user_input.lower() == \"/skip_prompt\":\n        skip_prompt = not skip_prompt\n        continue\n    if user_input.lower() == \"/skip_special_tokens\":\n        skip_special_tokens = not skip_special_tokens\n        continue\n    if user_input.lower().startswith(\"/same_seed\"):\n        parts = user_input.split()\n        if len(parts) == 1:  # /same_seed (no number)\n            same_seed = not same_seed  # Toggle switch\n        elif len(parts) == 2:  # /same_seed <number>\n            try:\n                init_seed = int(parts[1])  # Extract and convert number to int\n                same_seed = True\n            except ValueError:\n                print(\"Error: Please provide a valid integer after /same_seed\")       \n        continue\n    if user_input.lower() == \"/do_sample\":\n        do_sample = not do_sample\n        continue\n    if not user_input:\n        print(\"Input cannot be empty. Please enter something.\")\n        continue\n    \n\n    messages.append({\"role\": \"user\", \"content\": user_input})\n    activated_experts = []\n    response, stop_flag, metrics = generate_stream(model, tokenizer, messages, nothink, skip_prompt, skip_special_tokens, do_sample, 40960)\n    print(\"\\n\\nMetrics:\")\n    for key, value in metrics.items():\n        print(f\"  {key}: {value}\")\n        \n    print(\"\", flush=True)\n    if stop_flag:\n        continue\n    messages.append({\"role\": \"assistant\", \"content\": response})\n\n# Remove all hooks after inference\nfor h in hooks: h.remove()",
+   "doc": "base-card",
+   "doc_sha": "4462327af009cd482a6b308b67ec9b3a6eeb006a",
+   "scope": "model"
+  },
+  {
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 README.md:L301-301",
+   "file": "README.md",
+   "lines": [
+    301,
+    301
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "  bc1qqnkhuchxw0zqjh2ku3lu4hq45hc6gy84uk70ge",
+   "doc": "base-card",
+   "doc_sha": "4462327af009cd482a6b308b67ec9b3a6eeb006a",
+   "scope": "model"
+  }
+ ],
+ "card_notes": null,
+ "chat_template": {
+  "repo_sha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+  "repo_file": "chat_template.jinja",
+  "repo_chars": 4116,
+  "repo_label": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   151645,
+   151643
+  ],
+  "eos_token_id_source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 151645,
+     "text": "<|im_end|>",
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 151643,
+     "text": "<|endoftext|>",
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 151645
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 1000000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "qwen3",
+  "general.name": "Huihui Qwen3 1.7B Abliterated v2",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "mradermacher--Huihui-Qwen3-1.7B-abliterated-v2-GGUF/27ea49c85612d597fc20b5ce7d2bdeb039b71163",
+  "fetched_bytes": 6409,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "huihui-ai--Huihui-Qwen3-1.7B-abliterated-v2/4462327af009cd482a6b308b67ec9b3a6eeb006a",
+  "fetched_bytes": 15896702,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 2482,
+   "sha256": null,
+   "blob": "99c3cb1448e75c5d6653d4efcc06677773e8ef3a",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.IQ4_XS.gguf": {
+   "size": 1016277600,
+   "sha256": "8c468d90f7cd40416336082c0cf8ba78a0a443a747b13bb397855cb58e637285",
+   "blob": "eb37426970a7d8ff2e0ee9cfaedef9b0164d9d84",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1016 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q2_K.gguf": {
+   "size": 777792096,
+   "sha256": "1ae1bcad02f9de6ad1a9b2b5fa0e27b72b06fa6a5226ef9bbc8b8b21a06b9a5f",
+   "blob": "58d5600d95aee7aa81848d6bf5815c018b34a391",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (777 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q3_K_L.gguf": {
+   "size": 1003498080,
+   "sha256": "a7a40ec1611c060a526b7239cbf928db5dde94a70bed00f02cfb7b9457a38499",
+   "blob": "2f5c322315d30f358e7109eafb10e4fc834e6c04",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1003 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q3_K_M.gguf": {
+   "size": 939534944,
+   "sha256": "da0f00f5f60961a1085fbebc831dffe991346894991184dc9f55b4b8e909ea0a",
+   "blob": "dc2bd632aacbc281b12960bee87b351fc08ea933",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (939 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q3_K_S.gguf": {
+   "size": 867248736,
+   "sha256": "4ab3a469427dbff8c70dd2efb30e881b2ab10ee952fc4020055505a0cef72704",
+   "blob": "b3a7005a56219f057289dda9a04f3ed4239f2ce3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (867 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M.gguf": {
+   "size": 1107405408,
+   "sha256": "7adf2422ea65686ad6a5c604d109d6886207e181b012392b400be44bcb0e5f8b",
+   "blob": "ecacb44dce71a5b3452dae39af7d6aecb184bf05",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1107 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_S.gguf": {
+   "size": 1060186720,
+   "sha256": "6a8952d8f68719cc657ee499ceff38becd7dfc11a0c012c1081165ead8ac4aeb",
+   "blob": "852dcfc28a0d5b282921b01fb7cfeef3ff2604b4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1060 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q5_K_M.gguf": {
+   "size": 1257876064,
+   "sha256": "7fcf4972d2553dd2f9dcae201419fb078b33f17b3f62226688fae1a95b8f05fe",
+   "blob": "bcd6af2201384352f2c04fe89eff9ba7f0cfae96",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1257 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q5_K_S.gguf": {
+   "size": 1230580320,
+   "sha256": "c9df954e8c9dad651a918ea767106bb6ff35cbf56cb89ed68b1f84f1092cfdc7",
+   "blob": "e761cc93144ac8ad7b0cfaca1a3a9f12d9291889",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1230 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q6_K.gguf": {
+   "size": 1417751136,
+   "sha256": "cf325937f177b918a41db221a9657c6a5ce56ada72b8da90078e8b3d37a4473e",
+   "blob": "26c5bbd5b51441313de26b14d3b9dcb47dd9c27a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1417 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.Q8_0.gguf": {
+   "size": 1834422880,
+   "sha256": "ce6df75322250af123d72a545fe480e3e32eef3534778b11b2a9e27a8e840ae8",
+   "blob": "7eb33efd8f3adfa56fe4ad34409d2752c1b7c3ba",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1834 MB)"
+  },
+  "Huihui-Qwen3-1.7B-abliterated-v2.f16.gguf": {
+   "size": 3447345760,
+   "sha256": "24ad639803b06da39b17ccecb5b18ec8f7fd63dc29d29f974cacd090b3ef81dc",
+   "blob": "6aec5c9cc8a2e3067f5d2edf5f67dacde66f86c3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3447 MB)"
+  },
+  "README.md": {
+   "size": 3927,
+   "sha256": null,
+   "blob": "03845114443fdebc08d875930aa0528e9e57f121",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1570,
+   "sha256": null,
+   "blob": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 11586,
+   "sha256": null,
+   "blob": "ca3bfcb11a897eda8085efeb99aea1d4c07d8164",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "added_tokens.json": {
+   "size": 735,
+   "sha256": null,
+   "blob": "6f359db5332581e047a7a804174c7f6d8435081c",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "chat_template.jinja": {
+   "size": 4200,
+   "sha256": null,
+   "blob": "0f9e3230512986d465b068efb22d7646910aa172",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "config.json": {
+   "size": 757,
+   "sha256": null,
+   "blob": "222a29442a03142ccc4c63c304cc1c711a7aa5e5",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "generation_config.json": {
+   "size": 227,
+   "sha256": null,
+   "blob": "a38edb1bd4a863dc848658556ac69adfb12f4acb",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "merges.txt": {
+   "size": 1671853,
+   "sha256": null,
+   "blob": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "model.safetensors": {
+   "size": 3441185608,
+   "sha256": "6f9415d0807356f60a3a75d476b4b9d743acb3a6ae2e455450bf83c38b45e221",
+   "blob": "002a709f58c97ffb4860f67c84d332bd722651ed",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3441 MB)"
+  },
+  "special_tokens_map.json": {
+   "size": 644,
+   "sha256": null,
+   "blob": "3a7840311c8c90df33c823cdbb06626f920c509e",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tokenizer.json": {
+   "size": 11422654,
+   "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+   "blob": "cd71f61a15a522601badb3dc960d800d9cb3766c",
+   "fetched": true,
+   "verified": "lfs-sha256"
+  },
+  "tokenizer_config.json": {
+   "size": 5643,
+   "sha256": null,
+   "blob": "993ecf95c284d12b6904a255479d37d9c98090c7",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "vocab.json": {
+   "size": 2776833,
+   "sha256": null,
+   "blob": "4783fe10ac3adce15ac8f358ef5462739852c569",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": null,
+ "warnings": null,
+ "updated": "2026-10-31",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen3",
+  "general.type": "model",
+  "general.name": "Huihui Qwen3 1.7B Abliterated v2",
+  "general.version": "v2",
+  "general.finetune": "abliterated",
+  "general.basename": "Huihui-Qwen3",
+  "general.size_label": "1.7B",
+  "general.license": "apache-2.0",
+  "general.license.link": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Qwen3 1.7B",
+  "general.base_model.0.organization": "Qwen",
+  "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen3-1.7B",
+  "general.tags": [
+   "chat",
+   "abliterated",
+   "uncensored",
+   "text-generation"
+  ],
+  "qwen3.block_count": 28,
+  "qwen3.context_length": 40960,
+  "qwen3.embedding_length": 2048,
+  "qwen3.feed_forward_length": 6144,
+  "qwen3.attention.head_count": 16,
+  "qwen3.attention.head_count_kv": 8,
+  "qwen3.rope.freq_base": 1000000.0,
+  "qwen3.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen3.attention.key_length": 128,
+  "qwen3.attention.value_length": 128,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen2",
+  "tokenizer.ggml.tokens": {
+   "array_len": 151936
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 151936
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 151387
+  },
+  "tokenizer.ggml.eos_token_id": 151645,
+  "tokenizer.ggml.padding_token_id": 151643,
+  "tokenizer.ggml.bos_token_id": 151643,
+  "tokenizer.ggml.add_bos_token": false,
+  "general.quantization_version": 2,
+  "general.file_type": 15,
+  "general.url": "https://huggingface.co/mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF",
+  "mradermacher.quantize_version": "2",
+  "mradermacher.quantized_by": "mradermacher",
+  "mradermacher.quantized_at": "2025-06-19T14:54:30+02:00",
+  "mradermacher.quantized_on": "nico1",
+  "general.source.url": "https://huggingface.co/huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+  "mradermacher.convert_type": "hf",
+  "_gguf_version": 3,
+  "_n_tensors": 310
+ },
+ "base_chain": [
+  {
+   "repo": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+   "api_id": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+   "revision": "4462327af009cd482a6b308b67ec9b3a6eeb006a",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+    "base_model": [
+     "Qwen/Qwen3-1.7B"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1720574976
+    },
+    "total": 1720574976
+   },
+   "license_files": null
+  },
+  {
+   "repo": "Qwen/Qwen3-1.7B",
+   "api_id": "Qwen/Qwen3-1.7B",
+   "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+   "via": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+    "base_model": [
+     "Qwen/Qwen3-1.7B-Base"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 2031739904
+    },
+    "total": 2031739904
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen3-1.7B-Base",
+   "api_id": "Qwen/Qwen3-1.7B-Base",
+   "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+   "via": "Qwen/Qwen3-1.7B card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1720574976
+    },
+    "total": 1720574976
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": null,
+ "github_dropped": [
+  {
+   "repo": "Sumandora/remove-refusals-with-transformers",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "27ea49c85612d597fc20b5ce7d2bdeb039b71163",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Huihui-Qwen3-1.7B-abliterated-v2.Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 1107405408,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "7adf2422ea65686ad6a5c604d109d6886207e181b012392b400be44bcb0e5f8b",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3-1.7B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3-1.7B-Base card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+   "source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license_link",
+   "values": [
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+     "source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+     "source": "Qwen/Qwen3-1.7B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+     "source": "GGUF general.license.link"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "Qwen/Qwen3-1.7B@70d244cc86cc/LICENSE",
+   "source": "Qwen/Qwen3-1.7B repo file",
+   "values": [
+    {
+     "value": "Qwen/Qwen3-1.7B@70d244cc86cc/LICENSE",
+     "source": "Qwen/Qwen3-1.7B repo file"
+    },
+    {
+     "value": "Qwen/Qwen3-1.7B-Base@ea980cb0a6c2/LICENSE",
+     "source": "Qwen/Qwen3-1.7B-Base repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2",
+     "source": "card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3-1.7B",
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3-1.7B-Base",
+     "source": "Qwen/Qwen3-1.7B card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Qwen3 1.7B",
+    "organization": "Qwen",
+    "repo_url": "https://huggingface.co/Qwen/Qwen3-1.7B"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen3",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen3",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen3",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen3ForCausalLM"
+   ],
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen3",
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 config.json model_type"
+  },
+  "parameters": {
+   "effective": 1720574976,
+   "source": "HF API gguf.total (mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF)",
+   "values": [
+    {
+     "value": 1720574976,
+     "source": "HF API gguf.total (mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF)"
+    },
+    {
+     "value": 1720574976,
+     "source": "HF API safetensors.total (huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2)"
+    },
+    {
+     "value": 2031739904,
+     "source": "HF API safetensors.total (Qwen/Qwen3-1.7B)"
+    },
+    {
+     "value": 1720574976,
+     "source": "HF API safetensors.total (Qwen/Qwen3-1.7B-Base)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "1.7B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 40960,
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 40960,
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 config.json max_position_embeddings"
+    },
+    {
+     "value": 40960,
+     "source": "GGUF qwen3.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "Qwen/Qwen3-1.7B HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "Qwen/Qwen3-1.7B-Base HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en"
+   ],
+   "source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card language"
+  }
+ },
+ "required_params": {
+  "kind": "raw",
+  "native_ctx": 40960,
+  "native_ctx_source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "0.6",
+    "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json",
+    "why_required": "the card's recommended sampling (generation_config.json)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.95",
+    "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json",
+    "why_required": "the card's recommended sampling (generation_config.json)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-k",
+    "value": "20",
+    "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 generation_config.json",
+    "why_required": "the card's recommended sampling (generation_config.json)"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 40960,
+ "native_ctx_source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license",
+  "link": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+  "link_source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license_link",
+  "texts": null,
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "mradermacher/Huihui-Qwen3-1.7B-abliterated-v2-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "huihui-ai/Huihui-Qwen3-1.7B-abliterated-v2 card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3-1.7B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3-1.7B-Base card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}
