@@ -351,9 +351,26 @@ def hermes_child_env(extra=None, environ=None):
     return env
 
 
-def strip_secrets(v):
+ENV_REF_RE = re.compile(r"^(Bearer )?\$\{[A-Za-z_][A-Za-z0-9_]*\}$")
+
+
+def _is_env_ref(x):
+    """A '${VAR}' (or 'Bearer ${VAR}') placeholder is not a secret; hermes interpolates it at load."""
+    return isinstance(x, str) and bool(ENV_REF_RE.match(x))
+
+
+def strip_secrets(v, dropped=None, path=""):
+    """Drop secret-named keys, but keep ${VAR} refs: dropping those silently stripped MCP auth
+    headers/env and the server came up with no tools (lessons-learned: startup toolsets)."""
     if isinstance(v, dict):
-        return {k: strip_secrets(x) for k, x in v.items() if not SECRET_RE.search(str(k))}
+        out = {}
+        for k, x in v.items():
+            if SECRET_RE.search(str(k)) and not _is_env_ref(x) and not (
+                    isinstance(x, dict) and x and all(_is_env_ref(y) for y in x.values())):
+                if dropped is not None: dropped.append(f"{path}{k}")
+                continue
+            out[k] = strip_secrets(x, dropped, f"{path}{k}.")
+        return out
     if isinstance(v, list):
         return [strip_secrets(x) for x in v]
     return v
@@ -447,6 +464,26 @@ def mcp_env_allowlist(a):
 
 
 
+def mcp_startup_problems(cfg, dropped=(), environ=None):
+    """Startup preflight: reasons an MCP server will come up with no tools. Names only, no values."""
+    env = os.environ if environ is None else environ
+    out = []
+    cli = (cfg.get("platform_toolsets") or {}).get("cli")
+    for srv, c in (cfg.get("mcp_servers") or {}).items():
+        if not isinstance(c, dict): continue
+        if not (c.get("command") or c.get("url")):
+            out.append(f"mcp {srv}: no command/url")
+        refs = re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", json.dumps({k: c.get(k) for k in ("env", "headers")}))
+        for v in sorted(set(refs)):
+            if not env.get(v): out.append(f"mcp {srv}: env {v} is unset; server will start without auth")
+        if isinstance(cli, list) and f"mcp-{srv}" not in cli:
+            out.append(f"mcp {srv}: toolset mcp-{srv} not in platform_toolsets.cli")
+        for d in dropped:
+            if d.startswith(f"mcp_servers.{srv}."):
+                out.append(f"mcp {srv}: secret key {d.split('.', 2)[2]} stripped; use ${{VAR}} or agents.<a>.mcp env_from")
+    return out
+
+
 def link_reaches(g, agent_name, home):
     """When the agent is listed under reaches.*.agents, link Agent-Reach into HERMES_HOME.
 
@@ -510,7 +547,8 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
     user = {}
     if os.path.isfile(user_cfg_path):
         user = yaml.safe_load(open(user_cfg_path)) or {}
-    cfg = {k: strip_secrets(copy.deepcopy(v)) for k, v in user.items() if k not in OWNED}
+    dropped = []
+    cfg = {k: strip_secrets(copy.deepcopy(v), dropped, f"{k}.") for k, v in user.items() if k not in OWNED}
     ctx = a["context_length"]
     comp = a.get("compression") or {}
     cfg["model"] = {"provider": "custom", "base_url": base, "default": alias,
@@ -532,7 +570,7 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
         cfg["mcp_servers"] = dict(cfg.get("mcp_servers") or {}, **declared)
     if prompt_profile(g, a, n) == "lean":
         cfg["platform_toolsets"] = dict(cfg.get("platform_toolsets") or {},
-                                        cli=lean_toolsets(cfg, keep=[f"mcp-{k}" for k in declared]))
+                                        cli=lean_toolsets(cfg, keep=[f"mcp-{k}" for k in (cfg.get("mcp_servers") or {})]))
         aux = cfg.get("auxiliary") or {}
         for t in LEAN_AUX_DROP:
             aux.pop(t, None)
@@ -549,6 +587,11 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
         yaml.safe_dump(cfg, f, sort_keys=False)
     link_plugins(a, home)
     link_reaches(g, agent, home)
+    probs = mcp_startup_problems(cfg, dropped)
+    for m in probs:
+        print(f"hermes.sh: TOOLS WARNING: {m}", file=sys.stderr)
+    if probs and os.environ.get("FAMILIA_STRICT_TOOLS") == "1":
+        die("FAMILIA_STRICT_TOOLS=1: refusing to launch with missing MCP tools")
     return home, base, n, name
 
 
