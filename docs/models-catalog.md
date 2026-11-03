@@ -21,7 +21,7 @@ planning rule of thumb that it doesn't check.
 | miryam | 7270 | 3072 | ~4198 MiB | coder + embed est. 3479 MiB, leaving ~700 MiB |
 | qodesh | 16379 | 4096 | ~9827 MiB (60% cap) | CPU coder + GPU decision (8600 GT, 256 MB VRAM) |
 | a57 phones (phone7/phone8) | ~7.4 GB measured | not set | ~4.4 GB (60%) | none |
-| note9, pixel8, shalom, godslove | unmeasured | | unknown | |
+| android-phone-1, pixel8, shalom, godslove | unmeasured | | unknown | |
 
 Status values: **in graph** = a `models:` entry exists. **planned** = a
 linked issue is working on it. **candidate** = an `options:` entry only.

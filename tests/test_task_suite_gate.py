@@ -30,7 +30,8 @@ def test_suite_loads_and_lists_multi_engine(suite):
     assert {"competing", "tandem", "specialized", "escalate"} <= modes
     plat_ids = {p["id"] for p in suite["platforms"]}
     assert "android-termux-a57" in plat_ids
-    assert "note9" not in json.dumps(suite).lower()
+    assert "note9" not in json.dumps(suite).lower()  # legacy device name must stay out
+    assert "android-phone-1" not in json.dumps(suite).lower()
 
 
 def test_radical_triggers_include_multi_engine(suite):
@@ -150,7 +151,7 @@ def test_runner_dry_run(capsys):
 
 
 def test_runner_rejects_unknown_platform():
-    rc = R.main(["--dry-run", "--role", "coder", "--platform", "note9-only"])
+    rc = R.main(["--dry-run", "--role", "coder", "--platform", "android-phone-1-only"])
     assert rc == 2
 
 

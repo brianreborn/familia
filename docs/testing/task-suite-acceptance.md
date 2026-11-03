@@ -30,7 +30,7 @@ Canonical suite: [`suites/familia-core-v1.yaml`](suites/familia-core-v1.yaml)
 - Routing baselines: `always-light`, `always-heavy`, `random`
 - Harness modes: plain llama.cpp, hermes single, hermes `--graph`, Harness² (optional)
 - **#150 cases (planned now, even if schema lands later):** same-role multi-engine instances in competing, tandem, specialized, and escalate-across-engines modes (e.g. llama coder + other-engine coder on one host)
-- Platforms: Ubuntu, Windows, FreeBSD, Samsung Android/Termux **A57 class** (two current A57 phones). Do not write Note9-only assumptions.
+- Platforms: Ubuntu, Windows, FreeBSD, Samsung Android/Termux **A57 class** (two current A57 phones). Do not write single-phone-only assumptions.
 
 Result record schema: [`suites/result-record.schema.json`](suites/result-record.schema.json)
 

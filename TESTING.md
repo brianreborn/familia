@@ -60,7 +60,7 @@ the run and record the exact model/runtime (name + version, not hash-only), conf
 prompt/template labels, suite revision, seed, platform class, per-task results, aggregate, and
 known limitations. Use each platform the feature claims to support where relevant; the initial
 targets are Ubuntu, Windows, FreeBSD, and Samsung Android/Termux (A57-class phones; not
-Note9-only). Full gate, fixed suite, result schema, runner, and promote refuse logic:
+single-phone-only). Full gate, fixed suite, result schema, runner, and promote refuse logic:
 [docs/testing/task-suite-acceptance.md](docs/testing/task-suite-acceptance.md)
 ([#119](https://github.com/brianreborn/familia/issues/119)). Quick checks:
 

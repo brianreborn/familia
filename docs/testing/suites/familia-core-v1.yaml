@@ -13,7 +13,7 @@ description: >
 
 # Platforms the feature must be evidenced on when claimed. Results on one do not
 # imply the others. Android targets are Samsung A57-class Termux hosts (two
-# current phones); do not assume Note9-only hardware.
+# current phones); do not assume single-phone-only hardware.
 platforms:
   - id: ubuntu
     class: linux-desktop

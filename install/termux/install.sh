@@ -125,7 +125,7 @@ if [ -z "$NAME" ]; then
     [ -z "$ANSWER" ] || NAME=$ANSWER
   fi
 fi
-[ -n "$NAME" ] || die "could not determine host name; pass --name (e.g. a57, note9, pixel8)"
+[ -n "$NAME" ] || die "could not determine host name; pass --name (e.g. a57, android-phone-1, pixel8)"
 say "host $NAME, prefix $PREFIX_DIR"
 run mkdir -p "$PREFIX_DIR/models"
 # Vulkan: Termux's loader only sees llvmpipe; llama.cpp finds the real GPU (e.g. Xclipse 550)
