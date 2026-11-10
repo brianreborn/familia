@@ -63,6 +63,13 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# L-1: paths are baked into the generated launcher; allow only a safe charset (same as FreeBSD B1).
+check_path() {
+  case "$2" in /*) ;; *) die "$1 must be absolute: $(printf '%s' "$2" | LC_ALL=C tr -c 'A-Za-z0-9._/-' '?')" ;; esac
+  case "$2" in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-]*) die "$1 has characters outside [A-Za-z0-9._/-]: $(printf '%s' "$2" | LC_ALL=C tr -c 'A-Za-z0-9._/-' '?') (set FAMILIA_PREFIX/FAMILIA_BIN_DIR to an ASCII-only absolute path you own)" ;; esac
+  case "/$2/" in */../*) die "$1 must not contain ..: $(printf '%s' "$2" | LC_ALL=C tr -c 'A-Za-z0-9._/-' '?')" ;; esac
+}
+check_path FAMILIA_PREFIX "$PREFIX"; check_path FAMILIA_BIN_DIR "$BIN_DIR"
 
 git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || die "invalid branch name: $BRANCH"
 
