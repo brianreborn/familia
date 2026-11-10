@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "familia": {
+      "command": "python3",
+      "args": ["@FAMILIA_ROOT@/scripts/mcp/familia_mcp_server.py"],
+      "timeout_ms": 15000
+    }
+  }
+}

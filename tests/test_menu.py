@@ -191,8 +191,10 @@ def test_every_user_facing_script_is_in_the_menu():
     # a57 ssh dispatch: CI-only adapter; menu-internal row deferred so this change
     # does not edit scripts/menu-*.txt. Held row:
     # scripts/swarm/a57_ssh_dispatch.py|opt-in A57 SSH smoke from the miryam swarm runner (docs/ci/a57-ssh-dispatch.md)
+    # familia MCP server (0.3.0): started by an MCP client, not by hand; menus are hot-frozen, held row:
+    # scripts/mcp/familia_mcp_server.py|read-only stdio MCP server an MCP client starts (docs/familia-mcp.md)
     allow = set(allow) | {"scripts/sec_assess.py", "scripts/offline_queue.py", "scripts/hermes_pin.py",
-                          "scripts/swarm/a57_ssh_dispatch.py"}
+                          "scripts/swarm/a57_ssh_dispatch.py", "scripts/mcp/familia_mcp_server.py"}
     missing = []
     for s in sorted(user_facing_scripts()):
         if s in allow:
