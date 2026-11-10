@@ -23,3 +23,4 @@ agents:
 - Literal `env:` / `headers:` are rejected by the validator.
 - Proof test: `tests/test_hermes_mcp.py::test_hermes_agent_loads_rendered_mcp` (runs against
   installed hermes-agent, or `FAMILIA_HERMES_TEST_PY` + `FAMILIA_HERMES_SRC`).
+- familia's own read-only MCP server (model DB, graph, host status): [familia-mcp.md](familia-mcp.md).
