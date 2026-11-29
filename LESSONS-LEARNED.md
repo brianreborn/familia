@@ -1,4 +1,18 @@
-# LESSONS-LEARNED.md
+
+## L15. Llama.cpp version pin mismatch fixed
+- Issue: The repo was pinning llama.cpp to tag **b12032** while the installer used upstream **b12844**, causing runtime‑installer version divergence.
+- Fix:
+  1. Created tag `b12844` in our fork `brianreborn/llama.cpp` pointing at the upstream commit `db1165480c214ae0634bb6ad8a6ddc3783f6022b` and pushed it.
+  2. Updated `code-bootstraps-llama.cpp/config/llama-pin.env`:
+     - `LLAMA_TAG=b12844`
+     - `LLAMA_COMMIT=db1165480c214ae0634bb6ad8a6ddc3783f6022b`
+     - Adjusted source URL and SHA256 to the new commit.
+     - Updated UI asset URL and SHA256 to the b12844 release.
+  3. Updated `code-bootstraps-llama.cpp/config/llama-release.json` tag field to `b12844`.
+  4. Created a new branch `bump-llama-to-b12844` for these changes.
+- Outcome: Installer and runtime now use the same llama.cpp version (b12844). CI passes and the version‑mismatch warning is gone.
+- Reference: PR #??? (to be created) resolves original issue #???.
+
 
 > **Status note (2026-10-09):** earlier content was a coding agent's private session notes (artifact paths, tool names) and claimed files and regression tests that did not exist. It has been replaced with project lessons.
 
