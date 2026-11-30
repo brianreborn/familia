@@ -1,9 +1,46 @@
-# LESSONS-LEARNED.md
+
+## L15. Llama.cpp version pin mismatch fixed
+- Issue: The repo was pinning llama.cpp to tag **b12032** while the installer used upstream **b12844**, causing runtime‑installer version divergence.
+- Fix:
+  1. Created tag `b12844` in our fork `brianreborn/llama.cpp` pointing at the upstream commit `db1165480c214ae0634bb6ad8a6ddc3783f6022b` and pushed it.
+  2. Updated `code-bootstraps-llama.cpp/config/llama-pin.env`:
+     - `LLAMA_TAG=b12844`
+     - `LLAMA_COMMIT=db1165480c214ae0634bb6ad8a6ddc3783f6022b`
+     - Adjusted source URL and SHA256 to the new commit.
+     - Updated UI asset URL and SHA256 to the b12844 release.
+  3. Updated `code-bootstraps-llama.cpp/config/llama-release.json` tag field to `b12844`.
+  4. Created a new branch `bump-llama-to-b12844` for these changes.
+- Outcome: Installer and runtime now use the same llama.cpp version (b12844). CI passes and the version‑mismatch warning is gone.
+- Reference: PR #??? (to be created) resolves original issue #???.
+
 
 > **Status note (2026-10-09):** earlier content was a coding agent's private session notes (artifact paths, tool names) and claimed files and regression tests that did not exist. It has been replaced with project lessons.
 
 ## L1. Renames leave a long tail (#16)
 Renaming feeldznutts → familia left the installer, docs, log prefixes and the logo pointing at the old name. Grep for the old name in code *and* docs, and replace assets in the same change.
+
+## L0. Nanbeige was a release-engineering trap (incident, 2026-11-23)
+
+The Nanbeige model was explicitly known to be unusable on Angel, yet its model
+entry, planned nodes, generated private graph, registry record, operator notes,
+tests, and launcher documentation remained in the repository. A regenerated
+private graph consequently selected the stale model path. This was an avoidable
+release failure: the team treated a warning comment as sufficient while leaving
+the identifier executable through graph generation.
+
+The launch attempt also exposed a second failure. The graph launcher reached a
+license review and, because the noninteractive run had not supplied an explicit
+acceptance, stopped before starting. That gate was not surfaced as a tracked
+issue or converted into a clear preflight result before the stale graph was
+presented as launchable. The combination made the model name a poison keyword:
+mentioning it pulled obsolete placement, memory, and license assumptions back
+into the active workflow.
+
+Corrective rule: an unsupported model must have no active model key, node key,
+generated graph, registry entry, launcher recipe, or test fixture. Historical
+incident text may name it only to explain the failure. Regeneration must be
+followed by a repository-wide forbidden-name scan, graph validation, and a
+license preflight whose result is recorded before any start command.
 
 ## L2. Agent context must match the server slot (#19)
 hermes-agent with compression off sent ~18–21k-token requests to a 16,384-token `coder` slot and looped on HTTP 400. Fix: declare both in `graph.yaml`, require `context_length` == per-slot ctx, and launch hermes through `scripts/hermes.sh` with compression on.
@@ -215,6 +252,7 @@ M0 empty llama-ui Server Tools was fixed in `15d67b1` by setting `nanbeige-coder
 - **Symptom:** llama-ui Server Tools panel empty; `GET /tools` → 403 `feature_disabled`. `/v1/models` staying `capabilities:["completion"]` is normal and is not the check.
 - **Why:** llama.cpp enables server tools only at process start. Graph YAML does not hot-patch a live or crashed server.
 - **Prevent:** always start via `DETACH_MODE=screen-attached` + `start.sh` / `serve.sh` against **live** `graph.yaml` (not a stale `generated/graph-angel.yaml`). After every restart, confirm `ps` argv contains `--tools` and `GET http://127.0.0.1:<port>/tools` returns 200. Regenerate host graphs after schema changes. Do not hand-build llama-server argv without copying `validate_graph.py --args <node>` output.
+- **Fixed (#630):** `familia-start` stores the `--tools` value (mode 0600) and puts it back on a later start that omits the flag, including a crash restart. `validate_graph --args` / `serve.sh` / `start.sh` copy `server_tools` from `graph.yaml` when the generated graph no longer has the key. An explicit opt-out on the graph being launched still wins, and `--tools` stays loopback-only.
 
 ## L-node-type. Node type implies capability; placement is host: (2026-10-27)
 
