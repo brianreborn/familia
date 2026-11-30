@@ -649,7 +649,7 @@ nodes:
     load_mode: none              # -lm none: peak RSS 1790-1863 vs 2353 MiB mmap (2026-10-19); 64K fits miryam RAM (see docs/vvram-ssd/LAYER.md)
     bind: 127.0.0.1
     port: 9941
-    cache_ram_mib: 1024          # >= per-slot prompt state (~426 MiB KV @ 64K q8_0)
+    cache_ram_mib: 256          # >= per-slot prompt state (~426 MiB KV @ 64K q8_0)
   embed:
     status: planned
     model: egemma2-q8
@@ -703,7 +703,7 @@ nodes:
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18200
-    cache_ram_mib: 1024
+    cache_ram_mib: 256
     load_mode: mmap
     status: active
     server_tools: all
@@ -762,7 +762,7 @@ nodes:
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18202
-    cache_ram_mib: 1024
+    cache_ram_mib: 256
     status: planned              # flip active after GGUF present + sha measured
                                  # Boundary: python3 scripts/guardian_ready.py (never auto-activates; Hermes owns fetch)
     card_set: "5. Recommended settings"
@@ -789,7 +789,7 @@ nodes:
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18203
-    cache_ram_mib: 1024
+    cache_ram_mib: 256
     status: planned
     card_set: "5. Recommended settings"
     override_reasons:
