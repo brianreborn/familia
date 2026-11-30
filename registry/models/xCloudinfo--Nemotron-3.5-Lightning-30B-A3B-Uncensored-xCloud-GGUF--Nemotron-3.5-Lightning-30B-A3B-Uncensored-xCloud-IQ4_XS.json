@@ -1,0 +1,2806 @@
+{
+ "schema": 2,
+ "id": "xCloudinfo--Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF--Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-IQ4_XS",
+ "repo": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF",
+ "revision": "e18faa4e15497dec817a2c32729191b29c5589f0",
+ "file": "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-IQ4_XS.gguf",
+ "sha256": "f148938cc36b13f8949941e297f01d942069a01372b525dedcd1bdf8d1517ec7",
+ "bytes": 18718008320,
+ "quant": "IQ4_XS",
+ "arch": "nemotron_h_moe",
+ "roles": [
+  "general",
+  "chat",
+  "coder"
+ ],
+ "license": "openmdw-1.1 (no link)",
+ "license_source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license",
+ "ctx": 1048576,
+ "ctx_source": "GGUF nemotron_h_moe.context_length",
+ "card_ctx": 1048576,
+ "card_ctx_source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L53",
+ "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+ "base_revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+ "card_defaults": {
+  "temp": 1.0,
+  "top-p": 0.95
+ },
+ "card_defaults_source": {
+  "temp": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L59",
+  "top-p": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L59"
+ },
+ "card_default_set": "Recommended Sampling",
+ "card_defaults_how": "the card's only recommended set",
+ "card_sampling_modes": {
+  "Recommended Sampling": {
+   "temp": 1.0,
+   "top-p": 0.95
+  }
+ },
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "Recommended Sampling",
+   "kind": "recommended",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L59"
+  },
+  {
+   "label": "MTP \u2014 the draft head is embedded in the target checkpoint (no separate download",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "top-k": 1
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L393"
+  },
+  {
+   "label": "The examples below use the OpenAI-compatible client and work with the serving backend above. Recommended sampling settings are",
+   "kind": "recommended",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L417"
+  },
+  {
+   "label": "Reasoning ON (default",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L439"
+  },
+  {
+   "label": "Reasoning OFF",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L453"
+  },
+  {
+   "label": "Streaming",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L467"
+  },
+  {
+   "label": "NOTE: For coding agents, add extra body={\"chat template kwargs\": {\"force nonempty content\": True}} to the API call, as shown below",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L508"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L56-57",
+   "file": "README.md",
+   "lines": [
+    56,
+    57
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf \\\n  --jinja -ngl 99 -c 8192",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf    --jinja -ngl 99 -c 8192",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "e18faa4e15497dec817a2c32729191b29c5589f0",
+   "scope": "model"
+  },
+  {
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L120-121",
+   "file": "README.md",
+   "lines": [
+    120,
+    121
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf \\\n  --jinja -ngl 99 -c 8192",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf    --jinja -ngl 99 -c 8192",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "e18faa4e15497dec817a2c32729191b29c5589f0",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L111-111",
+   "file": "README.md",
+   "lines": [
+    111,
+    111
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "export MODEL_CKPT=nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L117-124",
+   "file": "README.md",
+   "lines": [
+    117,
+    124
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve --model $MODEL_CKPT \\\n    --max-num-seqs 128 \\\n    --enable-prefix-caching \\\n    --async-scheduling \\\n    --mamba-backend flashinfer \\\n    --mamba-ssm-cache-dtype float16 \\\n    --enable-mamba-cache-stochastic-rounding \\\n    --mamba-cache-philox-rounds 5",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-np",
+      "value": "128",
+      "from": "--max-num-seqs 128"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model $MODEL_CKPT",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--enable-prefix-caching",
+      "why": "llama-server caches prompts per slot (--cache-prompt, default on)"
+     },
+     {
+      "arg": "--async-scheduling",
+      "why": "n/a"
+     },
+     {
+      "arg": "--mamba-backend flashinfer",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-ssm-cache-dtype float16",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--enable-mamba-cache-stochastic-rounding",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-cache-philox-rounds 5",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L259-259",
+   "file": "README.md",
+   "lines": [
+    259,
+    259
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "export MODEL_CKPT=nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L265-265",
+   "file": "README.md",
+   "lines": [
+    265,
+    265
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "export DSPARK_CKPT=nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L287-297",
+   "file": "README.md",
+   "lines": [
+    287,
+    297
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve --model $MODEL_CKPT \\\n    --max-num-seqs 128 \\\n    --enable-prefix-caching \\\n    --async-scheduling \\\n    --mamba-backend flashinfer \\\n    --mamba-ssm-cache-dtype float16 \\\n    --enable-mamba-cache-stochastic-rounding \\\n    --mamba-cache-philox-rounds 5 \\\n    --reasoning-parser nemotron_v3 \\\n    --tool-call-parser qwen3_coder \\\n    --enable-auto-tool-choice",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-np",
+      "value": "128",
+      "from": "--max-num-seqs 128"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser nemotron_v3"
+     },
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser qwen3_coder"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model $MODEL_CKPT",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--enable-prefix-caching",
+      "why": "llama-server caches prompts per slot (--cache-prompt, default on)"
+     },
+     {
+      "arg": "--async-scheduling",
+      "why": "n/a"
+     },
+     {
+      "arg": "--mamba-backend flashinfer",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-ssm-cache-dtype float16",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--enable-mamba-cache-stochastic-rounding",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-cache-philox-rounds 5",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L307-317",
+   "file": "README.md",
+   "lines": [
+    307,
+    317
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "VLLM_ALLOW_LONG_MAX_MODEL_LEN=1 vllm serve --model $MODEL_CKPT \\\n    --moe-backend flashinfer_cutlass \\\n    --mamba-backend flashinfer \\\n    --enable-prefix-caching \\\n    --mamba-cache-mode align \\\n    --max-model-len 1048576 \\\n    --enable-expert-parallel \\\n    --tensor-parallel-size 8 \\\n    --reasoning-parser nemotron_v3 \\\n    --tool-call-parser qwen3_coder \\\n    --enable-auto-tool-choice",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "1048576",
+      "from": "--max-model-len 1048576"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser nemotron_v3"
+     },
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser qwen3_coder"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model $MODEL_CKPT",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--moe-backend flashinfer_cutlass",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-backend flashinfer",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--enable-prefix-caching",
+      "why": "llama-server caches prompts per slot (--cache-prompt, default on)"
+     },
+     {
+      "arg": "--mamba-cache-mode align",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--enable-expert-parallel",
+      "why": "n/a"
+     },
+     {
+      "arg": "--tensor-parallel-size 8",
+      "why": "multi-GPU tensor parallelism; n/a (one device per llama-server here)"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L325-336",
+   "file": "README.md",
+   "lines": [
+    325,
+    336
+   ],
+   "lang": "shell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "VLLM_ALLOW_LONG_MAX_MODEL_LEN=1 vllm serve --model $MODEL_CKPT \\\n    --max-num-seqs 128 \\\n    --max-model-len 1048576 \\\n    --max-num-batched-tokens 10240 \\\n    --no-enable-prefix-caching \\\n    --async-scheduling \\\n    --speculative_config.model $DSPARK_CKPT \\\n    --speculative_config.num_speculative_tokens 5 \\\n    --mamba-backend flashinfer \\\n    --reasoning-parser nemotron_v3 \\\n    --tool-call-parser qwen3_coder \\\n    --enable-auto-tool-choice",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-np",
+      "value": "128",
+      "from": "--max-num-seqs 128"
+     },
+     {
+      "flag": "-c",
+      "value": "1048576",
+      "from": "--max-model-len 1048576"
+     },
+     {
+      "flag": "-b",
+      "value": "10240",
+      "from": "--max-num-batched-tokens 10240"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser nemotron_v3"
+     },
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser qwen3_coder"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model $MODEL_CKPT",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--no-enable-prefix-caching",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--async-scheduling",
+      "why": "n/a"
+     },
+     {
+      "arg": "--speculative_config.model $DSPARK_CKPT",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--speculative_config.num_speculative_tokens 5",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-backend flashinfer",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L354-365",
+   "file": "README.md",
+   "lines": [
+    354,
+    365
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN=1 sglang serve \\\n    --model-path $MODEL_CKPT \\\n    --context-length 1048576 \\\n    --mamba-backend flashinfer \\\n    --mamba-ssm-dtype float16 \\\n    --enable-mamba-cache-stochastic-rounding \\\n    --mamba-cache-philox-rounds 5 \\\n    --mem-fraction-static 0.85 \\\n    --cuda-graph-max-bs-decode 16 \\\n    --reasoning-parser nemotron_3 \\\n    --tool-call-parser qwen3_coder \\\n    --port 8000",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-c",
+      "value": "1048576",
+      "from": "--context-length 1048576"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser nemotron_3"
+     },
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser qwen3_coder"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path $MODEL_CKPT",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--mamba-backend flashinfer",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-ssm-dtype float16",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--enable-mamba-cache-stochastic-rounding",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mamba-cache-philox-rounds 5",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mem-fraction-static 0.85",
+      "why": "SGLang memory pool fraction; n/a"
+     },
+     {
+      "arg": "--cuda-graph-max-bs-decode 16",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L373-380",
+   "file": "README.md",
+   "lines": [
+    373,
+    380
+   ],
+   "lang": "shell",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "sglang serve \\\n    --model-path $MODEL_CKPT \\\n    --mamba-ssm-dtype float16 \\\n    --mem-fraction-static 0.85 \\\n    --cuda-graph-max-bs-decode 16 \\\n    --reasoning-parser nemotron_3 \\\n    --tool-call-parser qwen3_coder \\\n    --port 8000",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser nemotron_3"
+     },
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser qwen3_coder"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path $MODEL_CKPT",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--mamba-ssm-dtype float16",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--mem-fraction-static 0.85",
+      "why": "SGLang memory pool fraction; n/a"
+     },
+     {
+      "arg": "--cuda-graph-max-bs-decode 16",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L390-394",
+   "file": "README.md",
+   "lines": [
+    390,
+    394
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "    --speculative-algorithm EAGLE \\\n    --speculative-draft-model-path $MODEL_CKPT \\\n    --speculative-num-steps 5 \\\n    --speculative-eagle-topk 1 \\\n    --speculative-num-draft-tokens 6",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L400-402",
+   "file": "README.md",
+   "lines": [
+    400,
+    402
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "    --speculative-algorithm DFLASH \\\n    --speculative-draft-model-path nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DFlash \\\n    --speculative-dflash-block-size 6",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L408-410",
+   "file": "README.md",
+   "lines": [
+    408,
+    410
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "    --speculative-algorithm DSPARK \\\n    --speculative-draft-model-path nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark \\\n    --speculative-dspark-block-size 3",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L422-424",
+   "file": "README.md",
+   "lines": [
+    422,
+    424
+   ],
+   "lang": "python",
+   "tool": "openai-client",
+   "kind": "code",
+   "text": "from openai import OpenAI\nclient = OpenAI(base_url=\"http://localhost:8000/v1\", api_key=\"EMPTY\")\nMODEL = \"nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16\"",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L435-443",
+   "file": "README.md",
+   "lines": [
+    435,
+    443
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "response = client.chat.completions.create(\n    model=MODEL,\n    messages=[{\"role\": \"user\", \"content\": \"Write a haiku about GPUs\"}],\n    max_tokens=16000,\n    temperature=1.0,\n    top_p=0.95,\n    extra_body={\"chat_template_kwargs\": {\"enable_thinking\": True}}\n)\nprint(response.choices[0].message.content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":true}",
+      "from": "chat_template_kwargs: {\"enable_thinking\": true}"
+     },
+     {
+      "flag": "-n",
+      "value": "16000",
+      "from": "max_tokens: 16000"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L449-457",
+   "file": "README.md",
+   "lines": [
+    449,
+    457
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "response = client.chat.completions.create(\n    model=MODEL,\n    messages=[{\"role\": \"user\", \"content\": \"What is the capital of Japan?\"}],\n    max_tokens=16000,\n    temperature=1.0,\n    top_p=0.95,\n    extra_body={\"chat_template_kwargs\": {\"enable_thinking\": False}}\n)\nprint(response.choices[0].message.content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "chat_template_kwargs: {\"enable_thinking\": false}"
+     },
+     {
+      "flag": "-n",
+      "value": "16000",
+      "from": "max_tokens: 16000"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L463-472",
+   "file": "README.md",
+   "lines": [
+    463,
+    472
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "stream = client.chat.completions.create(\n    model=MODEL,\n    messages=[{\"role\": \"user\", \"content\": \"Explain speculative decoding in two sentences\"}],\n    max_tokens=16000,\n    temperature=1.0,\n    top_p=0.95,\n    stream=True,\n)\nfor chunk in stream:\n    print(chunk.choices[0].delta.content or \"\", end=\"\", flush=True)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "16000",
+      "from": "max_tokens: 16000"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L482-484",
+   "file": "README.md",
+   "lines": [
+    482,
+    484
+   ],
+   "lang": "shell",
+   "tool": "shell",
+   "kind": "command",
+   "text": "    --enable-auto-tool-choice \\\n    --tool-call-parser qwen3_coder \\\n    --reasoning-parser nemotron_v3",
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L490-512",
+   "file": "README.md",
+   "lines": [
+    490,
+    512
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "tools = [{\n    \"type\": \"function\",\n    \"function\": {\n        \"name\": \"get_weather\",\n        \"description\": \"Get the current weather for a city\",\n        \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\"city\": {\"type\": \"string\"}},\n            \"required\": [\"city\"],\n        },\n    },\n}]\n\nresponse = client.chat.completions.create(\n    model=MODEL,\n    messages=[{\"role\": \"user\", \"content\": \"What's the weather in Santa Clara?\"}],\n    tools=tools,\n    max_tokens=16000,\n    temperature=1.0,\n    top_p=0.95,\n    extra_body={\"chat_template_kwargs\": {\"force_nonempty_content\": True}},\n)\nprint(response.choices[0].message.tool_calls)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"force_nonempty_content\":true}",
+      "from": "chat_template_kwargs: {\"force_nonempty_content\": true}"
+     },
+     {
+      "flag": "-n",
+      "value": "16000",
+      "from": "max_tokens: 16000"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L110-113",
+   "file": "README.md",
+   "lines": [
+    110,
+    113
+   ],
+   "lang": "bash",
+   "tool": "git",
+   "kind": "command",
+   "text": "git clone https://github.com/NVIDIA-NeMo/Gym.git\ncd Gym\nuv venv --python 3.13.14 && source .venv/bin/activate\nuv sync",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L122-124",
+   "file": "README.md",
+   "lines": [
+    122,
+    124
+   ],
+   "lang": "yaml",
+   "tool": "yaml",
+   "kind": "config",
+   "text": "policy_base_url: https://api.openai.com/v1\npolicy_api_key: <your-openai-api-key>\npolicy_model_name: gpt-4.1-2025-04-14",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L136-138",
+   "file": "README.md",
+   "lines": [
+    136,
+    138
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "gym env start \\\n    --resources-server mcqa \\\n    --model-type openai_model",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L144-146",
+   "file": "README.md",
+   "lines": [
+    144,
+    146
+   ],
+   "lang": "text",
+   "tool": "text",
+   "kind": "other",
+   "text": "[1] mcqa (resources_servers/mcqa)\n[2] mcqa_simple_agent (responses_api_agents/simple_agent)\n[3] policy_model (responses_api_models/openai_model)",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L154-161",
+   "file": "README.md",
+   "lines": [
+    154,
+    161
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "source .venv/bin/activate\n\ngym eval run --no-serve \\\n    --agent mcqa_simple_agent \\\n    --input resources_servers/mcqa/data/example.jsonl \\\n    --output results/mcqa_rollouts.jsonl \\\n    --limit 5 \\\n    --num-repeats 1",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L167-178",
+   "file": "README.md",
+   "lines": [
+    167,
+    178
+   ],
+   "lang": "text",
+   "tool": "text",
+   "kind": "other",
+   "text": "Collecting rollouts: 100%|\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [01:22<00:00, 16.44s/it]\n\nKey metrics for mcqa_simple_agent:\n{\n    \"mean/reward\": 0.8,\n    \"pass@1[avg-of-1]/accuracy\": 80.0,\n    \"pass@1/accuracy\": 80.0\n}\nFinished rollout collection! View results at:\nFully materialized inputs: results/mcqa_rollouts_materialized_inputs.jsonl\nRollouts: results/mcqa_rollouts.jsonl\nAggregate metrics: results/mcqa_rollouts_aggregate_metrics.json",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Gym README.md:L191-191",
+   "file": "README.md",
+   "lines": [
+    191,
+    191
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "bash docker/install_excluded_deps.sh",
+   "doc": "github",
+   "doc_sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L28-34",
+   "file": "README.md",
+   "lines": [
+    28,
+    34
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -e .                   # core\npip install -e \".[scoring]\"        # + sympy for symbolic math\npip install -e \".[stats]\"          # + scipy (regression analysis)\npip install -e \".[scoring,stats]\"  # + sympy + scipy for confidence intervals\npip install -e \".[harbor]\"         # + Harbor agents (OpenHands, Terminus-2)\npip install -e \".[inspect]\"        # + Inspect AI log export\npip install -e \".[all]\"            # common runtime integrations",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L40-54",
+   "file": "README.md",
+   "lines": [
+    40,
+    54
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "export NVIDIA_API_KEY=\"your-api-key-here\"\n\n# Run a benchmark from the CLI\nnel eval run --bench mmlu \\\n  --model-url https://integrate.api.nvidia.com/v1 \\\n  --model-id nvidia/nemotron-3-super-120b-a12b \\\n  --api-key $NVIDIA_API_KEY \\\n  --repeats 3 --max-problems 100\n\n# Run from a YAML config\nnel eval run config.yaml\nnel eval run config.yaml --resume\n\n# Generate a report\nnel eval report ./eval_results/ -f markdown -o report.md",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L80-96",
+   "file": "README.md",
+   "lines": [
+    80,
+    96
+   ],
+   "lang": "yaml",
+   "tool": "yaml",
+   "kind": "config",
+   "text": "services:\n  nemotron:\n    type: api\n    url: https://integrate.api.nvidia.com/v1/chat/completions\n    protocol: chat_completions\n    model: nvidia/nemotron-3-super-120b-a12b\n    api_key: ${NVIDIA_API_KEY}\n    proxy:\n      request_timeout: 600\n      interceptors:\n        - name: turn_counter\n          config:\n            max_turns: 100\n        - name: drop_params\n          config:\n            params: [max_tokens]\n      verbose: true",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L135-136",
+   "file": "README.md",
+   "lines": [
+    135,
+    136
+   ],
+   "lang": "yaml",
+   "tool": "yaml",
+   "kind": "config",
+   "text": "output:\n  export: [inspect, wandb, mlflow]",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L145-151",
+   "file": "README.md",
+   "lines": [
+    145,
+    151
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "from nemo_evaluator import benchmark, scorer, ScorerInput, exact_match\n\n@benchmark(name=\"my-bench\", dataset=\"hf://my-org/data?split=test\",\n           prompt=\"Q: {question}\\nA:\", target_field=\"answer\")\n@scorer\ndef my_scorer(sample: ScorerInput) -> dict:\n    return exact_match(sample)",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L192-192",
+   "file": "README.md",
+   "lines": [
+    192,
+    192
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "nel compare ./results/baseline ./results/candidate --strict",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/Evaluator README.md:L202-205",
+   "file": "README.md",
+   "lines": [
+    202,
+    205
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "nel gate ./results/baseline ./results/candidate \\\n  --policy gate_policy.yaml \\\n  --strict \\\n  --output gate_report.json",
+   "doc": "github",
+   "doc_sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L255-266",
+   "file": "README.md",
+   "lines": [
+    255,
+    266
+   ],
+   "lang": "sh",
+   "tool": "git",
+   "kind": "command",
+   "text": "git clone git@github.com:NVIDIA-NeMo/RL.git nemo-rl --recursive\ncd nemo-rl\n\n# If you have already cloned without the recursive option, you can initialize the submodules recursively\ngit submodule update --init --recursive\n\n# Different branches of the repo can have different pinned versions of these third-party submodules. Ensure\n# submodules are automatically updated after switching branches or pulling updates by configuring git with:\n# git config submodule.recurse true\n\n# **NOTE**: this setting will not download **new** or remove **old** submodules with the branch's changes.\n# You will have to run the full `git submodule update --init --recursive` command in these situations.",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L272-282",
+   "file": "README.md",
+   "lines": [
+    272,
+    282
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Check if you have libcudnn installed\ndpkg -l | grep cudnn.*cuda\n\n# Find the version you need here: https://developer.nvidia.com/cudnn-downloads?target_os=Linux&target_arch=x86_64&Distribution=Ubuntu&target_version=20.04&target_type=deb_network\n# As an example, these are the \"Linux Ubuntu 20.04 x86_64\" instructions\nwget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2004/x86_64/cuda-keyring_1.1-1_all.deb\nsudo dpkg -i cuda-keyring_1.1-1_all.deb\nsudo apt update\nsudo apt install cudnn  # Will install cuDNN meta packages that point to the latest versions\n# sudo apt install cudnn9-cuda-13  # Will install cuDNN version 9.x.x compiled for cuda 13.x (CUDA 13 \u2014 current primary)\n# sudo apt install cudnn9-cuda-13-2  # Will install cuDNN version 9.x.x compiled for cuda 13.2 specifically",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L287-288",
+   "file": "README.md",
+   "lines": [
+    287,
+    288
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "sudo apt-get update\nsudo apt-get install libibverbs-dev",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L296-296",
+   "file": "README.md",
+   "lines": [
+    296,
+    296
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv venv",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L333-334",
+   "file": "README.md",
+   "lines": [
+    333,
+    334
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run the GRPO math example using a 1B parameter model\nuv run python examples/run_grpo.py",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L340-342",
+   "file": "README.md",
+   "lines": [
+    340,
+    342
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run the GRPO math example using a 1B parameter model using 8 GPUs\nuv run python examples/run_grpo.py \\\n  cluster.gpus_per_node=8",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L348-353",
+   "file": "README.md",
+   "lines": [
+    348,
+    353
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_grpo.py \\\n  policy.model_name=\"meta-llama/Llama-3.2-1B-Instruct\" \\\n  checkpointing.checkpoint_dir=\"results/llama1b_math\" \\\n  logger.wandb_enabled=True \\\n  logger.wandb.name=\"grpo-llama1b_math\" \\\n  logger.num_val_samples_to_print=10",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "family: meta-llama/Llama-3.2-1B-Instruct"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L361-363",
+   "file": "README.md",
+   "lines": [
+    361,
+    363
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run a GRPO math example on 1 GPU using the Megatron backend\nuv run python examples/run_grpo.py \\\n  --config examples/configs/grpo_math_1B_megatron.yaml",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L371-385",
+   "file": "README.md",
+   "lines": [
+    371,
+    385
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\nNUM_ACTOR_NODES=2\n\n# grpo_math_8b uses Llama-3.1-8B-Instruct model\nCOMMAND=\"uv run ./examples/run_grpo.py --config examples/configs/grpo_math_8B.yaml cluster.num_nodes=2 checkpointing.checkpoint_dir='results/llama8b_2nodes' logger.wandb_enabled=True logger.wandb.name='grpo-llama8b_math'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L397-415",
+   "file": "README.md",
+   "lines": [
+    397,
+    415
+   ],
+   "lang": "sh",
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\nNUM_ACTOR_NODES=32\n\n# Download Qwen before the job starts to avoid spending time downloading during the training loop\nHF_HOME=/path/to/hf_home huggingface-cli download Qwen/Qwen2.5-32B\n\n# Ensure HF_HOME is included in your MOUNTS\nHF_HOME=/path/to/hf_home \\\nCOMMAND=\"uv run ./examples/run_grpo.py --config examples/configs/grpo_math_8B.yaml policy.model_name='Qwen/Qwen2.5-32B' policy.generation.vllm_cfg.tensor_parallel_size=4 policy.max_total_sequence_length=16384 cluster.num_nodes=${NUM_ACTOR_NODES} policy.automodel_cfg.enabled=True policy.automodel_cfg.tensor_parallel_size=8 policy.automodel_cfg.sequence_parallel=True policy.automodel_cfg.activation_checkpointing=True checkpointing.checkpoint_dir='results/qwen2.5-32b' logger.wandb_enabled=True logger.wandb.name='qwen2.5-32b'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "family: Qwen/Qwen2.5-32B"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L426-426",
+   "file": "README.md",
+   "lines": [
+    426,
+    426
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_grpo_sliding_puzzle.py",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L447-447",
+   "file": "README.md",
+   "lines": [
+    447,
+    447
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_distillation.py",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L453-456",
+   "file": "README.md",
+   "lines": [
+    453,
+    456
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_distillation.py \\\n  policy.model_name=\"Qwen/Qwen3-1.7B-Base\" \\\n  teacher.model_name=\"Qwen/Qwen3-4B\" \\\n  cluster.gpus_per_node=8",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "family: Qwen/Qwen3-1.7B-Base"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L462-475",
+   "file": "README.md",
+   "lines": [
+    462,
+    475
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\nNUM_ACTOR_NODES=2\n\nCOMMAND=\"uv run ./examples/run_distillation.py --config examples/configs/distillation_math.yaml cluster.num_nodes=2 cluster.gpus_per_node=8 checkpointing.checkpoint_dir='results/distill_2nodes' logger.wandb_enabled=True logger.wandb.name='distill-2nodes'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L490-494",
+   "file": "README.md",
+   "lines": [
+    490,
+    494
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "./tools/x_token/build_projection_matrix.sh \\\n  --student-model meta-llama/Llama-3.2-1B \\\n  --teacher-model Qwen/Qwen3-4B \\\n  --runtime-top-k 4 \\\n  --final-output cross_tokenizer_data/projection_matrix_llama_qwen_top4.pt",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L505-506",
+   "file": "README.md",
+   "lines": [
+    505,
+    506
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_xtoken_off_policy_distillation.py \\\n  teachers.0.aligner.projection_matrix_path=cross_tokenizer_data/projection_matrix_llama_qwen_top4.pt",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L512-516",
+   "file": "README.md",
+   "lines": [
+    512,
+    516
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_xtoken_off_policy_distillation.py \\\n  teachers.0.aligner.projection_matrix_path=cross_tokenizer_data/projection_matrix_llama_qwen_top4.pt \\\n  policy.model_name=\"meta-llama/Llama-3.2-1B\" \\\n  teachers.0.model_name=\"Qwen/Qwen3-4B\" \\\n  cluster.gpus_per_node=8",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "family: meta-llama/Llama-3.2-1B"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L522-535",
+   "file": "README.md",
+   "lines": [
+    522,
+    535
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\nNUM_ACTOR_NODES=2\n\nCOMMAND=\"uv run ./examples/run_xtoken_off_policy_distillation.py --config examples/configs/xtoken_off_policy_distillation.yaml teachers.0.aligner.projection_matrix_path='cross_tokenizer_data/projection_matrix_llama_qwen_top4.pt' cluster.num_nodes=2 cluster.gpus_per_node=8 checkpointing.checkpoint_dir='results/xtoken_distill_2nodes' logger.wandb_enabled=True logger.wandb.name='xtoken-distill-2nodes'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L550-550",
+   "file": "README.md",
+   "lines": [
+    550,
+    550
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_sft.py",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L558-562",
+   "file": "README.md",
+   "lines": [
+    558,
+    562
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_sft.py \\\n  policy.model_name=\"meta-llama/Meta-Llama-3-8B\" \\\n  policy.train_global_batch_size=128 \\\n  sft.val_global_batch_size=128 \\\n  cluster.gpus_per_node=8",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "family: meta-llama/Meta-Llama-3-8B"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L570-583",
+   "file": "README.md",
+   "lines": [
+    570,
+    583
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\nNUM_ACTOR_NODES=2\n\nCOMMAND=\"uv run ./examples/run_sft.py --config examples/configs/sft.yaml cluster.num_nodes=2 cluster.gpus_per_node=8 checkpointing.checkpoint_dir='results/sft_llama8b_2nodes' logger.wandb_enabled=True logger.wandb.name='sft-llama8b'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L598-598",
+   "file": "README.md",
+   "lines": [
+    598,
+    598
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_dpo.py",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L606-609",
+   "file": "README.md",
+   "lines": [
+    606,
+    609
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_dpo.py \\\n  policy.model_name=\"meta-llama/Llama-3.1-8B-Instruct\" \\\n  policy.train_global_batch_size=256 \\\n  cluster.gpus_per_node=8",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "family: meta-llama/Llama-3.1-8B-Instruct"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L615-620",
+   "file": "README.md",
+   "lines": [
+    615,
+    620
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_dpo.py \\\n  dpo.sft_loss_weight=0.1 \\\n  dpo.preference_average_log_probs=True \\\n  checkpointing.checkpoint_dir=\"results/llama_dpo_sft\" \\\n  logger.wandb_enabled=True \\\n  logger.wandb.name=\"llama-dpo-sft\"",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L630-644",
+   "file": "README.md",
+   "lines": [
+    630,
+    644
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\n## number of nodes to use for your job\nNUM_ACTOR_NODES=2\n\nCOMMAND=\"uv run ./examples/run_dpo.py --config examples/configs/dpo.yaml cluster.num_nodes=2 cluster.gpus_per_node=8 dpo.val_global_batch_size=32 checkpointing.checkpoint_dir='results/dpo_llama81_2nodes' logger.wandb_enabled=True logger.wandb.name='dpo-llama1b'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L659-659",
+   "file": "README.md",
+   "lines": [
+    659,
+    659
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_rm.py",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L667-667",
+   "file": "README.md",
+   "lines": [
+    667,
+    667
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_rm.py cluster.gpus_per_node=8",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L677-691",
+   "file": "README.md",
+   "lines": [
+    677,
+    691
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# Run from the root of NeMo RL repo\n## number of nodes to use for your job\nNUM_ACTOR_NODES=2\n\nCOMMAND=\"uv run ./examples/run_rm.py --config examples/configs/rm.yaml cluster.num_nodes=2 cluster.gpus_per_node=8 checkpointing.checkpoint_dir='results/rm_llama1b_2nodes' logger.wandb_enabled=True logger.wandb.name='rm-llama1b-2nodes'\" \\\nCONTAINER=YOUR_CONTAINER \\\nMOUNTS=\"$PWD:$PWD\" \\\nsbatch \\\n    --nodes=${NUM_ACTOR_NODES} \\\n    --account=YOUR_ACCOUNT \\\n    --job-name=YOUR_JOBNAME \\\n    --partition=YOUR_PARTITION \\\n    --time=4:0:0 \\\n    --gres=gpu:8 \\\n    ray.sub",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L704-704",
+   "file": "README.md",
+   "lines": [
+    704,
+    704
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "uv run python examples/run_eval.py generation.model_name=/path/to/hugging-face-checkpoint",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L723-723",
+   "file": "README.md",
+   "lines": [
+    723,
+    723
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "  ModuleNotFoundError: No module named 'megatron'",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L729-729",
+   "file": "README.md",
+   "lines": [
+    729,
+    729
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "  git submodule update --init --recursive",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L735-735",
+   "file": "README.md",
+   "lines": [
+    735,
+    735
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "  NRL_FORCE_REBUILD_VENVS=true uv run examples/run_grpo.py ...",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L744-745",
+   "file": "README.md",
+   "lines": [
+    744,
+    745
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "  # This will globally apply to all Ray actors\n  PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:64 uv run python examples/run_dpo.py ...",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA-NeMo/RL README.md:L749-753",
+   "file": "README.md",
+   "lines": [
+    749,
+    753
+   ],
+   "lang": "yaml",
+   "tool": "yaml",
+   "kind": "config",
+   "text": "  policy:\n    # ...\n    automodel_cfg:\n      env_vars:\n        PYTORCH_CUDA_ALLOC_CONF: \"max_split_size_mb:64\"",
+   "doc": "github",
+   "doc_sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA/Megatron-LM README.md:L31-31",
+   "file": "README.md",
+   "lines": [
+    31,
+    31
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "uv pip install megatron-core",
+   "doc": "github",
+   "doc_sha": "4f13dabb5b66064457af695bcf031b179b53ea00",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA/Megatron-LM README.md:L37-39",
+   "file": "README.md",
+   "lines": [
+    37,
+    39
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone https://github.com/NVIDIA/Megatron-LM.git\ncd Megatron-LM\nuv pip install -e .",
+   "doc": "github",
+   "doc_sha": "4f13dabb5b66064457af695bcf031b179b53ea00",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/NVIDIA/Megatron-LM README.md:L65-81",
+   "file": "README.md",
+   "lines": [
+    65,
+    81
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "Megatron-LM/\n\u251c\u2500\u2500 megatron/\n\u2502   \u251c\u2500\u2500 core/                    # Megatron Core (kernels, parallelism, building blocks)\n\u2502   \u2502   \u251c\u2500\u2500 models/              # Transformer, hybrid, and multimodal models\n\u2502   \u2502   \u251c\u2500\u2500 transformer/         # Transformer building blocks\n\u2502   \u2502   \u251c\u2500\u2500 tensor_parallel/     # Tensor parallelism\n\u2502   \u2502   \u251c\u2500\u2500 pipeline_parallel/   # Pipeline parallelism\n\u2502   \u2502   \u251c\u2500\u2500 context_parallel/    # Context parallelism\n\u2502   \u2502   \u251c\u2500\u2500 distributed/         # Distributed training (Megatron FSDP, DDP)\n\u2502   \u2502   \u251c\u2500\u2500 dist_checkpointing/  # Distributed checkpoint saving, loading, and resharding\n\u2502   \u2502   \u251c\u2500\u2500 optimizer/           # Optimizers\n\u2502   \u2502   \u251c\u2500\u2500 datasets/            # Dataset loaders\n\u2502   \u2502   \u251c\u2500\u2500 inference/           # Inference engines and server\n\u2502   \u2502   \u2514\u2500\u2500 export/              # Model export (example: TensorRT-LLM)\n\u2502   \u251c\u2500\u2500 training/                # Training scripts\n\u2502   \u2514\u2500\u2500 post_training/           # Post-training (quantization, distillation, pruning, etc.)\n\u2514\u2500\u2500 examples/                    # Ready-to-use training examples",
+   "doc": "github",
+   "doc_sha": "4f13dabb5b66064457af695bcf031b179b53ea00",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "| **Context Length** | Up to 1M tokens (for single H100 deployment, we use 256K) |",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L53"
+  },
+  {
+   "text": "| **Reasoning Mode** | Configurable on/off via chat template (`enable_thinking=True/False`)|",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L58"
+  },
+  {
+   "text": "The model was pre-trained with over 20T tokens and supports up to 1M context length. The pre-training phase used an NVFP4 recipe. The model includes **Multi-Token Prediction (MTP)** layers, which predict multiple future tokens to provide richer training signals.",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L191"
+  },
+  {
+   "text": "- **Other Properties Related to Input:** Maximum context length up to 1M tokens. Supported languages include English, Spanish, French, German, Italian, and Japanese.",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L220"
+  },
+  {
+   "text": "- **Other Properties Related to Output:** Maximum context length up to 1M tokens",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L227"
+  },
+  {
+   "text": "* **Context Length:** If you're memory-constrained \u2014 or want more KV-cache headroom at high concurrency \u2014 lower `--max-model-len` to match your workload and drop `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1`.",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L341"
+  },
+  {
+   "text": "* **Context length:** The commands above serve a 256K context window by default (or 1M in the B200 case). Set `--context-length` to a different value if you're memory-constrained or want more KV-cache headroom at higher concurrency.",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L413"
+  },
+  {
+   "text": "Lightning 3.5 exposes reasoning control through chat-template kwargs: thinking enabled (the default), and thinking disabled for direct answers.",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L427"
+  },
+  {
+   "text": "**NOTE:** For coding agents, add `extra_body={\"chat_template_kwargs\": {\"force_nonempty_content\": True}}` to the API call, as shown below.",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L487"
+  },
+  {
+   "text": "- **\u6ce8\u5165\u7576\u524d\u65e5\u671f**\uff1a\u5728system prompt\u660e\u78ba\u7d66\u51fa\u4eca\u5929\u65e5\u671f\uff0c\u5426\u5247\u6a21\u578b\u7684\u5e74\u4efd\u6703\u9810\u8a2d\u70ba\u8f03\u65e9\u7684\u5e74\u4efd\u3002",
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L62"
+  },
+  {
+   "text": "- **Inject the current date** in the system prompt; otherwise the model defaults the year to an earlier value.",
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L127"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "58933db77d3099b4f78c55a38347a72e1ea05b97d6bd8f38775303dc0194e0a9",
+  "repo_sha256": "58933db77d3099b4f78c55a38347a72e1ea05b97d6bd8f38775303dc0194e0a9",
+  "repo_file": "chat_template.jinja",
+  "same": true,
+  "gguf_chars": 9867,
+  "repo_chars": 9867,
+  "repo_label": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   2,
+   11
+  ],
+  "eos_token_id_source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 2,
+     "text": "</s>",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    },
+    {
+     "id": 11,
+     "text": "<|im_end|>",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 11
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "nemotron_h_moe",
+  "general.name": "Nemotron 3.5 Lightning 30B A3B Uncensored xCloud",
+  "general.file_type": 30,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "xCloudinfo--Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF/e18faa4e15497dec817a2c32729191b29c5589f0",
+  "fetched_bytes": 9054,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+  "fetched_bytes": 18338787,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 2193,
+   "sha256": null,
+   "blob": "3b1eca9ea8c1513addcb61de4aa5956ac346abf4",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-IQ2_M.gguf": {
+   "size": 19320512768,
+   "sha256": "e9bb58c9dd4a89d759892d5356251cb00a4638b649803718f17613d209750e7d",
+   "blob": "75f3e4757b3013e7c851c06eb04708f79b85f832",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (19320 MB)"
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-IQ4_XS.gguf": {
+   "size": 18718008320,
+   "sha256": "f148938cc36b13f8949941e297f01d942069a01372b525dedcd1bdf8d1517ec7",
+   "blob": "9cf4754220d76d2506f278de59517b4947f777d5",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (18718 MB)"
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q4_K_M.gguf": {
+   "size": 25430739680,
+   "sha256": "1fc89c46ce906e95b78ac7a74b914ebae84686b6155620fe73affb63aafe54b4",
+   "blob": "2ffdf9754f1fdc661cb295992c4afd37c82753da",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (25430 MB)"
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q5_K_M.gguf": {
+   "size": 27040754912,
+   "sha256": "9cd40bc3e0be49dcb89ed30cdb024e56f739dfeed3c4386fc2d1f93567844083",
+   "blob": "6671605940f081fcb3e6b5686e6aa459200d0322",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (27040 MB)"
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q6_K.gguf": {
+   "size": 34921148384,
+   "sha256": "bcb2f9cd8b6c81852d7f31b604529c5cc3fa5c3beef87278e6eed838d8be5ae1",
+   "blob": "b6723cd6d3dffcc97c7a31ea1defca02e5839709",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (34921 MB)"
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-Q8_0.gguf": {
+   "size": 35004643040,
+   "sha256": "951176a2779c2735fb1c78a95e42a67b34851bdad3443348f5510a5c081678ed",
+   "blob": "33b14988c30f4e1d58cd32c82e73fe583a26e13c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (35004 MB)"
+  },
+  "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-imatrix.dat": {
+   "size": 55314688,
+   "sha256": "868d249b67f73ff63f63f1a7e1f2b68c2938217867661541d083ff9c45d71639",
+   "blob": "768b01fc0b50d7a2afdb6f51ac347c5b7a8d218f",
+   "fetched": false,
+   "skipped": "larger than the limit (55 MB)"
+  },
+  "README.md": {
+   "size": 6861,
+   "sha256": null,
+   "blob": "3ade3a95db768b073747586db3ae41e45da51622",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1690,
+   "sha256": null,
+   "blob": "fe3f694ce14b577c9833fca6e83c5e26a7119127",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "LICENSE": {
+   "size": 2693,
+   "sha256": null,
+   "blob": "4d76cc87c9edb280753e3bee3b499ae461113835",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 85345,
+   "sha256": null,
+   "blob": "4790111c63d1953483fba9e0e8fcb4a4229b9d62",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "accuracy_plot.png": {
+   "size": 140266,
+   "sha256": "feecce07c67ac1ba7bf57f9d3b31bb819211b8da60f547287bdfce4376091ec4",
+   "blob": "bc5c70cbc867ea22946c51f0989e9e3ee2423349",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "agentic_coding_benchmarks.png": {
+   "size": 219966,
+   "sha256": "06cf5486ae94ecd7cc6f91ae3b4bae21c7435253a294cb89f54f7ec42eda8847",
+   "blob": "5c33c2a4bc2e85dc7323da5aaeae68ecba6bc109",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "bias.md": {
+   "size": 3263,
+   "sha256": null,
+   "blob": "cdcc8055f965222fabddabcabf22885d3a8bacc1",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "chat_template.jinja": {
+   "size": 9867,
+   "sha256": null,
+   "blob": "d85b0c772f8fe585063847c5f6bf5ec48eb210be",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 2352,
+   "sha256": null,
+   "blob": "993b612989e6aa67da45f908ea5983cb777e7678",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "explainability.md": {
+   "size": 2699,
+   "sha256": null,
+   "blob": "2435f23c865e7daba6a6eceef2f214b86df75d24",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 210,
+   "sha256": null,
+   "blob": "a41201df53f9d0769947989353b5d02e70491c56",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model-00001-of-00014.safetensors": {
+   "size": 4991210024,
+   "sha256": "7a3e74d24969eac6657cb9b6422091fd062b7d30fd4bc90ecee6c3d7f692626a",
+   "blob": "3ab995a3822494df05c762ebd884b8e64c38b4f5",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4991 MB)"
+  },
+  "model-00002-of-00014.safetensors": {
+   "size": 4992601016,
+   "sha256": "a80c3846e959f6dda34aa031cbb668b766643691ac7e5c9f43f62e6fb1221059",
+   "blob": "20bd6bd4104b46a6af8f0d66a9e6504d16a160c6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4992 MB)"
+  },
+  "model-00003-of-00014.safetensors": {
+   "size": 4992601368,
+   "sha256": "996bf3a46668e14075cb82259390267c2b1f71446caeb3a5f1f9e0bd7a079ae7",
+   "blob": "a5ec8bdc12c61e342cb52db80776f40d6f1ce59d",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4992 MB)"
+  },
+  "model-00004-of-00014.safetensors": {
+   "size": 4995692800,
+   "sha256": "cce1d79e7ff2e2b746b9d97166156aa1dcec796116675cc7fd1aa70a8d73ccb2",
+   "blob": "196ae1c392c0888154eafffe1332ef09ceb2b3cb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4995 MB)"
+  },
+  "model-00005-of-00014.safetensors": {
+   "size": 4980553832,
+   "sha256": "9338f59d3fd5f074288c71a9559452d5b5c581da00e9ccb9fe7aa2ce9b04d2ad",
+   "blob": "26c796e4e918b996b05169ea5ff4de6d8e4f519c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4980 MB)"
+  },
+  "model-00006-of-00014.safetensors": {
+   "size": 4989423536,
+   "sha256": "e947fa4097c68263ba3d097fceb32a300a22cebd9d909fb5198af7d18a4022fe",
+   "blob": "07e6f18ffb21577b6488614f765c21cc34565c10",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4989 MB)"
+  },
+  "model-00007-of-00014.safetensors": {
+   "size": 4992601488,
+   "sha256": "c7362630bf4256275ca58354ed8f31506cec67ffab30573e753703fd5ae48795",
+   "blob": "72056102388cdc90fe0b42f970808e034bfd5863",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4992 MB)"
+  },
+  "model-00008-of-00014.safetensors": {
+   "size": 4992601520,
+   "sha256": "1b33a5a6b5505b25b57c90ddda19e9cd1598176468917df0c56116fa6f6072cb",
+   "blob": "99850e0d0c30c7959bc3cbae042086b19aad597a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4992 MB)"
+  },
+  "model-00009-of-00014.safetensors": {
+   "size": 4995692800,
+   "sha256": "fcc9b48caff427beaf1f87b78cf4ab42bc2a3c43b3c487bccb013ba22d7468b2",
+   "blob": "cfc56121badff3da5e50cf7fbc146701eeb2f16c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4995 MB)"
+  },
+  "model-00010-of-00014.safetensors": {
+   "size": 4992601520,
+   "sha256": "d1924fd54d1b77a15aff8df591a317e8a82a58e46d6f5742fa21e90e0be3cfa6",
+   "blob": "aa9e1bf9d9acb20e38444454c5fbbb43be3b5abb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4992 MB)"
+  },
+  "model-00011-of-00014.safetensors": {
+   "size": 4995692800,
+   "sha256": "e9d0b83bcf04bd4d5758b94e6495a3f1595d121d82faffaa27ce6a884e2c8757",
+   "blob": "83f5051c7a980f8598dee028fc625ca9e40059ac",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4995 MB)"
+  },
+  "model-00012-of-00014.safetensors": {
+   "size": 4995692816,
+   "sha256": "fce184f112cb0b97024cadc60f993f6f660e365d04e21c240fb3c75747bd3a01",
+   "blob": "45b47404d5e5c75107d8ddd58c174d4d0fdbda2a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4995 MB)"
+  },
+  "model-00013-of-00014.safetensors": {
+   "size": 3249723504,
+   "sha256": "f427d037d2a3e4d44323325aa38571e3551e8ad702f469c3dacc4e59ea2e50d1",
+   "blob": "8a9ce7a913b0b8ecc04f1b51ce32b97592e2190c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3249 MB)"
+  },
+  "model-00014-of-00014.safetensors": {
+   "size": 2670685240,
+   "sha256": "64577b275ca4e7e5266eae0903674f7f46ec2a8cbf4f4f1a3207f80d503cd1d0",
+   "blob": "6d6fc4f4a12350c3de34dd275c5809a6f7f929e6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (2670 MB)"
+  },
+  "model.safetensors.index.json": {
+   "size": 612207,
+   "sha256": null,
+   "blob": "3cd409443b1896d9adc5c3981af301841f85329a",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "privacy.md": {
+   "size": 828,
+   "sha256": null,
+   "blob": "e3bf30aa1c42a488298ef37383647dc99e1cd39e",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "safety.md": {
+   "size": 2145,
+   "sha256": null,
+   "blob": "f53bf94a4635862eed5cf3e0bc799b93f81d20ac",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "special_tokens_map.json": {
+   "size": 563,
+   "sha256": null,
+   "blob": "0451f37912edb7f8a4bf04d77eef13f6130f0515",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer.json": {
+   "size": 17077484,
+   "sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+   "blob": "9c63dbb971da0f926b8181e7cd83b8a67892ad9b",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 177209,
+   "sha256": null,
+   "blob": "c96e5ad00986bfa0b666d4bc425666f1c51d6d1b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "add-model.sh --fetch"
+ ],
+ "match": null,
+ "local_check": {
+  "host": "angel",
+  "sha256_ok": true,
+  "checked": "2026-11-28"
+ },
+ "unknown": null,
+ "warnings": null,
+ "updated": "2026-11-28",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "nemotron_h_moe",
+  "general.type": "model",
+  "general.sampling.top_p": 0.949999988079071,
+  "general.sampling.temp": 1.0,
+  "general.name": "Nemotron 3.5 Lightning 30B A3B Uncensored xCloud",
+  "general.finetune": "Uncensored-xCloud",
+  "general.basename": "Nemotron-3.5-Lightning",
+  "general.size_label": "30B-A3B",
+  "general.license": "other",
+  "general.license.name": "openmdw-1.1",
+  "general.license.link": "https://openmdw.ai/license/1-1/",
+  "general.dataset.count": 2,
+  "general.dataset.0.name": "Nemotron Post Training v3",
+  "general.dataset.0.version": "v3",
+  "general.dataset.0.organization": "Nvidia",
+  "general.dataset.0.repo_url": "https://huggingface.co/nvidia/nemotron-post-training-v3",
+  "general.dataset.1.name": "Nemotron Pre Training Datasets",
+  "general.dataset.1.organization": "Nvidia",
+  "general.dataset.1.repo_url": "https://huggingface.co/nvidia/nemotron-pre-training-datasets",
+  "general.tags": [
+   "nvidia",
+   "pytorch",
+   "nemotron-3.5",
+   "text-generation"
+  ],
+  "general.languages": [
+   "en",
+   "es",
+   "fr",
+   "de",
+   "it",
+   "ja"
+  ],
+  "nemotron_h_moe.block_count": 53,
+  "nemotron_h_moe.context_length": 1048576,
+  "nemotron_h_moe.embedding_length": 2688,
+  "nemotron_h_moe.feed_forward_length": {
+   "array_len": 53
+  },
+  "nemotron_h_moe.attention.head_count": 32,
+  "nemotron_h_moe.attention.head_count_kv": {
+   "array_len": 53
+  },
+  "nemotron_h_moe.rope.freq_base": 10000.0,
+  "nemotron_h_moe.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "nemotron_h_moe.attention.layer_norm_epsilon": 9.999999747378752e-06,
+  "nemotron_h_moe.expert_count": 128,
+  "nemotron_h_moe.expert_used_count": 6,
+  "nemotron_h_moe.expert_group_count": 1,
+  "nemotron_h_moe.expert_group_used_count": 1,
+  "nemotron_h_moe.vocab_size": 131072,
+  "nemotron_h_moe.rope.dimension_count": 84,
+  "nemotron_h_moe.ssm.conv_kernel": 4,
+  "nemotron_h_moe.ssm.state_size": 128,
+  "nemotron_h_moe.ssm.group_count": 8,
+  "nemotron_h_moe.ssm.inner_size": 4096,
+  "nemotron_h_moe.ssm.time_step_rank": 64,
+  "nemotron_h_moe.rope.scaling.finetuned": false,
+  "nemotron_h_moe.attention.key_length": 128,
+  "nemotron_h_moe.attention.value_length": 128,
+  "nemotron_h_moe.expert_feed_forward_length": 1856,
+  "nemotron_h_moe.expert_shared_feed_forward_length": 3712,
+  "nemotron_h_moe.expert_shared_count": 1,
+  "nemotron_h_moe.expert_weights_norm": true,
+  "nemotron_h_moe.expert_weights_scale": 2.5,
+  "nemotron_h_moe.nextn_predict_layers": 1,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "pixtral",
+  "tokenizer.ggml.tokens": {
+   "array_len": 131072
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 131072
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 269443
+  },
+  "tokenizer.ggml.bos_token_id": 1,
+  "tokenizer.ggml.eos_token_id": 11,
+  "tokenizer.ggml.unknown_token_id": 0,
+  "tokenizer.ggml.padding_token_id": 11,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.ggml.add_eos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "58933db77d3099b4f78c55a38347a72e1ea05b97d6bd8f38775303dc0194e0a9",
+   "chars": 9867
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 30,
+  "quantize.imatrix.file": "/home/xcloud/gguf-out/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-imatrix.dat",
+  "quantize.imatrix.dataset": "/home/xcloud/ablit-work/calib.txt",
+  "quantize.imatrix.entries_count": 185,
+  "quantize.imatrix.chunks_count": 56,
+  "_gguf_version": 3,
+  "_n_tensors": 417
+ },
+ "base_chain": [
+  {
+   "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+   "api_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+   "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+   "via": "card base_model",
+   "card_data": {
+    "license": "other",
+    "license_name": "openmdw-1.1",
+    "license_link": "https://openmdw.ai/license/1-1/",
+    "language": [
+     "en",
+     "es",
+     "fr",
+     "de",
+     "it",
+     "ja"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "F32": 3072,
+     "BF16": 32913263168
+    },
+    "total": 31577937344
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": [
+  {
+   "repo": "NVIDIA-NeMo/Gym",
+   "resolved": "NVIDIA-NeMo/Gym",
+   "sha": "99594f29ef289b21eb5ee7a16869457f185ceec3",
+   "renamed": null,
+   "description": "Evaluate and improve models and agents using environments",
+   "license_spdx": "Apache-2.0",
+   "files": {
+    "license": {
+     "path": "LICENSE",
+     "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+     "bytes": 11357
+    },
+    "readme": {
+     "path": "README.md",
+     "sha256": "66fda1520080fd240ce8c1a56137a95f9a26cec5060a4a241061a3be8e460540",
+     "bytes": 269874
+    }
+   },
+   "extra": null,
+   "snapshot": "github/NVIDIA-NeMo--Gym/99594f29ef289b21eb5ee7a16869457f185ceec3"
+  },
+  {
+   "repo": "NVIDIA-NeMo/Evaluator",
+   "resolved": "NVIDIA-NeMo/Evaluator",
+   "sha": "e3bc321f2f42ff2cc0778f907eb192fb3943c2fc",
+   "renamed": null,
+   "description": "Open-source library for scalable, reproducible evaluation of AI models and benchmarks.",
+   "license_spdx": "Apache-2.0",
+   "files": {
+    "license": {
+     "path": "LICENSE",
+     "sha256": "911374c3b27ae05a368a6208ed4072b9762e2b62312a6e6929df5ec88be0e4c8",
+     "bytes": 10769
+    },
+    "readme": {
+     "path": "README.md",
+     "sha256": "528bc0032381a4fbdb368b5449adae445e77936869be35efc29868a14edd314d",
+     "bytes": 8486
+    }
+   },
+   "extra": null,
+   "snapshot": "github/NVIDIA-NeMo--Evaluator/e3bc321f2f42ff2cc0778f907eb192fb3943c2fc"
+  },
+  {
+   "repo": "NVIDIA-NeMo/RL",
+   "resolved": "NVIDIA-NeMo/RL",
+   "sha": "dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e",
+   "renamed": null,
+   "description": "Scalable toolkit for efficient model reinforcement",
+   "license_spdx": "Apache-2.0",
+   "files": {
+    "license": {
+     "path": "LICENSE",
+     "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+     "bytes": 11357
+    },
+    "readme": {
+     "path": "README.md",
+     "sha256": "db8f27735ebad9d1574d1c40d7916b216a96e423c8af753c9dca6765a70bc93f",
+     "bytes": 42621
+    }
+   },
+   "extra": null,
+   "snapshot": "github/NVIDIA-NeMo--RL/dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e"
+  },
+  {
+   "repo": "NVIDIA/Megatron-LM",
+   "resolved": "NVIDIA/Megatron-LM",
+   "sha": "4f13dabb5b66064457af695bcf031b179b53ea00",
+   "renamed": null,
+   "description": "Ongoing research training transformer models at scale",
+   "license_spdx": "NOASSERTION",
+   "files": {
+    "license": {
+     "path": "LICENSE",
+     "sha256": "9d70d3ebc699d4c78ebe3f78dfb94b6dbae3529aea3dbc912e65e34a9f17667e",
+     "bytes": 18863
+    },
+    "readme": {
+     "path": "README.md",
+     "sha256": "01f180b446d352d55b514c484aeb4cd577ded63463ee865f8481f99337d08dab",
+     "bytes": 8633
+    }
+   },
+   "extra": null,
+   "snapshot": "github/NVIDIA--Megatron-LM/4f13dabb5b66064457af695bcf031b179b53ea00"
+  }
+ ],
+ "github_dropped": [
+  {
+   "repo": "openai/grade-school-math",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "TheDuckAI/arb",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "openai/prm800k",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "mandyyyyii/scibench",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "thoppe/The-Pile-PubMed",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "bigscience-workshop/bigscience",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "hendrycks/math",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "GAIR-NLP/MathPile",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "google-research/FLAN",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "crawsome/riddles",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "allenai/OpenBookQA",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "olly-styles/WorkBench",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "lm-sys/FastChat",
+   "why": "inference/training tool repo"
+  },
+  {
+   "repo": "google-deepmind/pg19",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "zhongwanjun/AR-LSAT",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "e18faa4e15497dec817a2c32729191b29c5589f0",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-IQ4_XS.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 18718008320,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "f148938cc36b13f8949941e297f01d942069a01372b525dedcd1bdf8d1517ec7",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "IQ4_XS",
+   "source": "file name",
+   "values": [
+    {
+     "value": "IQ4_XS",
+     "source": "file name"
+    },
+    {
+     "value": "IQ4_XS",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "other",
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license",
+   "values": [
+    {
+     "value": "other",
+     "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license"
+    },
+    {
+     "value": "other",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card license"
+    },
+    {
+     "value": "other",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_name": {
+   "effective": "openmdw-1.1",
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license_name",
+   "values": [
+    {
+     "value": "openmdw-1.1",
+     "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license_name"
+    },
+    {
+     "value": "openmdw-1.1",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card license_name"
+    },
+    {
+     "value": "openmdw-1.1",
+     "source": "GGUF general.license.name"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://openmdw.ai/license/1-1/",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card license_link",
+   "values": [
+    {
+     "value": "https://openmdw.ai/license/1-1/",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card license_link"
+    },
+    {
+     "value": "https://openmdw.ai/license/1-1/",
+     "source": "GGUF general.license.link"
+    }
+   ]
+  },
+  "code_license": {
+   "effective": "Apache-2.0",
+   "source": "GitHub github.com/NVIDIA-NeMo/Gym license (spdx)",
+   "values": [
+    {
+     "value": "Apache-2.0",
+     "source": "GitHub github.com/NVIDIA-NeMo/Gym license (spdx)"
+    },
+    {
+     "value": "Apache-2.0",
+     "source": "GitHub github.com/NVIDIA-NeMo/Evaluator license (spdx)"
+    },
+    {
+     "value": "Apache-2.0",
+     "source": "GitHub github.com/NVIDIA-NeMo/RL license (spdx)"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "github.com/NVIDIA-NeMo/Gym@99594f29ef28/LICENSE",
+   "source": "GitHub github.com/NVIDIA-NeMo/Gym",
+   "values": [
+    {
+     "value": "github.com/NVIDIA-NeMo/Gym@99594f29ef28/LICENSE",
+     "source": "GitHub github.com/NVIDIA-NeMo/Gym"
+    },
+    {
+     "value": "github.com/NVIDIA-NeMo/Evaluator@e3bc321f2f42/LICENSE",
+     "source": "GitHub github.com/NVIDIA-NeMo/Evaluator"
+    },
+    {
+     "value": "github.com/NVIDIA-NeMo/RL@dd2e251da8ea/LICENSE",
+     "source": "GitHub github.com/NVIDIA-NeMo/RL"
+    },
+    {
+     "value": "github.com/NVIDIA/Megatron-LM@4f13dabb5b66/LICENSE",
+     "source": "GitHub github.com/NVIDIA/Megatron-LM"
+    },
+    {
+     "value": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16@a9904d24bcc1/LICENSE",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+   "source": "card base_model"
+  },
+  "architecture": {
+   "effective": "nemotron_h_moe",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "nemotron_h_moe",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "nemotron_h_moe",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "NemotronHForCausalLM"
+   ],
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "nemotron_h",
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 config.json model_type"
+  },
+  "parameters": {
+   "effective": 32913266240,
+   "source": "HF API gguf.total (xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF)",
+   "values": [
+    {
+     "value": 32913266240,
+     "source": "HF API gguf.total (xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF)"
+    },
+    {
+     "value": 31577937344,
+     "source": "HF API safetensors.total (nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "30B-A3B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 1048576,
+    "quote": "| **Blackwell \u2014 B200** | BF16 | SGLang (balanced) | 1M (`--context-length 1048576`) |"
+   },
+   "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L71",
+   "values": [
+    {
+     "value": {
+      "value": 1048576,
+      "quote": "| **Blackwell \u2014 B200** | BF16 | SGLang (balanced) | 1M (`--context-length 1048576`) |"
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L71"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "**Validated context:** 256K tokens \u2014 sized to fit a single 80GB H100 in BF16."
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L300"
+    },
+    {
+     "value": {
+      "value": 1048576,
+      "quote": "**Validated context:** 1M tokens (--max-model-len 1048576, TP8 + expert parallel)."
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L320"
+    },
+    {
+     "value": {
+      "value": 1048576,
+      "quote": "**Validated context:** 1M tokens (--max-model-len 1048576)."
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L339"
+    },
+    {
+     "value": {
+      "value": 1048576,
+      "quote": "--context-length 1048576 \\"
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L356"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "* **Context length:** The commands above serve a 256K context window by default (or 1M in the B200 case). Set `--context-length` to a different value if you're memory-constrained or want more KV-cache headroom at higher concurrency."
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L413"
+    },
+    {
+     "value": {
+      "value": 2507,
+      "quote": "| Synthetic Long Context from Qwen3-235B-A22B-Instruct-2507 | Text | Undisclosed | [CORE](https://core.ac.uk/documentation/dataset); [PG-19](https://github.com/google-deepmind/pg19); [DOAB CC BY & CC BY-SA subset](https://www.doabooks.org/e"
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L707"
+    },
+    {
+     "value": {
+      "value": 2507,
+      "quote": "| Synthetic Long Context from Qwen3-235B-A22B-Instruct-2507 | Text | Undisclosed | [Long-context SFT seed blend (pre-training blend + nano-v1 post-training data)]; [Long-context SFT data: lc_nothink 256k, MRCR 200k, RULER 256k]; [AALCR seed"
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L816"
+    },
+    {
+     "value": {
+      "value": 262144,
+      "quote": "| Synthetic Long Context from Qwen3-235B-A22B-Instruct-2507 | Text | Undisclosed | [Long-context SFT seed blend (pre-training blend + nano-v1 post-training data)]; [Long-context SFT data: lc_nothink 256k, MRCR 200k, RULER 256k]; [AALCR seed"
+     },
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L816"
+    }
+   ]
+  },
+  "ctx": {
+   "effective": 1048576,
+   "source": "card: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L53",
+   "values": [
+    {
+     "value": 1048576,
+     "source": "card: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L53"
+    },
+    {
+     "value": 262144,
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 config.json max_position_embeddings"
+    },
+    {
+     "value": 1048576,
+     "source": "GGUF nemotron_h_moe.context_length"
+    }
+   ],
+   "conflict": true,
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en",
+    "zh"
+   ],
+   "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card language",
+   "values": [
+    {
+     "value": [
+      "en",
+      "zh"
+     ],
+     "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card language"
+    },
+    {
+     "value": [
+      "en",
+      "es",
+      "fr",
+      "de",
+      "it",
+      "ja"
+     ],
+     "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card language"
+    },
+    {
+     "value": [
+      "en",
+      "es",
+      "fr",
+      "de",
+      "it",
+      "ja"
+     ],
+     "source": "GGUF general.languages"
+    }
+   ],
+   "conflict": true
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 1048576,
+  "native_ctx_source": "card: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L53",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (58933db77d30)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation",
+    "also": [
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L287-297",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L307-317",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L325-336",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L354-365",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L373-380",
+     "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L120-121",
+     "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L56-57"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--gpu-layers",
+    "value": "99",
+    "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L56-57",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L120-121"
+    ]
+   },
+   {
+    "class": "REQUIRED",
+    "flag": "--reasoning-format",
+    "value": "deepseek",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L287-297",
+    "why_required": "translated from --reasoning-parser nemotron_v3: the card serves it with a reasoning parser; llama-server separates <think> with --reasoning-format deepseek (its default)",
+    "translated": true,
+    "also": [
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L307-317",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L325-336",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L354-365",
+     "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L373-380"
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "1",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L59",
+    "why_required": "the card's recommended sampling (Recommended Sampling)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.95",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L59",
+    "why_required": "the card's recommended sampling (Recommended Sampling)"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 1048576,
+ "native_ctx_source": "card: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L53",
+ "license_info": {
+  "id": "openmdw-1.1",
+  "id_source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card front matter license_name",
+  "name": "openmdw-1.1",
+  "summary": "openmdw-1.1 (no link)",
+  "summary_source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license",
+  "link": "https://openmdw.ai/license/1-1/",
+  "link_source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card license_link",
+  "texts": [
+   {
+    "file": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16@a9904d24bcc1/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/LICENSE",
+    "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/LICENSE",
+    "sha256": "d7c8a9e5d1896d0a9588319cc7b1433e64645ad6d9e55632c30b78d8c038c23b",
+    "bytes": 2693,
+    "what": "model"
+   },
+   {
+    "file": "github.com/NVIDIA-NeMo/Gym@99594f29ef28/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/github/NVIDIA-NeMo--Gym/99594f29ef289b21eb5ee7a16869457f185ceec3/LICENSE",
+    "url": "https://github.com/NVIDIA-NeMo/Gym/blob/99594f29ef289b21eb5ee7a16869457f185ceec3/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "bytes": 11357,
+    "what": "code (GitHub NVIDIA-NeMo/Gym, spdx Apache-2.0)"
+   },
+   {
+    "file": "github.com/NVIDIA-NeMo/Evaluator@e3bc321f2f42/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/github/NVIDIA-NeMo--Evaluator/e3bc321f2f42ff2cc0778f907eb192fb3943c2fc/LICENSE",
+    "url": "https://github.com/NVIDIA-NeMo/Evaluator/blob/e3bc321f2f42ff2cc0778f907eb192fb3943c2fc/LICENSE",
+    "sha256": "911374c3b27ae05a368a6208ed4072b9762e2b62312a6e6929df5ec88be0e4c8",
+    "bytes": 10769,
+    "what": "code (GitHub NVIDIA-NeMo/Evaluator, spdx Apache-2.0)"
+   },
+   {
+    "file": "github.com/NVIDIA-NeMo/RL@dd2e251da8ea/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/github/NVIDIA-NeMo--RL/dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e/LICENSE",
+    "url": "https://github.com/NVIDIA-NeMo/RL/blob/dd2e251da8ea1b4de6e76394b543e89d1e8cbe9e/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "bytes": 11357,
+    "what": "code (GitHub NVIDIA-NeMo/RL, spdx Apache-2.0)"
+   },
+   {
+    "file": "github.com/NVIDIA/Megatron-LM@4f13dabb5b66/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/github/NVIDIA--Megatron-LM/4f13dabb5b66064457af695bcf031b179b53ea00/LICENSE",
+    "url": "https://github.com/NVIDIA/Megatron-LM/blob/4f13dabb5b66064457af695bcf031b179b53ea00/LICENSE",
+    "sha256": "9d70d3ebc699d4c78ebe3f78dfb94b6dbae3529aea3dbc912e65e34a9f17667e",
+    "bytes": 18863,
+    "what": "code (GitHub NVIDIA/Megatron-LM, spdx NOASSERTION)"
+   }
+  ],
+  "obligations": [
+   {
+    "quote": "with Multi-Token Prediction, up to 1M context, OpenMDW-1.1 license, commercial use permitted).",
+    "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L91"
+   },
+   {
+    "quote": "- License: OpenMDW-1.1 (inherited from the base model; Linux Foundation, commercial use permitted, keep the",
+    "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF README.md:L131"
+   },
+   {
+    "quote": "If you distribute any portion of the Model Materials, you shall retain in your",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 LICENSE:L19"
+   },
+   {
+    "quote": "This model is ready for commercial use.",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L98"
+   },
+   {
+    "quote": "Alongside the model, we release our final pre-training and post-training data, as outlined in this section. For ease of analysis, there is a sample set that is ungated. For all remaining code, math and multilingual data, gating and approval is required, and the dataset is permissively licensed for m...",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L538"
+   },
+   {
+    "quote": "| Nemotron-Pretraining-Legal | Text | 4.3B | CommonPile (caselaw_access_project_filtered); California Code of Regulations; Judicial Ethics Opinions; [GLOBALCIT](https://globalcit.eu/); [CUAD](https://www.atticusprojectai.org/cuad); Nemotron Personas; [ToSDR Terms of Service Corpus](https://www.kaggl...",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 README.md:L673"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "other",
+    "source": "xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF card license"
+   },
+   {
+    "value": "other",
+    "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 card license"
+   },
+   {
+    "value": "other",
+    "source": "GGUF general.license"
+   }
+  ]
+ },
+ "promotion_defaults": {
+  "ctx_size": 262144,
+  "cache_ram": 256,
+  "repack": "off",
+  "load_mode": "mmap",
+  "threads": 4,
+  "threads_batch": 4,
+  "note": "24 GiB RAM host (angel): --no-repack + --load-mode mmap prevents 16.4 GiB anonymous CPU_REPACK SSD swap thrashing; 256K ctx (1.5 GiB f16 KV) + 256 MiB cache-ram (~43,690 tokens)."
+ }
+}
