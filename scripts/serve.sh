@@ -177,6 +177,18 @@ unset _v
 # for the check only, so --extra-start never reaches the server. The caller then
 # evals "set -- <argv> $extra" itself: "set --" inside a function does not change
 # the script's positional parameters.
+apply_repack_policy() {
+  # Disable weight repacking on RAM-constrained hosts (<32 GiB) unless REPACK=on.
+  _rp="${REPACK:-auto}"
+  if [ "$_rp" = "auto" ]; then
+    _mem_mb=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo 2>/dev/null || sysctl -n hw.physmem 2>/dev/null | awk '{print int($1/1048576)}' || echo 0)
+    [ "${_mem_mb:-0}" -gt 0 ] && [ "$_mem_mb" -lt 32768 ] && _rp="off" || _rp="on"
+  fi
+  if [ "$_rp" = "off" ]; then
+    case " $args " in *" --no-repack "*|*" -nr "*) ;; *) args="$args --no-repack" ;; esac
+  fi
+}
+
 auth_guard() {
   if [ ! -f "$here/scripts/bind_auth_guard.py" ]; then
     say "scripts/bind_auth_guard.py not found; API key guard is required; not starting $node"
@@ -208,12 +220,14 @@ if [ "$FAMILIA_MEMCAP" = 1 ] && command -v systemd-run >/dev/null 2>&1; then
     python3 "$here/scripts/launch_status.py" emit LF_OOM_CAP --engine serve --model "$model" --evidence "admission refused for node $node"
     exit 69
   fi
+  apply_repack_policy
   auth_guard "$args"
   eval "set -- $args $extra"
   exec systemd-run --user --scope --quiet --unit="familia-$node-$$" \
     ${FAMILIA_MEMHIGH:+-p MemoryHigh="$FAMILIA_MEMHIGH"} -p MemoryMax="$FAMILIA_MEMMAX" \
     -- sh -c 'echo ${FAMILIA_OOM_ADJ:-800} > /proc/self/oom_score_adj; exec "$@"' sh "$@"
 fi
+apply_repack_policy
 ngl=""; safe_args=""; _prev=""
 eval "set -- $args"
 for _a in "$@"; do   # -ngl value, and a quoted copy with -ngl 0 for the CPU retry
