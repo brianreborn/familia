@@ -407,6 +407,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/perf/validate_layer_stream.sh` | dev validation of layer streaming vs plan_placement predictions (#90) |
 | `scripts/plan_placement.py` | dev predictor ranking placements from measured links (#90); not yet user-facing |
 | `scripts/probe_links.py` | dev link probe that feeds plan_placement.py (#90); not yet user-facing |
+| `scripts/probe_tool_roundtrip.py` | protocol probe for a running graph gateway (docs/graph-recipes.md); run from the checkout with a gateway URL, not a menu action |
 | `scripts/rerun_all.sh` | operator rerun of results invalidated by the memcg cap bug (#95); one-off |
 | `scripts/tune/centos-memory.sh` | root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action |
 | `scripts/tune/linux-memory.sh` | root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action |

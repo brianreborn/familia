@@ -215,7 +215,7 @@ def test_server_args_spec_flags():
 
 
 def test_server_tools_args_and_loopback():
-    """removed-large-coder-style server_tools emits --tools; non-loopback bind is rejected."""
+    """removed-large-coder-style server_tools emits --tools; non-loopback bind needs the opt-out."""
     import graph_types
     x = g()
     x["nodes"]["coder"]["server_tools"] = "all"
@@ -229,14 +229,17 @@ def test_server_tools_args_and_loopback():
     assert a[a.index("--tools") + 1] == "read_file,get_info"
     x["nodes"]["coder"]["server_tools"] = "all"
     x["nodes"]["coder"]["bind"] = "0.0.0.0"
-    has(x, "only allowed when bind is loopback")
+    has(x, "requires allow_unauthenticated_tools: true")
     for bind in ("127.0.0.2", "::ffff:127.0.0.1", "[::1]", "LOCALHOST"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
         st = [e for e in errs(x) if "server_tools" in e and "loopback" in e]
         assert st == [], (bind, st)
     for bind in ("127.evil.example", "lan.example", "::", "0.0.0.0"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
-        has(x, "only allowed when bind is loopback")
+        has(x, "requires allow_unauthenticated_tools: true")
+        x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+        st = [e for e in errs(x) if "allow_unauthenticated_tools" in e]
+        assert st == [], (bind, st)
     x = g(); x["nodes"]["coder"]["server_tools"] = ["nope"]; has(x, "unknown tool")
 
 
@@ -636,3 +639,47 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+
+
+def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():
+    """Keel R1 (#788): the opt-in is a graph field only. llama-server's own
+    --allow-unauthenticated-tools would turn an empty key file at open time from
+    fail-closed into fail-open, so it is never emitted; the key file always is."""
+    x = g()
+    x["nodes"]["coder"]["server_tools"] = "all"
+    x["nodes"]["coder"]["bind"] = "0.0.0.0"
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+    assert not [e for e in errs(x) if "server_tools" in e]
+    a = validate_graph.server_args(x, "coder")
+    assert not [t for t in a if "unauthenticated" in str(t)], a
+    assert "--api-key-file" in a and "--tools" in a
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = False
+    assert not [t for t in validate_graph.server_args(x, "coder") if "unauthenticated" in str(t)]
+
+
+# --- Keel P2 (#788): gateways.bind is a literal address, not free text ---------------
+
+def _gw_bind_errs(bind):
+    x = g()
+    gw = next(iter(x["gateways"]))
+    x["gateways"][gw]["bind"] = bind
+    return [e for e in errs(x) if "gateways." in e and ".bind" in e]
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "::", "127.0.0.1", "::1", "10.1.2.3", "fe80::1%eth0", "localhost"])
+def test_gateway_bind_literal_addresses_pass(bind):
+    assert _gw_bind_errs(bind) == []
+
+
+@pytest.mark.parametrize("bind", ["gw.example", "localhost.", "LOCALHOST", "[::1]", "0.0.0.0:8080",
+                                  "1.2.3.4 ", " ::1", "", "a b", "999.1.1.1", "127.1", "1.2.3"])
+def test_gateway_bind_free_text_is_refused(bind):
+    e = _gw_bind_errs(bind)
+    assert e and "bind" in e[0], (bind, e)
+
+
+def test_gateway_without_bind_is_unchanged():
+    x = g()
+    for gw in x["gateways"].values():
+        gw.pop("bind", None)
+    assert not [e for e in errs(x) if ".bind" in e and "gateways." in e]
