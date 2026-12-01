@@ -2939,6 +2939,9 @@ def model_draft(prompt, max_tokens=700, thinking=False):
         except Exception as e:
             if not gguf:
                 raise
+            if env("SWARM_ALLOW_CPU_FALLBACK", "1").lower() in ("0", "false", "no", "deny"):
+                log("model http failed (%s); refusing CPU llama-cli fallback (SWARM_ALLOW_CPU_FALLBACK=0)" % e)
+                raise
             log("model http failed (%s); falling back to llama cli" % e)
             txt, n_gen = model_cli(gguf, prompt, max_tokens)
             finish = ""
