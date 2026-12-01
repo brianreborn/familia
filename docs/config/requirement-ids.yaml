@@ -258,6 +258,9 @@ graph:
     tool_route:
       id: CFG-GRAPH-NODES-030
       status: IMPLEMENTED
+    allow_unauthenticated_tools:
+      id: CFG-GRAPH-NODES-031
+      status: IMPLEMENTED
   speculative:
     experimental:
       id: CFG-GRAPH-SPECULATIVE-001
@@ -310,6 +313,9 @@ graph:
       status: IMPLEMENTED
     router:
       id: CFG-GRAPH-GATEWAYS-004
+      status: IMPLEMENTED
+    bind:
+      id: CFG-GRAPH-GATEWAYS-005
       status: IMPLEMENTED
   aliases:
     node:

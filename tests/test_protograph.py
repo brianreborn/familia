@@ -95,7 +95,7 @@ def test_speculative_declaration_reaches_graph():
     (lambda r: r.update(nodes=[]), "at least one node"),
     (lambda r: r["nodes"].append(dict(r["nodes"][0])), "duplicate node"),
     (lambda r: r["nodes"][0].update(model="nope"), "not in models"),
-    (lambda r: r["nodes"][0].update(bind="0.0.0.0"), "not loopback"),
+    (lambda r: r["nodes"][0].update(bind="0.0.0.0"), "requires allow_unauthenticated_tools"),
     (lambda r: r.update(bogus=1), "unknown recipe key"),
     (lambda r: r["models"]["mchat"].pop("sha256"), "missing sha256"),
 ])

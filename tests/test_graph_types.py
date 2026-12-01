@@ -215,7 +215,7 @@ def test_server_args_spec_flags():
 
 
 def test_server_tools_args_and_loopback():
-    """removed-large-coder-style server_tools emits --tools; non-loopback bind is rejected."""
+    """removed-large-coder-style server_tools emits --tools; non-loopback bind needs the opt-out."""
     import graph_types
     x = g()
     x["nodes"]["coder"]["server_tools"] = "all"
@@ -229,14 +229,17 @@ def test_server_tools_args_and_loopback():
     assert a[a.index("--tools") + 1] == "read_file,get_info"
     x["nodes"]["coder"]["server_tools"] = "all"
     x["nodes"]["coder"]["bind"] = "0.0.0.0"
-    has(x, "only allowed when bind is loopback")
+    has(x, "requires allow_unauthenticated_tools: true")
     for bind in ("127.0.0.2", "::ffff:127.0.0.1", "[::1]", "LOCALHOST"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
         st = [e for e in errs(x) if "server_tools" in e and "loopback" in e]
         assert st == [], (bind, st)
     for bind in ("127.evil.example", "lan.example", "::", "0.0.0.0"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
-        has(x, "only allowed when bind is loopback")
+        has(x, "requires allow_unauthenticated_tools: true")
+        x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+        st = [e for e in errs(x) if "allow_unauthenticated_tools" in e]
+        assert st == [], (bind, st)
     x = g(); x["nodes"]["coder"]["server_tools"] = ["nope"]; has(x, "unknown tool")
 
 

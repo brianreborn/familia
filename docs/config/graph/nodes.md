@@ -26,7 +26,7 @@ Host capacity is specific to each host/model/context combination. Keep a node `p
 
 <!-- BEGIN GENERATED: fields (scripts/config_docs.py --write) -->
 
-Schema: `scripts/graph_types.py:629` (stable; model instance on host+runtime).
+Schema: `scripts/graph_types.py:663` (stable; model instance on host+runtime).
 Required fields have no defaults (validator: missing required → error). Consumers = static scan of scripts/ and top-level *.sh.
 
 | ID | Field | Req | Type | Allowed / ref | Status | Consumers (static scan) |
@@ -58,6 +58,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-NODES-025 | `sampling` | opt | map | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/model_db.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-026 | `override_reasons` | opt | map | — | IMPLEMENTED | `scripts/add_model.py`, `scripts/graph_types.py`, `scripts/model_db.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-027 | `server_tools` | opt | any | — | IMPLEMENTED | `scripts/escalation_proxy.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-NODES-031 | `allow_unauthenticated_tools` | opt | bool | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/protograph.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-029 | `tool_capable` | opt | bool | — | IMPLEMENTED | `scripts/escalation_proxy.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-030 | `tool_route` | opt | ref | ref → `nodes` | IMPLEMENTED | `scripts/escalation_proxy.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-028 | `role` | opt | enum | one of `chat`, `coder`, `decision`, `diffusion`, `embed`, `general`, `guardian`, `pentest`, `reasoning`, `vision` | IMPLEMENTED | `scripts/add_model.py`, `scripts/escalation.py`, `scripts/escalation_proxy.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/guardian_ready.py` +9 |
