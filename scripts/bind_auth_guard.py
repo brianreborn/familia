@@ -192,6 +192,13 @@ def read_key_file_checked(path):
     except OSError as e:
         if nofollow and e.errno in (errno.ELOOP, getattr(errno, "EMLINK", -1)):
             return None, "API key file %s is a symlink" % path
+        if e.errno == errno.EACCES and os.name != "nt":
+            try:  # name the cause: a mode without the owner-read bit
+                mode = stat.S_IMODE(os.lstat(path).st_mode)
+                if not (mode & 0o400):
+                    return None, "API key file %s mode is %04o, must be owner-readable" % (path, mode)
+            except OSError:
+                pass
         return None, "API key file %s is unreadable (%s)" % (path, e.__class__.__name__)
     try:
         st = os.fstat(fd)

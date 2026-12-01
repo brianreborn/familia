@@ -478,3 +478,55 @@ def test_check_prints_cleartext_warning(tmp_path, capsys):
     p.write_text("version: 1\nnodes:\n  far: {url: http://192.0.2.7:8082, remote: true, tools: true}\n")
     assert gr.main([str(p), "--check"]) == 0
     assert "WARNING: node far" in capsys.readouterr().err
+
+
+# --- Keel R2 (#788): off-loopback router key file must pass the guard checks ---
+
+def _router_cfg(tmp_path):
+    cfgf = tmp_path / "r.yaml"; cfgf.write_text("version: 1\nnodes: {a: 'http://127.0.0.1:1'}\n")
+    return str(cfgf)
+
+
+def _fake_listen(monkeypatch):
+    started = []
+    monkeypatch.setattr(gr, "make_server", lambda cfg, h, p, api_key=None: started.append((h, api_key)) or
+                        type("S", (), {"serve_forever": lambda s: None})())
+    return started
+
+
+@pytest.mark.parametrize("name,data,mode", [
+    ("loose", b"router-key\n", 0o640),
+    ("worldr", b"router-key\n", 0o644),
+    ("bom", b"\xef\xbb\xbfrouter-key\n", 0o600),
+    ("crlf", b"router-key\r\n", 0o600),
+    ("spaces", b"router key\n", 0o600),
+])
+def test_router_offloopback_refuses_unsafe_key_file(tmp_path, monkeypatch, capsys, name, data, mode):
+    started = _fake_listen(monkeypatch)
+    kf = tmp_path / name; kf.write_bytes(data); os.chmod(kf, mode)
+    rc = gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(kf)])
+    assert rc == 2 and not started
+    assert "refusing to listen on a non-loopback address" in capsys.readouterr().err
+
+
+def test_router_offloopback_refuses_symlinked_key_file(tmp_path, monkeypatch, capsys):
+    started = _fake_listen(monkeypatch)
+    real = tmp_path / "real"; real.write_bytes(b"router-key\n"); os.chmod(real, 0o600)
+    link = tmp_path / "link"; link.symlink_to(real)
+    rc = gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(link)])
+    assert rc == 2 and not started
+    assert "symlink" in capsys.readouterr().err
+
+
+def test_router_offloopback_accepts_a_good_key_and_serves_that_key(tmp_path, monkeypatch):
+    started = _fake_listen(monkeypatch)
+    kf = tmp_path / "ok"; kf.write_bytes(b"# c\nrouter-key\n"); os.chmod(kf, 0o600)
+    assert gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(kf)]) == 0
+    assert started == [("0.0.0.0", "router-key")]
+
+
+def test_router_missing_key_file_is_created_0600_then_passes_the_guard_off_loopback(tmp_path, monkeypatch):
+    started = _fake_listen(monkeypatch)
+    kf = tmp_path / "newdir" / "keys"
+    assert gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(kf)]) == 0
+    assert started[0][1] and (os.stat(kf).st_mode & 0o077) == 0

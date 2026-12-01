@@ -684,11 +684,21 @@ def main(argv=None):
     if not a.no_auth:
         import familia_auth
         path = a.api_key_file or os.environ.get("API_KEY_FILE") or familia_auth.instance_key_file(port=a.port)
+        path = os.path.expanduser(path)
         try:
-            key = familia_auth.load_or_create_key_file(os.path.expanduser(path))
+            key = familia_auth.load_or_create_key_file(path)
         except (OSError, familia_auth.MissingKey) as e:
             print(f"graph-router: ERROR: cannot read or create API key file {path} ({e.__class__.__name__}); not starting",
                   file=sys.stderr); return 2
+        if not _is_loopback(a.host):
+            # Off-loopback the router is the LAN-facing edge: hold its key file to the same
+            # rules as a node key (bind_auth_guard). One O_NOFOLLOW open, fstat and parse on
+            # that fd; the key served is the key checked. Any refusal is fatal.
+            import bind_auth_guard
+            key, why = bind_auth_guard.read_key_file_checked(path)
+            if why:
+                print(f"graph-router: ERROR: {why}; refusing to listen on a non-loopback address", file=sys.stderr)
+                return 2
         print(f"graph-router: caller auth on ({path}, {familia_auth.fingerprint(key)})", file=sys.stderr)
     try:
         srv = make_server(cfg, a.host, a.port, api_key=key)
