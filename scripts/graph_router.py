@@ -21,7 +21,7 @@ Rules (the point of this file):
 Config is a small YAML (`routes.yaml`), optionally pointing at a graph.yaml so node
 names resolve from the graph (url from bind/port and the hosts overlay addr).
 """
-import argparse, http.client, json, os, re, secrets, sys, threading, urllib.parse
+import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets, socket, sys, threading, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -32,6 +32,8 @@ KINDS = {"chat", "embedding"}
 CONNECT_S = float(os.environ.get("FAMILIA_ROUTER_CONNECT_S", "3"))
 READ_S = float(os.environ.get("FAMILIA_ROUTER_TIMEOUT_S", "600"))
 BODY_LIMIT = 16 * 1024 * 1024
+# Per-connection socket timeout for the client side (idle keep-alive, slow-loris headers or body).
+CLIENT_TIMEOUT_S = float(os.environ.get("FAMILIA_ROUTER_CLIENT_TIMEOUT_S", "30"))
 DEFAULT_COMPLETION_RESERVE = 256
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -506,6 +508,53 @@ class Router:
         return st, dict(h, **{"X-Familia-Route-Label": label or "<default>"}), raw, who
 
 
+def console_security_headers(body):
+    """Headers for the unauthenticated key-entry page: a CSP that allows only its own inline
+    script and style (by hash), no framing, no sniffing, no referrer."""
+    def digest(tag):
+        m = re.search(rb"<%s[^>]*>(.*?)</%s>" % (tag, tag), body, re.S)
+        if not m:
+            return "'none'"
+        return "'sha256-" + base64.b64encode(hashlib.sha256(m.group(1)).digest()).decode("ascii") + "'"
+    return {
+        "Content-Security-Policy": ("default-src 'none'; script-src %s; style-src %s; connect-src 'self'; "
+                                    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+                                    % (digest(b"script"), digest(b"style"))),
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+    }
+
+
+def _bind_host(host):
+    h = str(host or "").strip()
+    return h[1:-1] if h.startswith("[") and h.endswith("]") else h
+
+
+def server_class(host):
+    """ThreadingHTTPServer subclass whose address family matches the bind literal.
+
+    The stock class is AF_INET only, so "::" and "::1" raised socket.gaierror. A wildcard "::"
+    listens dual-stack (IPV6_V6ONLY=0), like "0.0.0.0" does for IPv4 alone."""
+    h = _bind_host(host)
+    if ":" not in h:
+        return ThreadingHTTPServer
+    try:
+        wildcard = ipaddress.ip_address(h.split("%", 1)[0]).is_unspecified
+    except ValueError:
+        wildcard = False
+
+    class Server6(ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+
+        def server_bind(self):
+            if wildcard and hasattr(socket, "IPV6_V6ONLY"):
+                try: self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                except OSError: pass
+            super().server_bind()
+    return Server6
+
+
 def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
     """api_key: required on every endpoint except /health (H4 pattern); None = no caller auth (tests)."""
     if not _is_loopback(host) and api_key is None:
@@ -527,6 +576,7 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
 
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = CLIENT_TIMEOUT_S  # socket timeout: a silent or trickling peer cannot pin a thread
         def log_message(self, *a): pass
 
         def send_header(self, keyword, value):
@@ -538,7 +588,10 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
         def _json(self, st, obj, extra=None):
             b = json.dumps(obj).encode()
             self.send_response(st)
-            for k, v in {"Content-Type": "application/json", "Content-Length": str(len(b)), **(extra or {})}.items():
+            hdrs = {"Content-Type": "application/json", "Content-Length": str(len(b)), **(extra or {})}
+            if self.close_connection:
+                hdrs["Connection"] = "close"
+            for k, v in hdrs.items():
                 self.send_header(k, v)
             self.end_headers(); self.wfile.write(b)
 
@@ -553,10 +606,24 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             given = a[7:].strip() if a.lower().startswith("bearer ") else (self.headers.get("X-Api-Key") or "").strip()
             if familia_auth.keys_match(given, api_key):
                 return True
-            n = int(self.headers.get("Content-Length") or 0)
-            if 0 < n <= BODY_LIMIT: self.rfile.read(n)
+            # Never read an unauthenticated body: answer 401 and close, so an unauthenticated
+            # peer cannot make this thread buffer up to BODY_LIMIT or wait on a slow sender.
+            self.close_connection = True
             self._err(401, "missing or invalid API key for this graph router (Authorization: Bearer <key>)")
             return False
+
+        def _content_length(self):
+            """Body length for an authenticated POST: int, or None when the header is not a
+            single plain non-negative decimal (or Transfer-Encoding is used, which is unsupported)."""
+            if self.headers.get("Transfer-Encoding") is not None:
+                return None
+            values = self.headers.get_all("Content-Length") or []
+            if not values:
+                return 0
+            if len(values) != 1:
+                return None
+            raw = values[0].strip()
+            return int(raw) if raw.isascii() and raw.isdigit() else None
 
         def do_GET(self):
             p = urllib.parse.urlparse(self.path).path
@@ -568,6 +635,8 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
+                for k, v in console_security_headers(body).items():
+                    self.send_header(k, v)
                 self.end_headers(); self.wfile.write(body)
                 return
             if not self._authed(): return
@@ -592,12 +661,18 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             kind = {"/v1/chat/completions": "chat", "/v1/embeddings": "embedding"}.get(p)
             if not kind:
                 return self._err(404, f"unknown path {p}")
+            n = self._content_length()
+            if n is None:
+                self.close_connection = True
+                return self._err(400, "Content-Length must be one non-negative integer; Transfer-Encoding is not supported")
+            if n > BODY_LIMIT:
+                self.close_connection = True  # the oversize body is never read
+                return self._err(413, "request body exceeds 16 MiB")
             try:
-                n = int(self.headers.get("Content-Length") or 0)
-                if n > BODY_LIMIT: return self._err(413, "request body exceeds 16 MiB")
                 body = json.loads(self.rfile.read(n) or b"null")
                 if not isinstance(body, dict): raise ValueError
-            except ValueError:
+            except (ValueError, OSError):  # bad JSON, or the peer stalled past the socket timeout
+                self.close_connection = True
                 return self._err(400, "request body must be a JSON object")
             name = str(body.get("model") or "").strip()
             if name in cfg["refused_routes"]:
@@ -654,7 +729,7 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             except Down as e:
                 self._err(503, f"route {name}: {e}", route=name)
 
-    return ThreadingHTTPServer((host, port), H)
+    return server_class(host)((_bind_host(host), port), H)
 
 
 def main(argv=None):
