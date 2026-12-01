@@ -639,3 +639,19 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+
+
+def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():
+    """Keel R1 (#788): the opt-in is a graph field only. llama-server's own
+    --allow-unauthenticated-tools would turn an empty key file at open time from
+    fail-closed into fail-open, so it is never emitted; the key file always is."""
+    x = g()
+    x["nodes"]["coder"]["server_tools"] = "all"
+    x["nodes"]["coder"]["bind"] = "0.0.0.0"
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+    assert not [e for e in errs(x) if "server_tools" in e]
+    a = validate_graph.server_args(x, "coder")
+    assert not [t for t in a if "unauthenticated" in str(t)], a
+    assert "--api-key-file" in a and "--tools" in a
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = False
+    assert not [t for t in validate_graph.server_args(x, "coder") if "unauthenticated" in str(t)]

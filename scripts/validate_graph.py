@@ -768,8 +768,11 @@ def server_args(graph, name):
     # DUP-04/CFG-SPEC-TOOLS: explicit per-TYPE decision on every launch (override via server_tools).
     # CFG-GRAPH-NODES-112: every llama-server launch also gets --api-key-file, tools or not.
     a += launch_tools_argv(graph, name) or launch_auth_argv(graph, name)
-    if n.get("allow_unauthenticated_tools") is True:
-        a += ["--allow-unauthenticated-tools"]
+    # allow_unauthenticated_tools is only the operator's opt-in for a non-loopback tools grant
+    # (graph_types / protograph). It is never forwarded as llama-server's
+    # --allow-unauthenticated-tools: that flag only switches off llama-server's own refusal to
+    # serve tools without a loaded API key, i.e. it would turn a key file that is empty at open
+    # time from fail-closed into fail-open. Keep llama-server's check as the second layer.
     # Model parameters (#51): REQUIRED + RECOMMENDED from the model database (cards, configs,
     # GGUF), node.sampling / override_reasons applied. A REQUIRED one that cannot be met is fatal.
     import model_db
