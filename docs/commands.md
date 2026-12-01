@@ -2,7 +2,7 @@
 | `scripts/progress_report.py` | hourly GitHub issue/PR progress-report generator for release review; writes artifact files only under reports/progress when run locally, no git mutation | `python3 scripts/progress_report.py` | — |
 # Every familia command
 
-This page mirrors `scripts/menu-items.txt` (legacy catalog). Default `./familia` opens the home menu (`scripts/familia_home.sh`): six equal items (Models, Harnesses, Agents, MCP servers, Tool sets, App store), each with install, list, start, stop and status. It exits only on Quit. If gum is missing and cannot be installed, it falls back to this catalog instead of exiting. Use `./familia menu` / `--legacy-menu` for the catalog directly. `tests/test_menu.py` checks this page lists every item.
+This page mirrors `scripts/menu-items.txt` (legacy catalog). Default `./familia` opens the home menu (`scripts/familia_home.sh`): Talk to the protomodel is item 1, then Find more models and Search my X / Twitter posts, then six equal items (Models, Harnesses, Agents, MCP servers, Tool sets, App store), each with install, list, start, stop and status. Legacy menu is last. Arrows and digits both select. If gum is missing and cannot be installed, it falls back to this catalog. With no terminal (or `FAMILIA_NO_TTY=1`) the same catalog reads stdin; `./familia --list-goals` is the only print-and-exit. Use `./familia menu` / `--legacy-menu` for the catalog directly. `tests/test_menu.py` checks this page lists every item.
 Run any row from the legacy menu, as a command (`./familia COMMAND`, below), or with `./familia run KEY [ARG...]` (Windows: `familia.cmd run KEY`). Add `--dry-run` before a command to print it without running (CLI mode only — items themselves are real runs).
 `<NAME>` is asked for when you pick the item. "licenses first" means `scripts/licenses.py gate` runs before it ([licenses.md](licenses.md)).
 
@@ -49,7 +49,7 @@ The interactive menu and `--list` show these paths before the command groups. Fo
 | Add and launch a model | `models.fetch` -> add its node to `graph.yaml` -> `models.check` -> `hosts.serve <NODE>` (or gum home → Find more models) |
 | Run Hermes on the graph coder | `models.check` -> `agents.hermes` (license-gated) |
 
-**Not done yet:** the FreeBSD llama.cpp 0.7.0 build and model-load smoke test on `angel` have not been run, and `angel` is measured in `graph.yaml` but still has no active nodes. FreeBSD currently has no package-based setup here: do not run `familia install` or install packages; build the pinned llama.cpp checkout from source using the already available toolchain. From `code-bootstraps-llama.cpp`, run `BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh`, then verify `build-freebsd/bin/llama-server --version`. Planned Nanbeige nodes need the GGUF on disk before `status: active`.
+**Not done yet:** the FreeBSD llama.cpp 0.7.0 build and model-load smoke test on `angel` have not been run, and `angel` is measured in `graph.yaml` but still has no active nodes. FreeBSD currently has no package-based setup here: do not run `familia install` or install packages; build the pinned llama.cpp checkout from source using the already available toolchain. From `code-bootstraps-llama.cpp`, run `BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh`, then verify `build-freebsd/bin/llama-server --version`. Planned named large model nodes need the GGUF on disk before `status: active`.
 
 ## Menu items by group (legacy catalog)
 
@@ -139,6 +139,24 @@ Default front door is the six-item home (`./familia`). This catalog is the fallb
 | `home.agents.stop` | Home: stop agents (--apply) | `python3 scripts/home_catalog.py agents stop` | `python scripts\home_catalog.py agents stop` |
 | `home.agents.status` | Home: agents status | `python3 scripts/home_catalog.py agents status` | `python scripts\home_catalog.py agents status` |
 
+### App catalog
+
+The virtual app store (#397): `scripts/app_catalog.py`. It lists every app familia can run (menu apps by reference, and the gum-home tools the legacy catalog leaves out: web UI, ui_bridge dashboard, find models, X search, protomodel chat), and searches open issues labeled `applications` across public brianreborn repositories with a cache (`$XDG_CACHE_HOME/familia/app-catalog.json`, 45 min TTL, `FAMILIA_APP_CATALOG_TTL`; ETag revalidation when GitHub sends one; stale cache shown offline). The phone assistant rows moved here from Hosts; their keys are unchanged.
+
+| Key | Label | POSIX | Windows |
+|---|---|---|---|
+| `apps.catalog` | Virtual app store: every app familia can run, plus open "applications" issues (cached search) | `python3 scripts/app_catalog.py menu` | `python scripts\app_catalog.py menu` |
+| `apps.list` | List the apps (menu apps and the gum-home tools) and their ids | `python3 scripts/app_catalog.py list` | `python scripts\app_catalog.py list` |
+| `apps.search` | Search open "applications" issues across brianreborn (public; cached, 45 min TTL) | `python3 scripts/app_catalog.py search <WORDS>` | `python scripts\app_catalog.py search <WORDS>` |
+| `apps.refresh` | Refresh the app search cache now (one GitHub request) | `python3 scripts/app_catalog.py search --refresh` | `python scripts\app_catalog.py search --refresh` |
+| `apps.run` | Run one app by id (see apps.list) | `python3 scripts/app_catalog.py run <APP>` | `python scripts\app_catalog.py run <APP>` |
+| `hosts.phone-agents` | Phone assistants (Bixby, Gemini): which are set up and what leaves the phone | `python3 scripts/system_agents.py status` | `python scripts\system_agents.py status` |
+| `hosts.phone-agents-licenses` | Phone assistants: Shizuku license and the terms each assistant brings | `python3 scripts/system_agents.py licenses` | `python scripts\system_agents.py licenses` |
+| `hosts.phone-agent-probe` | On this phone (Termux): is Shizuku running, which assistants are installed | `python3 scripts/termux/system_agent.py probe` | — |
+| `hosts.phone-agent-open` | On this phone: bring Gemini or Bixby to the front (sends nothing) | `python3 scripts/termux/system_agent.py open --provider <PROVIDER>` | — |
+| `hosts.phone-agent-ask` | On this phone: ask Gemini (CLOUD: your text goes to Google; asks first) | `python3 scripts/termux/system_agent.py ask --provider gemini --text <TEXT>` | — |
+| `hosts.phone-agent-consent` | On this phone: allow or withdraw cloud calls to an assistant | `python3 scripts/termux/system_agent.py consent --provider <PROVIDER> <CHOICE>` | — |
+
 ### Self-improving harness (Harness2)
 
 | Key | Label | POSIX | Windows |
@@ -179,12 +197,6 @@ Default front door is the six-item home (`./familia`). This catalog is the fallb
 | `hosts.android` | Start the node on an Android phone over SSH | `bash android_start.sh <HOST>` | — |
 | `hosts.phones` | Start every phone listed in graph.yaml | `bash android_multi_start.sh` | — |
 | `hosts.watchdog` | Keep a phone's node running (restart it if it stops answering) | `bash watchdog_android.sh <HOST>` | — |
-| `hosts.phone-agents` | Phone assistants (Bixby, Gemini): which are set up and what leaves the phone | `python3 scripts/system_agents.py status` | `python scripts\system_agents.py status` |
-| `hosts.phone-agents-licenses` | Phone assistants: Shizuku license and the terms each assistant brings | `python3 scripts/system_agents.py licenses` | `python scripts\system_agents.py licenses` |
-| `hosts.phone-agent-probe` | On this phone (Termux): is Shizuku running, which assistants are installed | `python3 scripts/termux/system_agent.py probe` | — |
-| `hosts.phone-agent-open` | On this phone: bring Gemini or Bixby to the front (sends nothing) | `python3 scripts/termux/system_agent.py open --provider <PROVIDER>` | — |
-| `hosts.phone-agent-ask` | On this phone: ask Gemini (CLOUD: your text goes to Google; asks first) | `python3 scripts/termux/system_agent.py ask --provider gemini --text <TEXT>` | — |
-| `hosts.phone-agent-consent` | On this phone: allow or withdraw cloud calls to an assistant | `python3 scripts/termux/system_agent.py consent --provider <PROVIDER> <CHOICE>` | — |
 
 ### Advanced: models & graph
 
@@ -193,7 +205,7 @@ Default front door is the six-item home (`./familia`). This catalog is the fallb
 | `adv.args` | validate_graph: the llama-server arguments for one node | `python3 scripts/validate_graph.py --graph graph.yaml --args <NODE>` | `python scripts\validate_graph.py --graph graph.yaml --args <NODE>` |
 | `adv.routes` | graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools); see docs/graph-recipes.md | `python3 scripts/graph_router.py <ROUTES> --check` | `python scripts\graph_router.py <ROUTES> --check` |
 | `adv.verify` | validate_graph: also verify model sha256 and runtimes (slow) | `python3 scripts/validate_graph.py --graph graph.yaml --verify-sha --check-runtimes` | `python scripts\validate_graph.py --graph graph.yaml --verify-sha --check-runtimes` |
-| `adv.graph-edit` | modify_graph: assign a models: key to a type-named node | `python3 scripts/modify_graph.py --host angel --assign-model coder=nanbeige43-33b-q4km` | `python scripts\modify_graph.py --host angel --assign-model coder=nanbeige43-33b-q4km` |
+| `adv.graph-edit` | modify_graph: assign a models: key to a type-named node | `python3 scripts/modify_graph.py --host angel --assign-model coder=removed-large-model` | `python scripts\modify_graph.py --host angel --assign-model coder=removed-large-model` |
 | `adv.protograph` | protograph: recipe -> graph.yaml (dry run; skills/protograph/SKILL.md) | `python3 scripts/protograph.py <RECIPE>` | `python scripts\protograph.py <RECIPE>` |
 | `adv.db-list` | Model database: list entries | `python3 scripts/model_db.py list` | `python scripts\model_db.py list` |
 | `adv.db-show` | Model database: show one entry | `python3 scripts/model_db.py show <ID>` | `python scripts\model_db.py show <ID>` |
@@ -310,6 +322,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/fleet_greeting.py` | fleet greeting helper; called by hermes.sh, proto_chat.sh and start_graph at startup |
 | `scripts/windows/familia-menu.ps1` | the Windows menu itself (started by familia.cmd) |
 | `scripts/monitor.sh` | the same console as ./familia-monitor, which the menu runs |
+| `scripts/menu_registry.py` | Checks and prints the six-category menu registry `scripts/menu-categories.txt` (epic #733); run through `python3 scripts/home_catalog.py --tree` and the tests |
 | `scripts/hermes_harness.py` | always run through scripts/hermes.sh, which the menu runs |
 | `scripts/hermes_modes.py` | the graph/single-model front end scripts/hermes.sh execs; run hermes.sh |
 | `scripts/runtime_dir.py` | helper module the launchers and admission ledger import (private runtime dir); not run directly |
@@ -342,6 +355,8 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/refuse_soname_skew.py` | pre-start guard called by scripts/serve.sh; fails closed on bin/lib skew |
 | `scripts/sec_assess.py` | operator-authorized security assessment mode (#116); deliberately not one click from the menu |
 | `scripts/swarm/a57_ssh_dispatch.py` | opt-in A57 python/compile smoke over SSH from the miryam swarm runner; not a phone Actions runner; see docs/ci/a57-ssh-dispatch.md |
+| `scripts/swarm/deploy_fleet.py` | CI deployment controller; invoked by fleet-deploy workflow, not an interactive menu action |
+| `scripts/swarm/configure-fleet-role.sh` | Validated writer used by the Android cockpit fleet-role screen |
 | `scripts/swarm/bench.sh` | swarm /run bench entry point (#183); run by swarm workers, not people; see docs/swarm-bench.md |
 | `scripts/swarm/bench_idle.py` | opt-in run-when-idle trigger for scripts/swarm/bench.sh (per host:user, nice 19, CPU only); run by a user timer or crontab; see docs/swarm-bench.md |
 | `scripts/swarm/forge.sh` | swarm forge adapter library; sourced by swarm scripts |
@@ -351,12 +366,14 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/swarm/swarm-bootstrap.sh` | fresh swarm worker checkout; one-time operator setup |
 | `scripts/task_suite_promote.py` | promote gate for model configs (#119); used by bench/CI flows |
 | `scripts/task_suite_runner.py` | fixed task suite runner (#119); used by bench/CI flows |
+| `scripts/tools_persist.py` | familia-start helper that saves and reloads --tools; not a menu action |
 | `scripts/bfcl_adapter.py` | BFCL -> task-suite adapter and scorer (bench-adapters); used by bench/CI flows |
 | `scripts/routerbench_pickle_to_parquet.py` | one-time RouterBench pickle -> parquet converter; operator data prep |
 | `scripts/routerbench_scorer.py` | offline RouterBench routing-policy scorer (bench-adapters); used by bench/CI flows |
 | `scripts/prompt_cache.py` | library: prefill an agent's fixed prompt prefix once, save it with llama-server slot save, restore it on later starts (#85); used by hermes.sh |
 | `scripts/system_prompt_check.py` | offline system-prompt path checks (#115); developer/CI helper, not an end-user menu action |
 | `scripts/familia_agent_reach.py` | thin wrapper / library around Agent-Reach; menu uses scripts/agent_reach.py |
+| `scripts/android-model-trials.py` | developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
 | `scripts/isolated/hfchat.py` | adapter that graph nodes of kind isolated_remote call; not run by hand |
 | `scripts/c2c/kv_ship.py` | step of the C2C loopback test (Advanced menu), needs two running servers |
@@ -407,11 +424,12 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/windows/deps.ps1` | Windows deps check + winget/choco hints | — | `install\windows\deps.ps1` |
 | `scripts/build_appimage.sh` | Operator AppImage packaging (not menu) | — | — |
 | `scripts/perf/box_multi_size_smoke.py` | Perf/dev multi-size smoke (not menu) | — | — |
-| `scripts/familia_home.sh` | interactive home (six equal items); actions are legacy rows via `scripts/home_catalog.py` |
+| `scripts/perf/hvvram_sparse_gather.py` | Operator-only bounded HVVRAM sparse-gather benchmark; emits JSON metrics and an optional chart | — | — |
+| `scripts/perf/plot_recent_performance.py` | Operator-only chart generator for measured performance ledgers | — | — |
+| `scripts/familia_home.sh` | interactive home (Talk first, six equal items, Legacy menu last); actions are legacy rows via `scripts/home_catalog.py` |
 | `scripts/open_ui.sh` | open running llama web UI in default browser | — | — |
 | `scripts/ui_bridge.py` | terminal dashboard bridge inspecting running llama-ui slots and routes | — | — |
 | `scripts/windows/familia-home.ps1` | Windows mirror of familia_home.sh (started by familia.cmd) |
 | `scripts/start_graph.py` | graph dry-run helper (prints `via graph_router` = default gateway, or `via graph-proxy` with `router: false`); hosts.start-preview twin retired — use hosts.start / start.sh |
 | `scripts/hermes-escalation-config.sh` | default environment settings for escalation-ready hermes runs |
 | `scripts/watchdog_test.sh` | test helper running a command under a timeout watchdog for CI/local testing |
-

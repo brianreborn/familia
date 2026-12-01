@@ -1,5 +1,15 @@
 # Known issues
 
+- **Historical trap: Nanbeige deployment records (retired 2026-11-23)**
+  - The model name was kept in active graph, generated-host, catalog, test, and
+    operator records after repeated direction that Angel could not support it.
+    That made the keyword act as a poison path: regeneration resurrected a
+    deployment that should have been impossible, and the launch path reached a
+    license gate instead of a useful host configuration.
+  - The model and all active records are purged. This entry is retained only as
+    an incident warning. Do not reintroduce the model name, model key, node key,
+    or deployment recipe into active configuration.
+
 - **v0.4.0: Windows, FreeBSD and macOS are unverified**
   - **Windows / PowerShell:** untested for v0.4.0. The Windows test hosts (qodesh, shalom) were offline, so the llama `b12359` Windows archives (including CUDA 13.5) and the `.ps1` scripts have not been run. `start.bat` has two F-6 gaps versus the Linux/Termux start path (#631): it ignores its own argv (`--host`, `--port`, `--api-key`), so `start.bat --host 0.0.0.0` exits 0 instead of being refused with exit 2; and `FAMILIA_BIND=0.0.0.0` with `FAMILIA_EXTRA` set to `--tools all` (in cmd.exe: `set "FAMILIA_EXTRA=--tools all"`; single quotes would stay in the value) starts a LAN-bound server with tools on instead of being refused.
   - **FreeBSD / macOS:** the llama.cpp v1.0.0 pin proposed in open PR #614 (code-bootstraps `223bd358`, build `b12359`; main's `pins.txt` is still `6ab58d7` until #614 lands) has only been built on Linux (CPU and Vulkan). Treat FreeBSD and macOS as untested until a build there is recorded; the FreeBSD build and smoke test is must-land #632.
@@ -28,24 +38,24 @@
 
 - **One known test failure**
   - `tests/test_ram_safety.py::test_overcommit_is_hard_error` fails on hosts that have the coder and embed model files, because the test graph trips an earlier reserve error first.
-- **angel Nanbeige / llama-ui showed no Server Tools (M0)**
-  - **Cause:** `llama-server` started without `--tools`. `/tools` returns HTTP 403
-    `feature_disabled`; llama-ui then shows an empty tools panel. Template still has
-    `chat_template_caps.supports_tools=true`. `/v1/models` `capabilities:["completion"]`
-    and default `chat_format: Content-only` are normal without an active tools request --
-    not the regression by themselves.
-  - **Fix:** set `nodes.<name>.server_tools: all` (or a tool-name list) on loopback-bound
-    nodes; `validate_graph`/`serve.sh` emit `--tools ...`. `nanbeige-coder` has this. Restart
-    the node (DETACH_MODE=screen-attached) after changing the graph.
-  - **Recurrence (2026-10-27):** `--tools` is launch-only. After a crash/restart, an argv
-    without `--tools` (hand-start, or stale `generated/graph-*.yaml`) empties the panel again
-    even though `graph.yaml` still has `server_tools: all`. Verify live argv + `GET /tools`,
-    not only the graph field. See LESSONS-LEARNED `L-server-tools`.
-  - **Harness:** `hermes_harness.ensure_server` will not daemon-spawn a missing node and will
-    refuse to adopt a live port when `server_tools` is set but `/tools` is feature_disabled.
-  - **No v0.4.0 waiver:** the launch-only `--tools` limit is v0.4.0 must-land
-    [#630](https://github.com/brianreborn/familia/issues/630) and blocks the tag. Until it
-    lands, after a crash, a hand-start, or a stale `generated/graph-*.yaml`, check
-    live argv and `GET /tools` before treating Server Tools as available. `server_tools` in
-    `graph.yaml` is necessary but not sufficient. See LESSONS-LEARNED `L-server-tools`.
-    Do not grant `--tools` on a node where the live `tool_policy` would refuse that tool.
+- **Server Tools stay on across restart (#630)**
+  - llama.cpp enables Server Tools only when the process is started with `--tools`.
+    A crash restart, a hand-start, or a stale `generated/graph-*.yaml` used to drop
+    the flag, and `GET /tools` returned 403 `feature_disabled`.
+  - `familia-start` saves a read-only tool list for that port (mode 0600,
+    owned by the user, under `$XDG_CONFIG_HOME/familia/server-tools/<port>`,
+    or `~/.config/familia/server-tools/<port>`) and reapplies it when a later
+    start omits the flag. `--tools all` is stored as the read-only list, not
+    as `all`. A file that contains `all`, an unknown name, or garbage is
+    refused. `--tools none` clears the save. The parent directory must be
+    owned by the user and not group or world writable. Windows `start.bat`
+    does not call this hook.
+  - `start.sh` and `serve.sh` copy `server_tools` from `graph.yaml` onto a
+    generated graph that dropped the key, and narrow a generated grant that
+    is wider than the fleet policy (a stale `all` becomes the fleet list).
+    An explicit opt-out (`[]` / `none` / `false`) stays.
+  - The familia-start bind allowlist is `127.0.0.1`, `::1`, and `localhost`.
+    Every listener still requires an API key.
+    `hermes_harness.ensure_server` still refuses to adopt a live port whose graph asks
+    for tools while `/tools` is feature_disabled. Do not grant `--tools` on a node
+    where the live `tool_policy` would refuse that tool.

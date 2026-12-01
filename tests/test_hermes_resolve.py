@@ -48,7 +48,7 @@ def test_freebsd_ports_layout_preferred():
     # shebang read: fake via exists-only derive — inject HERMES_PY unset, mock _read_shebang
     real_read = hh._read_shebang
 
-    def fake_shebang(path):
+    def fake_shebang(path, **_kwargs):
         if path == hh.FREEBSD_BIN:
             return "/usr/local/bin/python3.12"
         return real_read(path)
@@ -71,11 +71,19 @@ def test_freebsd_ports_layout_preferred():
     assert sp == hh.FREEBSD_LIB
 
 
+def test_shell_wrapper_derives_execed_python(monkeypatch, tmp_path):
+    wrapper = tmp_path / "hermes-agent"
+    wrapper.write_text("#!/bin/sh\nexec /opt/python3.15 /opt/hermes-agent \"$@\"\n", encoding="ascii")
+    py = "/opt/python3.15"
+    monkeypatch.setattr(hh, "_read_shebang", lambda path, **_kwargs: "/bin/sh")
+    assert hh._derive_py(str(wrapper), exists=lambda p: p in {str(wrapper), "/bin/sh", py}) == py
+
+
 def test_freebsd_ignores_snap_path_strings():
     """On FreeBSD, even if a caller claims snap exists, ports bin wins when present."""
     present = {hh.FREEBSD_BIN, hh.FREEBSD_LIB, hh.SNAP_BIN}
 
-    def fake_shebang(path):
+    def fake_shebang(path, **_kwargs):
         return "/usr/local/bin/python3.12" if path == hh.FREEBSD_BIN else None
 
     old = hh._read_shebang
@@ -180,8 +188,10 @@ def test_single_agent_render_allows_below_min_ctx(capsys, monkeypatch):
     import yaml
     import hermes_modes as hm
     g = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml")))
-    # Synthetic node below hermes min_ctx 64000 (nanbeige-coder is now 65536 / #125).
-    base = g["nodes"].get("nanbeige-coder") or g["nodes"]["coder"]
+    # Synthetic node below hermes min_ctx 64000, cloned from the active coder (the 33B
+    # obsolete large-model is deferred for hardware limits and is not required here).
+    base = g["nodes"]["coder"]
+
     g["nodes"]["small-ctx"] = dict(copy.deepcopy(base), ctx=32768, parallel=1, port=19999, status="active")
     # single_agent refuses nodes on another fleet host; pretend we run on the node's host.
     monkeypatch.setattr(hm.socket, "gethostname", lambda: g["nodes"]["small-ctx"]["host"])
@@ -194,17 +204,18 @@ def test_single_agent_render_allows_below_min_ctx(capsys, monkeypatch):
         hm.single_agent(g, "hermes", "small-ctx", enforce_min_ctx=True)
 
 
-def test_angel_coder_meets_hermes_min_ctx(monkeypatch):
-    """#125: nanbeige-coder.ctx 65536 clears agents.hermes.min_ctx 64000."""
+def test_active_coder_meets_hermes_min_ctx(monkeypatch):
+    """#125: the active coder (ctx 65536) clears agents.hermes.min_ctx 64000.
+    Does not use the obsolete large coder: it is deferred for hardware limits."""
     import yaml
     import hermes_modes as hm
     g = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml")))
-    if "nanbeige-coder" not in g.get("nodes", {}):
-        pytest.skip("no nanbeige-coder in graph")
-    assert hm.slot(g["nodes"]["nanbeige-coder"]) >= g["agents"]["hermes"]["min_ctx"]
-    monkeypatch.setattr(hm.socket, "gethostname", lambda: g["nodes"]["nanbeige-coder"]["host"])
-    g2, name = hm.single_agent(g, "hermes", "nanbeige-coder", enforce_min_ctx=True)
-    assert name == "hermes@nanbeige-coder"
+    assert g["nodes"]["coder"]["status"] == "active"
+    assert hm.slot(g["nodes"]["coder"]) >= g["agents"]["hermes"]["min_ctx"]
+    monkeypatch.setattr(hm.socket, "gethostname", lambda: g["nodes"]["coder"]["host"])
+    g2, name = hm.single_agent(g, "hermes", "coder", enforce_min_ctx=True)
+    assert name == "hermes@coder"
+
     assert g2["agents"][name]["context_length"] == 65536
 
 
@@ -366,6 +377,30 @@ def test_trust_exec_checks_the_shebang_interpreter(tmp_path):
     script = _write(tmp_path / "bin" / "hermes", "#!" + bad_py + "\nimport sys\n")
     why = hh.trust_exec(script)[1]
     assert why.startswith("its interpreter " + bad_py) and "world-writable" in why
+
+
+def test_shebang_double_accepts_path_env_via_trust_exec(tmp_path):
+    """Regression: a path-only _read_shebang stub TypeErrors when trust_exec passes path_env=."""
+    interp = _safe_interp(tmp_path)
+    script = _write(tmp_path / "bin" / "hermes", _full(interp))
+    seen = {}
+    real_read = hh._read_shebang
+
+    def fake_shebang(path, **_kwargs):
+        seen["kwargs"] = _kwargs
+        return real_read(path, **_kwargs)
+
+    # Direct call: the old `def fake_shebang(path):` TypeErrors here.
+    assert fake_shebang(script, path_env="/usr/local/bin") == interp
+
+    hh._read_shebang = fake_shebang
+    try:
+        real, why = hh.trust_exec(script)
+        assert why is None
+        assert real == os.path.realpath(script)
+        assert "path_env" in seen["kwargs"]
+    finally:
+        hh._read_shebang = real_read
 
 
 def test_read_shebang_env_resolves_against_path_env(tmp_path):
