@@ -60,7 +60,10 @@ The probe reads the caller key from that port's local instance file by default;
 use `--api-key-file FILE` for an imported caller credential. It never prints the
 key or model output. Exit 0 means the route emitted a structured call and used
 the synthetic tool result; exit 2 means the model/protocol failed the round trip;
-exit 3 means the request or configuration failed. The probe does not execute a
+exit 3 means the request or configuration failed. The probe sends the key in an
+Authorization header, so it never follows a redirect and refuses plain `http://`
+to a non-loopback host (use `https://`, or `--allow-cleartext-http` to accept
+the exposure). The probe does not execute a
 host tool. Full dogfood acceptance also requires a harness to execute an
 approved read-only tool and return its result through the same route. Keep
 unverified routes available for chat, but exclude them from tool-dependent

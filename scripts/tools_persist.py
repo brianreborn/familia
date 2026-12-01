@@ -149,11 +149,11 @@ def narrow_server_tools(current, fleet):
         return current
     if current is None:
         return fleet
-    # A generated graph can be the complete local declaration (for example a
-    # Termux protograph).  Without a matching fleet policy there is nothing to
-    # narrow against: preserve its explicit tool grant, including `all`.
+    # No fleet entry for this node (fleet is None) is not a licence for `all`: host-exec
+    # tools (exec_shell_command, write_file, edit_file) stay capped to the read-only set unless
+    # a fleet policy grants them (#788 Keel S1 / Sentinel N3). An explicit list is kept as written.
     if fleet is None:
-        return current
+        return list(READ_ONLY_TOOLS) if current == "all" else current
     if _is_opt_out(fleet):
         return []
     if current == "all":

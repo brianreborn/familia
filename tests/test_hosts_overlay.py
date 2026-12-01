@@ -128,3 +128,69 @@ def test_android_target_without_overlay_fails(tmp_path, monkeypatch):
     r = subprocess.run([sys.executable, script, "phone7", "--graph", str(graph)],
                        capture_output=True, text=True, env=env)
     assert r.returncode != 0
+
+
+# --- Keel P4 / Sentinel N7 (#788): the generated exemption is the real, untracked generated dir ---
+
+WILDCARD = "nodes:\n  coder: {bind: 0.0.0.0}\n"
+GRAPH = {"hosts": {"note9": {"addr": "REPLACE_ME", "user": "REPLACE_ME"}}}
+
+
+def test_exemption_applies_to_the_configured_generated_dir(tmp_path, monkeypatch):
+    gen = tmp_path / "gen"; gen.mkdir()
+    monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(gen))
+    f = gen / "graph-note9.yaml"; f.write_text(WILDCARD)
+    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD) == []
+    assert ho.privacy_lint_path(f) == []
+
+
+def test_a_directory_merely_named_generated_gets_no_exemption(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(tmp_path / "real-generated"))
+    other = tmp_path / "somewhere" / "generated"; other.mkdir(parents=True)
+    f = other / "graph.yaml"; f.write_text(WILDCARD)
+    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD)
+    assert ho.privacy_lint_graph(GRAPH, "x/generated/graph.yaml", WILDCARD)
+
+
+def test_dotdot_and_symlink_escapes_from_the_generated_dir_get_no_exemption(tmp_path, monkeypatch):
+    gen = tmp_path / "gen"; gen.mkdir()
+    outside = tmp_path / "outside"; outside.mkdir()
+    (outside / "g.yaml").write_text(WILDCARD)
+    (gen / "link").symlink_to(outside)
+    monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(gen))
+    assert ho.privacy_lint_graph(GRAPH, str(gen / ".." / "outside" / "g.yaml"), WILDCARD)
+    assert ho.privacy_lint_graph(GRAPH, str(gen / "link" / "g.yaml"), WILDCARD)
+
+
+def test_a_git_tracked_file_in_the_generated_dir_gets_no_exemption(tmp_path, monkeypatch):
+    """The exemption is for untracked host-local output only: a tracked file under the
+    generated dir is a published file and must pass the privacy lint."""
+    import subprocess, shutil
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    gen = ho.Path(root) / "generated"
+    tracked = subprocess.run(["git", "-C", root, "ls-files", "--", "generated"], capture_output=True, text=True)
+    if tracked.returncode != 0 or not tracked.stdout.strip():
+        pytest.skip("no tracked file under generated/ in this checkout")
+    monkeypatch.delenv("FAMILIA_GENERATED_DIR", raising=False)
+    first = tracked.stdout.split()[0]
+    assert ho.privacy_lint_graph(GRAPH, os.path.join(root, first), WILDCARD)
+
+
+def test_tracked_file_detection_uses_git_ls_files(tmp_path, monkeypatch):
+    """Simulate 'git says tracked' and 'git says untracked' for a file inside the generated dir."""
+    gen = tmp_path / "gen"; gen.mkdir()
+    monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(gen))
+    f = gen / "graph-x.yaml"; f.write_text(WILDCARD)
+
+    class R:
+        def __init__(self, rc): self.returncode = rc
+    import subprocess
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: R(0))
+    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD)            # tracked: scanned, wildcard flagged
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: R(1))
+    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD) == []      # untracked: exempt
+    def boom(*a, **k): raise OSError("no git")
+    monkeypatch.setattr(subprocess, "run", boom)
+    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD) == []      # no git: nothing can be tracked

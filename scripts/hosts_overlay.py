@@ -237,13 +237,48 @@ def _check_host_fields(graph: dict, path_label: str) -> list[str]:
     return errs
 
 
+def _is_untracked_generated_graph(path_label) -> bool:
+    """True only for a file under the configured generated-graph directory
+    ($FAMILIA_GENERATED_DIR, else <repo>/generated, symlinks resolved) that git does not track.
+
+    A directory merely *named* generated, or a tracked file placed in the generated dir,
+    gets no exemption (#788 Keel P4 / Sentinel N7). A relative label is tried against the
+    working directory, then the repo root."""
+    import subprocess
+    here = Path(__file__).resolve().parent
+    root = here.parent
+    try:
+        if str(here) not in sys.path:
+            sys.path.insert(0, str(here))
+        import config_paths
+        gen = Path(config_paths.generated_dir()).resolve()
+    except Exception:
+        return False
+    label = Path(os.path.expanduser(str(path_label).replace("\\", "/")))
+    candidates = [label] if label.is_absolute() else [Path.cwd() / label, root / label]
+    for cand in candidates:
+        try:
+            real = cand.resolve()
+        except (OSError, RuntimeError):
+            continue
+        if real != gen and gen not in real.parents:
+            continue
+        try:
+            tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--", str(real)],
+                                     capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            tracked = False   # no git (tarball install): nothing can be tracked
+        return not tracked
+    return False
+
+
 def privacy_lint_graph(graph: dict, path_label: str = "graph.yaml",
                        raw_text: str | None = None) -> list[str]:
     """Reject private connection literals in a tracked graph (no overlay applied)."""
     errs = _check_host_fields(graph, path_label)
     # Generated private topologies are intentionally host-local and may carry an
     # explicit 0.0.0.0 listener; tracked fleet graphs still require overlays.
-    generated = "generated" in Path(str(path_label).replace("\\", "/")).parts
+    generated = _is_untracked_generated_graph(path_label)
     if raw_text is not None and not generated:
         # Deduplicate while preserving order
         seen = set(errs)

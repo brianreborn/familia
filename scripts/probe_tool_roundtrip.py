@@ -17,16 +17,32 @@ import urllib.request
 from pathlib import Path
 
 import familia_auth
+from loopback import is_loopback
 
 
-def endpoint(base_url: str) -> tuple[str, int]:
+def endpoint(base_url: str, allow_cleartext: bool = False) -> tuple[str, int]:
     parsed = urllib.parse.urlsplit(base_url)
     if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or
             parsed.password or parsed.query or parsed.fragment):
         raise ValueError("base URL must be an HTTP(S) endpoint without userinfo, query, or fragment")
+    if parsed.scheme == "http" and not allow_cleartext and not is_loopback(parsed.hostname):
+        # The caller key goes out in an Authorization header: never in cleartext off this machine
+        # unless the operator says so explicitly (--allow-cleartext-http).
+        raise ValueError("refusing plain http to a non-loopback host; use https or --allow-cleartext-http")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     base = base_url.rstrip("/")
     return base + ("/chat/completions" if parsed.path.rstrip("/").endswith("/v1") else "/v1/chat/completions"), port
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would re-send the Authorization header to wherever the response points
+    (another host, or http after https). Refuse it: a 3xx surfaces as an HTTPError."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def completion(url: str, key: str, body: dict, timeout: int) -> dict:
@@ -35,15 +51,16 @@ def completion(url: str, key: str, body: dict, timeout: int) -> dict:
         data=json.dumps(body).encode("utf-8"),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with _OPENER.open(request, timeout=timeout) as response:
         result = json.load(response)
     if not isinstance(result, dict) or not result.get("choices"):
         raise ValueError("response has no choices")
     return result
 
 
-def run(base_url: str, model: str, key_file: Path | None, timeout: int) -> tuple[int, dict]:
-    url, port = endpoint(base_url)
+def run(base_url: str, model: str, key_file: Path | None, timeout: int,
+        allow_cleartext: bool = False) -> tuple[int, dict]:
+    url, port = endpoint(base_url, allow_cleartext)
     path = key_file or Path(familia_auth.instance_key_file(port=port))
     key = familia_auth._read(str(path.expanduser()))
     if not key:
@@ -93,11 +110,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", required=True, help="routable alias advertised by /v1/models")
     parser.add_argument("--api-key-file", type=Path, help="caller key file; defaults to the local gateway port's instance file")
     parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument("--allow-cleartext-http", action="store_true",
+                        help="allow http:// to a non-loopback host (the key is sent unencrypted)")
     args = parser.parse_args(argv)
     if args.timeout < 1:
         parser.error("--timeout must be positive")
     try:
-        status, report = run(args.base_url, args.model, args.api_key_file, args.timeout)
+        status, report = run(args.base_url, args.model, args.api_key_file, args.timeout, args.allow_cleartext_http)
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, urllib.error.URLError) as error:
         report = {"status": "error", "phase": "request", "error_type": type(error).__name__}
         if isinstance(error, urllib.error.HTTPError):

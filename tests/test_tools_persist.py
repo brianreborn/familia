@@ -426,8 +426,8 @@ def test_stale_all_narrows_to_the_fleet_list(tmp_path, monkeypatch):
     assert validate_graph.tools_argv(graph, "coder") == ["--tools", "read_file,grep_search"]
 
 
-def test_explicit_all_without_a_matching_fleet_policy_is_preserved(tmp_path, monkeypatch):
-    """A standalone generated graph is authoritative, not a read-only fallback."""
+def test_explicit_all_without_a_matching_fleet_policy_is_capped_to_read_only(tmp_path, monkeypatch):
+    """#788 Keel S1 / Sentinel N3: no fleet entry for the node must not keep host-exec tools."""
     gen_dir = tmp_path / "generated"
     gen_dir.mkdir()
     monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(gen_dir))
@@ -435,9 +435,23 @@ def test_explicit_all_without_a_matching_fleet_policy_is_preserved(tmp_path, mon
     path.write_text("placeholder\\n")
     graph = _graph({"coder": _node(tools="all")})
     graph["_path"] = str(path)
-    assert tp.restore_server_tools(graph, fleet=_graph({})) == 0
-    assert graph["nodes"]["coder"]["server_tools"] == "all"
-    assert validate_graph.tools_argv(graph, "coder") == ["--tools", "all"]
+    assert tp.restore_server_tools(graph, fleet=_graph({})) == 1
+    assert graph["nodes"]["coder"]["server_tools"] == list(tp.READ_ONLY_TOOLS)
+    argv = validate_graph.tools_argv(graph, "coder")
+    assert argv == ["--tools", ",".join(tp.READ_ONLY_TOOLS)]
+    for bad in ("exec_shell_command", "write_file", "edit_file"):
+        assert bad not in argv[1]
+
+
+def test_narrow_server_tools_no_fleet_entry_matrix():
+    ro = list(tp.READ_ONLY_TOOLS)
+    assert tp.narrow_server_tools("all", None) == ro
+    assert tp.narrow_server_tools(["read_file", "exec_shell_command"], None) == ["read_file", "exec_shell_command"]
+    assert tp.narrow_server_tools("none", None) == "none"
+    assert tp.narrow_server_tools([], None) == []
+    assert tp.narrow_server_tools(None, None) is None
+    assert tp.narrow_server_tools("all", "none") == []
+    assert tp.narrow_server_tools("all", "all") == "all"           # a live fleet grant of all still wins
 
 
 def test_live_fleet_all_is_not_narrowed(tmp_path, monkeypatch):
