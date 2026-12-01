@@ -3436,7 +3436,7 @@ def job(repo, number, gen, claim=None):
         probe_only = False
         try:
             draft, how, _draft_nonce = model_high_effort(
-                prompt, int(env("SWARM_MODEL_MAX_TOKENS", "700")),
+                prompt, _int_env("SWARM_MODEL_MAX_TOKENS", 8192),
                 effort="high", nonce=nonce)
         except DraftRejected as e:
             _note_rejected_draft(work, e)
@@ -4784,9 +4784,13 @@ def prepare_home():
 
 
 def _int_env(name, default):
+    raw = env(name, "")
+    if not raw:
+        return int(default)
     try:
-        return int(env(name, str(default)) or default)
+        return int(raw)
     except (TypeError, ValueError):
+        log("warning: invalid integer for %s=%r; using default %s" % (name, raw, default))
         return int(default)
 
 
@@ -5303,7 +5307,7 @@ def classify_draft_text(text):
     nonce = ""
     try:
         got = model_high_effort(
-            instructions, _int_env("SWARM_TRIAGE_MAX_TOKENS", 400),
+            instructions, _int_env("SWARM_TRIAGE_MAX_TOKENS", 8192),
             untrusted=(text or "") if ok else "", kind="DRAFT", effort="medium")
         raw, how = got[0], got[1]
         nonce = got[2] if len(got) > 2 else ""
@@ -5557,7 +5561,7 @@ def _review_score(repo, pr, number, sha, base):
     )
     try:
         got = model_high_effort(
-            instructions, _int_env("SWARM_REVIEW_MAX_TOKENS", 700),
+            instructions, _int_env("SWARM_REVIEW_MAX_TOKENS", 8192),
             untrusted=shown, kind="DIFF", effort="high")
         raw, how = got[0], got[1]
         nonce = got[2] if len(got) > 2 else ""
