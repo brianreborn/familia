@@ -215,10 +215,11 @@ def test_truncated_cli_tokens(tmp_path, monkeypatch):
     with pytest.raises(DraftRejected) as ei:
         sp.model_draft("prompt", 700)
     assert ei.value.reason == "truncated"
-    assert "700" in str(ei.value)
+    # CLI reports no finish_reason; without EOS this is unknown, not a token count.
+    assert "unknown" in str(ei.value) or "700" in str(ei.value)
 
 
-def test_gate_off_allows_truncated(tmp_path, monkeypatch):
+def test_gate_off_still_rejects_truncated(tmp_path, monkeypatch):
     monkeypatch.setenv("SWARM_HOME", str(tmp_path))
     monkeypatch.setenv("SWARM_MODE", "live")
     monkeypatch.setenv("SWARM_RUNNER", "box")
@@ -229,8 +230,10 @@ def test_gate_off_allows_truncated(tmp_path, monkeypatch):
     monkeypatch.setattr(
         sp, "model_http",
         lambda url, prompt, max_tokens, thinking=False: ("x" * 300, "length"))
-    text, _how = sp.model_draft("prompt", 32)
-    assert "xxx" in text
+    with pytest.raises(DraftRejected) as ei:
+        sp.model_draft("prompt", 32)
+    assert ei.value.reason == "truncated"
+    assert "length" in str(ei.value)
 
 
 def test_job_nonce_never_reaches_deliver(tmp_path, monkeypatch):
