@@ -655,3 +655,31 @@ def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():
     assert "--api-key-file" in a and "--tools" in a
     x["nodes"]["coder"]["allow_unauthenticated_tools"] = False
     assert not [t for t in validate_graph.server_args(x, "coder") if "unauthenticated" in str(t)]
+
+
+# --- Keel P2 (#788): gateways.bind is a literal address, not free text ---------------
+
+def _gw_bind_errs(bind):
+    x = g()
+    gw = next(iter(x["gateways"]))
+    x["gateways"][gw]["bind"] = bind
+    return [e for e in errs(x) if "gateways." in e and ".bind" in e]
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "::", "127.0.0.1", "::1", "10.1.2.3", "fe80::1%eth0", "localhost"])
+def test_gateway_bind_literal_addresses_pass(bind):
+    assert _gw_bind_errs(bind) == []
+
+
+@pytest.mark.parametrize("bind", ["gw.example", "localhost.", "LOCALHOST", "[::1]", "0.0.0.0:8080",
+                                  "1.2.3.4 ", " ::1", "", "a b", "999.1.1.1", "127.1", "1.2.3"])
+def test_gateway_bind_free_text_is_refused(bind):
+    e = _gw_bind_errs(bind)
+    assert e and "bind" in e[0], (bind, e)
+
+
+def test_gateway_without_bind_is_unchanged():
+    x = g()
+    for gw in x["gateways"].values():
+        gw.pop("bind", None)
+    assert not [e for e in errs(x) if ".bind" in e and "gateways." in e]

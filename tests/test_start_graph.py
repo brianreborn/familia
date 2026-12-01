@@ -371,3 +371,58 @@ def test_stop_children_stops_the_server_under_serve_sh(tmp_path):
     else:
         os.kill(gc, 9)
         pytest.fail("grandchild (the llama-server stand-in) survived _stop_children")
+
+
+# --- Sentinel N6 / Keel: the reported and probed bind is the one the process uses ---------
+
+def _gw_topology(router, bind):
+    g = _two_host()
+    g["gateways"]["gw"]["bind"] = bind
+    if router is not None:
+        g["gateways"]["gw"]["router"] = router
+    (_n, gw, aliases), = start_graph.local_topology(g, "h1")[2]
+    return gw, aliases
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "::", "10.0.0.8", "127.0.0.1"])
+def test_graph_proxy_gateway_reports_and_probes_loopback_whatever_bind_says(bind):
+    gw, aliases = _gw_topology(False, bind)
+    assert not start_graph.needs_router(aliases, gw)
+    assert start_graph.gateway_bind(gw, aliases) == "127.0.0.1"
+    assert start_graph.gateway_probe_url(gw, aliases) == "http://127.0.0.1:8080/health"
+
+
+@pytest.mark.parametrize("router", [None, True])
+def test_router_gateway_reports_the_configured_bind(router):
+    gw, aliases = _gw_topology(router, "10.0.0.8")
+    assert start_graph.gateway_bind(gw, aliases) == "10.0.0.8"
+    assert start_graph.gateway_probe_url(gw, aliases) == "http://10.0.0.8:8080/health"
+    gw, aliases = _gw_topology(router, "0.0.0.0")
+    assert start_graph.gateway_bind(gw, aliases) == "0.0.0.0"
+    assert start_graph.gateway_probe_url(gw, aliases) == "http://127.0.0.1:8080/health"   # wildcard: probe loopback
+    gw, aliases = _gw_topology(router, "::")
+    assert start_graph.gateway_probe_url(gw, aliases) == "http://127.0.0.1:8080/health"
+    gw, aliases = _gw_topology(router, "::1")
+    assert start_graph.gateway_probe_url(gw, aliases) == "http://[::1]:8080/health"
+
+
+def test_chain_or_member_aliases_force_the_router_even_with_router_false():
+    g = _two_host()
+    g["nodes"]["chat2"] = dict(g["nodes"]["chat"], port=9003)
+    g["aliases"]["chat"]["node"] = ["chat", "chat2"]
+    g["gateways"]["gw"].update(router=False, bind="10.0.0.8")
+    (_n, gw, aliases), = start_graph.local_topology(g, "h1")[2]
+    assert start_graph.needs_router(aliases, gw)
+    assert start_graph.gateway_bind(gw, aliases) == "10.0.0.8"
+
+
+def test_dry_run_with_graph_proxy_and_wildcard_bind_does_not_claim_exposure(tmp_path):
+    import subprocess, yaml
+    g = _two_host()
+    g["gateways"]["gw"].update(router=False, bind="0.0.0.0")
+    p = tmp_path / "g.yaml"; p.write_text(yaml.safe_dump(g))
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "start_graph.py"), "--graph", str(p),
+                        "--host", "h1", "--dry-run", "--fleet"], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    assert "gateway gw on 127.0.0.1:8080 via graph-proxy" in r.stdout, r.stdout
+    assert "0.0.0.0:8080" not in r.stdout and "configured bind ignored" in r.stdout

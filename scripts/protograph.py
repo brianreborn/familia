@@ -44,6 +44,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import yaml  # noqa: E402
+from loopback import is_loopback  # noqa: E402
 
 NODE_DEFAULTS = {"parallel": 1, "kv_type": "f16", "flash_attn": False, "bind": "127.0.0.1",
                  "cache_ram_mib": 0, "status": "active"}
@@ -148,12 +149,16 @@ def build(recipe, recipe_dir=".", ref_graph=None):
         ports.add(n["port"])
         bind = n.get("bind", NODE_DEFAULTS["bind"])
         tools = n.get("server_tools")
-        if bind not in ("127.0.0.1", "::1", "localhost") and not n.get("allow_unauthenticated_tools"):
-            raise RecipeError(
-                f"nodes[{i}]: bind {bind!r} requires allow_unauthenticated_tools: true "
-                "when tools are exposed off-loopback"
-            )
-        if tools not in (None, [], "none", False) and bind not in ("127.0.0.1", "::1", "localhost"):
+        # Same gate as graph_types.check_node (#788 Keel P3): only an off-loopback TOOLS grant needs
+        # the opt-in; an off-loopback node with no tools does not, and the loopback test is the shared
+        # literal check (127/8, localhost any case, [::1], ::ffff:127.x).
+        exposes_tools = tools not in (None, [], "none", False)
+        if exposes_tools and not is_loopback(bind):
+            if not n.get("allow_unauthenticated_tools"):
+                raise RecipeError(
+                    f"nodes[{i}]: bind {bind!r} requires allow_unauthenticated_tools: true "
+                    "when tools are exposed off-loopback"
+                )
             plan.append(f"node {key}: server_tools exposed on {bind}; API-key auth remains required")
         node = {"model": n["model"], "host": name, "runtime": rname, "ctx": n["ctx"]}
         model_role = (models[n["model"]].get("role") or "").strip().lower()
@@ -197,6 +202,10 @@ def build(recipe, recipe_dir=".", ref_graph=None):
         if "router" in gw:
             g["gateways"]["gw"]["router"] = bool(gw["router"])
         if "bind" in gw:
+            import graph_types
+            why = graph_types.gateway_bind_error(gw["bind"])
+            if why:
+                raise RecipeError(f"gateway.bind: {gw['bind']!r} {why}")
             g["gateways"]["gw"]["bind"] = gw["bind"]
         g["aliases"] = {k: {"node": k, "gateway": "gw"} for k in nodes}
     ag = recipe.get("agent")

@@ -413,19 +413,25 @@ def _check_port_available(host, port, label):
         raise StartupError(f"{label} port {port} is already occupied; nothing was started")
 
 
-def gateway_bind(gateway):
-    """Return the interface graph_router binds, matching its command default."""
+def gateway_bind(gateway, aliases=None):
+    """The interface the gateway process actually listens on.
+
+    graph_router honors gateways.<g>.bind (default loopback). The green-roomz graph-proxy
+    (router: false, single local nodes only) has no bind option and always listens on
+    127.0.0.1, so a configured bind must not be reported or probed for it."""
+    if not needs_router(aliases or {}, gateway):
+        return "127.0.0.1"
     return gateway.get("bind") or "127.0.0.1"
 
 
-def gateway_probe_host(gateway):
+def gateway_probe_host(gateway, aliases=None):
     """Use loopback for wildcard binds and the configured address otherwise."""
-    host = gateway_bind(gateway)
+    host = gateway_bind(gateway, aliases)
     return "127.0.0.1" if host in ("0.0.0.0", "::") else host
 
 
-def gateway_probe_url(gateway):
-    host = gateway_probe_host(gateway)
+def gateway_probe_url(gateway, aliases=None):
+    host = gateway_probe_host(gateway, aliases)
     if ":" in host and not host.startswith("["):
         host = f"[{host}]"
     return f"http://{host}:{gateway['port']}/health"
@@ -625,9 +631,12 @@ def run(args=None):
             for gateway_name, gateway, aliases in gateways:
                 via = (f"graph_router (caller auth: {__import__('familia_auth').instance_key_file(port=gateway['port'])}; /health public)"
                        if needs_router(aliases, gateway) else "graph-proxy (router: false; down node retried up to 180 s)")
+                ignored = ""
+                if gateway.get("bind") and not needs_router(aliases, gateway):
+                    ignored = " (configured bind ignored: graph-proxy listens on loopback only)"
                 print(
                     f"familia-graph: gateway {gateway_name} on "
-                    f"{gateway_bind(gateway)}:{gateway['port']} via {via}; "
+                    f"{gateway_bind(gateway, aliases)}:{gateway['port']} via {via}{ignored}; "
                     f"aliases: {', '.join(aliases)}"
                 )
             if not nodes and not gateways:
@@ -657,8 +666,8 @@ def run(args=None):
             node = graph["nodes"][name]
             if not port_available(node["bind"], node["port"]):
                 raise StartupError(f"node {name} port {node['port']} is already occupied; nothing was started")
-        for gateway_name, gateway, _ in gateways:
-            _check_port_available(gateway_bind(gateway), gateway["port"], f"gateway {gateway_name}")
+        for gateway_name, gateway, g_aliases in gateways:
+            _check_port_available(gateway_bind(gateway, g_aliases), gateway["port"], f"gateway {gateway_name}")
         proxied = [g for g in gateways if not needs_router(g[2], g[1])]
         if proxied and not shutil.which("node"):
             raise StartupError("Node.js is required to start Green-Roomz graph-proxy")
@@ -697,9 +706,9 @@ def run(args=None):
                 label = f"gateway {gateway_name}"
                 children.append((child, label))
                 print(f"familia-graph: starting {label}", file=sys.stderr)
-                _wait_ready(child, gateway_probe_url(gateway), label,
+                _wait_ready(child, gateway_probe_url(gateway, aliases), label,
                             float(os.environ.get("FAMILIA_START_TIMEOUT", "60")))
-                print(f"familia-graph: {label} ready on {gateway_bind(gateway)}:{gateway['port']} "
+                print(f"familia-graph: {label} ready on {gateway_bind(gateway, aliases)}:{gateway['port']} "
                       f"({', '.join(aliases)})")
 
             while True:

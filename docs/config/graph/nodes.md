@@ -26,7 +26,7 @@ Host capacity is specific to each host/model/context combination. Keep a node `p
 
 <!-- BEGIN GENERATED: fields (scripts/config_docs.py --write) -->
 
-Schema: `scripts/graph_types.py:663` (stable; model instance on host+runtime).
+Schema: `scripts/graph_types.py:689` (stable; model instance on host+runtime).
 Required fields have no defaults (validator: missing required → error). Consumers = static scan of scripts/ and top-level *.sh.
 
 | ID | Field | Req | Type | Allowed / ref | Status | Consumers (static scan) |
