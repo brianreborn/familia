@@ -165,3 +165,70 @@ def test_ensure_missing_key_is_a_clean_refuse(tmp_path, monkeypatch, capsys):
     err = capsys.readouterr().err
     assert "familia-auth-guard:" in err and "Traceback" not in err
     assert err.count("refusing") == 1
+
+
+# --- Keel R2 (#788): one-fd key file reader shared with the router ------------
+
+def _kf(tmp_path, data=b"k1\n", mode=0o600, name="keys"):
+    p = tmp_path / name
+    p.write_bytes(data)
+    os.chmod(p, mode)
+    return str(p)
+
+
+def test_read_key_file_checked_accepts_a_good_file(tmp_path):
+    import bind_auth_guard as g
+    assert g.read_key_file_checked(_kf(tmp_path, b"# c, with comma\nsecret-key\n")) == ("secret-key", None)
+    assert g.read_key_file_checked(_kf(tmp_path, b"k\n", 0o400, "ro")) == ("k", None)
+
+
+@pytest.mark.parametrize("data,mode,frag", [
+    (b"k\n", 0o640, "group- or world-readable"),
+    (b"k\n", 0o604, "group- or world-readable"),
+    (b"k\n", 0o200, "owner-readable"),
+    (b"\xef\xbb\xbfk\n", 0o600, "BOM"),
+    (b"k\r\n", 0o600, "CR"),
+    (b"", 0o600, "empty"),
+    (b"# only a comment\n", 0o600, "empty"),
+    (b"a b\n", 0o600, "whitespace or comma"),
+    (b"a,b\n", 0o600, "whitespace or comma"),
+])
+def test_read_key_file_checked_refuses(tmp_path, data, mode, frag):
+    import bind_auth_guard as g
+    key, why = g.read_key_file_checked(_kf(tmp_path, data, mode))
+    assert key is None and frag in why, why
+
+
+def test_read_key_file_checked_refuses_symlink_dir_fifo_missing(tmp_path):
+    import bind_auth_guard as g
+    real = _kf(tmp_path)
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    key, why = g.read_key_file_checked(str(link))
+    assert key is None and "symlink" in why, why
+    assert "not a regular file" in g.read_key_file_checked(str(tmp_path))[1]
+    fifo = tmp_path / "fifo"
+    os.mkfifo(fifo, 0o600)
+    assert "not a regular file" in g.read_key_file_checked(str(fifo))[1]   # never blocks on open
+    assert "missing" in g.read_key_file_checked(str(tmp_path / "nope"))[1]
+    assert g.read_key_file_checked("")[1]
+
+
+def test_read_key_file_checked_checks_the_fd_it_reads(tmp_path, monkeypatch):
+    """No check-then-open gap: the path is opened once, with O_NOFOLLOW, and every
+    later check is on that descriptor (a swap after the open cannot change the verdict)."""
+    import bind_auth_guard as g
+    path = _kf(tmp_path, b"good\n")
+    opens = []
+    real_open = os.open
+
+    def spy(p, flags, *a, **k):
+        opens.append((p, flags))
+        fd = real_open(p, flags, *a, **k)
+        os.unlink(p)                       # path replaced right after the one open
+        os.symlink("/etc/passwd", p)
+        return fd
+
+    monkeypatch.setattr(g.os, "open", spy)
+    assert g.read_key_file_checked(path) == ("good", None)
+    assert len(opens) == 1 and opens[0][1] & os.O_NOFOLLOW

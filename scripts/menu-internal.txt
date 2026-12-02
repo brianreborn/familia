@@ -7,7 +7,9 @@ scripts/channel.py|release-channel resolver (docs/release-channels.md); installe
 scripts/fleet_greeting.py|fleet greeting helper; called by hermes.sh, proto_chat.sh and start_graph at startup
 scripts/windows/familia-menu.ps1|the Windows menu itself (started by familia.cmd)
 scripts/monitor.sh|the same console as ./familia-monitor, which the menu runs
+scripts/menu_registry.py|checks and prints the six-category menu registry scripts/menu-categories.txt; reached through python3 scripts/home_catalog.py --tree and tests
 scripts/hermes_harness.py|always run through scripts/hermes.sh, which the menu runs
+scripts/server_tools_mcp.py|stdio MCP bridge for llama-server Server Tools; launched by Hermes from the rendered config (docs/hermes-mcp.md)
 scripts/hermes_modes.py|the graph/single-model front end scripts/hermes.sh execs; run hermes.sh
 install/windows/install.bat|double-click wrapper for install\windows\install.ps1, which the Windows menu runs
 start-green-roomz.sh|guard stub; the real one is deployed onto the phone by android_start.sh
@@ -48,6 +50,7 @@ scripts/perf/harness_driver.sh|perf comparison of plain llama.cpp vs hermes vs H
 scripts/perf/validate_layer_stream.sh|dev validation of layer streaming vs plan_placement predictions (#90)
 scripts/plan_placement.py|dev predictor ranking placements from measured links (#90); not yet user-facing
 scripts/probe_links.py|dev link probe that feeds plan_placement.py (#90); not yet user-facing
+scripts/probe_tool_roundtrip.py|protocol probe for a running graph gateway (docs/graph-recipes.md); run from the checkout with a gateway URL, not a menu action
 scripts/rerun_all.sh|operator rerun of results invalidated by the memcg cap bug (#95); one-off
 scripts/tune/centos-memory.sh|root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action
 scripts/tune/linux-memory.sh|root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action
@@ -62,9 +65,11 @@ install/termux/deps.sh|Termux helper behind install/deps.sh; Termux install.sh a
 install/freebsd/deps.sh|FreeBSD helper behind install/deps.sh (opt-in pkg); not a separate menu action
 scripts/build_appimage.sh|operator AppImage packaging for milestones; not an end-user menu task
 scripts/perf/box_multi_size_smoke.py|perf/dev smoke hitting decision+coder ports; run by operators on a box, not menu
+scripts/perf/hvvram_sparse_gather.py|operator benchmark for bounded HVVRAM sparse-gather experiments; not an end-user task
+scripts/perf/plot_recent_performance.py|operator chart generator for measured performance ledgers; not an end-user task
 scripts/familia_agent_reach.py|thin wrapper / library around Agent-Reach; menu uses scripts/agent_reach.py
 scripts/system_prompt_check.py|offline system-prompt path checks (#115); developer/CI helper, not an end-user menu action
-scripts/familia_home.sh|interactive home (six equal items); actions are legacy rows via scripts/home_catalog.py
+scripts/familia_home.sh|interactive home (Talk first, six equal items, Legacy menu last); actions are legacy rows via scripts/home_catalog.py
 scripts/windows/familia-home.ps1|Windows mirror of familia_home.sh
 scripts/start_graph.py|graph dry-run helper; preview twin retired — use hosts.start / start.sh
 scripts/install-gum.sh|install helper: put Charm gum in ~/.local/bin; called by install.sh / setup_goals, not a menu item
@@ -113,3 +118,4 @@ scripts/swarm/deploy_fleet.py|CI/deployment controller; invoked by fleet-deploy 
 scripts/swarm/configure-fleet-role.sh|validated writer used by the Android cockpit fleet-role screen
 scripts/menu_keys.py|arrow-key picker and tty layer behind scripts/menu-keys.sh; keys come from scripts/menu_input.py (epic #733 M1); not a menu item itself
 scripts/menu-keys.sh|menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run
+scripts/android-model-trials.py|developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action
