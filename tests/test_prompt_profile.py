@@ -28,6 +28,18 @@ def test_lean_only_narrows():
     assert "browser" not in hh.LEAN_TOOLSETS and "delegation" not in hh.LEAN_TOOLSETS
 
 
+def test_lean_toolsets_does_not_write_an_empty_cli_list():
+    """Stock hermes-cli (and an already-empty cli list) must become the lean set.
+    Hermes treats platform_toolsets.cli: [] as zero tools, not as a default."""
+    lean = list(hh.LEAN_TOOLSETS)
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes-cli"]}}) == lean
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes"]}}) == lean
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": []}}) == lean
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes-cli"]}}, keep=["mcp-gh"]) == lean + ["mcp-gh"]
+    # unknown atomic names that survive no intersection also fall back (do not write [])
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": ["vision", "browser"]}}) == lean
+
+
 def test_render_lean_for_miryam_coder(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     g = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml")))
@@ -39,6 +51,19 @@ def test_render_lean_for_miryam_coder(tmp_path, monkeypatch):
     assert cfg["platform_toolsets"]["cli"] == ["terminal", "file", "skills"]
     assert cfg["agent"]["disabled_toolsets"] == ["search"]   # disabling is untouched
     assert hh.prompt_profile(g, g["agents"]["hermes"], n) == "lean"
+
+
+def test_render_lean_from_stock_hermes_cli_is_not_zero_tools(tmp_path, monkeypatch):
+    """A user config with the stock platform_toolsets.cli: [hermes-cli] used to render
+    cli: [], which Hermes honors as no tools."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    g = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml")))
+    user = tmp_path / "user.yaml"
+    user.write_text(yaml.safe_dump({"platform_toolsets": {"cli": ["hermes-cli"]}}))
+    home, _, _, _ = hh.render(g, "hermes", user_cfg_path=str(user))
+    cfg = yaml.safe_load(open(os.path.join(home, "config.yaml")))
+    assert cfg["platform_toolsets"]["cli"] == list(hh.LEAN_TOOLSETS)
+    assert cfg["platform_toolsets"]["cli"]  # not empty
 
 
 def test_prompt_cache_does_not_import_agents():

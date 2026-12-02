@@ -1180,10 +1180,26 @@ def prompt_profile(g, a, n):
     return "lean" if h.get("kind") == "phone" or (h.get("ram_mib") or 0) < LEAN_RAM_MIB else "full"
 
 
+# Composite platform names that mean "the full default set" (hermes-agent toolsets.py).
+# Intersecting them with LEAN_TOOLSETS yields [] and Hermes treats an explicit
+# platform_toolsets.cli: [] as zero tools, not "use the lean set".
+_LEAN_COMPOSITES = frozenset({"hermes-cli", "hermes", "hermes-api-server", "hermes-cron", "hermes-acp"})
+
+
 def lean_toolsets(cfg, keep=()):
-    """Only ever narrows user toolsets; `keep` (graph-declared MCP toolsets) always survives."""
+    """Only ever narrows user toolsets; `keep` (graph-declared MCP toolsets) always survives.
+
+    An empty cli list, a missing list, or a list of only composite names (e.g. stock
+    hermes-cli) becomes the lean set. Atomic names are intersected with LEAN_TOOLSETS;
+    if that intersection is empty, fall back to the lean set rather than writing [].
+    """
     have = ((cfg.get("platform_toolsets") or {}).get("cli"))
-    out = [t for t in have if t in LEAN_TOOLSETS] if isinstance(have, list) else list(LEAN_TOOLSETS)
+    if not isinstance(have, list) or not have or all(t in _LEAN_COMPOSITES for t in have):
+        out = list(LEAN_TOOLSETS)
+    else:
+        out = [t for t in have if t in LEAN_TOOLSETS]
+        if not out:
+            out = list(LEAN_TOOLSETS)
     return out + [t for t in keep if t not in out]
 
 
