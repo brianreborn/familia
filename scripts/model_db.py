@@ -1139,6 +1139,13 @@ def check_graph(graph, db_dir=None):
             if "card_set" not in reasons:
                 errs.append("%s: card_set %r is not the card's default (%r) without override_reasons.card_set"
                             % (w, label, e.get("card_default_set")))
+        card_mode = _card_mode_from_label(label)
+        effective_mode = _effective_thinking_mode(e, n)
+        if card_mode and effective_mode and card_mode != effective_mode:
+            needed.add("card_set")
+            if "card_set" not in reasons:
+                errs.append("%s: thinking mode %s contradicts card_set %r (%s) without override_reasons.card_set"
+                            % (w, effective_mode, label, card_mode))
         for k, v in (n.get("sampling") or {}).items():
             if k not in SAMPLING_FLAGS:
                 errs.append("%s.sampling.%s: unknown key (known: %s)" % (w, k, ", ".join(SAMPLING_FLAGS)))
@@ -1154,6 +1161,26 @@ def check_graph(graph, db_dir=None):
     return errs, warns
 
 
+# ------------------------------------------------------------------ card-set / thinking-mode classification
+def _card_mode_from_label(label):
+    s = str(label or "").lower()
+    if "non-thinking" in s or "instruct" in s:
+        return "non-thinking"
+    if "thinking" in s or "reasoning" in s:
+        return "thinking"
+    return None
+
+
+def _effective_thinking_mode(entry, node):
+    for it in (entry.get("required_params") or {}).get("items") or []:
+        text = "%s %s %s" % (it.get("flag") or "", it.get("value") or "", it.get("source") or "")
+        m = re.search(r"enable_thinking['\"]?\s*[=:]\s*['\"]?(true|false)['\"]?", text, re.I)
+        if m:
+            return "thinking" if m.group(1).lower() == "true" else "non-thinking"
+    return entry.get("card_default_mode")
+
+
+# ------------------------------------------------------------------ defaults
 ROLE_FALLBACK = ("general", "coder", "decision", "embed", "language", "reranker", "jev")
 GGUF_PREF = ("Q4_K_M", "Q4_K_S", "Q5_K_M", "Q8_0", "Q4_0", "Q6_K", "IQ4_XS", "Q3_K_M", "F16", "BF16")
 

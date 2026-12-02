@@ -537,3 +537,16 @@ def test_speech_model_gets_no_text_role(tmp_path):
     e = entry(file="asr-Q8_0.gguf", gguf_meta={"general.architecture": "parakeet"})
     role, ev = model_db.infer_role(e, {"dir": str(d), "card_data": {"pipeline_tag": "automatic-speech-recognition"}})
     assert role is None and "no familia role" in ev[-1]
+
+
+def test_check_graph_thinking_card_set_mismatch(db):
+    e = entry(required_params={"kind": "chat", "native_ctx": 40960, "native_ctx_source": "GGUF", "items": [
+        {"class": "REQUIRED", "flag": "--chat-template-kwargs", "value": '{"enable_thinking":true}', "source": "card-required", "why_required": "card requires thinking"}
+    ]})
+    model_db.save(e, db)
+    g = graph()
+    e2, _ = errs(g, db)
+    assert any("thinking mode thinking contradicts card_set" in x for x in e2)
+    g["nodes"]["n"]["override_reasons"] = {"card_set": "thinking mode intentionally measured for numeric prompts"}
+    e3, _ = errs(g, db)
+    assert e3 == []
