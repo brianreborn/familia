@@ -1136,21 +1136,15 @@ def load_graph(path, check_files=True, host=None):
     return g
 
 
-def local_graph_host(g):
-    """Graph host id for this machine via hosts.*.local_names / hostname, or None."""
+def local_graph_host(g, environ=None, hostname=None):
+    """Graph host id for this machine, or None. Same resolution as start.sh
+    (start_graph.select_host): --host/FAMILIA_HOST, then the hostname pin unless the
+    OS hostname uniquely names another graph host (stale pin), then local_names."""
+    import start_graph
     try:
-        from hostname_pin import resolve_candidate
-        here = resolve_candidate()
-    except ImportError:
-        here = __import__("socket").gethostname().split(".")[0]
-    hosts = g.get("hosts") or {}
-    if here in hosts:
-        return here
-    for hid, h in hosts.items():
-        names = h.get("local_names") or []
-        if here in names or __import__("socket").gethostname() in names:
-            return hid
-    return None
+        return start_graph.select_host(g, environ=environ, hostname=hostname)
+    except start_graph.StartupError:
+        return None
 
 
 def node_for(g, agent):
@@ -1465,8 +1459,11 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
     cfg = {k: strip_secrets(copy.deepcopy(v)) for k, v in user.items() if k not in owned}
     ctx = a["context_length"]
     comp = a.get("compression") or {}
+    # The key of the server at base: a local node's own instance key file
+    # (~/.config/familia/instances/<port>/api-keys), not the default :9931 instance key.
+    key = familia_auth.key_for_url(base) or "local"
     cfg["model"] = {"provider": "custom", "base_url": base, "default": alias,
-                    "context_length": ctx, "api_key": familia_auth.api_key() or "local"}
+                    "context_length": ctx, "api_key": key}
     cfg["compression"] = {"enabled": True,
                           "threshold": comp.get("threshold", 0.75),
                           "target_ratio": comp.get("target_ratio", 0.20),
@@ -1476,12 +1473,12 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
     ag["disabled_toolsets"] = [t for t in ag.get("disabled_toolsets", []) or [] if t != "context_engine"]
     aux = {"transient_retries": 2}
     for t in AUX_TASKS:
-        aux[t] = {"provider": "custom", "model": alias, "base_url": base, "api_key": familia_auth.api_key() or "local",
+        aux[t] = {"provider": "custom", "model": alias, "base_url": base, "api_key": key,
                   "timeout": comp.get("aux_timeout", 3600)}
     if local_only:
         for t in MODAL_AUX_TASKS:
             aux[t] = {"provider": "custom", "model": alias, "base_url": base,
-                      "api_key": familia_auth.api_key() or "local", "timeout": comp.get("aux_timeout", 3600)}
+                      "api_key": key, "timeout": comp.get("aux_timeout", 3600)}
         # Explicit presets map is authoritative upstream (moa_config.apply_user_moa_presets), so this
         # replaces the built-in cloud preset rather than merging with it; disabled as well.
         cfg["moa"] = {"default_preset": "default", "active_preset": "",
