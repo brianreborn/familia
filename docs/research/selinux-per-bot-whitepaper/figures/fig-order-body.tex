@@ -1,0 +1,67 @@
+% fig-order-body.tex
+% Order of steps to enforcing, with done/pending as in the status plan rev 22
+% (sha256 a40894f7...) and enforce-path-redesign-20261201.md. Facts only.
+\begin{tikzpicture}[node distance=0.22cm]
+  \tikzset{
+    donebox/.style={fleetbox, fill=teallight, draw=teal, font=\sffamily\scriptsize, align=left, text width=10.6cm},
+    pendbox/.style={fleetbox, fill=orangelight, draw=orange, font=\sffamily\scriptsize, align=left, text width=10.6cm},
+    offbox/.style={fleetbox, fill=navylight, draw=navy, dashed, font=\sffamily\scriptsize, align=left, text width=10.6cm},
+    badgedone/.style={fleetbox, align=center, fill=teal, draw=teal, text=white, font=\sffamily\bfseries\scriptsize, text width=1.6cm},
+    badgepend/.style={fleetbox, align=center, fill=orange, draw=orange, text=white, font=\sffamily\bfseries\scriptsize, text width=1.6cm},
+    badgeoff/.style={fleetbox, align=center, fill=navy, draw=navy, text=white, font=\sffamily\bfseries\scriptsize, text width=1.6cm}
+  }
+  \node[fleettitle] (title) {%
+    Order of steps to enforcing\\[-1pt]
+    {\normalfont\sffamily\scriptsize Status as of the status plan rev 22 (2026-12-01, 8:14 PM PT). Enforcing is not on.}%
+  };
+
+  \node[donebox, below=0.4cm of title, xshift=0.95cm] (s0) {%
+    \textbf{0004 v4.1: policy load, permissive.} Applied 15:31 PT with the owner's yes of 15:27 PT.
+    Policy 33 loaded, \texttt{enforce=0}, the config file absent (checked 15:36 PT).
+    Held: policycoreutils, semodule-utils, selinux-utils.%
+  };
+  \node[badgedone, left=0.2cm of s0] {DONE};
+
+  \node[pendbox, below=of s0] (s1) {%
+    \textbf{Step 1. 0003b v7 (mail-only fallback).} The owner's yes, then apply v7, then Proof
+    checks the live host. v7 replaces v6; it is in preparation and not applied.%
+  };
+  \node[badgepend, left=0.2cm of s1] {PENDING\\[-1pt]{\scriptsize owner yes}};
+
+  \node[pendbox, below=of s1] (s2) {%
+    \textbf{Step 2. 0004 v5.2 (labels before enforce), permissive.} The owner's yes, then apply.
+    What carries \texttt{fleet\_exec\_t} is not settled (helper only, in-place relabel, or a fleet copy).
+    A boot label check is required under any option.%
+  };
+  \node[badgepend, left=0.2cm of s2] {PENDING\\[-1pt]{\scriptsize owner yes}};
+
+  \node[pendbox, below=of s2] (s3) {%
+    \textbf{Step 3. Smoke test and permissive soak.} Per-role \texttt{gpg} and \texttt{sendmail}
+    smoke test, plus a soak with zero AVC denials for the fleet domains
+    (measured by the Chief Scientist; 24 h in the redesign proposal).%
+  };
+  \node[badgepend, left=0.2cm of s3] {PENDING};
+
+  \node[pendbox, below=of s3] (s4) {%
+    \textbf{Step 4. Before enforce.} Sentinel N2 (recheck the config file is still absent) and
+    N3 (pinned \texttt{PATH}), then the owner's separate yes. Also required before enforcing:
+    the setgid \texttt{sendmail -t -i} dry run after the domain switch (pending, not measured).%
+  };
+  \node[badgepend, left=0.2cm of s4] {PENDING\\[-1pt]{\scriptsize owner yes}};
+
+  \node[offbox, below=of s4] (s5) {%
+    \textbf{Enforcing: not on.} Nothing in steps 1 to 4 has been applied. Enforcing waits for
+    the last owner yes.%
+  };
+  \node[badgeoff, left=0.2cm of s5] {NOT ON};
+
+  \draw[arr] (s0.south) -- (s1.north);
+  \draw[arr] (s1.south) -- (s2.north);
+  \draw[arr] (s2.south) -- (s3.north);
+  \draw[arr] (s3.south) -- (s4.north);
+  \draw[arrdash] (s4.south) -- (s5.north);
+
+  \node[fleetcap, below=0.3cm of s5] {%
+    Each root apply needs three gate passes on the exact hashes and a passing dry run, plus the owner's own yes.%
+  };
+\end{tikzpicture}

@@ -1,0 +1,68 @@
+% fig-fallback-body.tex
+% Mail-only fallback of 0003b v7 (planned, not applied). Facts from
+% enforce-path-redesign-20261201.md (D1, D2, D4), status plan rev 22, Keel Q1.
+\begin{tikzpicture}[node distance=0.25cm]
+  \tikzset{fbbox/.style={fleetbox, font=\sffamily\scriptsize, align=left}}
+  \node[fleettitle] (title) {%
+    Mail-only fallback (0003b v7)\\[-1pt]
+    {\normalfont\sffamily\scriptsize Planned; v7 is not applied. Guard, boot and default undo all land on the same safe file.}%
+  };
+
+  % left: triggers
+  \node[unconfbox, fbbox, text width=4.0cm, below=0.4cm of title, xshift=-5.0cm] (t0) {%
+    \textbf{Fallback triggers}\\[2pt]
+    Guard fallback\\ Boot fallback\\ Failed boot check\\ Default undo%
+  };
+  \node[fbbox, fill=navylight, text width=4.0cm, below=0.3cm of t0] (t1) {%
+    \textbf{Failure cases tested}\\[2pt]
+    selinuxfs missing\\ helper pin fails\\ no policy loaded\\ fleet type missing%
+  };
+
+  % centre: safe drop-in
+  \node[domainbox, fbbox, text width=4.6cm, right=0.9cm of t0] (safe) {%
+    \textbf{Pinned mail-only drop-in}\\[2pt]
+    The launcher account may run only \texttt{sendmail -t -i} as the role accounts.\\[2pt]
+    \textbf{No \texttt{gpg} rule.}\\[2pt]
+    Written atomically: temp file, \texttt{visudo -cf}, rename. Its hash is pinned.%
+  };
+
+  % right: effect
+  \node[fbbox, fill=teallight, draw=teal, text width=4.0cm, right=0.9cm of safe] (eff) {%
+    \textbf{While it is live}\\[2pt]
+    Mail still flows.\\
+    \texttt{gpg} is not sudo-able, so signing pauses.\\
+    Mail may be unsigned by role: attribution claims must be dropped.%
+  };
+
+  % bottom: full restore
+  \node[fbbox, fill=orangelight, draw=orange, dashed, text width=4.6cm, below=1.1cm of safe] (full) {%
+    \textbf{Full 0003 (history only)}\\[2pt]
+    Includes \texttt{gpg} with any arguments. Never the target of guard, boot or undo.
+    Returns only by an explicit \texttt{--full} undo with the owner's own yes.%
+  };
+
+  % bottom right: precheck
+  \node[fbbox, fill=navylight, text width=4.0cm, below=0.3cm of eff] (pre) {%
+    \textbf{Boot precheck (read only)}\\[2pt]
+    Any failure refuses, keeps or sets permissive, and alerts by mail:\\
+    a) no sudoers file grants \texttt{gpg} outside the helper form;\\
+    b) the labels required by v5.2 are present;\\
+    c) policy hash and helper hash match their pins; the live drop-in is the 0003b file or the mail-only file.%
+  };
+
+  % bottom left: invariants
+  \node[fbbox, fill=navylight, text width=4.0cm, below=0.3cm of t1] (inv) {%
+    \textbf{Dry-run invariant}\\[2pt]
+    Every fallback output is checked. Any \texttt{gpg} rule outside the helper form fails the run, and a second run must give the same result.%
+  };
+
+  \draw[arr] (t0.east) -- (safe.west);
+  \draw[arr] (safe.east) -- (eff.west);
+  \draw[arrdash] (full.north) -- node[right, fleetcap, align=left] {explicit \texttt{--full}} (safe.south);
+  \draw[arrorange] (eff.south) -- (pre.north);
+  \draw[arrdash] (t1.east) -- ++(0.45,0) |- ($(safe.west)+(0,-0.55)$);
+
+  \node[fleetcap, below=0.25cm of full, text width=8.5cm] (cap) {%
+    The boot label check (D4b) is mandatory: \texttt{dpkg} labels nothing here; labels can drift on a package upgrade or a box replacement.%
+  };
+\end{tikzpicture}

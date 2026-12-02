@@ -1,0 +1,264 @@
+% proof-whitepaper-s11n-facts-20261201.tex
+% Proof (test gate), 2026-12-01. ASCII fragment for Steward \input.
+% Public-doc rules: no IPs, account names, ports, keys, tunnel hostnames,
+% or secrets. Times are America/Los_Angeles (PT).
+% Uses the main.tex macros \cmd and \sha. No new packages.
+% Cite keys used (already in refs.bib): proof-11f, plan.
+% Intended placement: after, or merged with, main.tex section
+% ``Test plan mapping to Proof 11f'' (\label{sec:11f}).
+% v7 and v5.2 are not reviewed here at an exact SUMS hash.
+% Label strategy is unresolved; section 11n checks hold for either choice.
+%
+% Source verdict files (paths for Steward, not for the PDF body):
+%   proof-pr788-b5a1be08.md            verdict sha256 be2bcd4d4f61d54220636f376b7c05c324f9e9fd2924777b96dada492ad43a5c
+%   proof-rr0004v41-20261201.md        verdict sha256 ddfabca0f3e2a521b6d990abbd37e6908b19cf0d7a93901dedf2e8ca35a08b3b
+%   proof-rr0004v51-20261201.md        verdict sha256 54885a978e8a12ac9a80985bc3bb506329c3c8c9ab6fea4da610b185c2c94908
+%   proof-rr0003bv6-20261201.md        verdict sha256 543b54347f0e6dca3c3ef6568499d4352427b09591cad0d03eb9ebc261ac1ef0
+%   proof-rr0004-host-residual-20261201.md
+%   proof-bot-isolation-test-plan.md
+%   steward/wrapup-20261201.md (20:00 PT owner yes; 20:01 PT label notes)
+% Each verdict sha256 is the file bytes excluding the final VERDICT line.
+
+\section{Verification and test plan (Proof)}
+\label{sec:verification}
+
+This section is the test-gate record for 2026-12-01 and the acceptance
+checks for the next packages (0003b v7 and 0004 v5.2). It extends the
+existing 11f map~\cite{proof-11f,plan}. Nothing here is a yes to apply
+a package or to turn on enforcing mode. Those steps each still need
+the project owner's own yes on a reviewed SUMS hash. 0003b v6 is
+superseded by v7 and is not the apply target.
+
+A note on 11f item f3: that item describes domain assignment by
+sudoers \cmd{TYPE=}. From 0003b v4 onward the live mechanism is the
+pinned context-run helper, not \cmd{TYPE=}. The 11f checks otherwise
+stand. Domain labels are still required on the role helpers, and
+init, the launcher, and shared-account shells are still expected to
+remain in the unconfined domain.
+
+\subsection{Gate verdict summary}
+\label{sec:gate-verdicts}
+
+All four Proof verdicts below are PASS. They were written this
+afternoon (PT), before v7 and v5.2 existed. Each recorded sha256 is
+the verdict file without its final \cmd{VERDICT} line.
+
+\begin{itemize}[leftmargin=1.4em]
+\item familia\#788 at exact HEAD
+  \cmd{b5a1be088364b8ad83020c07959be50b106e41c4}: PASS (verdict sha256
+  \sha{be2bcd4d4f61d54220636f376b7c05c324f9e9fd2924777b96dada492ad43a5c}).
+  Pytest on that HEAD, compared with its merge base, showed 3128
+  passed, 0 failed, 48 skipped, 2 deselected, and 20 xfailed on HEAD;
+  3004 passed and 0 failed on the base; 0 new failures; 129 tests
+  present only on HEAD, all passing. CI on that SHA was green with
+  the \cmd{merge-passing-pr} check excluded (see
+  Section~\ref{sec:ci-honesty}). Merged the same day as
+  \cmd{1fd70cbd}. Main CI after the merge was green (pytest and
+  pin-integrity recorded success on CI run 46764936474).
+\item 0004 v4.1, SUMS sha256
+  \sha{e1684b77def1c0c86ad0c27fc98fcbb3db071aa56d5d9638778527ac16801485}:
+  PASS (verdict sha256
+  \sha{ddfabca0f3e2a521b6d990abbd37e6908b19cf0d7a93901dedf2e8ca35a08b3b}).
+  This is the permissive-load candidate. Official dry run: 97 DRY
+  PASS, 0 DRY FAIL. The apt line in that apply was exactly
+  \cmd{checkpolicy secilc}. Apply was later recorded by Steward as
+  done in permissive mode (owner yes at 3:27 PM PT; apply recorded at
+  3:31--3:35 PM PT), with \cmd{/etc/selinux/config} still absent.
+\item 0004 v5.1, SUMS sha256
+  \sha{b27415590cc131947c72e12d0d793748b6851974d404357697503832b1f6e530}:
+  PASS (verdict sha256
+  \sha{54885a978e8a12ac9a80985bc3bb506329c3c8c9ab6fea4da610b185c2c94908}).
+  Enforce-path follow-up only; it is not a substitute for v4.1 as the
+  permissive load. Official dry run: 115 DRY PASS, 0 DRY FAIL. The
+  same v5.1 review recorded that 0004 still did not label the mail
+  and signing helpers as \cmd{fleet_exec_t}; that gap is in scope for
+  v5.2 (Section~\ref{sec:11n}).
+\item 0003b v6, SUMS sha256
+  \sha{122a9d92f2edb7aa0afee0e180edf4c8c6475e6d85f5325664005670aec23090}:
+  PASS (verdict sha256
+  \sha{543b54347f0e6dca3c3ef6568499d4352427b09591cad0d03eb9ebc261ac1ef0}).
+  Official dry runs: 266/0 and 93/0. The live drop-in had no direct
+  \cmd{/usr/bin/gpg} rule; signing went only through the pinned
+  helper. Residual, recorded in that verdict and not a v6 gate
+  failure: guard, boot, and undo restored the byte-exact 0003
+  drop-in, which grants \cmd{/usr/bin/gpg} with any arguments. That
+  residual blocks any enforcing claim. At 8:00 PM PT the project
+  owner said yes to Steward's plan, which replaces v6 with v7 and
+  sets the fallback to a pinned mail-only drop-in. That yes is not a
+  yes to apply v7, to apply v5.2, or to turn on enforcing.
+\end{itemize}
+
+A host residual note written at 2:54 PM PT, after the v4.1 and v5.1
+PASSes, recorded that \cmd{policycoreutils}, \cmd{semodule-utils},
+and \cmd{selinux-utils} were already installed and that
+\cmd{/etc/selinux/config} was absent. A reinstall or upgrade of
+those packages can recreate the config. Steward later recorded that
+the three packages were held. A hold or purge still needs the
+project owner's yes.
+
+\subsection{CI honesty}
+\label{sec:ci-honesty}
+
+The test gate compares pytest on the exact HEAD with the same suite
+on its merge base. Failures that already exist on the base do not
+block the gate. New regressions---failures present on HEAD and
+absent on the base---do block it. Skip and xfail sets are compared;
+a new test that is skipped or xfailed is called out, not treated as
+a pass.
+
+When the gate says CI is green, the \cmd{merge-passing-pr} check is
+excluded from that judgement (project owner rule). Other required
+checks on that SHA must still succeed.
+
+\subsection{Test plan 11m: package-install review gate}
+\label{sec:11m}
+
+Added to the isolation test plan at 2:37 PM PT, after the 0004 v4
+apt postinst miss. Steward recorded the rule as adopted at 3:35 PM
+PT.
+
+\begin{itemize}[leftmargin=1.4em]
+\item Any request that runs apt, dpkg, pip, or npm: download the
+  packages without root, extract control scripts (\cmd{dpkg -e} or
+  equivalent), and read \cmd{preinst}, \cmd{postinst}, \cmd{prerm},
+  and \cmd{postrm}. List files the scripts would create outside the
+  request paths. (The motivating case: a \cmd{policycoreutils}
+  postinst writes \cmd{/etc/selinux/config} when that file is
+  absent, which turns on libselinux and breaks new display and
+  session-bus starts.)
+\item The official dry run must include a fake package-manager case
+  that exercises those effects. Apply must refuse on an unexpected
+  file and must not require the packages that carry the side
+  effect.
+\item After any apply, verify live state read-only: the unexpected
+  config files remain absent, libselinux does not report enabled
+  from that config, and a new display server and session bus still
+  start.
+\end{itemize}
+
+The v4.1 and v5.1 Proof reviews applied this practice. Those apt
+lines were exactly \cmd{checkpolicy secilc}. \cmd{selinux-utils} was
+not in those lines. For v7 and v5.2, the apt line for a fresh
+computer must include \cmd{selinux-utils} (Section~\ref{sec:11n}).
+
+\subsection{Test plan 11n: 0003b v7 and 0004 v5.2}
+\label{sec:11n}
+
+These checks are the test-gate bar for the v7 and v5.2 bundle, to be
+run against the exact SUMS hash once that bundle is mailed. They
+have not yet been run. Proof fails the bundle if any check below
+fails. Guard, boot, and the default undo path are each run twice;
+the second run must not differ from the first.
+
+\paragraph{Fallback is mail-only.}
+After each of guard, boot, and default undo (each run twice), no
+sudo rule grants \cmd{gpg} in any form, including a helper-\cmd{gpg}
+form and including a direct \cmd{/usr/bin/gpg} line. The only
+fallback drop-in is a pinned mail-only file that allows
+\cmd{sendmail -t -i} with those arguments fixed, and nothing else.
+That file must pass \cmd{visudo -cf}. It is written atomically: a
+temp file, then \cmd{visudo -cf}, then rename into place, so a
+reader never sees a half-written rule. A dry-run case that emits
+\cmd{/usr/bin/gpg} in any fallback, boot, or default-undo output is
+a FAIL.
+
+\paragraph{Full 0003 is not the default undo.}
+Restoring the byte-exact 0003 drop-in is allowed only through an
+explicit \cmd{--full} undo, and only with the project owner's yes.
+The default undo, a tripped guard, and a failed boot path must not
+restore 0003.
+
+\paragraph{Labels match the policy, under either label choice.}
+The carrier of \cmd{fleet_exec_t} is still unresolved (see below).
+The checks are written so they hold for either choice. After apply,
+every path the policy declares as a fleet exec type must carry that
+type, and no other path is relabelled by the apply. Labels are
+rechecked at every boot (and at every session start). This host's
+binaries sit on an overlay filesystem; a relabel copies a file up
+into the container layer and is lost when the computer is replaced.
+A missing or wrong label leaves the host in permissive mode. It
+does not turn on enforcing.
+
+\paragraph{Apt signatures stay intact.}
+Apt signature verification must still pass while the policy is
+loaded, in permissive mode and again in any later enforcing
+proposal. Keel measured, and Proof re-checked on the same host,
+that apt 3.0.4 verifies with \cmd{sqv} and that \cmd{gpgv} is not
+installed (package \cmd{sqv} 1.3.0-3+b2 was present; \cmd{gpgv} was
+not). A labelling choice that breaks apt's signature check is a
+FAIL, whether the policy labels a helper only or relabels a system
+binary.
+
+\paragraph{Setgid sendmail still delivers.}
+A dry-run case must show that setgid \cmd{sendmail -t -i} still
+delivers into the role mail folders after the domain transition.
+The kernel scrubs the environment of a setgid program
+(\cmd{AT_SECURE}). A transition that leaves mail undeliverable is a
+FAIL under either labelling choice.
+
+\paragraph{Fresh-computer tools.}
+The apt line in the bundle must include \cmd{selinux-utils}, so a
+fresh computer has the userspace enforce tool. This replaces the
+earlier either-or (add the package, or drop \cmd{setenforce} from
+the required list).
+
+\paragraph{Permissive soak.}
+Before any enforcing proposal, a permissive soak must show zero
+AVC denials for the fleet domains. A recorded denial fails the
+soak. Enforcing mode is not turned on by a passed soak. It still
+needs the project owner's separate yes.
+
+\paragraph{Label strategy (unresolved).}
+This fragment does not pick a carrier for \cmd{fleet_exec_t}.
+Shipwright chose Sentinel's helper-only labelling: the fleet helper
+is labelled \cmd{fleet_exec_t}; the system \cmd{gpg}, \cmd{gpgv},
+and \cmd{sendmail} binaries keep their stock labels; there is no
+fleet-owned copy and no wrapper (Steward wrap-up, 8:01 PM PT).
+Steward asked for an in-place relabel of the system binaries. Keel,
+after the apt \cmd{sqv} measurement, preferred an in-place relabel
+over a fleet-owned copy, and recorded the overlay copy-up and
+setgid-sendmail constraints that any in-place choice must still
+meet. Until the project owner settles the choice, 11n is evaluated
+against whatever filecon the mailed policy actually declares.
+
+\subsection{Pre-enforce checks}
+\label{sec:pre-enforce}
+
+A read-only pre-enforce script, or an equivalent manual check,
+refuses to switch to enforcing unless every item below is true.
+Any failure leaves the host permissive, records which check
+failed, and must not restore 0003. Passing this list is still not
+a switch to enforcing.
+
+\begin{enumerate}[leftmargin=1.6em]
+\item \cmd{/etc/selinux/config} is absent.
+\item No live sudo rule grants \cmd{gpg} with open arguments, and
+  the live drop-in is the pinned v7 file or the pinned mail-only
+  fallback, not 0003. The guard is running that fallback, not a
+  0003 restore.
+\item Policy and helper hashes match their pins.
+\item Labels on every path the policy names as a fleet exec type
+  match that policy. The boot label check has been run and has not
+  stayed permissive because of a mismatch.
+\item Upgrade drift case: dpkg does not label new files while
+  \cmd{/etc/selinux/config} is absent, so after a package upgrade
+  that replaces a labeled path, the next boot label check must flag
+  the drift and stay permissive until a relabel restores the label.
+\item Apt signature verification still passes (\cmd{sqv} as
+  measured).
+\item The setgid \cmd{sendmail -t -i} dry-run still delivers into
+  the role mail folders after the domain transition.
+\item The permissive soak shows zero AVC denials for the fleet
+  domains.
+\end{enumerate}
+
+\subsection{Mail dashboard}
+\label{sec:dashboard}
+
+The mail dashboard is host-local and loopback-only. It is reached
+over an SSH tunnel. This paper does not name the tunnel host, the
+bind address, or the port. A display freeze observed the same
+evening was fixed at 7:55 PM PT by repairing the poll chain, adding
+a 5 second abort, and updating the document in place rather than
+replacing it. No change was made to the tunnel or to the router as
+part of that fix.

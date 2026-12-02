@@ -1,0 +1,33 @@
+% fig-common.tex -- shared colors, libraries, and styles for SELinux figures.
+% ASCII only. Writer: load this from the preamble after \usepackage{tikz}
+% and \usepackage{xcolor}, then \input a fig-*-body.tex inside a figure.
+% Standalone wrappers in this directory already do that.
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+\definecolor{navy}{HTML}{1F2A5A}
+\definecolor{teal}{HTML}{00808A}
+\definecolor{orange}{HTML}{E07B00}
+\definecolor{navylight}{HTML}{E8EBF5}
+\definecolor{teallight}{HTML}{E0F2F3}
+\definecolor{orangelight}{HTML}{FDF0E0}
+\tikzset{
+  fleettitle/.style={font=\sffamily\bfseries\small, text=navy, align=center},
+  fleetnote/.style={font=\sffamily\scriptsize, text=navy, align=left},
+  fleetcap/.style={font=\sffamily\scriptsize, text=navy, align=center},
+  fleettt/.style={font=\ttfamily\scriptsize},
+  fleetbox/.style={
+    draw=navy, line width=0.7pt, rounded corners=2pt,
+    align=center, inner sep=5pt, outer sep=1pt,
+    font=\sffamily\footnotesize, text=navy
+  },
+  unconfbox/.style={fleetbox, fill=orangelight, draw=orange},
+  domainbox/.style={fleetbox, fill=teallight, draw=teal},
+  filebox/.style={fleetbox, fill=navylight, font=\ttfamily\scriptsize},
+  todaybox/.style={fleetbox, fill=orangelight, draw=orange, font=\sffamily\scriptsize, align=left},
+  needbox/.style={fleetbox, fill=teallight, draw=teal, font=\sffamily\scriptsize, align=left},
+  midbox/.style={fleetbox, fill=navylight, font=\sffamily\scriptsize, align=left},
+  stepbox/.style={fleetbox, inner sep=3.5pt, font=\sffamily\scriptsize},
+  arr/.style={-{Stealth}, thick, navy},
+  arrteal/.style={-{Stealth}, thick, teal},
+  arrdash/.style={-{Stealth}, thick, navy, dashed},
+  arrorange/.style={-{Stealth}, thick, orange},
+}
