@@ -162,7 +162,7 @@ def g_opt(**agent_over):
 
 def render_cfg(g, tmp_path, monkeypatch, user=None, agent="hermes"):
     monkeypatch.setenv("HOME", str(tmp_path))
-    for n in ("FAMILIA_API_KEY", "LLAMA_API_KEY", "API_KEY_FILE", "FAMILIA_API_KEY_FILE", "FAMILIA_PORT", "PORT"):
+    for n in ("FAMILIA_API_KEY", "LLAMA_API_KEY", "API_KEY_FILE", "FAMILIA_API_KEY_FILE", "FAMILIA_PORT", "PORT", "XDG_CONFIG_HOME"):
         monkeypatch.delenv(n, raising=False)
     up = tmp_path / "user.yaml"
     if user is not None:
@@ -265,6 +265,7 @@ def test_render_uses_the_nodes_own_port_key(tmp_path, monkeypatch):
 def test_explicit_env_key_still_wins(tmp_path, monkeypatch):
     set_port_key(tmp_path, GRAPH["nodes"]["coder"]["port"], "KEY-OF-NODE-PORT")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setenv("FAMILIA_API_KEY", "ENV-KEY")
     home, *_ = hh.render(copy.deepcopy(GRAPH), "hermes", user_cfg_path=str(tmp_path / "none.yaml"))
     assert yaml.safe_load(open(os.path.join(home, "config.yaml")))["model"]["api_key"] == "ENV-KEY"
