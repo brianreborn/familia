@@ -745,8 +745,10 @@ nodes:
     cache_ram_mib: 256
     load_mode: none
     status: active
+    server_tools: all
     override_reasons:
       ctx: 'box dogfood mid-size coder; 8192 fits with SmolLM decision co-resident under 16 GiB - 4 GiB reserve; full 262144 not measured here'
+      server_tools: 'Brian 2026-12-02: grant write and shell tools (exec_shell_command, write_file, edit_file) on the box loopback coder; default remains read-only without this key'
 
 
   fleet-guardian:
