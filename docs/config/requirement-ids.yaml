@@ -355,6 +355,9 @@ graph:
     mcp:
       id: CFG-GRAPH-AGENTS-009
       status: IMPLEMENTED
+    server_tools_mcp:
+      id: CFG-GRAPH-AGENTS-010
+      status: IMPLEMENTED
   fleets:
     repo:
       id: CFG-GRAPH-FLEETS-001
