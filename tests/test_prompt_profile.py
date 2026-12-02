@@ -29,12 +29,19 @@ def test_lean_only_narrows():
 
 
 def test_lean_toolsets_does_not_write_an_empty_cli_list():
-    """Stock hermes-cli (and an already-empty cli list) must become the lean set.
-    Hermes treats platform_toolsets.cli: [] as zero tools, not as a default."""
+    """Stock hermes-cli must become the lean set; Hermes treats platform_toolsets.cli: []
+    as zero tools, not as a default. A present empty list is an explicit "no tools" choice and
+    stays empty (it is never widened to the lean set)."""
     lean = list(hh.LEAN_TOOLSETS)
     assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes-cli"]}}) == lean
     assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes"]}}) == lean
-    assert hh.lean_toolsets({"platform_toolsets": {"cli": []}}) == lean
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": []}}) == []
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": []}}, keep=["mcp-gh"]) == ["mcp-gh"]
+    # a composite mixed with atomics still means the lean set, not just the atomics named
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes-cli", "terminal"]}}) == lean
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": ["terminal", "hermes", "web"]}}) == lean
+    # a non-string element does not crash the render
+    assert hh.lean_toolsets({"platform_toolsets": {"cli": [["x"], "file"]}}) == ["file"]
     assert hh.lean_toolsets({"platform_toolsets": {"cli": ["hermes-cli"]}}, keep=["mcp-gh"]) == lean + ["mcp-gh"]
     # unknown atomic names that survive no intersection also fall back (do not write [])
     assert hh.lean_toolsets({"platform_toolsets": {"cli": ["vision", "browser"]}}) == lean

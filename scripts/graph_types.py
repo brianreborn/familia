@@ -734,7 +734,10 @@ TYPES = {
                  "plugins": opt("strlist"),
                  # MCP servers rendered into HERMES_HOME mcp_servers (docs/hermes-mcp.md); secrets only
                  # by env var name (env_from), never literal values in graph.yaml
-                 "mcp": opt("map")},
+                 "mcp": opt("map"),
+                 # opt-in bridge: the routed node's llama-server Server Tools as one stdio MCP server
+                 # (docs/hermes-mcp.md); loopback only, key read from the key file at call time
+                 "server_tools_mcp": opt("bool")},
                 check_agent, doc="agent process"),
     "fleets": T({"repo": req("str"), "agents": req("refs", ref="agents")}, doc="green-agentz agent group"),
     "agencies": T({"repo": req("str"), "labels": req("list"), "assignments": req("map")}, check_agency,
