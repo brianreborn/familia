@@ -19,17 +19,6 @@ permissions:
   pull-requests: write
 
 jobs:
-  merge-passing-pr:
-    if: github.event_name == 'pull_request_target'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Enable merge after required checks pass
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh pr merge "$PR" --repo "$GH_REPO" --auto --squash
-
   deploy:
     if: >-
       (github.event_name == 'workflow_dispatch') ||

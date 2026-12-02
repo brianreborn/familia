@@ -2,7 +2,7 @@
 | `scripts/progress_report.py` | hourly GitHub issue/PR progress-report generator for release review; writes artifact files only under reports/progress when run locally, no git mutation | `python3 scripts/progress_report.py` | — |
 # Every familia command
 
-This page mirrors `scripts/menu-items.txt` (legacy catalog). Default `./familia` opens the home menu (`scripts/familia_home.sh`): six equal items (Models, Harnesses, Agents, MCP servers, Tool sets, App store), each with install, list, start, stop and status. It exits only on Quit. If gum is missing and cannot be installed, it falls back to this catalog instead of exiting. Use `./familia menu` / `--legacy-menu` for the catalog directly. `tests/test_menu.py` checks this page lists every item.
+This page mirrors `scripts/menu-items.txt` (legacy catalog). Default `./familia` opens the home menu (`scripts/familia_home.sh`): Talk to the protomodel is item 1, then Find more models and Search my X / Twitter posts, then six equal items (Models, Harnesses, Agents, MCP servers, Tool sets, App store), each with install, list, start, stop and status. Legacy menu is last. Arrows and digits both select. If gum is missing and cannot be installed, it falls back to this catalog. With no terminal (or `FAMILIA_NO_TTY=1`) the same catalog reads stdin; `./familia --list-goals` is the only print-and-exit. Use `./familia menu` / `--legacy-menu` for the catalog directly. `tests/test_menu.py` checks this page lists every item.
 Run any row from the legacy menu, as a command (`./familia COMMAND`, below), or with `./familia run KEY [ARG...]` (Windows: `familia.cmd run KEY`). Add `--dry-run` before a command to print it without running (CLI mode only — items themselves are real runs).
 `<NAME>` is asked for when you pick the item. "licenses first" means `scripts/licenses.py gate` runs before it ([licenses.md](licenses.md)).
 
@@ -373,6 +373,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/prompt_cache.py` | library: prefill an agent's fixed prompt prefix once, save it with llama-server slot save, restore it on later starts (#85); used by hermes.sh |
 | `scripts/system_prompt_check.py` | offline system-prompt path checks (#115); developer/CI helper, not an end-user menu action |
 | `scripts/familia_agent_reach.py` | thin wrapper / library around Agent-Reach; menu uses scripts/agent_reach.py |
+| `scripts/android-model-trials.py` | developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
 | `scripts/isolated/hfchat.py` | adapter that graph nodes of kind isolated_remote call; not run by hand |
 | `scripts/c2c/kv_ship.py` | step of the C2C loopback test (Advanced menu), needs two running servers |
@@ -406,6 +407,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/perf/validate_layer_stream.sh` | dev validation of layer streaming vs plan_placement predictions (#90) |
 | `scripts/plan_placement.py` | dev predictor ranking placements from measured links (#90); not yet user-facing |
 | `scripts/probe_links.py` | dev link probe that feeds plan_placement.py (#90); not yet user-facing |
+| `scripts/probe_tool_roundtrip.py` | protocol probe for a running graph gateway (docs/graph-recipes.md); run from the checkout with a gateway URL, not a menu action |
 | `scripts/rerun_all.sh` | operator rerun of results invalidated by the memcg cap bug (#95); one-off |
 | `scripts/tune/centos-memory.sh` | root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action |
 | `scripts/tune/linux-memory.sh` | root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action |
@@ -423,7 +425,9 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/windows/deps.ps1` | Windows deps check + winget/choco hints | — | `install\windows\deps.ps1` |
 | `scripts/build_appimage.sh` | Operator AppImage packaging (not menu) | — | — |
 | `scripts/perf/box_multi_size_smoke.py` | Perf/dev multi-size smoke (not menu) | — | — |
-| `scripts/familia_home.sh` | interactive home (six equal items); actions are legacy rows via `scripts/home_catalog.py` |
+| `scripts/perf/hvvram_sparse_gather.py` | Operator-only bounded HVVRAM sparse-gather benchmark; emits JSON metrics and an optional chart | — | — |
+| `scripts/perf/plot_recent_performance.py` | Operator-only chart generator for measured performance ledgers | — | — |
+| `scripts/familia_home.sh` | interactive home (Talk first, six equal items, Legacy menu last); actions are legacy rows via `scripts/home_catalog.py` |
 | `scripts/open_ui.sh` | open running llama web UI in default browser | — | — |
 | `scripts/ui_bridge.py` | terminal dashboard bridge inspecting running llama-ui slots and routes | — | — |
 | `scripts/windows/familia-home.ps1` | Windows mirror of familia_home.sh (started by familia.cmd) |

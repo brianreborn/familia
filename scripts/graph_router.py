@@ -21,16 +21,19 @@ Rules (the point of this file):
 Config is a small YAML (`routes.yaml`), optionally pointing at a graph.yaml so node
 names resolve from the graph (url from bind/port and the hosts overlay addr).
 """
-import argparse, http.client, json, os, re, secrets, sys, threading, urllib.parse
+import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets, socket, sys, threading, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+from loopback import is_loopback  # noqa: E402
+
 SLASH_ONLY = {"guardian", "pentest", "defender"}
 KINDS = {"chat", "embedding"}
 CONNECT_S = float(os.environ.get("FAMILIA_ROUTER_CONNECT_S", "3"))
 READ_S = float(os.environ.get("FAMILIA_ROUTER_TIMEOUT_S", "600"))
 BODY_LIMIT = 16 * 1024 * 1024
+# Per-connection socket timeout for the client side (idle keep-alive, slow-loris headers or body).
+CLIENT_TIMEOUT_S = float(os.environ.get("FAMILIA_ROUTER_CLIENT_TIMEOUT_S", "30"))
 DEFAULT_COMPLETION_RESERVE = 256
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -47,7 +50,8 @@ class RouteError(Exception):
 # ---------------------------------------------------------------- config ----
 
 def _is_loopback(host):
-    return (host or "").strip("[]") in LOOPBACK or (host or "").startswith("127.")
+    """TR-6: literal loopback only (no DNS); see scripts/loopback.py."""
+    return is_loopback(host)
 
 
 def _node(name, spec):
@@ -169,7 +173,8 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
     """routes.yaml dict -> {nodes, routes}. Raises ConfigError with one clear message."""
     if not isinstance(doc, dict) or doc.get("version", 1) != 1:
         raise ConfigError("routes config needs version: 1")
-    cfg = {"nodes": {}, "refused": {}, "raw_routes": dict(doc.get("routes") or {}), "refused_routes": {}}
+    cfg = {"nodes": {}, "refused": {}, "raw_routes": dict(doc.get("routes") or {}),
+           "refused_routes": {k: str(v) for k, v in dict(doc.get("refused_routes") or {}).items()}}
     imported = set()
     if graph is None and doc.get("graph"):
         import familia_yaml
@@ -276,7 +281,7 @@ def _key_headers(node):
     else:
         k = ""
     if not k:
-        raise RouteError(503, f"node {node['name']} is tool-enabled but has no readable API key "
+        raise RouteError(503, f"node {node['name']} has no readable API key "
                               f"(key_file or ~/.config/familia/instances/{node['port']}/api-keys)", node=node["name"])
     return {"Authorization": "Bearer " + k}
 
@@ -503,11 +508,67 @@ class Router:
         return st, dict(h, **{"X-Familia-Route-Label": label or "<default>"}), raw, who
 
 
+def console_security_headers(body):
+    """Headers for the unauthenticated key-entry page: a CSP that allows only its own inline
+    script and style (by hash), no framing, no sniffing, no referrer."""
+    def digest(tag):
+        m = re.search(rb"<%s[^>]*>(.*?)</%s>" % (tag, tag), body, re.S)
+        if not m:
+            return "'none'"
+        return "'sha256-" + base64.b64encode(hashlib.sha256(m.group(1)).digest()).decode("ascii") + "'"
+    return {
+        "Content-Security-Policy": ("default-src 'none'; script-src %s; style-src %s; connect-src 'self'; "
+                                    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+                                    % (digest(b"script"), digest(b"style"))),
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+    }
+
+
+def _bind_host(host):
+    h = str(host or "").strip()
+    return h[1:-1] if h.startswith("[") and h.endswith("]") else h
+
+
+def server_class(host):
+    """ThreadingHTTPServer subclass whose address family matches the bind literal.
+
+    The stock class is AF_INET only, so "::" and "::1" raised socket.gaierror. A wildcard "::"
+    listens dual-stack (IPV6_V6ONLY=0), like "0.0.0.0" does for IPv4 alone."""
+    h = _bind_host(host)
+    if ":" not in h:
+        return ThreadingHTTPServer
+    try:
+        wildcard = ipaddress.ip_address(h.split("%", 1)[0]).is_unspecified
+    except ValueError:
+        wildcard = False
+
+    class Server6(ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+
+        def server_bind(self):
+            if wildcard and hasattr(socket, "IPV6_V6ONLY"):
+                try: self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                except OSError: pass
+            super().server_bind()
+    return Server6
+
+
 def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
     """api_key: required on every endpoint except /health (H4 pattern); None = no caller auth (tests)."""
-    if not _is_loopback(host):
-        raise ConfigError("graph router binds loopback only")
+    if not _is_loopback(host) and api_key is None:
+        raise ConfigError("non-loopback graph router requires caller API-key auth")
     R = Router(cfg)
+
+    def console():
+        """A small, dependency-free browser client for the graph gateway.
+
+        It deliberately owns no server credential lifecycle.  A caller pastes
+        a credential it already has; JavaScript keeps it only in memory and
+        sends it only as an Authorization header to this same gateway.
+        """
+        return b'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Familia gateway</title><style>body{max-width:50rem;margin:2rem auto;padding:0 1rem;background:#101317;color:#e7edf2;font:16px system-ui,sans-serif}input,select,textarea,button{box-sizing:border-box;width:100%;margin:.35rem 0;padding:.6rem;background:#1a222b;color:inherit;border:1px solid #486070;border-radius:.25rem}button{width:auto;cursor:pointer}label{display:block;margin-top:1rem}#chat{display:none}pre{white-space:pre-wrap;background:#121a20;padding:.7rem;border-radius:.25rem}.hint{color:#b7c8d4;font-size:.9em}</style><h1>Familia gateway</h1><p class="hint">Choose a caller API key for this browser session. The key stays in page memory, is never placed in the URL, and is cleared when this page closes or reloads.</p><label>Gateway API key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a key, then connect"></label><button id="connect">Connect</button> <button id="clear" type="button">Clear</button><p id="status" role="status"></p><section id="chat"><label>Route<select id="model"></select></label><label>Message<textarea id="message" rows="5" placeholder="Ask the selected route"></textarea></label><button id="send">Send</button><pre id="answer"></pre></section><script>(()=>{let key='';const $=id=>document.getElementById(id),status=$('status'),chat=$('chat'),model=$('model'),answer=$('answer');function headers(){return key?{Authorization:'Bearer '+key}:{};}async function connect(){key=$('key').value;status.textContent='Checking gateway...';answer.textContent='';try{let r=await fetch('/v1/models',{headers:headers()});if(!r.ok)throw new Error(r.status===401?'That key was not accepted.':'Gateway returned '+r.status);let d=await r.json();model.replaceChildren(...d.data.filter(x=>x.familia?.status==='ready').map(x=>{let o=document.createElement('option');o.value=x.id;o.textContent=x.id;return o;}));chat.style.display='block';status.textContent='Connected. '+model.options.length+' route(s) available.';}catch(e){chat.style.display='none';status.textContent=e.message;}}$('connect').onclick=connect;$('clear').onclick=()=>{key='';$('key').value='';chat.style.display='none';status.textContent='Key cleared from this page.';answer.textContent='';};$('send').onclick=async()=>{if(!key)return;answer.textContent='Waiting...';try{let r=await fetch('/v1/chat/completions',{method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify({model:model.value,messages:[{role:'user',content:$('message').value}]})});let d=await r.json();if(!r.ok)throw new Error(d.error?.message||('Gateway returned '+r.status));answer.textContent=d.choices?.[0]?.message?.content||JSON.stringify(d,null,2);}catch(e){answer.textContent=e.message;}};})();</script></html>'''
 
     def _hdr(v):
         """Header-safe text: drop CR, LF and other C0/DEL control chars."""
@@ -515,6 +576,7 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
 
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = CLIENT_TIMEOUT_S  # socket timeout: a silent or trickling peer cannot pin a thread
         def log_message(self, *a): pass
 
         def send_header(self, keyword, value):
@@ -526,7 +588,10 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
         def _json(self, st, obj, extra=None):
             b = json.dumps(obj).encode()
             self.send_response(st)
-            for k, v in {"Content-Type": "application/json", "Content-Length": str(len(b)), **(extra or {})}.items():
+            hdrs = {"Content-Type": "application/json", "Content-Length": str(len(b)), **(extra or {})}
+            if self.close_connection:
+                hdrs["Connection"] = "close"
+            for k, v in hdrs.items():
                 self.send_header(k, v)
             self.end_headers(); self.wfile.write(b)
 
@@ -541,20 +606,53 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             given = a[7:].strip() if a.lower().startswith("bearer ") else (self.headers.get("X-Api-Key") or "").strip()
             if familia_auth.keys_match(given, api_key):
                 return True
-            n = int(self.headers.get("Content-Length") or 0)
-            if 0 < n <= BODY_LIMIT: self.rfile.read(n)
+            # Never read an unauthenticated body: answer 401 and close, so an unauthenticated
+            # peer cannot make this thread buffer up to BODY_LIMIT or wait on a slow sender.
+            self.close_connection = True
             self._err(401, "missing or invalid API key for this graph router (Authorization: Bearer <key>)")
             return False
+
+        def _content_length(self):
+            """Body length for an authenticated POST: int, or None when the header is not a
+            single plain non-negative decimal (or Transfer-Encoding is used, which is unsupported)."""
+            if self.headers.get("Transfer-Encoding") is not None:
+                return None
+            values = self.headers.get_all("Content-Length") or []
+            if not values:
+                return 0
+            if len(values) != 1:
+                return None
+            raw = values[0].strip()
+            return int(raw) if raw.isascii() and raw.isdigit() else None
 
         def do_GET(self):
             p = urllib.parse.urlparse(self.path).path
             if p in ("/health", "/v1/health"):
                 return self._json(200, {"status": "ok", "routes": len(cfg["routes"])})
+            if p in ("/", "/console"):
+                body = console()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                for k, v in console_security_headers(body).items():
+                    self.send_header(k, v)
+                self.end_headers(); self.wfile.write(body)
+                return
             if not self._authed(): return
             if p == "/v1/models":
-                return self._json(200, {"object": "list", "data": [
-                    {"id": r, "object": "model", "owned_by": "familia", "familia": {"type": rt["type"], "kind": rt["kind"]}}
-                    for r, rt in sorted(cfg["routes"].items())]})
+                data = [
+                    {"id": r, "object": "model", "owned_by": "familia",
+                     "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready"}}
+                    for r, rt in cfg["routes"].items()
+                ]
+                data.extend(
+                    {"id": r, "object": "model", "owned_by": "familia",
+                     "familia": {"status": "unavailable", "reason": why}}
+                    for r, why in cfg["refused_routes"].items()
+                )
+                data.sort(key=lambda m: m["id"])
+                return self._json(200, {"object": "list", "data": data})
             self._err(404, f"unknown path {p}")
 
         def do_POST(self):
@@ -563,12 +661,18 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             kind = {"/v1/chat/completions": "chat", "/v1/embeddings": "embedding"}.get(p)
             if not kind:
                 return self._err(404, f"unknown path {p}")
+            n = self._content_length()
+            if n is None:
+                self.close_connection = True
+                return self._err(400, "Content-Length must be one non-negative integer; Transfer-Encoding is not supported")
+            if n > BODY_LIMIT:
+                self.close_connection = True  # the oversize body is never read
+                return self._err(413, "request body exceeds 16 MiB")
             try:
-                n = int(self.headers.get("Content-Length") or 0)
-                if n > BODY_LIMIT: return self._err(413, "request body exceeds 16 MiB")
                 body = json.loads(self.rfile.read(n) or b"null")
                 if not isinstance(body, dict): raise ValueError
-            except ValueError:
+            except (ValueError, OSError):  # bad JSON, or the peer stalled past the socket timeout
+                self.close_connection = True
                 return self._err(400, "request body must be a JSON object")
             name = str(body.get("model") or "").strip()
             if name in cfg["refused_routes"]:
@@ -625,13 +729,15 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             except Down as e:
                 self._err(503, f"route {name}: {e}", route=name)
 
-    return ThreadingHTTPServer((host, port), H)
+    return server_class(host)((_bind_host(host), port), H)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("config", help="routes.yaml")
     ap.add_argument("--port", type=int, default=int(os.environ.get("FAMILIA_ROUTER_PORT", "9940")))
+    ap.add_argument("--host", "--bind", dest="host", default=os.environ.get("FAMILIA_ROUTER_HOST", "127.0.0.1"),
+                    help="listen address (non-loopback requires API-key auth)")
     ap.add_argument("--host-id", help="graph host this router runs on (for graph-backed configs)")
     ap.add_argument("--api-key-file", help="caller key file (default: the per-port instance key "
                     "~/.config/familia/instances/<port>/api-keys, created 0600 once, never rotated)")
@@ -653,14 +759,27 @@ def main(argv=None):
     if not a.no_auth:
         import familia_auth
         path = a.api_key_file or os.environ.get("API_KEY_FILE") or familia_auth.instance_key_file(port=a.port)
+        path = os.path.expanduser(path)
         try:
-            key = familia_auth.load_or_create_key_file(os.path.expanduser(path))
+            key = familia_auth.load_or_create_key_file(path)
         except (OSError, familia_auth.MissingKey) as e:
             print(f"graph-router: ERROR: cannot read or create API key file {path} ({e.__class__.__name__}); not starting",
                   file=sys.stderr); return 2
+        if not _is_loopback(a.host):
+            # Off-loopback the router is the LAN-facing edge: hold its key file to the same
+            # rules as a node key (bind_auth_guard). One O_NOFOLLOW open, fstat and parse on
+            # that fd; the key served is the key checked. Any refusal is fatal.
+            import bind_auth_guard
+            key, why = bind_auth_guard.read_key_file_checked(path)
+            if why:
+                print(f"graph-router: ERROR: {why}; refusing to listen on a non-loopback address", file=sys.stderr)
+                return 2
         print(f"graph-router: caller auth on ({path}, {familia_auth.fingerprint(key)})", file=sys.stderr)
-    srv = make_server(cfg, "127.0.0.1", a.port, api_key=key)
-    print(f"graph-router: listening on 127.0.0.1:{a.port}", file=sys.stderr)
+    try:
+        srv = make_server(cfg, a.host, a.port, api_key=key)
+    except ConfigError as e:
+        print(f"graph-router: ERROR: {e}", file=sys.stderr); return 2
+    print(f"graph-router: listening on {a.host}:{a.port}", file=sys.stderr)
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
     return 0
