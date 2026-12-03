@@ -622,7 +622,14 @@ def check_kv_channel(g, name, c, errs):
     if a.get("kv_type") != b.get("kv_type"): errs.append(f"{w}: kv_type differs ({a.get('kv_type')} vs {b.get('kv_type')})")
 
 OPTION_ROLES = {"chat", "coder", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "decision", "stt", "tts"}
-GPU_CANDIDATE_HOSTS = {"qodesh"}  # 8600 GT always-on role (feat/qodesh-legacy-gpu)
+LEGACY_GPU_BACKEND_PREFIX = "cuda-sm11"  # always-on legacy GPU role (feat/qodesh-legacy-gpu): a capability, not a host name
+
+
+def has_legacy_gpu(g, host):
+    """True when graph host `host` declares a gpus entry with a cuda-sm11* backend."""
+    h = (g.get("hosts") or {}).get(host) or {}
+    return any(str((x or {}).get("backend") or "").startswith(LEGACY_GPU_BACKEND_PREFIX) for x in h.get("gpus") or [])
+
 
 def check_option(g, name, o, errs):
     """Unplaced model options: a catalog, never placed. Nothing here is read by placement."""
@@ -632,8 +639,8 @@ def check_option(g, name, o, errs):
     if o.get("gpu_candidate") is not None:
         if o.get("role") != "decision": errs.append(f"{w}: gpu_candidate is only for role decision (always-on GPU role, #24)")
         gh = o.get("gpu_host")
-        if o.get("gpu_candidate") is True and gh not in GPU_CANDIDATE_HOSTS:
-            errs.append(f"{w}: gpu_candidate true needs gpu_host in {sorted(GPU_CANDIDATE_HOSTS)}")
+        if o.get("gpu_candidate") is True and not has_legacy_gpu(g, gh):
+            errs.append(f"{w}: gpu_candidate true needs gpu_host to be a host with a {LEGACY_GPU_BACKEND_PREFIX}* gpu backend")
     for h in o.get("candidate_hosts") or []:
         if h not in (g.get("hosts") or {}): errs.append(f"{w}.candidate_hosts: no such host {h!r}")
     for n, nd in (g.get("models") or {}).items():

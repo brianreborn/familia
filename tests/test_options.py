@@ -52,3 +52,13 @@ def test_laya_decision_option_is_available_to_freebsd_cpu():
     assert "angel" in option["candidate_hosts"]
     assert model["arch"] in runtime["supported_archs"]
     assert model["arch"] == "modern-bert"
+
+def test_gpu_candidate_by_capability_not_host_name():
+    x = g()
+    h = copy.deepcopy(x["hosts"]["qodesh"]); x["hosts"]["generic-gpu-box"] = h
+    x["options"]["k2-type-0.9b"]["gpu_host"] = "generic-gpu-box"
+    assert not any("gpu_candidate" in m for m in validate_types(x))
+    x["hosts"]["generic-gpu-box"]["gpus"] = []
+    has(x, "gpu_candidate true needs gpu_host")
+    y = g(); y["hosts"]["qodesh"]["gpus"] = []                      # the old name alone no longer suffices
+    has(y, "gpu_candidate true needs gpu_host")
