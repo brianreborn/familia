@@ -78,9 +78,13 @@ def _node(name, spec):
             raise ConfigError(f"node {name}: context_tokens must be an integer")
         if context_tokens < 1:
             raise ConfigError(f"node {name}: context_tokens must be positive")
+    kv = spec.get("kv")
+    if kv is not None and not (isinstance(kv, dict) and kv.get("slot_dir") and kv.get("model_path")):
+        raise ConfigError(f"node {name}: kv needs slot_dir and model_path (plus model_version, quant, cache_type_k/v)")
     return {"name": name, "url": f"http://{u.netloc}", "host": u.hostname, "port": u.port, "kind": kind,
             "remote": remote, "tools": bool(spec.get("tools")), "key_file": spec.get("key_file"),
-            "graph_host": spec.get("graph_host"), "context_tokens": context_tokens}
+            "graph_host": spec.get("graph_host"), "context_tokens": context_tokens,
+            "kv": kv, "handoff_to": spec.get("handoff_to")}
 
 
 def nodes_from_graph(graph, here=None):
@@ -545,9 +549,42 @@ def _fit_context(node, body):
     return fitted
 
 
+def _needs_window(node, body):
+    """True when the request does not fit the node's window as sent (history would be cut)."""
+    limit = node.get("context_tokens")
+    if not limit:
+        return False
+    try:
+        requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
+    except (TypeError, ValueError):
+        return False
+    return _prompt_tokens(body) > limit - requested and _measure(node, body) > limit - requested
+
+
+def kv_handoff_to(src, dst, turn):
+    """Hand src's slot KV to dst (identical model only). True only if the receiver restored it;
+    every refusal or error returns False and the caller keeps the same-node sliding window."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "c2c"))
+        import kv_handoff as kh
+        def side(n):
+            k = n["kv"]
+            ident = kh.identity(k["model_path"], k.get("model_version", ""), k.get("quant", ""),
+                                k.get("cache_type_k", "f16"), k.get("cache_type_v", "f16"),
+                                k.get("backend", "cpu"), k.get("repack", "none"))
+            return {"url": n["url"], "slot_dir": os.path.expanduser(k["slot_dir"]), "slot": k.get("slot", 0), "identity": ident}
+        res = kh.handoff(side(src), side(dst), turn, via=(src["kv"].get("via") or "local"))
+        return res.ok
+    except Exception as e:
+        print(f"familia-router: kv handoff {src['name']}->{dst['name']} failed: {e.__class__.__name__}: {e}", file=sys.stderr)
+        return False
+
+
 class Router:
-    def __init__(self, cfg):
+    def __init__(self, cfg, handoff=kv_handoff_to):
         self.cfg = cfg
+        self.handoff = handoff
+        self._turns = {}
 
     def node(self, n):
         return self.cfg["nodes"][n]
@@ -558,6 +595,12 @@ class Router:
                                               and self.cfg["routes"][ref]["nodes"] == [ref] and ref in self.cfg["nodes"]):
             return self.route(ref, path, body, trail, stream_to)
         n = self.node(ref)
+        tgt = self.cfg["nodes"].get(n.get("handoff_to") or "")
+        if tgt and n.get("kv") and tgt.get("kv") and _needs_window(n, body):
+            self._turns[ref] = self._turns.get(ref, 0) + 1
+            if self.handoff(n, tgt, self._turns[ref]):
+                ref, n = n["handoff_to"], tgt      # receiver now holds the KV
+            # refused: same node, PR 1 sliding window below
         body = _fit_context(n, body)
         if stream_to is not None:
             outer = stream_to
