@@ -600,7 +600,12 @@ def run(args=None):
         host = select_host(graph, options.host)
         fleet_default = (ROOT / "graph.yaml").resolve()
         import config_paths
-        priv = (Path(config_paths.generated_dir()) / f"graph-{host}.yaml").resolve()
+        _gen = Path(config_paths.generated_dir())
+        _local = (_gen / f"graph-{host}.local.yaml").resolve()
+        _tracked = (_gen / f"graph-{host}.yaml").resolve()
+        # Prefer the untracked host-local render when present: it may carry
+        # listener binds that must not appear in the tracked snapshot (#104).
+        priv = _local if _local.is_file() else _tracked
         if (
             not options.fleet
             and graph_path == fleet_default

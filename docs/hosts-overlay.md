@@ -65,3 +65,14 @@ History rewriting to scrub past commits is **optional and out of scope** for the
 ## Example
 
 See [`hosts.local.yaml.example`](../hosts.local.yaml.example) at the repo root.
+
+## Generated per-host graphs
+
+`python3 scripts/generate_graph.py HOST` writes `generated/graph-HOST.yaml`.
+That published file is tracked, so it must pass the privacy lint: no private
+or unspecified listener literals. When the realized render needs a host-local
+listener bind, the same command also writes untracked
+`generated/graph-HOST.local.yaml` (gitignored). `start_graph.py` prefers the
+local file when it exists. The validator already exempts an untracked file
+under the generated directory (#788); this path does not weaken the lint for
+tracked files.
