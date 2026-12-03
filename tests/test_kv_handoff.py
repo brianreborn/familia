@@ -20,7 +20,7 @@ def safe_slot_path(slot_dir, filename):
         return None
     root = os.path.realpath(slot_dir)
     path = os.path.realpath(os.path.join(root, filename))
-    return path if os.path.dirname(path) == root else None
+    return path if path.startswith(root + os.sep) and os.path.dirname(path) == root else None
 
 
 class Llama:
