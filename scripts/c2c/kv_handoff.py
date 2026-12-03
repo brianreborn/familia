@@ -114,12 +114,14 @@ def export_slot(src_url, src_dir, ident, turn, slot=0, name=None, receiver=None)
 
 
 def write_commit(d, name, hdr):
+    _check_name(name)
     """Sent after the file and header have arrived (rsync --inplace may expose a partial file)."""
     _write_private(commit_path(d, name), {"turn": hdr["turn"], "file_sha256": hdr["file_sha256"]})
 
 
 def transfer(src_dir, dst_dir, name, via="local", dest=None, tracker=None):
     """Move file and header. via: local (copy), rsync (--inplace, then the commit file), bt."""
+    _check_name(name)
     ensure_private_dir(dst_dir) if via == "local" else None
     files = [name, name + ".kvh.json"]
     if via == "local":

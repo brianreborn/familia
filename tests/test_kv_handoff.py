@@ -10,6 +10,19 @@ import graph_router as gr
 import kv_handoff as kh
 
 
+_SAFE = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
+
+
+def safe_slot_path(slot_dir, filename):
+    """Stub equivalent of llama-server's filename validation: basename only, safe charset, and the
+    resolved path must stay inside slot_dir. Returns the path or None."""
+    if not isinstance(filename, str) or not _SAFE.match(filename) or ".." in filename or os.path.basename(filename) != filename:
+        return None
+    root = os.path.realpath(slot_dir)
+    path = os.path.realpath(os.path.join(root, filename))
+    return path if os.path.dirname(path) == root else None
+
+
 class Llama:
     """llama-server stand-in with --slot-save-path semantics: save/restore/erase under slot_dir."""
     def __init__(s, slot_dir, n_tokens=77):
@@ -27,7 +40,9 @@ class Llama:
                     return self._j({"tokens": [0] * len(b["content"].split())})
                 if path.startswith("/slots/"):
                     me.calls.append((q, b.get("filename")))
-                    f = os.path.join(me.dir, b.get("filename", "x"))
+                    f = safe_slot_path(me.dir, b.get("filename"))
+                    if f is None:
+                        return self._j({"error": "Invalid filename"}, 400)
                     if q == "action=save":
                         open(f, "wb").write(b"KVDATA" * 100 + str(len(me.calls)).encode())
                         return self._j({"n_saved": me.n, "n_written": os.path.getsize(f)})
@@ -58,6 +73,18 @@ def pair(tmp_path):
 
 
 def side(node, d, ident): return {"url": node.url, "slot_dir": d, "slot": 0, "identity": ident}
+
+
+def test_stub_rejects_unsafe_filenames(pair):
+    a, b, sd, dd, ident, _ = pair
+    for bad in ("../evil.bin", "/etc/passwd", "a/b.bin", "..", "x\x00y"):
+        assert safe_slot_path(sd, bad) is None
+        req = urllib.request.Request(f"{a.url}/slots/0?action=save", json.dumps({"filename": bad}).encode(),
+                                     {"Content-Type": "application/json"}, method="POST")
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=10)
+        assert e.value.code == 400
+    assert safe_slot_path(sd, "kv-0123.bin").startswith(os.path.realpath(sd) + os.sep)
 
 
 def test_identical_pair_hands_off(pair):
