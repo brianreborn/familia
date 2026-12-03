@@ -743,6 +743,50 @@ def quantized_v_needs_fa(n):
     return n.get("kv_type") in ("q8_0", "q4_0") and not n.get("flash_attn")
 
 
+# Architectures whose KV cache is partly recurrent/SSM or sliding-window: llama.cpp cannot shift
+# it (context shift and --cache-reuse are refused or silently off), so they are never given the flags.
+NON_SHIFTABLE_ARCH = {"qwen35", "qwen35moe", "qwen3next", "mamba", "mamba2", "rwkv6", "rwkv7", "jamba",
+                      "falcon-h1", "lfm2", "lfm3", "gemma3n", "granitehybrid", "nemotron_h"}
+DEFAULT_KEEP = 512
+
+
+def agent_nodes(graph):
+    """Nodes that serve an agent (agents.<a>.aliases.<role> -> alias or node -> node)."""
+    import graph_types as _gt
+    out = set()
+    for ag in (graph.get("agents") or {}).values():
+        for ref in (ag.get("aliases") or {}).values():
+            al = (graph.get("aliases") or {}).get(ref)
+            tgt = _gt.alias_primary(al) if al is not None else ref
+            if tgt in (graph.get("nodes") or {}):
+                out.add(tgt)
+    return out
+
+
+def context_shift_argv(graph, name):
+    """`--context-shift --keep N --cache-reuse 256` for agent nodes so a long agent loop keeps
+    generating (and re-uses its prefix) instead of stopping with finish_reason "length".
+    node.context_shift: false = off, true = default keep, N = keep N tokens. An explicit request
+    for a model whose KV cannot shift is refused; the default simply skips it."""
+    n = graph["nodes"][name]
+    want = n.get("context_shift")
+    if want is False or n.get("embeddings"):
+        return []
+    arch = str((graph["models"].get(n.get("model")) or {}).get("arch") or "").casefold()
+    shiftable = arch not in NON_SHIFTABLE_ARCH
+    if want is None:
+        if name not in agent_nodes(graph) or not shiftable:
+            return []
+        want = True
+    elif not shiftable:
+        raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift is not supported for arch {arch!r} "
+                         "(recurrent/sliding KV cannot be shifted); remove it or set false")
+    keep = DEFAULT_KEEP if want is True else int(want)
+    if keep < 0:
+        raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift keep must be >= 0")
+    return ["--context-shift", "--keep", str(keep), "--cache-reuse", "256"]
+
+
 def server_args(graph, name):
     n = graph["nodes"][name]
     kind = (graph["runtimes"].get(n["runtime"]) or {}).get("kind", "llama-server")
@@ -764,6 +808,7 @@ def server_args(graph, name):
     names = sorted(al for al, x in graph["aliases"].items() if _gt.alias_primary(x) == name)
     if names: a += ["--alias", names[0]]
     a += ["--cache-ram", str(n["cache_ram_mib"])]
+    a += context_shift_argv(graph, name)
     # llama-ui Server Tools: /tools is feature_disabled (403) unless --tools is set at launch.
     # DUP-04/CFG-SPEC-TOOLS: explicit per-TYPE decision on every launch (override via server_tools).
     # CFG-GRAPH-NODES-112: every llama-server launch also gets --api-key-file, tools or not.

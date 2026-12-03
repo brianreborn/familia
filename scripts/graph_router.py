@@ -21,7 +21,7 @@ Rules (the point of this file):
 Config is a small YAML (`routes.yaml`), optionally pointing at a graph.yaml so node
 names resolve from the graph (url from bind/port and the hosts overlay addr).
 """
-import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets, socket, sys, threading, urllib.parse
+import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets, socket, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -266,7 +266,25 @@ def cleartext_key_warnings(cfg):
 
 
 class Down(Exception):
-    """Node unreachable or not ready: the only failure a fallback may skip."""
+    """Node unreachable or not ready: a fallback may skip it."""
+
+
+class Overflow(RouteError):
+    """The request cannot fit this node's context window (our own check, or the node's
+    exceed_context_size_error 400). Same-model only: it is returned to the caller, never retried on
+    another node (a larger node needs a KV handoff, not a re-sent conversation; #319/#536)."""
+    def __init__(self, message, **extra):
+        super().__init__(400, message, code="exceed_context_size_error", **extra)
+
+
+def _is_overflow_reply(status, raw):
+    if status != 400:
+        return False
+    try:
+        e = json.loads(raw)["error"]
+        return e.get("type") == "exceed_context_size_error" or e.get("code") == "exceed_context_size_error"
+    except Exception:
+        return False
 
 
 def _key_headers(node):
@@ -366,56 +384,164 @@ def _truncate_text(text, limit, marker):
     return text[:left] + marker + text[-right:]
 
 
-def _fit_context(node, body):
-    """Fit a request without silently dropping messages or changing user text.
+_TOK_CACHE_MAX = 4096
+_TOK_DOWN_S = 30.0
+_MSG_OVERHEAD = 8     # chat-template framing per message, tokens
 
-    Tool results are the only content eligible for automatic reduction. The
-    beginning and end are retained with an explicit marker. If non-tool input
-    alone is too large, return a structured client error instead.
+
+def _node_tokens(node, text):
+    """Real token count of text from the node's own /tokenize, or None when it cannot answer
+    (down, no endpoint, bad reply). Cached per node by text; a failure pauses tokenizing 30 s."""
+    cache = node.setdefault("_tok_cache", {})
+    if text in cache:
+        return cache[text]
+    if time.monotonic() < node.get("_tok_down_until", 0.0):
+        return None
+    n = None
+    try:
+        conn = http.client.HTTPConnection(node["host"], node["port"], timeout=CONNECT_S)
+        try:
+            conn.request("POST", "/tokenize", body=json.dumps({"content": text, "add_special": False}).encode(),
+                         headers={"Content-Type": "application/json", **_key_headers(node)})
+            r = conn.getresponse()
+            data = json.loads(r.read())
+            if r.status == 200 and isinstance(data.get("tokens"), list):
+                n = len(data["tokens"])
+        finally:
+            conn.close()
+    except (OSError, http.client.HTTPException, ValueError, KeyError, RouteError, AttributeError):
+        n = None
+    if n is None:
+        node["_tok_down_until"] = time.monotonic() + _TOK_DOWN_S
+        return None
+    if len(cache) >= _TOK_CACHE_MAX:
+        cache.clear()
+    cache[text] = n
+    return n
+
+
+def _msg_text(m):
+    c = m.get("content") if isinstance(m, dict) else m
+    if isinstance(c, str):
+        text = c
+    else:
+        text = json.dumps(c, ensure_ascii=False, separators=(",", ":"))
+    if isinstance(m, dict) and m.get("tool_calls"):
+        text += json.dumps(m["tool_calls"], ensure_ascii=False, separators=(",", ":"))
+    return text
+
+
+def _measure(node, body):
+    """Prompt tokens: the node's real /tokenize counts when available, else the chars/3 estimate."""
+    total = 0
+    for m in body.get("messages") or []:
+        t = _node_tokens(node, _msg_text(m))
+        if t is None:
+            return _prompt_tokens(body)
+        total += t + _MSG_OVERHEAD
+    for key in ("tools", "tool_choice", "input"):
+        if key in body:
+            t = _node_tokens(node, json.dumps(body[key], ensure_ascii=False, separators=(",", ":")))
+            if t is None:
+                return _prompt_tokens(body)
+            total += t
+    return total + 8
+
+
+def _units(messages):
+    """Group messages into turns that must stay together: an assistant message with tool_calls
+    and the tool replies after it are one unit, so a pair is never split."""
+    out = []
+    for m in messages:
+        if out and isinstance(m, dict) and m.get("role") == "tool" and out[-1][0].get("tool_calls"):
+            out[-1].append(m)
+        elif isinstance(m, dict) and m.get("role") == "tool" and out and out[-1][0].get("role") == "tool":
+            out[-1].append(m)
+        else:
+            out.append([m])
+    return out
+
+
+def _fit_context(node, body):
+    """Fit a request to the node's window instead of refusing it.
+
+    1. tool results are cut first (head and tail kept, explicit marker);
+    2. then the oldest whole turns of history are dropped (system messages, the last user turn
+       and what follows it are always kept; tool_call/tool pairs go together);
+    3. max_tokens is clamped to the room left, never rejected;
+    4. only when the system messages plus the last turn alone cannot fit is the request refused
+       (an Overflow, 400, never re-sent to another node).
+    Prompt sizes come from the node's /tokenize; chars/3 is the fallback when it is unavailable.
     """
     limit = node.get("context_tokens")
     if not limit:
         return body
-    prompt = _prompt_tokens(body)
     try:
         requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
     except (TypeError, ValueError):
         raise RouteError(400, "max_tokens must be a positive integer")
     if requested < 1:
         raise RouteError(400, "max_tokens must be a positive integer")
-    available = limit - requested
-    if prompt <= available:
+    # room kept for the reply while fitting history: all of max_tokens up to a quarter of the window
+    floor = min(requested, max(16, limit // 4))
+    available = limit - floor
+    if _prompt_tokens(body) <= limit - requested:
+        return body                                   # chars/3 over-counts: clearly fits
+    prompt = _measure(node, body)
+    if prompt <= limit - requested:
         return body
     fitted = dict(body)
-    nonce = secrets.token_hex(32)
-    marker = f"\n\n/*{nonce}*/\n\n"
+    warnings = []
     messages = [dict(m) if isinstance(m, dict) else m for m in (body.get("messages") or [])]
-    # Reduce the largest tool messages first. Recompute after every reduction
-    # because JSON overhead and tool metadata also count toward the budget.
-    candidates = [m for m in messages if isinstance(m, dict) and m.get("role") == "tool"
-                  and isinstance(m.get("content"), str)]
-    while candidates and _prompt_tokens(dict(fitted, messages=messages)) > available:
-        target = max(candidates, key=lambda m: len(m["content"]))
-        current = target["content"]
-        excess = _prompt_tokens(dict(fitted, messages=messages)) - available
-        new_len = max(32, len(current) - max(32, excess * 3))
-        if new_len >= len(current):
-            new_len = len(current) // 2
-        target["content"] = _truncate_text(current, new_len, marker)
-        if len(target["content"]) <= len(marker):
-            candidates.remove(target)
+    if prompt > available:
+        nonce = secrets.token_hex(32)
+        marker = f"\n\n/*{nonce}*/\n\n"
+        candidates = [m for m in messages if isinstance(m, dict) and m.get("role") == "tool"
+                      and isinstance(m.get("content"), str)]
+        cut = False
+        while candidates and prompt > available:
+            target = max(candidates, key=lambda m: len(m["content"]))
+            current = target["content"]
+            new_len = max(32, len(current) - max(32, (prompt - available) * 3))
+            if new_len >= len(current):
+                new_len = len(current) // 2
+            target["content"] = _truncate_text(current, new_len, marker)
+            cut = True
+            if len(target["content"]) <= len(marker):
+                candidates.remove(target)
+            prompt = _measure(node, dict(fitted, messages=messages))
+        if cut:
+            warnings.append(f"tool output truncated for node {node['name']} before context limit "
+                            f"prompt_tokens={prompt}/{limit}; nonce_prefix={nonce[:32]}")
+    if prompt > available:
+        head = 0
+        while head < len(messages) and isinstance(messages[head], dict) and messages[head].get("role") in ("system", "developer"):
+            head += 1
+        last_user = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"),
+                        default=len(messages) - 1)
+        last_user = max(last_user, head)
+        units = _units(messages[head:last_user])
+        sysmsgs, tail = messages[:head], messages[last_user:]
+        dropped = 0
+        while units and prompt > available:
+            gone = units.pop(0)
+            dropped += len(gone)
+            messages = sysmsgs + [m for u in units for m in u] + tail
+            prompt = _measure(node, dict(fitted, messages=messages))
+        if dropped:
+            warnings.append(f"history window: dropped {dropped} oldest message(s) for node {node['name']} "
+                            f"prompt_tokens={prompt}/{limit}")
+    if prompt >= limit:
+        raise Overflow(f"request exceeds node {node['name']} context window: the system messages and the last turn alone "
+                       f"need {prompt} tokens of {limit}; send less in the last message or use a larger node",
+                       node=node["name"], n_prompt_tokens=prompt, n_ctx=limit)
     fitted["messages"] = messages
-    final_prompt = _prompt_tokens(fitted)
-    if final_prompt > available:
-        raise RouteError(400, f"request exceeds node {node['name']} context window after tool-output truncation: "
-                             f"estimated prompt {final_prompt} tokens + max_tokens {requested} > context_tokens {limit}; "
-                             "reduce non-tool input or max_tokens",
-                         node=node["name"], estimated_prompt_tokens=final_prompt,
-                         max_tokens=requested, context_tokens=limit)
-    fitted["_familia_context_warning"] = (
-        f"tool output truncated for node {node['name']} before context limit "
-        f"prompt_tokens={final_prompt}/{limit}; nonce_prefix={nonce[:32]}"
-    )
+    room = limit - prompt
+    if room < requested and ("max_tokens" in body or room < DEFAULT_COMPLETION_RESERVE):
+        fitted["max_tokens"] = room
+        warnings.append(f"max_tokens clamped {requested}->{room} for node {node['name']} (prompt_tokens={prompt}/{limit})")
+    if warnings:
+        fitted["_familia_context_warning"] = "; ".join(warnings)
     return fitted
 
 
@@ -437,6 +563,13 @@ class Router:
             outer = stream_to
             stream_to = lambda st, h, it: outer(st, dict(h, **{"X-Familia-Node": ref}), it)
         res = call_node(n, path, body, stream_to)
+        if isinstance(res, tuple) and _is_overflow_reply(res[0], res[2]):
+            try:
+                up = json.loads(res[2])["error"]
+            except Exception:
+                up = {}
+            raise Overflow(f"node {ref} refused the request: {up.get('message') or 'exceeds the context window'}",
+                           node=ref, n_prompt_tokens=up.get("n_prompt_tokens"), n_ctx=up.get("n_ctx"))
         return (*res, ref) if isinstance(res, tuple) else (None, None, None, ref)
 
     def route(self, name, path, body, trail, stream_to=None):
@@ -595,8 +728,17 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                 self.send_header(k, v)
             self.end_headers(); self.wfile.write(b)
 
-        def _err(self, st, msg, **extra):
-            self._json(st, {"error": {"message": msg, "type": "familia_route_error", **extra}})
+        def _err(self, st, msg, stream=False, **extra):
+            err = {"error": {"message": msg, "type": "familia_route_error", **extra}}
+            if not stream:
+                return self._json(st, err)
+            # stream:true callers parse SSE: frame the error as an event and end with [DONE]
+            b = b"data: " + json.dumps(err).encode() + b"\n\ndata: [DONE]\n\n"
+            self.send_response(st)
+            for k, v in {"Content-Type": "text/event-stream", "Cache-Control": "no-cache",
+                         "Content-Length": str(len(b)), "Connection": "close"}.items():
+                self.send_header(k, v)
+            self.end_headers(); self.wfile.write(b); self.close_connection = True
 
         def _authed(self):
             if api_key is None:
@@ -725,9 +867,9 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                     self.send_header(k, v)
                 self.end_headers(); self.wfile.write(raw)
             except RouteError as e:
-                self._err(e.status, str(e), **e.extra)
+                self._err(e.status, str(e), stream=bool(body.get("stream")), **e.extra)
             except Down as e:
-                self._err(503, f"route {name}: {e}", route=name)
+                self._err(503, f"route {name}: {e}", stream=bool(body.get("stream")), route=name)
 
     return server_class(host)((_bind_host(host), port), H)
 

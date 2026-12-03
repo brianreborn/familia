@@ -179,7 +179,7 @@ def build(recipe, recipe_dir=".", ref_graph=None):
             node["threads"] = n["threads"]
         if n.get("override_reasons"):
             node["override_reasons"] = dict(n["override_reasons"])   # model-card deviations (#51)
-        for k in ("server_tools", "allow_unauthenticated_tools", "load_mode", "slot_save",
+        for k in ("server_tools", "allow_unauthenticated_tools", "load_mode", "slot_save", "context_shift",
                   "spill_path", "swap_budget_mib"):
             if k in n:
                 node[k] = n[k]

@@ -19,7 +19,7 @@ token; requests with neither share the "default" session (serialized by that
 session's lock). True multi-session isolation needs one of those headers —
 hermes does not send a session id today.
 """
-import json, os, re, select, socket, sys, threading, time, urllib.request, uuid
+import json, os, re, select, socket, sys, threading, time, urllib.error, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import escalation as E
@@ -458,6 +458,21 @@ def make_handler(pool, log=sys.stderr):
             if body is not None:
                 esc.sig.transport_failures += 1
 
+        def _relay_client_error(self, he, body):
+            """Upstream answered 4xx (e.g. 400 exceed_context_size_error): relay its status and its own
+            error text, framed as SSE when the caller asked for stream:true. Not a transport failure,
+            so no escalation state moves and no 502 replaces it."""
+            try: err = json.loads(he.read() or b"{}")
+            except Exception: err = {}
+            if not isinstance(err, dict) or "error" not in err:
+                err = {"error": {"message": f"upstream answered HTTP {he.code}", "code": he.code}}
+            if body is not None and body.get("stream"):
+                out = b"data: " + json.dumps(err).encode() + b"\n\ndata: [DONE]\n\n"; ctype = "text/event-stream"
+            else:
+                out = json.dumps(err).encode(); ctype = "application/json"
+            self.send_response(he.code); self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+
         def _502(self, msg):
             self.send_response(502); self.end_headers(); self.wfile.write(str(msg).encode())
 
@@ -654,6 +669,17 @@ def make_handler(pool, log=sys.stderr):
                     r = self._urlopen(req, timeout=UPSTREAM_TIMEOUT_S)
                 except ClientGone:
                     return deferred_tool_note  # caller hung up: drop the reply, free the session (R4)
+                except urllib.error.HTTPError as he:
+                    if 400 <= he.code < 500 and not getattr(esc, "tool_fwd", None):
+                        self._relay_client_error(he, body)
+                        return deferred_tool_note
+                    self._record_transport_fail(esc, body)
+                    note = esc.after_reply(ok=False)
+                    if getattr(esc, "tool_fwd", None):
+                        self._502(f"[familia] tool_route {esc.tool_fwd} failed: {he}"); return deferred_tool_note
+                    if note and self._retry_once(esc, body, method, raw, note):
+                        return deferred_tool_note
+                    self._502(he); return deferred_tool_note
                 except Exception as e:
                     # Count transport error BEFORE decide (#100), then escalate/fallback (#98).
                     self._record_transport_fail(esc, body)
