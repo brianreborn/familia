@@ -120,7 +120,7 @@ def test_tool_output_is_truncated_with_warning_before_context_limit(fakes):
     with urllib.request.urlopen(req, timeout=10) as r:
         raw = r.read(); headers = dict(r.headers)
     assert headers["X-Familia-Context-Warning"].startswith("tool output truncated")
-    seen = node.seen[0][1]
+    seen = node.seen[-1][1]   # the chat call (earlier entries are /tokenize probes)
     content = seen["messages"][1]["content"]
     marker = "/*"
     assert marker in content
@@ -217,7 +217,9 @@ def test_chain_stream_earlier_step_down_is_json_error(fakes):
     b = fakes("b")
     post = serve({"nodes": {"a": dead_url(), "b": b.url}, "routes": {"pipe": {"chain": ["a", "b"]}}})
     st, _, raw = post("pipe", "q", stream=True)
-    assert st == 503 and "step 1/2 (a)" in err(raw) and not b.seen
+    # stream:true: the refusal is an SSE event (then [DONE]), not a bare JSON body
+    ev = json.loads(raw.decode().split("\n\n")[0][len("data: "):])["error"]["message"]
+    assert st == 503 and "step 1/2 (a)" in ev and raw.rstrip().endswith(b"data: [DONE]") and not b.seen
 
 
 def test_router_streams_the_chosen_target(fakes):

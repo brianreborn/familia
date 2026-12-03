@@ -219,6 +219,9 @@ graph:
     slot_save:
       id: CFG-GRAPH-NODES-017
       status: IMPLEMENTED
+    context_shift:
+      id: CFG-GRAPH-NODES-113
+      status: IMPLEMENTED
     spill_path:
       id: CFG-GRAPH-NODES-018
       status: IMPLEMENTED

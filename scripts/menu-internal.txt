@@ -119,3 +119,4 @@ scripts/swarm/configure-fleet-role.sh|validated writer used by the Android cockp
 scripts/menu_keys.py|arrow-key picker and tty layer behind scripts/menu-keys.sh; keys come from scripts/menu_input.py (epic #733 M1); not a menu item itself
 scripts/menu-keys.sh|menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run
 scripts/android-model-trials.py|developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action
+scripts/perf/ctx_overflow_smoke.py|live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action
