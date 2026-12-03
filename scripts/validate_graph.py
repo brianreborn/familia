@@ -743,8 +743,12 @@ def quantized_v_needs_fa(n):
     return n.get("kv_type") in ("q8_0", "q4_0") and not n.get("flash_attn")
 
 
-# Architectures whose KV cache is partly recurrent/SSM or sliding-window: llama.cpp cannot shift
-# it (context shift and --cache-reuse are refused or silently off), so they are never given the flags.
+# Architectures whose KV cache is partly recurrent/SSM or sliding-window. llama.cpp (b11374 verified on a
+# throwaway qwen35 server, b12844 source: common_init_ and server load_model) ACCEPTS the shift flags there
+# but disables them with a warning, so generation still ends with finish_reason "length" at n_ctx. The flags
+# are therefore still passed (harmless, and they take effect if a build learns to shift); for these archs the
+# router's sliding window and max_tokens clamp (graph_router._fit_context) are the working fallback, and a
+# warning is logged when the argv is built.
 NON_SHIFTABLE_ARCH = {"qwen35", "qwen35moe", "qwen3next", "mamba", "mamba2", "rwkv6", "rwkv7", "jamba",
                       "falcon-h1", "lfm2", "lfm3", "gemma3n", "granitehybrid", "nemotron_h"}
 DEFAULT_KEEP = 512
@@ -764,26 +768,25 @@ def agent_nodes(graph):
 
 
 def context_shift_argv(graph, name):
-    """`--context-shift --keep N --cache-reuse 256` for agent nodes so a long agent loop keeps
-    generating (and re-uses its prefix) instead of stopping with finish_reason "length".
-    node.context_shift: false = off, true = default keep, N = keep N tokens. An explicit request
-    for a model whose KV cannot shift is refused; the default simply skips it."""
+    """`--context-shift --keep N --cache-reuse 256` for EVERY non-embedding node by default so a long
+    loop keeps generating (and re-uses its prefix) instead of stopping with finish_reason "length".
+    node.context_shift: false = off, true = default keep, N = keep N tokens.
+    Archs whose KV cannot shift (recurrent/hybrid) still get the flags; llama.cpp disables them with
+    its own warning, so we log ours and rely on the router's sliding window for that arch only."""
     n = graph["nodes"][name]
     want = n.get("context_shift")
     if want is False or n.get("embeddings"):
         return []
     arch = str((graph["models"].get(n.get("model")) or {}).get("arch") or "").casefold()
-    shiftable = arch not in NON_SHIFTABLE_ARCH
     if want is None:
-        if name not in agent_nodes(graph) or not shiftable:
-            return []
         want = True
-    elif not shiftable:
-        raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift is not supported for arch {arch!r} "
-                         "(recurrent/sliding KV cannot be shifted); remove it or set false")
     keep = DEFAULT_KEEP if want is True else int(want)
     if keep < 0:
         raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift keep must be >= 0")
+    if arch in NON_SHIFTABLE_ARCH:
+        print(f"graph: WARNING: nodes.{name}: arch {arch!r} cannot shift its KV cache; llama.cpp will disable "
+              "--context-shift for it. The router's sliding window and max_tokens clamp apply instead.",
+              file=sys.stderr)
     return ["--context-shift", "--keep", str(keep), "--cache-reuse", "256"]
 
 

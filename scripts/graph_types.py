@@ -693,7 +693,7 @@ TYPES = {
                 "cache_ram_mib": req("int", min=0), "status": req("enum", choices={"active", "planned"}),
                 "embeddings": opt("bool"), "threads": opt("int", min=1), "scale_down": opt("any"),
                 "load_mode": opt("enum", choices={"auto", "mmap", "none"}),
-                "context_shift": opt("any"),  # false | true | N: --context-shift --keep N (agent nodes default on)
+                "context_shift": opt("any"),  # false | true | N: --context-shift --keep N (every non-embedding node defaults on)
                 "slot_save": opt("bool"),  # --slot-save-path (~/.cache/familia/slots/<node> or spill_path) (#85)
                 "spill_path": opt("str"),  # SSD VVRAM spill dir → --slot-save-path (docs/vvram-ssd/LAYER.md)
                 "swap_budget_mib": opt("int", min=0),  # ops gate with validate_graph --check-swap

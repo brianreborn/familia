@@ -172,6 +172,8 @@ def tool_bearing(body):
 STATE = os.path.join(E.ROOT, ".cache", "familia")
 PENDING = os.path.join(STATE, "escalation-pending.json")
 ACCEPT = os.path.join(STATE, "escalation-accept.json")
+CTX_MSG_RE = re.compile(r"(exceed[a-z]* (the )?(available )?context|context (size|length|window)[^.]{0,40}(exceed|too (long|large))|"
+                        r"maximum context length|prompt is too long|too many tokens|input (is )?too long)", re.I)
 FAIL_RE = re.compile(r"(error|traceback|failed|exception|exit code [1-9]|FAILED)", re.I)
 DEFAULT_SESSION = "default"
 SESSION_HEADER = "X-Familia-Session"
@@ -458,11 +460,32 @@ def make_handler(pool, log=sys.stderr):
             if body is not None:
                 esc.sig.transport_failures += 1
 
-        def _relay_client_error(self, he, body):
-            """Upstream answered 4xx (e.g. 400 exceed_context_size_error): relay its status and its own
+        @staticmethod
+        def _read_err(he):
+            try: return he.read() or b""
+            except Exception: return b""
+
+        @staticmethod
+        def _is_ctx_overflow(code, raw):
+            """True for an upstream "request does not fit the context window" reply: llama.cpp
+            exceed_context_size_error, OpenAI-style context_length_exceeded, or the same wording in the
+            message of a 400/413/422. Every other 4xx is a caller error and is relayed unchanged."""
+            if code not in (400, 413, 422): return False
+            try: err = json.loads(raw or b"{}")
+            except Exception: return False
+            e = err.get("error") if isinstance(err, dict) else None
+            if isinstance(e, str): e = {"message": e}
+            if not isinstance(e, dict): return False
+            tag = f"{e.get('type') or ''} {e.get('code') or ''}".lower()
+            if "exceed_context_size" in tag or "context_length_exceeded" in tag: return True
+            return bool(CTX_MSG_RE.search(str(e.get("message") or "")))
+
+        def _relay_client_error(self, he, body, raw=None):
+            """Upstream answered 4xx (e.g. a bad request, 401, 404, 429): relay its status and its own
             error text, framed as SSE when the caller asked for stream:true. Not a transport failure,
             so no escalation state moves and no 502 replaces it."""
-            try: err = json.loads(he.read() or b"{}")
+            if raw is None: raw = self._read_err(he)
+            try: err = json.loads(raw or b"{}")
             except Exception: err = {}
             if not isinstance(err, dict) or "error" not in err:
                 err = {"error": {"message": f"upstream answered HTTP {he.code}", "code": he.code}}
@@ -569,6 +592,14 @@ def make_handler(pool, log=sys.stderr):
                 r = self._urlopen(req, timeout=UPSTREAM_TIMEOUT_S)
             except ClientGone:
                 return True
+            except urllib.error.HTTPError as he2:
+                if 400 <= he2.code < 500:
+                    self._relay_client_error(he2, body)   # the fallback node refused too: relay it, not a 502
+                    return True
+                self._record_transport_fail(esc, body)
+                note2 = esc.after_reply(ok=False)
+                self._502(f"{he2}\n{note2}" if note2 else he2)
+                return True
             except Exception as e2:
                 # Retry failed too. Fall back again so heavy does not stick (#98); do not recurse.
                 self._record_transport_fail(esc, body)
@@ -671,7 +702,15 @@ def make_handler(pool, log=sys.stderr):
                     return deferred_tool_note  # caller hung up: drop the reply, free the session (R4)
                 except urllib.error.HTTPError as he:
                     if 400 <= he.code < 500 and not getattr(esc, "tool_fwd", None):
-                        self._relay_client_error(he, body)
+                        eraw = self._read_err(he)
+                        if self._is_ctx_overflow(he.code, eraw):
+                            # a window too small for this request is a node-capacity failure: count it and
+                            # escalate/retry once on the bigger node when there is one (#839 F3)
+                            self._record_transport_fail(esc, body)
+                            note = esc.after_reply(ok=False)
+                            if note and self._retry_once(esc, body, method, raw, note):
+                                return deferred_tool_note
+                        self._relay_client_error(he, body, eraw)
                         return deferred_tool_note
                     self._record_transport_fail(esc, body)
                     note = esc.after_reply(ok=False)
