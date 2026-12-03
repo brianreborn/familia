@@ -14,7 +14,7 @@ def test_tracked_graph_has_no_private_literals():
     assert errs == [], errs
 
 
-def test_privacy_lint_rejects_rfc1918_and_termux(tmp_path):
+def test_privacy_lint_warns_rfc1918_and_termux(tmp_path):
     g = tmp_path / "g.yaml"
     g.write_text(textwrap.dedent("""\
         version: 2
@@ -28,9 +28,17 @@ def test_privacy_lint_rejects_rfc1918_and_termux(tmp_path):
             port: 8022
         meshes: {}
     """), encoding="utf-8")
-    errs = ho.privacy_lint_path(g)
-    assert any("192.168.1.7" in e for e in errs), errs
-    assert any("u0_a439" in e for e in errs), errs
+    warns = ho.privacy_lint_path(g)
+    assert any("192.168.1.7" in e and "#104" in e for e in warns), warns
+    assert any("u0_a439" in e and "#104" in e for e in warns), warns
+    import subprocess
+    r = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "hosts_overlay.py"), "lint", str(g)],
+        capture_output=True, text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    assert "privacy: WARNING:" in r.stderr and "192.168.1.7" in r.stderr and "#104" in r.stderr
+    assert "privacy: ERROR:" not in r.stderr
 
 
 def test_generated_graph_allows_wildcard_bind_with_relative_path():
@@ -164,7 +172,7 @@ def test_dotdot_and_symlink_escapes_from_the_generated_dir_get_no_exemption(tmp_
 
 def test_a_git_tracked_file_in_the_generated_dir_gets_no_exemption(tmp_path, monkeypatch):
     """The exemption is for untracked host-local output only: a tracked file under the
-    generated dir is a published file and must pass the privacy lint."""
+    generated dir is still scanned and warned (#104), not exempt."""
     import subprocess, shutil
     if not shutil.which("git"):
         pytest.skip("git not installed")
@@ -188,7 +196,7 @@ def test_tracked_file_detection_uses_git_ls_files(tmp_path, monkeypatch):
         def __init__(self, rc): self.returncode = rc
     import subprocess
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: R(0))
-    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD)            # tracked: scanned, wildcard flagged
+    assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD)            # tracked: scanned, wildcard warned
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: R(1))
     assert ho.privacy_lint_graph(GRAPH, str(f), WILDCARD) == []      # untracked: exempt
     def boom(*a, **k): raise OSError("no git")
