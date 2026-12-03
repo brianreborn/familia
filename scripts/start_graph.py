@@ -600,7 +600,12 @@ def run(args=None):
         host = select_host(graph, options.host)
         fleet_default = (ROOT / "graph.yaml").resolve()
         import config_paths
-        priv = (Path(config_paths.generated_dir()) / f"graph-{host}.yaml").resolve()
+        _gen = Path(config_paths.generated_dir())
+        _local = (_gen / f"graph-{host}.local.yaml").resolve()
+        _tracked = (_gen / f"graph-{host}.yaml").resolve()
+        # Prefer the untracked host-local render when present: it may carry
+        # listener binds that must not appear in the tracked snapshot (#104).
+        priv = _local if _local.is_file() else _tracked
         if (
             not options.fleet
             and graph_path == fleet_default
@@ -616,6 +621,14 @@ def run(args=None):
             graph = graph_validator.load(str(graph_path))
             graph["_path"] = str(graph_path)
             _restore_server_tools(graph)
+        # Privacy findings are warnings only (#104): never block start.
+        import hosts_overlay
+        try:
+            raw = Path(graph_path).read_text(encoding="utf-8")
+        except OSError:
+            raw = None
+        for w in hosts_overlay.privacy_lint_graph(graph, path_label=str(graph_path), raw_text=raw):
+            print(f"familia-graph: WARNING: {w}", file=sys.stderr)
         # Validate first: local_topology indexes nodes by alias target, so an invalid graph
         # (unknown alias node, list alias) would otherwise crash with a raw KeyError/TypeError.
         errors, _ = graph_validator.validate(graph, check_files=False)
