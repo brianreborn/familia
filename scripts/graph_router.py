@@ -485,8 +485,6 @@ def _fit_context(node, body):
     # room kept for the reply while fitting history: all of max_tokens up to a quarter of the window
     floor = min(requested, max(16, limit // 4))
     available = limit - floor
-    if _prompt_tokens(body) <= limit - requested:
-        return body                                   # chars/3 over-counts: clearly fits
     prompt = _measure(node, body)
     if prompt <= limit - requested:
         return body
