@@ -241,7 +241,7 @@ def main(argv=None):
         local_header.insert(
             1,
             "# Host-local realized graph (untracked). May contain listener binds "
-            "that must not appear in tracked config (#104). Do not commit.",
+            "that are warned in tracked config (#104). Do not commit.",
         )
         _write_graph_yaml(local_path, base, local_header)
     elif local_path.is_file():

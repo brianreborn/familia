@@ -52,15 +52,19 @@ graph. `monitor.py` also merges before the optional `allow_graph_addr` path.
 
 ## CI / validator
 
-`python3 scripts/validate_graph.py` (and `hosts_overlay.py lint`) fail if the
-**tracked** graph still contains:
+`python3 scripts/validate_graph.py` and `hosts_overlay.py lint` **warn** (stderr)
+if the tracked graph contains:
 
-- RFC1918 / link-local / unique-local IP literals
+- RFC1918 / link-local / unique-local IP literals, including an all-interfaces bind
 - Termux `u0_a*` account names
 - Non-placeholder `hosts.*.user` or concrete IP `hosts.*.addr` / `meshes.*.bind`
 
-History rewriting to scrub past commits is **optional and out of scope** for the
-#104 PR; rotate credentials if exposure matters.
+They name the file, the address or account, and #104. They do not fail load,
+start, or lint. Prefer the overlay for real connection details anyway.
+
+The GitHub lint and pin-integrity jobs do not call this privacy check; they
+are unchanged. History rewriting to scrub past commits is **optional and out
+of scope** for the #104 work; rotate credentials if exposure matters.
 
 ## Example
 
@@ -69,8 +73,9 @@ See [`hosts.local.yaml.example`](../hosts.local.yaml.example) at the repo root.
 ## Generated per-host graphs
 
 `python3 scripts/generate_graph.py HOST` writes `generated/graph-HOST.yaml`.
-That published file is tracked, so it must pass the privacy lint: no private
-or unspecified listener literals. When the realized render needs a host-local
+That published file is tracked, so the renderer still keeps private or
+unspecified listener literals out of it (the privacy lint warns, and does
+not fail, if one remains). When the realized render needs a host-local
 listener bind, the same command also writes untracked
 `generated/graph-HOST.local.yaml` (gitignored). `start_graph.py` prefers the
 local file when it exists. The validator already exempts an untracked file

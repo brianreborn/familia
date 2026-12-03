@@ -61,3 +61,49 @@ def test_generate_graph_keeps_wildcard_bind_out_of_tracked_output(tmp_path, monk
     assert (realized.get("gateways") or {}).get("roomz", {}).get("bind") == WILDCARD
     # Untracked output under the configured generated dir is exempt (#788).
     assert ho.privacy_lint_path(local) == [], ho.privacy_lint_path(local)
+
+
+def test_generate_graph_unlinks_stale_host_local_sidecar(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(tmp_path))
+    import generate_graph as gg
+    overrides = tmp_path / "host-overrides.yaml"
+    _overrides(overrides)
+    monkeypatch.setattr(gg, "OVERrides_FILE", overrides)
+    monkeypatch.setattr(gg, "OUTPUT_DIR", Path(tmp_path))
+    gg.main(["miryam"])
+    local = tmp_path / "graph-miryam.local.yaml"
+    assert local.is_file()
+    monkeypatch.setattr(gg, "OVERrides_FILE", tmp_path / "missing-overrides.yaml")
+    gg.main(["miryam"])
+    assert not local.is_file()
+
+
+def test_tracked_wildcard_bind_warns_and_does_not_block_load_or_start(tmp_path):
+    """A tracked graph with an all-interfaces bind must warn (#104) and still load/start."""
+    import subprocess
+    src = Path(ROOT) / "examples" / "graphs" / "two-host.yaml"
+    graph = yaml.safe_load(src.read_text(encoding="utf-8"))
+    graph["nodes"]["chat"]["bind"] = WILDCARD
+    path = tmp_path / "graph.yaml"
+    path.write_text(yaml.safe_dump(graph, sort_keys=False), encoding="utf-8")
+
+    v = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "validate_graph.py"),
+         "--graph", str(path), "--no-files"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert v.returncode == 0, v.stderr
+    assert "graph: WARNING:" in v.stderr
+    assert WILDCARD in v.stderr and "#104" in v.stderr
+    assert "graph.yaml" in v.stderr
+    assert not any("ERROR" in line and WILDCARD in line for line in v.stderr.splitlines())
+
+    s = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "start_graph.py"),
+         "--graph", str(path), "--host", "h1", "--dry-run", "--fleet"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert s.returncode == 0, s.stderr
+    assert "familia-graph: WARNING:" in s.stderr
+    assert WILDCARD in s.stderr and "#104" in s.stderr
+

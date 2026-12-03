@@ -52,3 +52,18 @@ def test_configure_fleet_is_read_only_and_shows_nodes():
     assert "fleet-guardian" in r.stdout
     assert "Nothing was written." in r.stdout
     assert "removed-large-coder" not in r.stdout
+
+
+def test_graphs_omits_host_local_sidecar(tmp_path):
+    """Proof F1: catalog graphs does not list graph-HOST.local.yaml as a host graph."""
+    (tmp_path / "graph-miryam.yaml").write_text("version: 2\n", encoding="utf-8")
+    (tmp_path / "graph-miryam.local.yaml").write_text("version: 2\n", encoding="utf-8")
+    r = subprocess.run(
+        [sys.executable, SCRIPT, "graphs"],
+        cwd=ROOT, capture_output=True, text=True, timeout=60,
+        env=dict(os.environ, FAMILIA_GENERATED_DIR=str(tmp_path)),
+    )
+    assert r.returncode == 0, r.stderr
+    assert "graph-miryam.yaml" in r.stdout
+    assert "graph-miryam.local.yaml" not in r.stdout
+
