@@ -90,6 +90,25 @@ def _pin_claims_hostname(graph, pin, hostname):
     return short in (h.get("local_names") or [])
 
 
+def select_graph_type(requested=None, environ=None, binding=None):
+    """Graph type from --graph-type, FAMILIA_GRAPH_TYPE, or the untracked local.binding.yaml; else None.
+    The OS hostname never selects a graph."""
+    env = os.environ if environ is None else environ
+    t = requested or env.get("FAMILIA_GRAPH_TYPE")
+    if not t:
+        bf = Path(binding) if binding else ROOT / "local.binding.yaml"
+        if bf.is_file():
+            try:
+                import yaml
+                t = (yaml.safe_load(bf.read_text(encoding="utf-8")) or {}).get("graph_type")
+            except Exception:
+                t = None
+    t = (str(t).strip() if t else "")
+    if t and not t.replace("-", "").replace("_", "").isalnum():
+        raise StartupError(f"invalid graph type {t!r}")
+    return t or None
+
+
 def select_host(graph, requested=None, environ=None, hostname=None):
     env = os.environ if environ is None else environ
     os_name = hostname if hostname is not None else socket.gethostname()
@@ -590,6 +609,11 @@ def run(args=None):
         action="store_true",
         help="force fleet graph.yaml (skip generated/graph-HOST.yaml private topology)",
     )
+    parser.add_argument(
+        "--graph-type",
+        help="sample graph type (minimal, small, medium, large, full) or any generated/graph-TYPE.yaml; "
+             "also FAMILIA_GRAPH_TYPE or graph_type: in the untracked local.binding.yaml",
+    )
     options = parser.parse_args(args)
     graph_path = options.graph.expanduser().resolve()
     os.chdir(ROOT)
@@ -601,10 +625,17 @@ def run(args=None):
         fleet_default = (ROOT / "graph.yaml").resolve()
         import config_paths
         _gen = Path(config_paths.generated_dir())
-        _local = (_gen / f"graph-{host}.local.yaml").resolve()
-        _tracked = (_gen / f"graph-{host}.yaml").resolve()
-        # Prefer the untracked host-local render when present: it may carry
-        # listener binds that must not appear in the tracked snapshot (#104).
+        gtype = select_graph_type(options.graph_type, os.environ)
+        if gtype == "full":
+            options.fleet = True            # full = the fleet graph.yaml itself
+        # A graph file is chosen by an explicit graph type, or by an explicit operator binding of a
+        # host (--host / FAMILIA_HOST); never by the OS hostname alone.
+        stem = gtype or (options.host or os.environ.get("FAMILIA_HOST"))
+        if gtype and gtype != "full" and not (_gen / f"graph-{gtype}.yaml").is_file() \
+                and not (_gen / f"graph-{gtype}.local.yaml").is_file():
+            raise StartupError(f"unknown graph type {gtype!r}: no generated/graph-{gtype}.yaml")
+        _local = (_gen / f"graph-{stem}.local.yaml").resolve() if stem else Path("/nonexistent-local")
+        _tracked = (_gen / f"graph-{stem}.yaml").resolve() if stem else Path("/nonexistent-tracked")
         priv = _local if _local.is_file() else _tracked
         if (
             not options.fleet
