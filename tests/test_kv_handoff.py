@@ -27,7 +27,11 @@ class Llama:
                     return self._j({"tokens": [0] * len(b["content"].split())})
                 if path.startswith("/slots/"):
                     me.calls.append((q, b.get("filename")))
-                    f = os.path.join(me.dir, b.get("filename", "x"))
+                    root = os.path.realpath(me.dir)
+                    name = os.path.basename(str(b.get("filename", "x")))
+                    f = os.path.realpath(os.path.join(root, name))
+                    if os.path.dirname(f) != root:
+                        return self._j({"error": "bad filename"}, 400)
                     if q == "action=save":
                         open(f, "wb").write(b"KVDATA" * 100 + str(len(me.calls)).encode())
                         return self._j({"n_saved": me.n, "n_written": os.path.getsize(f)})
