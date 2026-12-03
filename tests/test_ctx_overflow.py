@@ -146,20 +146,48 @@ def test_5_agent_node_gets_context_shift_keep_and_cache_reuse():
     assert vg.context_shift_argv(g, "coder") == []
 
 
-def test_5b_non_shiftable_arch_is_skipped_by_default_refused_when_forced():
+def test_5b_qwen35_coder_gets_shift_flags_by_default():
     g = _graph()
     assert g["models"][g["nodes"]["coder"]["model"]]["arch"] == "qwen35"
-    assert vg.context_shift_argv(g, "coder") == []
-    g["nodes"]["coder"]["context_shift"] = True
-    with pytest.raises(SystemExit, match="context_shift is not supported"):
-        vg.context_shift_argv(g, "coder")
+    assert vg.context_shift_argv(g, "coder") == ["--context-shift", "--keep", "512", "--cache-reuse", "256"]
 
 
-def test_5c_non_agent_node_is_untouched():
+def test_5c_every_non_embedding_node_gets_flags_embeddings_do_not():
     g = _graph()
-    name = next(n for n, x in g["nodes"].items() if n not in vg.agent_nodes(g) and not x.get("embeddings"))
-    g["models"][g["nodes"][name]["model"]]["arch"] = "llama"
-    assert vg.context_shift_argv(g, name) == []
+    for name, x in g["nodes"].items():
+        a = vg.context_shift_argv(g, name)
+        assert (a == []) if x.get("embeddings") else (a[:1] == ["--context-shift"] and "--cache-reuse" in a), name
+
+
+def test_5d_fit_context_uses_tokenize_before_chars_estimate(monkeypatch):
+    import graph_router as R
+    node = {"name": "n", "context_tokens": 600}
+    body = {"max_tokens": 100, "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "x" * 1000}]}
+    calls = []
+    monkeypatch.setattr(R, "_node_tokens", lambda n, t: (calls.append(t), 900)[1])   # token-dense text
+    with pytest.raises(R.Overflow):          # old main returned the body unchanged on the chars/3 estimate
+        R._fit_context(node, body)
+    assert calls
+
+
+def test_7b_non_context_4xx_is_not_relayed_as_is(monkeypatch, tmp_path):
+    import escalation_proxy as EP
+    from test_escalation_proxy import mock_raw, post_status
+    monkeypatch.setenv("FAMILIA_API_KEY", "test-instance-key")
+    monkeypatch.setattr(EP, "STATE", str(tmp_path)); monkeypatch.setattr(EP, "PENDING", str(tmp_path / "p.json"))
+    port = mock_raw("light", [], body_bytes=b'{"error":{"code":429,"message":"slow down"}}', status=429)
+    g = {"hosts": {"h": {}}, "aliases": {}, "nodes": {"light": {"host": "h", "port": port, "model": "smollm2"}}}
+    esc = EP.Escalator(g, "light", [], "h", consent={}); srv = EP.serve(esc); p = srv.server_address[1]
+    try:
+        import urllib.request, urllib.error
+        req = urllib.request.Request(f"http://127.0.0.1:{p}/v1/chat/completions", method="POST",
+            data=json.dumps({"messages": [{"role": "user", "content": "hi"}]}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer test-instance-key"})
+        try: urllib.request.urlopen(req, timeout=10); st = 200
+        except urllib.error.HTTPError as e: st = e.code
+        assert st != 429
+    finally:
+        srv.shutdown()
 
 
 def test_7_proxy_relays_upstream_400_as_sse_when_streaming(monkeypatch, tmp_path):

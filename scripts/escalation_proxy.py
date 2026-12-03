@@ -458,11 +458,11 @@ def make_handler(pool, log=sys.stderr):
             if body is not None:
                 esc.sig.transport_failures += 1
 
-        def _relay_client_error(self, he, body):
+        def _relay_client_error(self, he, body, raw_err=None):
             """Upstream answered 4xx (e.g. 400 exceed_context_size_error): relay its status and its own
             error text, framed as SSE when the caller asked for stream:true. Not a transport failure,
             so no escalation state moves and no 502 replaces it."""
-            try: err = json.loads(he.read() or b"{}")
+            try: err = json.loads((he.read() if raw_err is None else raw_err) or b"{}")
             except Exception: err = {}
             if not isinstance(err, dict) or "error" not in err:
                 err = {"error": {"message": f"upstream answered HTTP {he.code}", "code": he.code}}
@@ -670,8 +670,11 @@ def make_handler(pool, log=sys.stderr):
                 except ClientGone:
                     return deferred_tool_note  # caller hung up: drop the reply, free the session (R4)
                 except urllib.error.HTTPError as he:
-                    if 400 <= he.code < 500 and not getattr(esc, "tool_fwd", None):
-                        self._relay_client_error(he, body)
+                    try: _eb = he.read() or b""
+                    except Exception: _eb = b""
+                    # only a context-size 400 is relayed as-is; every other error keeps the failure path
+                    if he.code == 400 and b"exceed_context_size" in _eb and not getattr(esc, "tool_fwd", None):
+                        self._relay_client_error(he, body, _eb)
                         return deferred_tool_note
                     self._record_transport_fail(esc, body)
                     note = esc.after_reply(ok=False)

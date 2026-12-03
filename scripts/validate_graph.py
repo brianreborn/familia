@@ -764,7 +764,7 @@ def agent_nodes(graph):
 
 
 def context_shift_argv(graph, name):
-    """`--context-shift --keep N --cache-reuse 256` for agent nodes so a long agent loop keeps
+    """`--context-shift --keep N --cache-reuse 256` for every non-embedding node so a long agent loop keeps
     generating (and re-uses its prefix) instead of stopping with finish_reason "length".
     node.context_shift: false = off, true = default keep, N = keep N tokens. An explicit request
     for a model whose KV cannot shift is refused; the default simply skips it."""
@@ -772,15 +772,9 @@ def context_shift_argv(graph, name):
     want = n.get("context_shift")
     if want is False or n.get("embeddings"):
         return []
-    arch = str((graph["models"].get(n.get("model")) or {}).get("arch") or "").casefold()
-    shiftable = arch not in NON_SHIFTABLE_ARCH
+    # Default is ON for every non-embedding node, recurrent/hybrid archs included (Brian, t152u).
     if want is None:
-        if name not in agent_nodes(graph) or not shiftable:
-            return []
         want = True
-    elif not shiftable:
-        raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift is not supported for arch {arch!r} "
-                         "(recurrent/sliding KV cannot be shifted); remove it or set false")
     keep = DEFAULT_KEEP if want is True else int(want)
     if keep < 0:
         raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift keep must be >= 0")
