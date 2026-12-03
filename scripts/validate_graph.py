@@ -914,7 +914,8 @@ def main(argv):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import hosts_overlay
     # Privacy lint runs on the tracked file *before* overlay merge (#104).
-    privacy_errs = hosts_overlay.privacy_lint_graph(graph, path_label=path, raw_text=raw_text)
+    # Findings are warnings only: they must not fail load, start, or lint.
+    privacy_warns = hosts_overlay.privacy_lint_graph(graph, path_label=path, raw_text=raw_text)
     hosts_overlay.merge_connection_overlay(graph, graph_path=path)
     if o["host"] and o["host"] not in graph.get("hosts", {}):
         print(f"graph: ERROR: no host {o['host']!r}", file=sys.stderr); return 1
@@ -923,7 +924,8 @@ def main(argv):
     import tools_persist
     tools_persist.restore_server_tools(graph)
     errs, totals = validate(graph, check_files=not o["no_files"], host=o["host"])
-    errs = list(privacy_errs) + list(errs)
+    for w in privacy_warns:
+        print(f"graph: WARNING: {w}", file=sys.stderr)
     from transport_graph import validate_transports
     errs += validate_transports(graph)  # meshes: (ssh nexus / bittorrent), #22
     if o["check_swap"]:

@@ -426,3 +426,32 @@ def test_dry_run_with_graph_proxy_and_wildcard_bind_does_not_claim_exposure(tmp_
     assert r.returncode == 0, r.stderr
     assert "gateway gw on 127.0.0.1:8080 via graph-proxy" in r.stdout, r.stdout
     assert "0.0.0.0:8080" not in r.stdout and "configured bind ignored" in r.stdout
+
+
+def test_start_graph_prefers_untracked_host_local_sidecar(tmp_path):
+    """Proof F1: with the default fleet graph, start uses graph-HOST.local.yaml when present."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    fleet = Path(ROOT) / "graph.yaml"
+    tracked = tmp_path / "graph-miryam.yaml"
+    local = tmp_path / "graph-miryam.local.yaml"
+    shutil.copy(fleet, tracked)
+    local.write_text("# sidecar-marker\n" + fleet.read_text(encoding="utf-8"), encoding="utf-8")
+    env = dict(os.environ, FAMILIA_GENERATED_DIR=str(tmp_path))
+    script = os.path.join(ROOT, "scripts", "start_graph.py")
+    r = subprocess.run(
+        [sys.executable, script, "--host", "miryam", "--dry-run"],
+        cwd=ROOT, capture_output=True, text=True, env=env,
+    )
+    assert r.returncode == 0, r.stderr
+    assert "graph-miryam.local.yaml" in r.stderr
+    local.unlink()
+    r2 = subprocess.run(
+        [sys.executable, script, "--host", "miryam", "--dry-run"],
+        cwd=ROOT, capture_output=True, text=True, env=env,
+    )
+    assert r2.returncode == 0, r2.stderr
+    assert "graph-miryam.local.yaml" not in r2.stderr
+    assert "graph-miryam.yaml" in r2.stderr
+
