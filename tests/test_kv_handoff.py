@@ -30,7 +30,7 @@ class Llama:
                     root = os.path.realpath(me.dir)
                     name = os.path.basename(str(b.get("filename", "x")))
                     f = os.path.realpath(os.path.join(root, name))
-                    if os.path.dirname(f) != root:
+                    if not f.startswith(root + os.sep):
                         return self._j({"error": "bad filename"}, 400)
                     if q == "action=save":
                         open(f, "wb").write(b"KVDATA" * 100 + str(len(me.calls)).encode())
