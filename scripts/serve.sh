@@ -8,7 +8,7 @@
 # (DESIGN.md Security; scripts/bind_auth_guard.py refuses a launch without it).
 # Memory cap (docs/ram-safety.md): FAMILIA_MEMCAP=1 wraps the server in a
 # `systemd-run --user --scope` with a headroom MemoryMax (swap allowed) and sets oom_score_adj 800,
-# so on memory pressure the model dies, not the desktop. Default: on for miryam, off elsewhere.
+# so on memory pressure the model dies, not the desktop. Default: on only when the tag protect-desktop is set (FAMILIA_TAGS or untracked local.tags), off otherwise.
 # Override the limits with FAMILIA_MEMHIGH / FAMILIA_MEMMAX (systemd sizes, e.g. 2200M).
 # Without the memory cap, a launch with GPU layers (-ngl > 0) that fails with a Vulkan error
 # (in its --log-file) is retried once on the CPU (-ngl 0) with Vulkan hidden
@@ -75,10 +75,13 @@ if [ -f "$here/scripts/sync_pins.py" ]; then
   FAMILIA_SYNC_DONE="$here"; export FAMILIA_SYNC_DONE
 fi
 if [ -z "${FAMILIA_MEMCAP:-}" ]; then
-  _fh="${FAMILIA_HOST:-}"
-  [ -n "$_fh" ] || _fh="$(python3 "$here/scripts/hostname_pin.py" resolve 2>/dev/null || true)"
-  [ -n "$_fh" ] || _fh="$(hostname 2>/dev/null | cut -d. -f1)"
-  case "$_fh" in miryam*) FAMILIA_MEMCAP=1 ;; *) FAMILIA_MEMCAP=0 ;; esac
+  # Memory cap by capability tag, never by host name: tag protect-desktop in FAMILIA_TAGS
+  # (comma or space separated) or in the untracked $FAMILIA_TAGS_FILE (default $here/local.tags).
+  FAMILIA_MEMCAP=0
+  _tf="${FAMILIA_TAGS_FILE:-$here/local.tags}"
+  _tags="${FAMILIA_TAGS:-}"
+  [ -f "$_tf" ] && _tags="$_tags $(cat "$_tf" 2>/dev/null || true)"
+  case " $(printf %s "$_tags" | tr ',\n' '  ') " in *" protect-desktop "*) FAMILIA_MEMCAP=1 ;; esac
 fi
 # The model file must exist: never start a node without its model.
 model=""
