@@ -146,20 +146,29 @@ def test_5_agent_node_gets_context_shift_keep_and_cache_reuse():
     assert vg.context_shift_argv(g, "coder") == []
 
 
-def test_5b_non_shiftable_arch_is_skipped_by_default_refused_when_forced():
+def test_5b_non_shiftable_arch_still_gets_flags_with_a_logged_warning(capsys):
+    """F1: qwen35/hybrid agents get the shift flags by default (llama.cpp accepts and disables them for a
+    KV that cannot shift); a warning names the router window as the fallback for that arch only."""
     g = _graph()
     assert g["models"][g["nodes"]["coder"]["model"]]["arch"] == "qwen35"
+    assert vg.context_shift_argv(g, "coder") == ["--context-shift", "--keep", "512", "--cache-reuse", "256"]
+    assert "cannot shift" in capsys.readouterr().err
+    g["nodes"]["coder"]["context_shift"] = 2048                      # override honored on hybrid too
+    assert vg.context_shift_argv(g, "coder")[:3] == ["--context-shift", "--keep", "2048"]
+    capsys.readouterr()
+    g["nodes"]["coder"]["context_shift"] = False                     # and off is off
     assert vg.context_shift_argv(g, "coder") == []
-    g["nodes"]["coder"]["context_shift"] = True
-    with pytest.raises(SystemExit, match="context_shift is not supported"):
-        vg.context_shift_argv(g, "coder")
+    g["nodes"]["coder"]["context_shift"] = None
+    g["models"][g["nodes"]["coder"]["model"]]["arch"] = "llama"
+    assert vg.context_shift_argv(g, "coder")[0] == "--context-shift"
+    assert "cannot shift" not in capsys.readouterr().err
 
 
-def test_5c_non_agent_node_is_untouched():
+def test_5c_every_non_embedding_node_gets_flags_embeddings_do_not():
     g = _graph()
-    name = next(n for n, x in g["nodes"].items() if n not in vg.agent_nodes(g) and not x.get("embeddings"))
-    g["models"][g["nodes"][name]["model"]]["arch"] = "llama"
-    assert vg.context_shift_argv(g, name) == []
+    for name, x in g["nodes"].items():
+        got = vg.context_shift_argv(g, name)
+        assert got == ([] if x.get("embeddings") else ["--context-shift", "--keep", "512", "--cache-reuse", "256"]), name
 
 
 def test_7_proxy_relays_upstream_400_as_sse_when_streaming(monkeypatch, tmp_path):
@@ -184,5 +193,116 @@ def test_7_proxy_relays_upstream_400_as_sse_when_streaming(monkeypatch, tmp_path
         assert "exceed_context_size_error" in body
         st, ct, body = go(False)
         assert st == 400 and ct == "application/json" and json.loads(body)["error"]["type"] == "exceed_context_size_error"
+    finally:
+        srv.shutdown()
+
+
+# ---- F2: /tokenize is always consulted when reachable; the fallback estimate is conservative ----
+
+def _tok_node(url, limit):
+    host, port = url.split("//")[1].split(":")
+    return {"name": "n", "host": host, "port": int(port), "context_tokens": limit}
+
+
+def test_f2_tokenize_is_consulted_even_when_chars_estimate_says_it_fits(nodes):
+    node = nodes()                     # stub counts one token per space-separated word
+    dense = " ".join(["a"] * 300)      # ~600 chars: chars/3 says ~200 tokens, the real count is 300
+    body = {"max_tokens": 100, "messages": [{"role": "system", "content": "s"},
+                                            {"role": "user", "content": dense},
+                                            {"role": "assistant", "content": dense},
+                                            {"role": "user", "content": "go"}]}
+    out = gr._fit_context(_tok_node(node.url, 700), body)    # real prompt ~610 > 700-100
+    assert len(out["messages"]) < 4 and "dropped" in out["_familia_context_warning"]
+
+
+def test_f2_fallback_estimate_is_conservative_for_cjk_when_tokenize_is_down():
+    node = {"name": "n", "host": "127.0.0.1", "port": 1, "context_tokens": 500}   # nothing listens
+    cjk = "\u6f22" * 300              # 300 chars = 900 UTF-8 bytes; chars/3 = 100, bytes/2 = 450
+    body = {"max_tokens": 100, "messages": [{"role": "user", "content": cjk}, {"role": "assistant", "content": cjk},
+                                            {"role": "user", "content": "go"}]}
+    out = gr._fit_context(node, body)
+    assert len(out["messages"]) < 3 and "dropped" in out["_familia_context_warning"]
+    assert gr._prompt_tokens({"messages": [{"role": "user", "content": cjk}]}) >= 450
+
+
+# ---- F3: escalation proxy retries/escalates on context-size 4xx, relays other 4xx unchanged ----
+
+def _proxy(monkeypatch, tmp_path, heavy_status, heavy_body, light_status=200, light_body=None):
+    import escalation_proxy as EP
+    from test_escalation_proxy import mock_raw
+    monkeypatch.setenv("FAMILIA_API_KEY", "test-instance-key")
+    monkeypatch.setattr(EP, "STATE", str(tmp_path)); monkeypatch.setattr(EP, "PENDING", str(tmp_path / "p.json"))
+    seen = []
+    ph = mock_raw("heavy", seen, body_bytes=json.dumps(heavy_body).encode(), status=heavy_status)
+    pl = mock_raw("light", seen, body_bytes=None if light_body is None else json.dumps(light_body).encode(), status=light_status)
+    g = {"hosts": {"h": {}}, "aliases": {},
+         "nodes": {"light": {"host": "h", "port": pl, "model": "smollm2"}, "heavy": {"host": "h", "port": ph, "model": "q"}}}
+    esc = EP.Escalator(g, "light", [], "h", consent={}); esc.current = "heavy"
+    srv = EP.serve(esc)
+    return esc, srv, srv.server_address[1], seen
+
+
+def _post(p, stream=False):
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{p}/v1/chat/completions", headers={"Content-Type": "application/json"},
+            data=json.dumps({"model": "x", "stream": stream, "messages": [{"role": "user", "content": "hi"}]}).encode()))
+        return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+CTX_ERRORS = [
+    (400, OVERFLOW),
+    (400, {"error": {"code": "context_length_exceeded", "message": "This model's maximum context length is 8192 tokens"}}),
+    (400, {"error": {"message": "the request exceeds the available context size of 4096 tokens"}}),
+    (413, {"error": {"type": "exceed_context_size_error", "message": "too big"}}),
+]
+
+
+@pytest.mark.parametrize("status,err", CTX_ERRORS)
+def test_f3_context_size_4xx_on_the_big_node_retries_on_the_fallback(monkeypatch, tmp_path, status, err):
+    esc, srv, p, seen = _proxy(monkeypatch, tmp_path, status, err)
+    try:
+        st, body = _post(p)
+        assert st == 200 and "ok" in body and "heavy failed; back on light" in body, body
+        assert [n for n, _ in seen] == ["heavy", "light"] and esc.current == "light"
+    finally:
+        srv.shutdown()
+
+
+@pytest.mark.parametrize("status,err", [
+    (400, {"error": {"message": "invalid JSON: bad tool schema"}}),
+    (401, {"error": {"message": "Invalid API key"}}),
+    (404, {"error": {"message": "model not found"}}),
+    (429, {"error": {"message": "slow down"}}),
+])
+def test_f3_other_4xx_are_relayed_unchanged_without_retry(monkeypatch, tmp_path, status, err):
+    esc, srv, p, seen = _proxy(monkeypatch, tmp_path, status, err)
+    try:
+        st, body = _post(p)
+        assert st == status and json.loads(body) == err
+        assert [n for n, _ in seen] == ["heavy"] and esc.current == "heavy"   # no retry, no fallback
+    finally:
+        srv.shutdown()
+
+
+def test_f3_fallback_that_also_overflows_relays_the_4xx_not_a_502(monkeypatch, tmp_path):
+    esc, srv, p, seen = _proxy(monkeypatch, tmp_path, 400, OVERFLOW, light_status=400, light_body=OVERFLOW)
+    try:
+        st, body = _post(p, stream=True)
+        assert st == 400 and "exceed_context_size_error" in body and body.rstrip().endswith("data: [DONE]")
+        assert [n for n, _ in seen] == ["heavy", "light"]
+    finally:
+        srv.shutdown()
+
+
+def test_f3_context_size_4xx_on_the_light_node_with_nowhere_to_go_is_relayed(monkeypatch, tmp_path):
+    esc, srv, p, seen = _proxy(monkeypatch, tmp_path, 200, None, light_status=400, light_body=OVERFLOW)
+    esc.current = "light"
+    try:
+        st, body = _post(p)
+        assert st == 400 and json.loads(body)["error"]["type"] == "exceed_context_size_error"
+        assert esc.sig.transport_failures == 1
     finally:
         srv.shutdown()

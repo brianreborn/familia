@@ -362,16 +362,20 @@ def _last_user(body):
 
 
 def _prompt_tokens(body):
-    """Conservative, tokenizer-independent prompt estimate for admission control.
+    """Conservative, tokenizer-independent prompt estimate, used ONLY when the node's /tokenize is
+    unreachable: UTF-8 bytes / 2 of the request's messages, tools, tool_choice and input.
 
-    The router cannot assume the target tokenizer. Three characters per token is
-    deliberately conservative for JSON/tool output and multilingual text.
+    Why bytes/2: ordinary English is ~4 bytes/token, code and JSON ~3, but digits, base64 and hashes
+    tokenize near 1 byte/token and CJK is 3 bytes for 1-2 tokens. chars/3 under-counts the first
+    group and, counting characters, under-counts non-Latin text twice over. bytes/2 over-counts normal
+    text (trimming a little too much history is the safe side) and covers CJK; only a pure digit
+    or base64 flood can still exceed it, and then the node's own 400 is relayed as before.
     """
     material = []
     for key in ("messages", "tools", "tool_choice", "input"):
         if key in body:
             material.append(json.dumps(body[key], ensure_ascii=False, separators=(",", ":")))
-    return (sum(len(s) for s in material) + 2) // 3
+    return (sum(len(s.encode("utf-8")) for s in material) + 1) // 2
 
 
 def _truncate_text(text, limit, marker):
@@ -432,7 +436,7 @@ def _msg_text(m):
 
 
 def _measure(node, body):
-    """Prompt tokens: the node's real /tokenize counts when available, else the chars/3 estimate."""
+    """Prompt tokens: the node's real /tokenize counts when available, else the conservative bytes/2 estimate."""
     total = 0
     for m in body.get("messages") or []:
         t = _node_tokens(node, _msg_text(m))
@@ -471,7 +475,7 @@ def _fit_context(node, body):
     3. max_tokens is clamped to the room left, never rejected;
     4. only when the system messages plus the last turn alone cannot fit is the request refused
        (an Overflow, 400, never re-sent to another node).
-    Prompt sizes come from the node's /tokenize; chars/3 is the fallback when it is unavailable.
+    Prompt sizes come from the node's /tokenize; the UTF-8 bytes/2 estimate is the fallback only when it is unavailable.
     """
     limit = node.get("context_tokens")
     if not limit:
@@ -485,9 +489,7 @@ def _fit_context(node, body):
     # room kept for the reply while fitting history: all of max_tokens up to a quarter of the window
     floor = min(requested, max(16, limit // 4))
     available = limit - floor
-    if _prompt_tokens(body) <= limit - requested:
-        return body                                   # chars/3 over-counts: clearly fits
-    prompt = _measure(node, body)
+    prompt = _measure(node, body)                    # always the node's /tokenize when reachable (no estimate gate)
     if prompt <= limit - requested:
         return body
     fitted = dict(body)
@@ -502,7 +504,7 @@ def _fit_context(node, body):
         while candidates and prompt > available:
             target = max(candidates, key=lambda m: len(m["content"]))
             current = target["content"]
-            new_len = max(32, len(current) - max(32, (prompt - available) * 3))
+            new_len = max(len(marker) + 32, len(current) - max(32, (prompt - available) * 3))
             if new_len >= len(current):
                 new_len = len(current) // 2
             target["content"] = _truncate_text(current, new_len, marker)
