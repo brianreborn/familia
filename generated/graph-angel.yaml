@@ -655,13 +655,14 @@ nodes:
     parallel: 1
     kv_type: q8_0
     flash_attn: true
-    threads: 2
+    threads: 4
+    kv_unified: true
     offload:
       backend: cpu
       ngl: 0
       split: none
       main_gpu: 0
-    bind: 127.0.0.1
+    bind: 0.0.0.0
     port: 18200
     cache_ram_mib: 1024
     load_mode: mmap

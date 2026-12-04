@@ -655,14 +655,14 @@ nodes:
     role: coder
     host: miryam
     runtime: llama-b11944
-    ctx: 65536                   # total; per-slot = ctx / parallel
     override_reasons:            # model card / model-database deviations (#51)
       ctx: "miryam has 7270 MiB with a 3072 MiB reserve: at 262144 the q8_0 KV is ~1650 MiB and cache_ram must cover a slot's prompt state (~1650 MiB), about 2.4 GiB more than at 65536 (426 MiB KV); 65536 meets hermes min_ctx 64000"
     parallel: 1
     kv_type: q8_0
     flash_attn: true
+    kv_unified: true
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}   # iGPU measured worse + needs extra RAM (LESSONS L-miryam-perf)
-    threads: 3                   # -t 3 beat -t 2 in two 3-rep runs (2026-10-19: tg 6.58 vs 6.14 mean under desktop load; 7.22 vs 6.77); -t 4 is worse (6.3 vs 8.4, 2026-10-10)
+    threads: 4                   # -t 3 beat -t 2 in two 3-rep runs (2026-10-19: tg 6.58 vs 6.14 mean under desktop load; 7.22 vs 6.77); -t 4 is worse (6.3 vs 8.4, 2026-10-10)
     slot_save: true              # hermes' fixed prompt prefix is prefilled once, then restored from disk (#85)
     spill_path: ~/.cache/familia/spill/coder   # SSD spill dir (same seatbelt as angel; fits in RAM so no swap_budget)
     load_mode: none              # -lm none: peak RSS 1790-1863 vs 2353 MiB mmap (2026-10-19); 64K fits miryam RAM (see docs/vvram-ssd/LAYER.md)
