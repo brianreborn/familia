@@ -93,7 +93,7 @@ if [ -n "$model" ] && [ ! -f "$model" ]; then
 fi
 # The runtime binary must exist too: a pinned runtime that was never fetched used to end
 # in a bare "not found" and rc 127 (#84). When the missing path is a linux x64 CPU
-# llama-server pack, try a same-version native CPU build, then the b11669 CPU prebuilt.
+# llama-server pack, try a same-version native CPU build, then the b12977 CPU prebuilt.
 eval "set -- $args"; bin="$1"
 case "$bin" in */*)
   if [ ! -x "$bin" ]; then
@@ -107,7 +107,7 @@ case "$bin" in */*)
         for _cand in \
           "$HOME/code-bootstraps-llama.cpp/build-linux-x86_64-cpu-${_tag}/bin/llama-server" \
           "$here/code-bootstraps-llama.cpp/build-linux-x86_64-cpu-${_tag}/bin/llama-server" \
-          "$here/code-bootstraps-llama.cpp/bin/llama-b11669-linux-x64-cpu/llama-server"
+          "$here/code-bootstraps-llama.cpp/bin/llama-b12977-linux-x64-cpu/llama-server"
         do
           if [ -x "$_cand" ]; then _fb="$_cand"; break; fi
         done

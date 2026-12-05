@@ -28,10 +28,12 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert previous_archs <= set(runtime["supported_archs"])
     assert int(BASE["nodes"]["coder"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
     assert int(BASE["nodes"]["embed"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    freebsd = BASE["runtimes"]["llama-b11669-freebsd"]
+    freebsd = BASE["runtimes"]["llama-b12977-freebsd"]
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
     assert previous_archs <= set(freebsd["supported_archs"])
+    assert freebsd["build"] == "b12977 (llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["commit"] == "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 def test_version_required():
     x = g(); x["version"] = 1; has(x, "version: expected 2")
@@ -613,3 +615,6 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+    rt["bin"] = "~/.local/share/familia/runtime/b12977/llama-server"
+    a = validate_graph.server_args(x, "coder")
+    assert a[0] == os.path.expanduser(rt["bin"])

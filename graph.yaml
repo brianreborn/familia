@@ -345,11 +345,11 @@ runtimes:
     backends: [cpu, vulkan]
     spec_types: [draft-simple, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
-  llama-b11669-freebsd:
+  llama-b12977-freebsd:
     kind: llama-server
-    build: b12359 (llama.cpp 1.0.0, native FreeBSD CPU build via build-linux.sh)
-    commit: 2a8600387b40f2820d17973067020ce11377904d
-    bin: code-bootstraps-llama.cpp/build-freebsd/bin/llama-server
+    build: b12977 (llama.cpp 1.1.1, FreeBSD x86_64 CPU build)
+    commit: f1ede44c26dfe03518d9e5502d28daa03653bf61
+    bin: ~/.local/share/familia/runtime/b12977/llama-server
     hosts: [angel]
     supported_archs: [qwen35, gemma-embedding2, llama, lfm2, modern-bert, qwen2, gemma2, gemma3, nanbeige, gpt-oss]
     backends: [cpu]
@@ -766,7 +766,7 @@ nodes:
     model: nanbeige43-33b-q4km
     role: coder
     host: angel
-    runtime: llama-b11669-freebsd
+    runtime: llama-b12977-freebsd
     ctx: 65536                   # Hermes min_ctx 64000; Brian #125 accept mmap/SSD spill (trained 512K)
     parallel: 1
     kv_type: q8_0
@@ -799,7 +799,7 @@ nodes:
     model: nanbeige43-33b-q4km
     role: chat
     host: angel
-    runtime: llama-b11669-freebsd
+    runtime: llama-b12977-freebsd
     ctx: 32768
     parallel: 1
     kv_type: q8_0
@@ -854,7 +854,7 @@ nodes:
     model: dolphin3-cyber-8b-q2k
     role: guardian
     host: angel
-    runtime: llama-b11669-freebsd
+    runtime: llama-b12977-freebsd
     ctx: 8192
     parallel: 1
     kv_type: q8_0
@@ -1057,7 +1057,7 @@ options:
     db: ggml-org--Laya-GGUF--Laya-Q8_0
     size_note: "Laya-Q8_0.gguf 449397600 bytes (~429 MiB); apache-2.0; miryam local_check sha256_ok 2026-10-19"
     gpu_candidate: false
-    placement_note: "CPU decision/chat candidate; fits miryam/qodesh/angel RAM. FreeBSD angel's llama-b11669-freebsd runtime lists modern-bert support. No node yet."
+    placement_note: "CPU decision/chat candidate; fits miryam/qodesh/angel RAM. FreeBSD angel's llama-b12977-freebsd runtime lists modern-bert support. No node yet."
     candidate_hosts: [miryam, qodesh, angel]
   lfm25-350m-q4km:
     role: decision
@@ -1068,7 +1068,7 @@ options:
     size_note: "LFM2.5-350M-Q4_K_M.gguf 229312224 bytes (~219 MiB); license lfm1.0 (read LICENSE before enable)"
     gpu_candidate: true
     gpu_host: qodesh
-    placement_note: "Small CPU decision candidate for qodesh, miryam, phones, and FreeBSD angel (llama-b11669-freebsd supports lfm2). Review/accept lfm1.0 before fetching; do not co-start with angel's Nanbeige node."
+    placement_note: "Small CPU decision candidate for qodesh, miryam, phones, and FreeBSD angel (llama-b12977-freebsd supports lfm2). Review/accept lfm1.0 before fetching; do not co-start with angel's Nanbeige node."
     candidate_hosts: [qodesh, miryam, phone7, phone8, angel]
   glide:
     role: decision
