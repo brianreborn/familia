@@ -110,7 +110,27 @@ hosts:
     threads: 4
     ram_mib: 24442
     reserve_ram_mib: 4096
-    gpus: null
+    gpus:
+    - vendor: Intel Corporation
+      model: Xeon E3-1200 v3/4th Gen Core Processor Integrated Graphics Controller
+      vram_mib: null
+      backend: vulkan
+      backend_status: tbd
+      compute_capability: null
+      driver: null
+      measured: false
+      notes: PCI inventory measured 2026-11-18; i915kms loaded; Vulkan probe found
+        only llvmpipe, not a physical Intel ICD
+    - vendor: NVIDIA Corporation
+      model: G84 [GeForce 8600 GT]
+      vram_mib: null
+      backend: cuda-sm11-ptx
+      backend_status: tbd
+      compute_capability: '1.1'
+      driver: null
+      measured: false
+      notes: PCI inventory measured 2026-11-18; CUDA 6.5/NVIDIA 341 support set is
+        operator-reported but not verified as a FreeBSD runtime on Angel
     local_names:
     - gabriel
     - Gabriel
@@ -224,16 +244,48 @@ hosts:
         so clinfo reports 0 platforms.'
   galaxy1:
     kind: phone
-    measured: false
-    gpus: null
-    notes: 'Samsung Galaxy A57 Termux (fleet name galaxy1). SSH via ProxyJump angel.
-      Legacy measured key: phone7. Prefer galaxy1 in new docs/scope allowlists.'
+    measured: true
+    os: android-17
+    cpu: Samsung Exynos s5e8865 (SM-A576U)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus:
+    - vendor: samsung
+      model: Samsung Xclipse 550
+      vram_mib: 0
+      backend: vulkan
+      backend_status: verified
+      compute_capability: null
+      driver: Samsung Proprietary SPAL
+      measured: true
+      notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
+        profile.
+    notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
+      phone7. Prefer galaxy1 in new docs/scope allowlists.'
   galaxy2:
     kind: phone
-    measured: false
-    gpus: null
-    notes: 'Samsung Galaxy A57 Termux (fleet name galaxy2). SSH via ProxyJump angel.
-      Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.'
+    measured: true
+    os: android-17
+    cpu: Samsung Exynos s5e8865 (SM-A576U)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus:
+    - vendor: samsung
+      model: Samsung Xclipse 550
+      vram_mib: 0
+      backend: vulkan
+      backend_status: verified
+      compute_capability: null
+      driver: Samsung Proprietary SPAL
+      measured: true
+      notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
+        profile.
+    notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
+      phone8. Prefer galaxy2 in new docs/scope allowlists.'
   box:
     kind: desktop
     measured: true
@@ -318,7 +370,7 @@ runtimes:
     - ngram-cache
   llama-b11944:
     kind: llama-server
-    build: b11944 (code-bootstraps pin; config/llama-release.json + llama-pin.env)
+    build: b11944 (legacy tested release; exact upstream tag commit retained)
     commit: 1b4554eff124a8f0033bc09b3f708a5e51cbda15
     bin: code-bootstraps-llama.cpp/bin/llama-b11944-linux-x64-cpu/llama-server
     hosts:
@@ -410,17 +462,20 @@ runtimes:
     - cuda-sm11-ptx
     spec_types: []
     bin: gpu-legacy/out/run_sm11.exe
-  termux-llama-cpp-0.6.0:
+  termux-llama-cpp-1.1.1:
     kind: llama-server
-    build: Termux llama-cpp 0.5.0 + llama-cpp-backend-vulkan (pkg)
-    commit: pkg:llama-cpp=0.6.0
+    build: Termux llama-cpp 1.1.1 + llama-cpp-backend-vulkan (pkg)
+    commit: pkg:llama-cpp=1.1.1
     bin: llama-server
     hosts:
     - phone7
     - phone8
+    - galaxy1
+    - galaxy2
     supported_archs:
     - llama
     - qwen2
+    - lfm3
     backends:
     - cpu
     - vulkan
@@ -608,12 +663,20 @@ models:
     arch: lfm3
     trained_ctx: 262144
     role: chat
+    text_roles:
+    - general
+    - coder
     db: AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M
-    notes: 'familia default model (general + coder). llama-bench b11944 box x86_64
+    notes: 'Text-role evidence: code-bootstraps-llama.cpp@6ab58d7 config/model-sets.json
+      and config/models-manifest.json map this same GGUF to general and coder profiles.
+      This does not declare audio or vision capability. llama-bench b11944 box x86_64
       CPU 8t: pp512 184, tg128 22 t/s (#183).'
   lfm3-vl-2b-q4km:
     gguf: ~/.local/share/gguf/models-optional/lfm3-vl/LFM3-VL-2B-Q4_K_M.gguf
     sha256: 56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-vl/mmproj-LFM3-VL-2B-Q8_0.gguf
+    mmproj_sha256: c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab
+    fetch_pick: lfm3-vl
     arch: lfm3
     trained_ctx: 128000
     role: chat
@@ -771,14 +834,14 @@ gateways:
     host: angel
     port: 18080
 aliases:
+  coder:
+    node: coder
+    gateway: local
   chat:
     node: chat
     gateway: local
   guardian:
     node: guardian
-    gateway: local
-  coder:
-    node: coder
     gateway: local
 agents:
   hermes:

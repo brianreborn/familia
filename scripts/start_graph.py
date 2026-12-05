@@ -356,6 +356,45 @@ def validate_local_nodes(graph, host, nodes, *, check_files):
     return plans
 
 
+def ensure_local_models(root, graph, nodes, env):
+    """Fetch only explicitly opted-in model picks whose graph files are missing."""
+    missing_by_pick = {}
+    models_by_pick = {}
+    for node_name in nodes:
+        model = graph["models"][graph["nodes"][node_name]["model"]]
+        pick = model.get("fetch_pick")
+        if not pick:
+            continue
+        models_by_pick.setdefault(pick, []).append(model)
+        paths = [model["gguf"]]
+        if model.get("mmproj"):
+            paths.append(model["mmproj"])
+        if any(
+            not (Path(path).expanduser() if Path(path).expanduser().is_absolute()
+                 else root / Path(path).expanduser()).is_file()
+            for path in paths
+        ):
+            missing_by_pick[pick] = True
+
+    for pick in sorted(missing_by_pick):
+        fetcher = root / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+        if not fetcher.is_file():
+            raise StartupError(f"model {pick!r} is missing and pinned fetch-models.sh is unavailable")
+        result = subprocess.run(["sh", str(fetcher), "--pick", pick], cwd=root, env=env)
+        if result.returncode:
+            raise StartupError(f"fetch-models.sh --pick {pick} failed with status {result.returncode}")
+        for model in models_by_pick[pick]:
+            paths = [model["gguf"]]
+            if model.get("mmproj"):
+                paths.append(model["mmproj"])
+            for path in paths:
+                expanded = Path(path).expanduser()
+                if not (expanded if expanded.is_absolute() else root / expanded).is_file():
+                    raise StartupError(
+                        f"fetch-models.sh --pick {pick} succeeded but did not install {path}"
+                    )
+
+
 def graph_proxy_manifest(host, gateway, aliases):
     return {
         "schema_version": 1,
@@ -583,6 +622,7 @@ def run(args=None):
         _fleet_banner(host)
 
         launch_env = _run_gate_and_sync(ROOT, options.yes, graph_path)
+        ensure_local_models(ROOT, graph, nodes, launch_env)
         # Harness² / Terminal-RSI: put accepted versions in place for any agent whose
         # self_improve mode is on, before model servers / llama UI come up (docs/harness2.md).
         try:

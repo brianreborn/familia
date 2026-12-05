@@ -185,6 +185,11 @@ def windows_unsafe_name(name):
 TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 
 def check_model(g, name, m, errs):
+    if "mmproj_sha256" in m and "mmproj" not in m:
+        errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
+    pick = m.get("fetch_pick")
+    if pick is not None and (not isinstance(pick, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", pick)):
+        errs.append(f"models.{name}.fetch_pick: expected a lowercase model-pick name")
     text_roles = m.get("text_roles")
     if text_roles is None:
         return
@@ -333,7 +338,7 @@ def check_offload(name, n, h, r, errs):
     if gp.get("backend") != be: errs.append(f"{w}: backend {be!r} but GPU {mg} backend is {gp.get('backend')!r}")
     if gp.get("measured") is not True or gp.get("backend_status") != "verified":
         errs.append(f"{w}: ngl {ngl} on unmeasured/unverified GPU {mg} ({gp.get('model')}); measure it and set backend_status verified first")
-    elif gp.get("vram_mib") == 0 and gp.get("vendor") not in ("intel", "qualcomm", "arm", "apple"):
+    elif gp.get("vram_mib") == 0 and gp.get("vendor") not in ("intel", "qualcomm", "arm", "apple", "samsung"):
         errs.append(f"{w}: ngl {ngl} but GPU {mg} has vram_mib 0")
 
 SPEC_TYPES = {"draft-simple", "draft-eagle3", "draft-mtp", "draft-dflash", "draft-dspark",
@@ -641,6 +646,7 @@ TYPES = {
     "models": T({"gguf": req("str"), "sha256": req("sha"), "arch": req("str"), "trained_ctx": req("int", min=1),
                 "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian"}),
                  "derived_from": opt("any"),
+                 "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),

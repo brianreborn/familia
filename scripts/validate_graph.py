@@ -154,6 +154,19 @@ def validate(graph, check_files=True, host=None):
         path = os.path.expanduser(m["gguf"])
         if not os.path.isfile(path):
             errs.append(f"nodes.{name}: model file not found: {path}"); continue
+        mmproj_path = os.path.expanduser(m["mmproj"]) if m.get("mmproj") else None
+        mmproj_mib = 0.0
+        if mmproj_path:
+            if not os.path.isfile(mmproj_path):
+                errs.append(f"nodes.{name}: mmproj file not found: {mmproj_path}")
+            else:
+                mmproj_mib = os.path.getsize(mmproj_path) / 2**20
+                if m.get("mmproj_sha256") and "--verify-sha" in sys.argv:
+                    h = hashlib.sha256()
+                    with open(mmproj_path, "rb") as f:
+                        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+                    if h.hexdigest() != m["mmproj_sha256"]:
+                        errs.append(f"models.{n['model']}: mmproj sha256 mismatch ({h.hexdigest()})")
         try: meta = gguf_meta(path)
         except Exception as e: errs.append(f"nodes.{name}: cannot read GGUF: {e}"); continue
         arch = meta.get("general.architecture")
@@ -196,8 +209,8 @@ def validate(graph, check_files=True, host=None):
                 continue
             gp = gpus[gpu_index]
             frac = min(ngl, layers + 1) / (layers + 1)
-            need = frac * (os.path.getsize(path) / 2**20 + (kv or 0)) + n["offload"].get("vram_reserve_mib", 0)
-            if isinstance(gp.get("vram_mib"), int) and need > gp["vram_mib"]:
+            need = frac * (os.path.getsize(path) / 2**20 + mmproj_mib + (kv or 0)) + n["offload"].get("vram_reserve_mib", 0)
+            if isinstance(gp.get("vram_mib"), int) and gp["vram_mib"] > 0 and need > gp["vram_mib"]:
                 errs.append(f"nodes.{name}: offload ngl {ngl} needs ~{need:.0f} MiB VRAM > GPU {n['offload']['main_gpu']} vram_mib {gp['vram_mib']}")
         # Prompt-cache state for one full slot is roughly that slot's KV; if
         # --cache-ram is smaller, llama.cpp skips caching on every request.
@@ -216,7 +229,7 @@ def validate(graph, check_files=True, host=None):
                 errs.append(msg)
             else:
                 WARNINGS.append(msg + " (non-Android: advisory; raise cache_ram_mib when you want prompt cache)")
-        weight_mib = os.path.getsize(path) / 2**20
+        weight_mib = os.path.getsize(path) / 2**20 + mmproj_mib
         # Software VVRAM (docs/vvram-ssd/LAYER.md): mmap + swap_budget means weights are
         # file/swap-backed; counting the full GGUF as RAM hard-fails Nanbeige on 24 GiB hosts.
         # Still charge KV + cache_ram + overhead; warn so operators keep swap measured.
@@ -717,6 +730,8 @@ def server_args(graph, name):
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
          "-c", str(n["ctx"]), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
+    if m.get("mmproj"):
+        a += ["--mmproj", os.path.expanduser(m["mmproj"])]
     if n["offload"]["ngl"]: a += ["-sm", n["offload"]["split"], "-mg", str(n["offload"]["main_gpu"])]
     if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")

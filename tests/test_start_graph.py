@@ -63,6 +63,38 @@ def test_local_active_node_with_unimplemented_runtime_fails_closed():
         start_graph.validate_local_nodes(g, "miryam", ["cuda-sm11-decision"], check_files=False)
 
 
+def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(tmp_path, monkeypatch):
+    fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+    fetcher.parent.mkdir(parents=True)
+    fetcher.touch()
+    weights = tmp_path / "model.gguf"
+    projector = tmp_path / "mmproj.gguf"
+    g = {
+        "models": {"vision": {
+            "gguf": str(weights), "mmproj": str(projector), "fetch_pick": "lfm3-vl",
+        }},
+        "nodes": {"vision-node": {"model": "vision"}},
+    }
+    calls = []
+
+    def fake_run(argv, *, cwd, env):
+        calls.append((argv, cwd, env))
+        weights.write_bytes(b"existing model")
+        projector.write_bytes(b"downloaded projector")
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(start_graph.subprocess, "run", fake_run)
+    start_graph.ensure_local_models(tmp_path, g, ["vision-node"], {})
+    assert len(calls) == 1
+    assert calls[0][0] == ["sh", str(fetcher), "--pick", "lfm3-vl"]
+    assert projector.read_bytes() == b"downloaded projector"
+
+    weights.write_bytes(b"preserve model")
+    start_graph.ensure_local_models(tmp_path, g, ["vision-node"], {})
+    assert len(calls) == 1
+    assert weights.read_bytes() == b"preserve model"
+
+
 def test_graph_proxy_manifest_preserves_graph_routes_without_remote_aliases():
     g = graph()
     _, _, gateways, _, _ = start_graph.local_topology(g, "miryam")

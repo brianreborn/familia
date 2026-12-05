@@ -502,13 +502,27 @@ def test_smollm2_catalog_and_measured_notes():
 
 
 def test_runtime_pkg_pin_and_phone7_vulkan():
-    x = g(); assert x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] == "pkg:llama-cpp=0.6.0"
+    x = g(); assert x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] == "pkg:llama-cpp=1.1.1"
     assert x["hosts"]["phone7"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "planned"
     assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "main"; has(x, "is not a git sha")
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+    assert x["nodes"]["lfm3-vision-chat-1"]["status"] == "active"
+    assert x["nodes"]["lfm3-vision-chat-2"]["status"] == "active"
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+
+
+def test_lfm3_phone_projector_is_pinned_and_passed_to_server():
+    x = g()
+    model = x["models"]["lfm3-vl-2b-q4km"]
+    assert model["fetch_pick"] == "lfm3-vl"
+    assert model["mmproj_sha256"] == "c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab"
+    args = validate_graph.server_args(x, "lfm3-vision-chat-1")
+    assert args[args.index("--mmproj") + 1] == os.path.expanduser(model["mmproj"])
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    del model["mmproj"]
+    has(x, "mmproj_sha256: requires mmproj")
 
 
 def test_server_env_hides_vulkan_when_cpu_only():
