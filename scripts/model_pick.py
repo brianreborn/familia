@@ -206,7 +206,7 @@ def catalog(graph, host_name, role=None):
         for p in sorted(glob.glob(os.path.join(os.path.expanduser(d), "**", "*.gguf"), recursive=True)):
             ap = os.path.abspath(p)
             name = os.path.basename(p).lower()
-            if ap in seen or "mmproj" in name:
+            if ap in seen or "mmproj" in name or not os.path.isfile(p):
                 continue
             file_type = gguf_type(p)
             if file_type == "adapter" or (
