@@ -167,6 +167,15 @@ graph:
     text_roles:
       id: CFG-GRAPH-MODELS-011
       status: IMPLEMENTED
+    mmproj:
+      id: CFG-GRAPH-MODELS-012
+      status: IMPLEMENTED
+    mmproj_sha256:
+      id: CFG-GRAPH-MODELS-013
+      status: IMPLEMENTED
+    fetch_pick:
+      id: CFG-GRAPH-MODELS-014
+      status: IMPLEMENTED
   nodes:
     model:
       id: CFG-GRAPH-NODES-001
