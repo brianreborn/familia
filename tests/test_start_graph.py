@@ -103,6 +103,30 @@ def test_freebsd_host_runs_its_nodes_without_starting_a_gateway():
     assert remote_gateways == [("roomz", "miryam")]
 
 
+@pytest.mark.parametrize(("host", "node"), [
+    ("galaxy1", "lfm3-vision-chat-1"),
+    ("galaxy2", "lfm3-vision-chat-2"),
+])
+def test_phone_vision_requires_explicit_graph_activation(host, node, tmp_path, monkeypatch, capsys):
+    import yaml
+
+    def unexpected_gate(*args):
+        pytest.fail("an inactive phone topology must not gate or fetch models")
+
+    monkeypatch.setattr(start_graph, "_run_gate_and_sync", unexpected_gate)
+    assert start_graph.run(["--host", host, "--fleet"]) == 0
+    assert "nothing started" in capsys.readouterr().out
+
+    selected = graph()
+    selected["nodes"][node]["status"] = "active"
+    path = tmp_path / "vision.yaml"
+    path.write_text(yaml.safe_dump(selected), encoding="utf-8")
+    assert start_graph.run(["--host", host, "--graph", str(path), "--dry-run"]) == 0
+    output = capsys.readouterr().out
+    assert f"node {node}:" in output
+    assert "--mmproj" in output
+
+
 def test_local_active_node_with_unimplemented_runtime_fails_closed():
     g = graph()
     g["nodes"]["cuda-sm11-decision"]["host"] = "miryam"

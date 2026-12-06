@@ -546,8 +546,6 @@ def test_runtime_pkg_pin_and_phone7_vulkan():
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "planned"
     assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
-    assert x["nodes"]["lfm3-vision-chat-1"]["status"] == "active"
-    assert x["nodes"]["lfm3-vision-chat-2"]["status"] == "active"
     x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
     x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
 

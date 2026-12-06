@@ -678,7 +678,7 @@ nodes:
     port: 18110
     cache_ram_mib: 256
     threads: 3
-    status: active
+    status: planned
 
   lfm3-vision-chat-2:
     model: lfm3-vl-2b-q4km
@@ -695,7 +695,7 @@ nodes:
     port: 18112
     cache_ram_mib: 256
     threads: 3
-    status: active
+    status: planned
   coder:
     status: active
     model: qwen35-2b-q4km

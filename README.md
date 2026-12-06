@@ -21,9 +21,11 @@ familia is a **topology coordinator**. It doesn't replace your inference server 
 > | `lfm3-omni` | LiquidAI LFM3-Omni-2B Q4_K_M + mmproj | **images + audio** | 1.64 GB | partial tested (image OK, audio TODO) |
 > | `lfm3-audio` | LiquidAI LFM3-Audio-2B Q4_K_M + mmproj | **audio** input | 1.44 GB | partial tested (loads, audio TODO) |
 >
-> `lfm3-vl`, `lfm3-omni` and `lfm3-audio` are **Linux/macOS only for now**: `fetch-models.ps1` / `serve.ps1` do not fetch or pass the mmproj yet (TODO, #190).
+> Windows does not yet support these media picks: `fetch-models.ps1` / `serve.ps1` do not fetch or pass the mmproj (TODO, #190). Termux graph-based LFM3-VL is described below.
 >
 > After a download, restart; each media pick is served as its own model (`lfm3-vl`, `lfm3-omni`, `lfm3-audio`) with `--mmproj`, so the web UI's image/audio attach and OpenAI `image_url` / `input_audio` messages work. Benchmarks: [#183](https://github.com/brianreborn/familia/issues/183).
+>
+> **Galaxy graph vision opt-in:** Copy `graph.yaml` to a new private file (do not overwrite an existing graph), set `nodes.lfm3-vision-chat-1.status` to `active` for galaxy1 or `nodes.lfm3-vision-chat-2.status` for galaxy2, and run `familia-start --host galaxy1 --graph "$HOME/familia-vision.yaml"` (substitute galaxy2 and your file path as appropriate). Dry-run first with `--dry-run`; add `--yes` for non-interactive license acceptance. Activating a node permits fetching its missing weights and projector. Without activation the checked-in graph neither starts nor fetches these vision models. Pass the private graph on each start; `--fleet` without `--graph` selects the unmodified fleet graph. Existing running services are not changed.
 
 > **Status:** pre-release (targeting **v0.4.0**). FreeBSD is the first reference platform; Linux is the only one tested so far. **Want to help test? Start with [TESTING.md](TESTING.md).** See [Platform status](#platform-status) and [Known issues](docs/known-issues.md).
 
