@@ -143,7 +143,8 @@ def catalog(graph, host_name, role=None):
     for d in (gguf_dirs() if here else []):
         for p in sorted(glob.glob(os.path.join(os.path.expanduser(d), "**", "*.gguf"), recursive=True)):
             ap = os.path.abspath(p)
-            if ap in seen or "mmproj" in os.path.basename(p).lower():
+            name = os.path.basename(p).lower()
+            if ap in seen or "mmproj" in name or re.search(r"(?:^|[-_. ])lora(?:[-_. ]|$)", name):
                 continue
             seen.add(ap)
             rows.append({"key": os.path.basename(p), "source": "local", "role": None, "arch": None,

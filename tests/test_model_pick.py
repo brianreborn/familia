@@ -101,9 +101,12 @@ def test_export_unregistered_model_says_add_first():
 def test_local_gguf_scan_only_on_this_host(tmp_path):
     (tmp_path / "Tiny-Q4_0.gguf").write_bytes(b"GGUF" + b"\0" * 64)
     (tmp_path / "mmproj-x.gguf").write_bytes(b"GGUF")
+    (tmp_path / "Qwen4-35B-A3B-Uncensored-LoRA.gguf").write_bytes(b"GGUF")
+    (tmp_path / "Loral-Q4_0.gguf").write_bytes(b"GGUF")
     env = dict(FAMILIA_MODEL_DIRS=str(tmp_path), FAMILIA_MODEL_DIRS_ONLY="1")
     keys = [m["key"] for m in listing("--host", "miryam", FAMILIA_HOST="miryam", **env)["models"]]
     assert "Tiny-Q4_0.gguf" in keys and "mmproj-x.gguf" not in keys
+    assert "Qwen4-35B-A3B-Uncensored-LoRA.gguf" not in keys and "Loral-Q4_0.gguf" in keys
     keys = [m["key"] for m in listing("--host", "miryam", **env)["models"]]
     assert "Tiny-Q4_0.gguf" not in keys
 
