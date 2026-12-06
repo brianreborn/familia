@@ -202,6 +202,36 @@ auth_guard() {
     exit 2
   fi
 }
+# Termux's generic Vulkan loader sees llvmpipe, not the Android GPU. Use the
+# system loader for GPU launches without replacing the installed package.
+if [ -n "${TERMUX_VERSION:-}" ] && [ "${FAMILIA_ANDROID_VULKAN:-1}" != 0 ]; then
+  _ngl=0; _prev_arg=""
+  eval "set -- $args $extra"
+  for _arg in "$@"; do
+    if [ "$_prev_arg" = -ngl ] || [ "$_prev_arg" = --n-gpu-layers ]; then _ngl="$_arg"; fi
+    _prev_arg="$_arg"
+  done
+  case "$_ngl" in ''|*[!0-9]*) _ngl=0 ;; esac
+  _vk_lib=/system/lib64/libvulkan.so
+  if [ "$_ngl" -gt 0 ] && [ -f "$_vk_lib" ]; then
+    _vk_dir="${XDG_CACHE_HOME:-$HOME/.cache}/familia/vulkan"
+    if mkdir -p "$_vk_dir"; then
+      for _vk_name in libvulkan.so libvulkan.so.1; do
+        if [ ! -e "$_vk_dir/$_vk_name" ] && [ ! -L "$_vk_dir/$_vk_name" ]; then
+          ln -s "$_vk_lib" "$_vk_dir/$_vk_name" || true
+        fi
+      done
+      if [ "$(readlink "$_vk_dir/libvulkan.so")" = "$_vk_lib" ] &&
+         [ "$(readlink "$_vk_dir/libvulkan.so.1")" = "$_vk_lib" ]; then
+        LD_LIBRARY_PATH="$_vk_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export LD_LIBRARY_PATH
+      else
+        say "warning: Vulkan loader paths are not the Android system loader; preserving them"
+      fi
+    fi
+  fi
+  unset _ngl _prev_arg _arg _vk_lib _vk_dir _vk_name
+fi
 # Vulkan builds allocate ~1.83 GB of host buffers in shmem even with -ngl 0, counted
 # against the memcap scope (LESSONS-LEARNED L-vkshm). With no GPU layers, hide Vulkan unless set.
 case " $args " in *" -ngl 0 "*)

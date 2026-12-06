@@ -91,6 +91,8 @@ log = a[a.index("--log-file") + 1]
 if a[a.index("-ngl") + 1] != "0" and os.environ.get("STUB_VULKAN_FAIL"):
     open(log, "w").write("ggml_vulkan: error: no device\\n"); sys.exit(1)
 json.dump(a, open(os.environ["STUB_OUT"], "w"))
+if os.environ.get("STUB_ENV_OUT"):
+    json.dump(os.environ.get("LD_LIBRARY_PATH", ""), open(os.environ["STUB_ENV_OUT"], "w"))
 """
 
 
@@ -100,6 +102,10 @@ def serve_tree(tmp_path):
     import shutil
     t = tmp_path / "repo"; (t / "scripts").mkdir(parents=True); (t / "lib").mkdir()
     shutil.copy(os.path.join(ROOT, "scripts", "serve.sh"), t / "scripts" / "serve.sh")
+    vk_lib = tmp_path / "android-libvulkan.so"; vk_lib.write_text("test")
+    serve = t / "scripts" / "serve.sh"
+    serve.write_text(serve.read_text().replace("_vk_lib=/system/lib64/libvulkan.so",
+                                               "_vk_lib=" + shlex.quote(str(vk_lib))))
     shutil.copy(os.path.join(ROOT, "lib", "msg.mk"), t / "lib" / "msg.mk")
     for _n in ("bind_auth_guard.py", "familia_auth.py"):
         shutil.copy(os.path.join(ROOT, "scripts", _n), t / "scripts" / _n)
@@ -111,12 +117,15 @@ def serve_tree(tmp_path):
                STUB_OUT=str(out))
     env.pop("FAMILIA_HOST", None)
 
-    def run(model_name, extra=(), ngl="0", vulkan_fail=False, cwd=None):
+    def run(model_name, extra=(), ngl="0", vulkan_fail=False, cwd=None, termux=False):
         model = tmp_path / "models" / model_name; model.parent.mkdir(exist_ok=True); model.write_bytes(b"GGUF")
         argv = [str(rt), "-m", str(model), "-ngl", ngl, "--alias", "a b", "--api-key-file", str(kf)]
         (t / "scripts" / "validate_graph.py").write_text(
             "import shlex\nprint(shlex.join(%r))\n" % (argv,))
         e = dict(env, **({"STUB_VULKAN_FAIL": "1"} if vulkan_fail else {}))
+        if termux:
+            e.update(TERMUX_VERSION="test", XDG_CACHE_HOME=str(tmp_path / "cache"),
+                     STUB_ENV_OUT=str(tmp_path / "env.json"), LD_LIBRARY_PATH="/original")
         r = subprocess.run(["sh", str(t / "scripts" / "serve.sh"), "coder", *extra], env=e,
                            cwd=str(cwd or tmp_path), capture_output=True, text=True, timeout=60)
         assert r.returncode == 0, r.stderr
@@ -140,6 +149,29 @@ def test_serve_sh_vulkan_cpu_retry_keeps_paths(serve_tree):
     assert got[got.index("-ngl") + 1] == "0"
     assert got[got.index("--log-file") + 1].endswith(".log.cpu")
     assert got[got.index("--alias") + 1] == "a b"
+
+
+def test_termux_gpu_uses_android_loader(serve_tree, tmp_path):
+    serve_tree("gpu.gguf", ngl="99", termux=True)
+    vk = tmp_path / "cache" / "familia" / "vulkan"
+    assert (vk / "libvulkan.so").resolve() == tmp_path / "android-libvulkan.so"
+    assert (vk / "libvulkan.so.1").resolve() == tmp_path / "android-libvulkan.so"
+    assert json.loads((tmp_path / "env.json").read_text()) == str(vk) + ":/original"
+
+
+def test_termux_cpu_does_not_change_loader(serve_tree, tmp_path):
+    serve_tree("cpu.gguf", ngl="0", termux=True)
+    assert not (tmp_path / "cache" / "familia" / "vulkan").exists()
+    assert json.loads((tmp_path / "env.json").read_text()) == "/original"
+
+
+def test_termux_preserves_existing_loader(serve_tree, tmp_path):
+    vk = tmp_path / "cache" / "familia" / "vulkan"
+    vk.mkdir(parents=True)
+    (vk / "libvulkan.so").write_text("existing")
+    serve_tree("gpu.gguf", ngl="99", termux=True)
+    assert (vk / "libvulkan.so").read_text() == "existing"
+    assert json.loads((tmp_path / "env.json").read_text()) == "/original"
 
 
 def _win_reserved(name):
