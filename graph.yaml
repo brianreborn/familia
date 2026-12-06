@@ -673,9 +673,9 @@ nodes:
     model: lfm3-vl-2b-q4km
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 65536
+    ctx: 128000
     override_reasons:
-      ctx: "64K target; full 128K context and this phone's 64K workload remain unmeasured."
+      ctx: "native 128K model context; Galaxy1 full native-context workload remains unmeasured."
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -690,9 +690,9 @@ nodes:
     model: lfm3-vl-2b-q4km
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 65536
+    ctx: 128000
     override_reasons:
-      ctx: "64K target; GPU allocation and short inference verified, full 64K workload and 128K remain unmeasured."
+      ctx: "native 128K model context; llama.cpp caps 131072 to 128000 and Galaxy2 answered with 7832 prompt tokens at 91.5 pp tok/s."
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -701,7 +701,7 @@ nodes:
     port: 18112
     cache_ram_mib: 256
     threads: 3
-    status: planned
+    status: active
   coder:
     status: active
     model: qwen35-2b-q4km
