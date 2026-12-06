@@ -30,10 +30,16 @@ jobs:
           ref: ${{ github.event.inputs.ref || github.event.workflow_run.head_sha || 'main' }}
           persist-credentials: false
       - name: Deploy enrolled fleet through graph launchers
+        shell: bash
         env:
           REF: ${{ github.event.inputs.ref || github.event.workflow_run.head_sha || 'main' }}
         run: |
-          set -eu
+          set -euo pipefail
+          if [[ "${RUNNER_ENVIRONMENT:-}" != "self-hosted" ]]; then
+            echo '{"host":"angel","status":"refused","output":"fleet deployment requires the angel self-hosted controller"}' \
+              | tee "$RUNNER_TEMP/fleet-deploy.jsonl"
+            exit 2
+          fi
           python3 scripts/swarm/deploy_fleet.py --ref "$REF" --apply --retry \
             | tee "$RUNNER_TEMP/fleet-deploy.jsonl"
       - name: Publish deployment ledger

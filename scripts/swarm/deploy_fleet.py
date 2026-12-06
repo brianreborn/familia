@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,6 +52,18 @@ def record(entry: dict) -> None:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
+def is_angel_controller() -> bool:
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    try:
+        import start_graph
+        graph = start_graph.graph_validator.load(str(ROOT / "graph.yaml"))
+        return start_graph._os_host_matches(graph, socket.gethostname()) == "angel"
+    except Exception:
+        return False
+
+
 def deploy(host: str, ref: str, *, apply: bool, timeout: int) -> dict:
     target = "local" if host == "angel" else host
     if not apply:
@@ -73,6 +87,10 @@ def main() -> int:
     ap.add_argument("--retry", action="store_true", help="retry failed hosts with documented backoff")
     args = ap.parse_args()
     hosts = [h.strip() for h in args.hosts.split(",") if h.strip()]
+    if args.apply and "angel" in hosts and not is_angel_controller():
+        print(json.dumps({"host": "angel", "ref": args.ref, "status": "refused",
+                          "output": "angel is a local target; run on the declared angel host"}))
+        return 2
     failures = 0
     for host in hosts:
         attempt = 0
