@@ -53,12 +53,14 @@ else
     exit 1
   fi
 fi
-# `validate_graph.py --args` prints a POSIX-shell-quoted argv (shlex.join), so paths with
-# spaces, tabs, globs or non-ASCII survive; it refuses newline/NUL. Never expand $args
-# unquoted: always `eval "set -- $args ..."` and use "$@" (routing-paths).
-q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-extra=""
-for _a in "$@"; do extra="$extra $(q "$_a")"; done
+# Keep the graph's shell-quoted representation as data; serve_argv.py parses it
+# without invoking a shell and preserves caller-provided extra arguments.
+extra="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@")"
+bin=""
+_no_repack=0
+argv_tool() {
+  python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" "$@"
+}
 # Licenses first (docs/licenses.md): the graph selection's licenses must be accepted before any
 # model starts. scripts/licenses.py gate asks on a terminal; FAMILIA_ACCEPT_LICENSES=yes accepts.
 if [ ! -f "$here/scripts/licenses.py" ]; then
@@ -84,12 +86,7 @@ if [ -z "${FAMILIA_MEMCAP:-}" ]; then
   case " $(printf %s "$_tags" | tr ',\n' '  ') " in *" protect-desktop "*) FAMILIA_MEMCAP=1 ;; esac
 fi
 # The model file must exist: never start a node without its model.
-model=""
-eval "set -- $args"
-while [ $# -gt 0 ]; do
-  if [ "$1" = -m ] && [ $# -ge 2 ]; then model="$2"; break; fi
-  shift
-done
+model="$(argv_tool model)"
 if [ -n "$model" ] && [ ! -f "$model" ]; then
   say "model file $model of node $node not found; not starting"
   exit 1
@@ -97,7 +94,7 @@ fi
 # The runtime binary must exist too: a pinned runtime that was never fetched used to end
 # in a bare "not found" and rc 127 (#84). When the missing path is a linux x64 CPU
 # llama-server pack, try a same-version native CPU build, then the b12977 CPU prebuilt.
-eval "set -- $args"; bin="$1"
+bin="$(argv_tool binary)"
 case "$bin" in */*)
   if [ ! -x "$bin" ]; then
     _fb=""
@@ -119,12 +116,8 @@ case "$bin" in */*)
     esac
     if [ -n "$_fb" ]; then
       say "runtime $bin of node $node is missing or not executable; using $_fb"
-      eval "set -- $args"
-      shift
-      args="$(q "$_fb")"
-      for _a in "$@"; do args="$args $(q "$_a")"; done
       bin="$_fb"
-      unset _fb _a
+      unset _fb
     else
       unset _fb
       say "runtime $bin of node $node is missing or not executable; fetch the pinned runtime (sh scripts/configure.sh, or scripts/sync_pins.py) and check runtimes.*.bin in graph.yaml; not starting"
@@ -152,17 +145,17 @@ fi
 if [ "${FAMILIA_GUARD:-1}" != 0 ] && [ ! -f "$here/scripts/bench_guard.py" ]; then
   say "warning: scripts/bench_guard.py missing; launch guard skipped"
 elif [ "${FAMILIA_GUARD:-1}" != 0 ]; then
-  # shellcheck disable=SC2086
-  eval "set -- $args $extra"; shift
-  if ! python3 "$here/scripts/bench_guard.py" check -- "$@"; then
+  if argv_tool bench "$here/scripts/bench_guard.py"; then
+    :
+  else
     gr=$?
     say "launch guard refused node $node (see familia-guard lines above); fix the params in graph.yaml; not starting"
     exit "$gr"
   fi
 fi
 # Embedders need --embeddings and --pooling (REQUIRED, #51). grep -e: the pattern starts with "-".
-if printf '%s\n' "$args" | grep -q -E -e '(^|[[:space:]])--embeddings?([[:space:]]|$)'; then
-  if ! printf '%s\n' "$args" | grep -q -E -e '(^|[[:space:]])--pooling[[:space:]]'; then
+if [ "$(argv_tool embedding)" = 1 ]; then
+  if [ "$(argv_tool pooling)" != 1 ]; then
     say "node $node serves embeddings without --pooling (REQUIRED by the model card); not starting"
     exit 1
   fi
@@ -176,10 +169,6 @@ done
 unset _v
 # Auth guard (DESIGN.md Security, CFG-CRED-009): llama-server is not a localhost-without-key
 # exception. The final argv must include a --api-key-file (0600 or 0400, not group/world readable).
-# $1 is a shell-quoted argv without extras. $extra is appended after --extra-start
-# for the check only, so --extra-start never reaches the server. The caller then
-# evals "set -- <argv> $extra" itself: "set --" inside a function does not change
-# the script's positional parameters.
 apply_repack_policy() {
   # Disable weight repacking on RAM-constrained hosts (<32 GiB) unless REPACK=on.
   _rp="${REPACK:-auto}"
@@ -188,7 +177,7 @@ apply_repack_policy() {
     [ "${_mem_mb:-0}" -gt 0 ] && [ "$_mem_mb" -lt 32768 ] && _rp="off" || _rp="on"
   fi
   if [ "$_rp" = "off" ]; then
-    case " $args " in *" --no-repack "*|*" -nr "*) ;; *) args="$args --no-repack" ;; esac
+    _no_repack=1
   fi
 }
 
@@ -197,7 +186,7 @@ auth_guard() {
     say "scripts/bind_auth_guard.py not found; API key guard is required; not starting $node"
     exit 1
   fi
-  if ! eval "python3 \"$here/scripts/bind_auth_guard.py\" --ensure -- $1 --extra-start $extra"; then
+  if ! argv_tool auth "$here/scripts/bind_auth_guard.py" "$1" "$2"; then
     say "auth guard refused node $node (API key required on every bind, loopback included); not starting"
     exit 2
   fi
@@ -205,13 +194,7 @@ auth_guard() {
 # Termux's generic Vulkan loader sees llvmpipe, not the Android GPU. Use the
 # system loader for GPU launches without replacing the installed package.
 if [ -n "${TERMUX_VERSION:-}" ] && [ "${FAMILIA_ANDROID_VULKAN:-1}" != 0 ]; then
-  _ngl=0; _prev_arg=""
-  eval "set -- $args $extra"
-  for _arg in "$@"; do
-    if [ "$_prev_arg" = -ngl ] || [ "$_prev_arg" = --n-gpu-layers ]; then _ngl="$_arg"; fi
-    _prev_arg="$_arg"
-  done
-  case "$_ngl" in ''|*[!0-9]*) _ngl=0 ;; esac
+  _ngl="$(argv_tool ngl)"
   _vk_lib=/system/lib64/libvulkan.so
   if [ "$_ngl" -gt 0 ] && [ -f "$_vk_lib" ]; then
     _vk_dir="${XDG_CACHE_HOME:-$HOME/.cache}/familia/vulkan"
@@ -230,14 +213,14 @@ if [ -n "${TERMUX_VERSION:-}" ] && [ "${FAMILIA_ANDROID_VULKAN:-1}" != 0 ]; then
       fi
     fi
   fi
-  unset _ngl _prev_arg _arg _vk_lib _vk_dir _vk_name
+  unset _ngl _vk_lib _vk_dir _vk_name
 fi
 # Vulkan builds allocate ~1.83 GB of host buffers in shmem even with -ngl 0, counted
 # against the memcap scope (LESSONS-LEARNED L-vkshm). With no GPU layers, hide Vulkan unless set.
-case " $args " in *" -ngl 0 "*)
-  [ -n "${GGML_VK_VISIBLE_DEVICES+set}" ] || export GGML_VK_VISIBLE_DEVICES= ;;
-esac
-# shellcheck disable=SC2086
+ngl="$(argv_tool ngl)"
+if [ "$ngl" -eq 0 ]; then
+  [ -n "${GGML_VK_VISIBLE_DEVICES+set}" ] || export GGML_VK_VISIBLE_DEVICES=
+fi
 if [ "$FAMILIA_MEMCAP" = 1 ] && command -v systemd-run >/dev/null 2>&1; then
   # Hard cap = admission reservation, swap allowed;
   # no fixed 2600M / MemorySwapMax=0 any more (premature kills, P0 #95).
@@ -254,29 +237,20 @@ if [ "$FAMILIA_MEMCAP" = 1 ] && command -v systemd-run >/dev/null 2>&1; then
     exit 69
   fi
   apply_repack_policy
-  auth_guard "$args"
-  eval "set -- $args $extra"
-  exec systemd-run --user --scope --quiet --unit="familia-$node-$$" \
-    ${FAMILIA_MEMHIGH:+-p MemoryHigh="$FAMILIA_MEMHIGH"} -p MemoryMax="$FAMILIA_MEMMAX" \
-    -- sh -c 'echo ${FAMILIA_OOM_ADJ:-800} > /proc/self/oom_score_adj; exec "$@"' sh "$@"
+  auth_guard "" 0
+  exec python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
+    memcap "$FAMILIA_MEMMAX" "${FAMILIA_MEMHIGH:-}" "$node" "$$"
 fi
 apply_repack_policy
-ngl=""; safe_args=""; _prev=""
-eval "set -- $args"
-for _a in "$@"; do   # -ngl value, and a quoted copy with -ngl 0 for the CPU retry
-  if [ "$_prev" = -ngl ]; then ngl="$_a"; _a=0; fi
-  safe_args="$safe_args $(q "$_a")"; _prev="$_a"
-done
 logdir="${FAMILIA_LOG_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/familia/logs}"
 mkdir -p "$logdir"
 log="$logdir/serve-$node.log"
 : > "$log"
 case "$log" in /*) say "logs: $log" ;; *) say "logs: $PWD/$log" ;; esac
 rc=0
-# shellcheck disable=SC2086
-auth_guard "$args --log-file $(q "$log")"
-eval "set -- $args --log-file $(q "$log") $extra"
-"$@" &
+auth_guard "$log" 0
+python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
+  run "$here/scripts/bind_auth_guard.py" "$log" 0 &
 _srv_pid=$!
 wait "$_srv_pid" || rc=$?
 _srv_pid=
@@ -287,11 +261,10 @@ if [ "${ngl:-0}" -gt 0 ] && [ "$rc" -lt 128 ] && \
   say "Vulkan launch failed (exit $rc, $log); retrying on the CPU with -ngl 0 and Vulkan hidden"
   export GGML_VK_VISIBLE_DEVICES=
   case "$log" in /*) say "logs: $log.cpu" ;; *) say "logs: $PWD/$log.cpu" ;; esac
-  # shellcheck disable=SC2086
-  auth_guard "$safe_args --log-file $(q "$log.cpu")"
-  eval "set -- $safe_args --log-file $(q "$log.cpu") $extra"
+  auth_guard "$log.cpu" 1
   rc=0
-  "$@" &
+  python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
+    run "$here/scripts/bind_auth_guard.py" "$log.cpu" 1 &
   _srv_pid=$!
   wait "$_srv_pid" || rc=$?
   _srv_pid=

@@ -673,9 +673,9 @@ nodes:
     model: lfm3-vl-2b-q4km
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 2048
+    ctx: 65536
     override_reasons:
-      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+      ctx: "64K target; full 128K context and this phone's 64K workload remain unmeasured."
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -690,9 +690,9 @@ nodes:
     model: lfm3-vl-2b-q4km
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 2048
+    ctx: 65536
     override_reasons:
-      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+      ctx: "64K target; GPU allocation and short inference verified, full 64K workload and 128K remain unmeasured."
     parallel: 1
     kv_type: f16
     flash_attn: true

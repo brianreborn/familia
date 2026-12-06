@@ -140,6 +140,7 @@ def validate(graph, check_files=True, host=None):
     errs = list(dict.fromkeys(errs))
     if not errs:
         WARNINGS.extend(routing_warnings(graph))
+        WARNINGS.extend(context_target_warnings(graph))
     if errs or not check_files:
         return errs, {}
     # Host scope (same rule as check_swap_budgets): file-existence and RAM totals are only
@@ -404,6 +405,22 @@ def merge_args(base, extra):
 
 # Model roles the green-roomz graph-proxy manifest can carry (start_graph.local_topology).
 PROXY_ROUTABLE_ROLES = ("chat", "coder", "general", "reasoning")
+
+
+def context_target_warnings(graph):
+    """Report legacy placements below the fleet's per-slot context target."""
+    out = []
+    for name, node in sorted((graph.get("nodes") or {}).items()):
+        ctx, parallel = node.get("ctx"), node.get("parallel")
+        if not isinstance(ctx, int) or not isinstance(parallel, int) or parallel <= 0:
+            continue
+        per_slot = ctx // parallel
+        if per_slot < 65536:
+            detail = ("below even the 32768 exceptionally-small-host exception"
+                      if per_slot < 32768 else "requires a documented, measured exceptionally-small-host exception")
+            out.append(f"nodes.{name}: {per_slot} context tokens per slot below the 65536 fleet target; {detail} "
+                       "(REQUIREMENTS.md); do not exceed the model's supported context")
+    return out
 
 
 def routing_warnings(graph):
@@ -954,7 +971,7 @@ def main(argv):
         print(f"graph: ERROR: node {o['args']!r} is on host {graph['nodes'][o['args']]['host']!r}, not {o['host']!r}", file=sys.stderr)
         return 1
     if o["args"]:
-        import shlex   # POSIX-sh quoted; plain args print unchanged; serve.sh evals it into "$@"
+        import shlex   # POSIX-sh quoted for display and parsing by serve_argv.py
         print(shlex.join(server_args(graph, o["args"]))); return 0
     if o["explain"]:
         print("\n".join(explain(graph, o["explain"]))); return 0

@@ -49,7 +49,7 @@ def test_server_args_keep_unusual_model_path_and_quote_round_trips(gguf):
     x = g(); node = "coder"; x["models"][x["nodes"][node]["model"]]["gguf"] = gguf
     argv = validate_graph.server_args(x, node)
     assert argv[argv.index("-m") + 1] == gguf
-    assert shlex.split(shlex.join(argv)) == argv           # what --args prints and serve.sh evals
+    assert shlex.split(shlex.join(argv)) == argv
 
 
 @pytest.mark.parametrize("bad", ["/models/new\nline.gguf", "/models/nul\0.gguf"])
@@ -107,7 +107,7 @@ def serve_tree(tmp_path):
     serve.write_text(serve.read_text().replace("_vk_lib=/system/lib64/libvulkan.so",
                                                "_vk_lib=" + shlex.quote(str(vk_lib))))
     shutil.copy(os.path.join(ROOT, "lib", "msg.mk"), t / "lib" / "msg.mk")
-    for _n in ("bind_auth_guard.py", "familia_auth.py"):
+    for _n in ("bind_auth_guard.py", "familia_auth.py", "serve_argv.py"):
         shutil.copy(os.path.join(ROOT, "scripts", _n), t / "scripts" / _n)
     kf = tmp_path / "api-keys"; kf.write_text("k" * 32); kf.chmod(0o600)
     (t / "scripts" / "licenses.py").write_text("raise SystemExit(0)\n")
@@ -117,11 +117,11 @@ def serve_tree(tmp_path):
                STUB_OUT=str(out))
     env.pop("FAMILIA_HOST", None)
 
-    def run(model_name, extra=(), ngl="0", vulkan_fail=False, cwd=None, termux=False):
+    def run(model_name, extra=(), ngl="0", vulkan_fail=False, cwd=None, termux=False, raw_suffix=""):
         model = tmp_path / "models" / model_name; model.parent.mkdir(exist_ok=True); model.write_bytes(b"GGUF")
         argv = [str(rt), "-m", str(model), "-ngl", ngl, "--alias", "a b", "--api-key-file", str(kf)]
         (t / "scripts" / "validate_graph.py").write_text(
-            "import shlex\nprint(shlex.join(%r))\n" % (argv,))
+            "import shlex\nprint(shlex.join(%r) + %r)\n" % (argv, raw_suffix))
         e = dict(env, **({"STUB_VULKAN_FAIL": "1"} if vulkan_fail else {}))
         if termux:
             e.update(TERMUX_VERSION="test", XDG_CACHE_HOME=str(tmp_path / "cache"),
@@ -149,6 +149,11 @@ def test_serve_sh_vulkan_cpu_retry_keeps_paths(serve_tree):
     assert got[got.index("-ngl") + 1] == "0"
     assert got[got.index("--log-file") + 1].endswith(".log.cpu")
     assert got[got.index("--alias") + 1] == "a b"
+
+
+def test_serve_sh_treats_shell_metacharacters_as_arguments(serve_tree):
+    _, got = serve_tree("model.gguf", raw_suffix=" ; printf INERT")
+    assert got[got.index(";"):got.index(";") + 3] == [";", "printf", "INERT"]
 
 
 def test_termux_gpu_uses_android_loader(serve_tree, tmp_path):

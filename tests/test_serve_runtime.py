@@ -11,7 +11,7 @@ def _tree(tmp_path, binpath):
     s.mkdir()
     shutil.copy(os.path.join(ROOT, "scripts", "serve.sh"), s / "serve.sh")
     shutil.copytree(os.path.join(ROOT, "lib"), tmp_path / "lib")
-    for _n in ("bind_auth_guard.py", "familia_auth.py"):
+    for _n in ("bind_auth_guard.py", "familia_auth.py", "serve_argv.py"):
         shutil.copy(os.path.join(ROOT, "scripts", _n), s / _n)
     kf = tmp_path / "api-keys"; kf.write_text("k" * 32); kf.chmod(0o600)
     (s / "validate_graph.py").write_text(

@@ -568,6 +568,27 @@ def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
     has(x, "mmproj_sha256: requires mmproj")
 
 
+def test_lfm3_vision_uses_card_reasoning_preservation_setting():
+    x = g()
+    for name in ("lfm3-vision-chat-1", "lfm3-vision-chat-2"):
+        args = validate_graph.server_args(x, name)
+        assert "--no-reasoning-preserve" in args
+
+
+def test_context_target_is_per_slot_and_reports_small_host_exceptions():
+    graph = {"nodes": {
+        "target": {"ctx": 131072, "parallel": 2},
+        "exception": {"ctx": 65536, "parallel": 2},
+        "legacy": {"ctx": 8192, "parallel": 1},
+    }}
+    warnings = validate_graph.context_target_warnings(graph)
+    assert len(warnings) == 2
+    assert any("nodes.exception" in w and "exception" in w for w in warnings)
+    assert any("nodes.legacy" in w and "below even" in w for w in warnings)
+    validate_graph.validate(g(), check_files=False)
+    assert any("nodes.cpu-smol-decision" in w and "fleet target" in w for w in validate_graph.WARNINGS)
+
+
 def test_server_env_hides_vulkan_when_cpu_only():
     x = g()
     name = next(k for k, n in x["nodes"].items() if n["offload"]["ngl"] == 0)
