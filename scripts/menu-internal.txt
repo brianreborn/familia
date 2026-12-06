@@ -92,6 +92,7 @@ scripts/osc7501.sh|library: emits OSC 7501 status reports; sourced by setup_goal
 scripts/reconnect_selfheal.py|host probe + reconnect/self-repair loop (seatbelted); operator/daemon helper
 scripts/reconnect_selfheal.sh|thin wrapper for scripts/reconnect_selfheal.py
 scripts/refuse_soname_skew.py|pre-start guard called by scripts/serve.sh; fails closed on bin/lib skew
+scripts/serve_argv.py|internal argv builder and executor called by scripts/serve.sh; not a menu action
 scripts/swarm/bench.sh|swarm /run bench entry point (#183); run by swarm workers, not people
 scripts/swarm/bench_idle.py|opt-in run-when-idle trigger for scripts/swarm/bench.sh; run by a user timer or crontab, not people
 scripts/swarm/forge.sh|swarm forge adapter library; sourced by swarm scripts
