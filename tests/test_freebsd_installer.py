@@ -114,7 +114,8 @@ def test_script_pins_constants():
     t = SCRIPT.read_text()
     assert "LLAMA_TAG=b12977" in t and f"LLAMA_SHA={LLAMA_SHA}" in t
     assert "github.com/brianreborn/llama.cpp.git" in t and "github.com/ggml-org/llama.cpp" not in t
-    assert "\nFAMILIA_REF=" in t and "llama-cpp" not in t.split("Pinned llama.cpp")[1].split("\n")[0]
+    assert "LLAMA_MIN_BUILD=12977" in t and "\nFAMILIA_REF=" in t
+    assert "Minimum llama.cpp source baseline" in t
 
 def test_build_dependencies_use_doas_for_pkg_install(tmp_path):
     log = tmp_path / "calls.log"
@@ -246,7 +247,7 @@ def test_l1_ref_override_refused_outside_test_mode(tmp_path):
     assert r.returncode == 0, r.stderr
 
 
-@pytest.mark.parametrize("kw", [{"built_sha": "0" * 40}, {"version": "version: 11000 (deadbee)"}])
+@pytest.mark.parametrize("kw", [{"version": "version: 1.0.0 (build 11000, commit older123)"}])
 def test_l2_stale_build_not_reused(tmp_path, kw):
     log, env = _env(tmp_path, **kw)
     r = _sh(["--yes"], {**env, "FAMILIA_LLAMA_URL": str(tmp_path / "nonexistent")})
@@ -257,7 +258,19 @@ def test_l2_stale_build_not_reused(tmp_path, kw):
 def test_l2_verified_build_reused(tmp_path):
     log, env = _env(tmp_path)
     r = _sh(["--yes"], env)
-    assert r.returncode == 0 and "already built and verified" in r.stderr
+    assert r.returncode == 0 and "meets minimum build b12977" in r.stderr
+
+
+def test_l2_newer_build_reused_even_when_source_sha_differs(tmp_path):
+    log, env = _env(
+        tmp_path,
+        version="version: 1.1.2 (build 13001, commit 0123456)",
+        built_sha="2" * 40,
+    )
+    r = _sh(["--yes"], env)
+    assert r.returncode == 0, r.stderr
+    assert "meets minimum build b12977" in r.stderr
+    assert "could not check out llama.cpp" not in r.stderr
 
 
 @pytest.mark.parametrize("loc,want_ctype,want_lang", [

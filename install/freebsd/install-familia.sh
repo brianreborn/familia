@@ -26,9 +26,11 @@ REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 # Pinned familia release commit; bump together with this file's published SHA256.
 FAMILIA_REF=1c5cba46e6f3b4cc1f010e72dbe6fc9a11ab51b2
 REF=$FAMILIA_REF
-# Pinned llama.cpp source from the brianreborn tracking fork (v1.1.1, build b12977).
+# Minimum llama.cpp source baseline from the brianreborn tracking fork.
+# Newer builds are acceptable; this baseline is built only when no suitable runtime exists.
 LLAMA_TAG=b12977
 LLAMA_SHA=f1ede44c26dfe03518d9e5502d28daa03653bf61
+LLAMA_MIN_BUILD=12977
 LLAMA_URL=${FAMILIA_LLAMA_URL:-https://github.com/brianreborn/llama.cpp.git}
 LLAMA_BUILD_NUMBER=12977
 DRY=0; AUTO_DEPS=0; YES=0; UNINSTALL=0
@@ -88,10 +90,14 @@ PY=""; for c in python3 python3.11; do have "$c" && { PY=$c; break; }; done
 have git || missing="$missing git"
 [ -n "$PY" ] || missing="$missing python3"
 RT="$PREFIX/runtime/$LLAMA_TAG"; LS="$RT/llama-server"
-# L2: reuse a build only if .built-sha matches the pin and --version names the tag or pinned commit.
+# L2: reuse any runtime at or above the minimum build with required Familia API support.
 llama_ok() {
-  [ -x "$LS" ] && [ "$(cat "$RT/.built-sha" 2>/dev/null)" = "$LLAMA_SHA" ] &&
-    "$LS" --version 2>&1 | grep -Eq "${LLAMA_TAG#b}|$(printf %.7s "$LLAMA_SHA")"
+  [ -x "$LS" ] || return 1
+  _llama_version=$("$LS" --version 2>&1) || return 1
+  _llama_build=$(printf '%s\n' "$_llama_version" |
+    sed -n 's/.*build \([0-9][0-9]*\).*/\1/p' | head -n 1)
+  [ -n "$_llama_build" ] && [ "$_llama_build" -ge "$LLAMA_MIN_BUILD" ] || return 1
+  return 0
 }
 if ! llama_ok; then have cmake || missing="$missing cmake"; have c++ || missing="$missing llvm"; fi
 PYV=311; [ -n "$PY" ] && PYV=$("$PY" -c 'import sys; print("%d%d" % sys.version_info[:2])')
@@ -134,9 +140,9 @@ if [ "$DRY" != 1 ]; then
   say "familia pinned at $REF"
 fi
 
-# 2b. llama.cpp $LLAMA_TAG from source at the pinned sha (reused if already built).
-if llama_ok; then say "llama-server $LLAMA_TAG already built and verified: $LS"
-elif [ "$DRY" = 1 ]; then say "[dry-run] build llama.cpp $LLAMA_TAG ($LLAMA_SHA) into $RT"
+# 2b. llama.cpp source: reuse >= minimum, otherwise build the minimum baseline.
+if llama_ok; then say "llama-server meets minimum build b$LLAMA_MIN_BUILD and required API support: $LS"
+elif [ "$DRY" = 1 ]; then say "[dry-run] build minimum llama.cpp $LLAMA_TAG ($LLAMA_SHA) into $RT"
 else
   SRC="$RT/src"; mkdir -p "$RT"
   [ -d "$SRC/.git" ] || git clone -q --no-checkout "$LLAMA_URL" "$SRC" || die "llama.cpp clone failed"

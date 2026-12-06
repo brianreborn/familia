@@ -19,13 +19,47 @@ Exit 0 when valid, 1 with one line per problem otherwise (2 for a usage error).
                  host swap total MiB is below the budget (SSD/VVRAM ops gate; docs/vvram-ssd/LAYER.md).
 Never guesses or inflates. Schema: scripts/graph_types.py, docs/graph-types.md.
 """
-import hashlib, json, os, struct, sys, unicodedata
+import hashlib, json, os, re, struct, sys, unicodedata
 import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from graph_types import validate_types, TYPES  # noqa: E402
 from loopback import is_loopback  # noqa: E402,F401
 
 KV_BYTES = {"f16": 2.0, "bf16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625, "f32": 4.0}
+
+
+def runtime_version_error(runtime, returncode, output):
+    """Check a runtime's declared minimum; llama.cpp commit is provenance, not an upper pin."""
+    if returncode:
+        return f"version command exited {returncode}"
+    if runtime.get("kind") == "llama-server":
+        if str(runtime.get("commit", "")).startswith("pkg:"):
+            return None
+        minimum = runtime.get("min_build")
+        if minimum is None:
+            baseline = re.search(r"\bb(\d{4,6})\b", str(runtime.get("build", "")), re.I)
+            minimum = int(baseline.group(1)) if baseline else None
+        if minimum is None:
+            return "runtime has no min_build; cannot validate a llama.cpp minimum"
+        match = re.search(r"\bbuild\s+(\d+)\b", output, re.I)
+        if not match:
+            return f"version output does not report a build number (minimum b{minimum})"
+        actual = int(match.group(1))
+        if actual < minimum:
+            return f"reports build b{actual}, below minimum b{minimum}"
+        return None
+    commit = str(runtime.get("commit", ""))
+    if commit and commit[:9] not in output:
+        return f"does not report commit {commit}"
+    return None
+
+
+def runtime_feature_error(runtime, returncode, output):
+    if runtime.get("kind") == "llama-server":
+        if returncode or "--api-key-file" not in output:
+            return "does not provide required --api-key-file support"
+    return None
+
 
 def gguf_meta(path):
     """Minimal GGUF v2/v3 metadata reader (stdlib only)."""
@@ -167,7 +201,12 @@ def validate(graph, check_files=True, host=None):
             if not os.access(b, os.X_OK): errs.append(f"runtimes.{rn}: binary not executable: {b}"); continue
             import subprocess
             v = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30)
-            if str(r["commit"])[:9] not in v.stdout + v.stderr: errs.append(f"runtimes.{rn}: {b} does not report commit {r['commit']}")
+            problem = runtime_version_error(r, v.returncode, v.stdout + v.stderr)
+            if not problem and r.get("kind") == "llama-server":
+                h = subprocess.run([b, "--help"], capture_output=True, text=True, timeout=30)
+                problem = runtime_feature_error(r, h.returncode, h.stdout + h.stderr)
+            if problem:
+                errs.append(f"runtimes.{rn}: {b} {problem}")
     metas = {}
     for name, n in graph["nodes"].items():
         if n["status"] == "planned": continue

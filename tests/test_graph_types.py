@@ -32,7 +32,8 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
     assert previous_archs <= set(freebsd["supported_archs"])
-    assert freebsd["build"] == "b12977 (llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["build"] == "b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["min_build"] == 12977
     assert freebsd["commit"] == "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 def test_version_required():
@@ -91,6 +92,36 @@ def test_transport_rules():
 
 def test_runtime_commit_must_be_sha():
     x = g(); x["runtimes"]["llama-b11374"]["commit"] = "main"; has(x, "not a git sha")
+
+def test_llama_runtime_commit_is_provenance_and_newer_builds_meet_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.2 (build 13001, commit newer123)") is None
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.1 (build 12977, commit f1ede44)") is None
+
+def test_llama_runtime_build_label_supplies_legacy_minimum():
+    runtime = {"kind": "llama-server", "build": "b11944 legacy", "commit": "1" * 40}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: (build 11945, commit newer)") is None
+
+def test_llama_runtime_rejects_below_or_unverifiable_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert "below minimum" in validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.0.0 (build 12900, commit older123)")
+    assert "does not report a build number" in validate_graph.runtime_version_error(
+        runtime, 0, "version: unknown")
+
+def test_llama_runtime_still_requires_auth_feature():
+    runtime = {"kind": "llama-server"}
+    assert validate_graph.runtime_feature_error(runtime, 0, "--api-key-file FNAME") is None
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 0, "--host HOST")
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 1, "")
+
+def test_distro_llama_runtime_uses_package_version_pin():
+    runtime = {"kind": "llama-server", "commit": "pkg:llama-cpp=1.1.1"}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: 1.1.1 (build 0)") is None
 
 def test_alternate_runtime_requires_adapter_contract():
     x = g()
@@ -480,11 +511,11 @@ def test_ram_safety_reserve_and_small_host_floor(monkeypatch):
     assert ram_errs == [], (ram_errs, totals)
     assert totals.get("miryam", 0) < 4000
     # Inflate reserve so coder+embed no longer fit.
-    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 4500
+    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 6000
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("reserve" in w and "exceeds ram_mib" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
     # Soft floor: tiny reserve but free-after-estimate under 2048 on a small host.
-    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4800; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
+    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4000; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("2048 MiB provisional floor" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
 

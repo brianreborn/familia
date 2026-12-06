@@ -158,9 +158,14 @@ def check_runtime(g, name, r, errs):
     kind = r.get("kind")
     if kind == "llama-server":
         c = r.get("commit")
-        # A git sha, or a distro package pin pkg:<name>=<version> (Termux llama-cpp reports no commit).
+        # A git sha records the known source baseline, not an exact-version ceiling.
         if isinstance(c, str) and not re.match(r"^([0-9a-f]{7,40}|pkg:[a-z0-9][a-z0-9.+-]*=[0-9][A-Za-z0-9.+~-]*)$", c):
             errs.append(f"runtimes.{name}: commit {c!r} is not a git sha (a branch name is not a pin)")
+        min_build = r.get("min_build")
+        if min_build is not None and (not isinstance(min_build, int) or isinstance(min_build, bool) or min_build < 1):
+            errs.append(f"runtimes.{name}.min_build: expected a positive build number")
+        if isinstance(c, str) and c.startswith("pkg:") and min_build is not None:
+            errs.append(f"runtimes.{name}: min_build is for source builds, not a package version pin")
     b = r.get("backends")
     if isinstance(b, list):
         bad = [x for x in b if x not in (GPU_BACKENDS | {"cpu"}) - {"none", "auto"}]
@@ -686,6 +691,7 @@ TYPES = {
                  "tracker": opt("str"), "bind": opt("str"), "port": opt("int", min=1), "private": opt("bool"),
                  "client": opt("str")}, doc="multi-member transport (ssh nexus / bittorrent swarm)"),
     "runtimes": T({"kind": req("enum", choices={"llama-server", "drex-dlm", "sm11-legacy", "reference"} | ALTERNATE_ENGINE_KINDS), "build": req("str"), "commit": req("str"),
+                   "min_build": opt("int", min=1),
                    "hosts": req("refs", ref="hosts"), "supported_archs": req("list"),
                    "backends": req("list"), "spec_types": req("strlist"), "bin": opt("str"),
                    "quants": opt("strlist"), "adapter": opt("str"), "protocols": opt("strlist"),
