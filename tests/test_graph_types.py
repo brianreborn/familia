@@ -197,6 +197,19 @@ def test_server_args_spec_flags():
     assert "--embeddings" in validate_graph.server_args(g(), "embed")
 
 
+@pytest.mark.parametrize("binary, expected", [
+    ("llama-server", "llama-server"),
+    ("./llama-server", "/tmp/familia/./llama-server"),
+    ("bin/llama-server", "/tmp/familia/bin/llama-server"),
+    ("/opt/bin/llama-server", "/opt/bin/llama-server"),
+])
+def test_server_args_runtime_binary_resolution(binary, expected):
+    x = g()
+    x["_path"] = "/tmp/familia/graph.yaml"
+    x["runtimes"][x["nodes"]["coder"]["runtime"]]["bin"] = binary
+    assert validate_graph.server_args(x, "coder")[0] == expected
+
+
 def test_server_tools_args_and_loopback():
     """nanbeige-coder-style server_tools emits --tools; non-loopback bind is rejected."""
     import graph_types

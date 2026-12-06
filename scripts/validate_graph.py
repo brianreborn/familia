@@ -787,11 +787,11 @@ def server_args(graph, name):
         else:
             a += ["--spec-type", sp["spec_type"]]
     r = graph["runtimes"][n["runtime"]]
-    # argv[0] is always the binary: runtimes.<r>.bin (relative to graph.yaml), else llama-server on PATH
+    # Bare executable names use PATH; paths are relative to graph.yaml.
     binary = "llama-server"
     if "bin" in r:
         binary = os.path.expanduser(r["bin"])
-        if not os.path.isabs(binary):
+        if os.path.dirname(binary) and not os.path.isabs(binary):
             binary = os.path.join(os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml"))), binary)
     return [binary] + a
 
