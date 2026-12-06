@@ -56,12 +56,12 @@ def test_missing_pinned_cpu_runtime_uses_native_build(tmp_path, monkeypatch):
     assert "using" in p.stderr and str(native) in p.stderr, p.stderr
 
 
-def test_missing_pinned_cpu_runtime_uses_b11669_prebuilt(tmp_path, monkeypatch):
-    """If the native same-version build is absent, use the b11669 CPU prebuilt."""
+def test_missing_pinned_cpu_runtime_uses_b12977_prebuilt(tmp_path, monkeypatch):
+    """If the native same-version build is absent, use the b12977 CPU prebuilt."""
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
-    pre = tmp_path / "code-bootstraps-llama.cpp" / "bin" / "llama-b11669-linux-x64-cpu" / "llama-server"
+    pre = tmp_path / "code-bootstraps-llama.cpp" / "bin" / "llama-b12977-linux-x64-cpu" / "llama-server"
     pre.parent.mkdir(parents=True)
     pre.write_text("#!/bin/sh\necho started-prebuilt\n")
     pre.chmod(0o755)

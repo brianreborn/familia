@@ -10,9 +10,10 @@
     an incident warning. Do not reintroduce the model name, model key, node key,
     or deployment recipe into active configuration.
 
-- **v0.4.0: Windows, FreeBSD and macOS are unverified**
-  - **Windows / PowerShell:** untested for v0.4.0. The Windows test hosts (qodesh, shalom) were offline, so the llama `b12359` Windows archives (including CUDA 13.5) and the `.ps1` scripts have not been run. `start.bat` has two F-6 gaps versus the Linux/Termux start path (#631): it ignores its own argv (`--host`, `--port`, `--api-key`), so `start.bat --host 0.0.0.0` exits 0 instead of being refused with exit 2; and `FAMILIA_BIND=0.0.0.0` with `FAMILIA_EXTRA` set to `--tools all` (in cmd.exe: `set "FAMILIA_EXTRA=--tools all"`; single quotes would stay in the value) starts a LAN-bound server with tools on instead of being refused.
-  - **FreeBSD / macOS:** the llama.cpp v1.0.0 pin proposed in open PR #614 (code-bootstraps `223bd358`, build `b12359`; main's `pins.txt` is still `6ab58d7` until #614 lands) has only been built on Linux (CPU and Vulkan). Treat FreeBSD and macOS as untested until a build there is recorded; the FreeBSD build and smoke test is must-land #632.
+- **v0.4.0: Windows and macOS verification remains incomplete**
+  - **Windows / PowerShell:** untested for v0.4.0. The Windows test hosts (qodesh, shalom) were offline, so the llama `b12977` Windows archives (including CUDA 13.5) and the `.ps1` scripts have not been run. `start.bat` has two F-6 gaps versus the Linux/Termux start path (#631): it ignores its own argv (`--host`, `--port`, `--api-key`), so `start.bat --host 0.0.0.0` exits 0 instead of being refused with exit 2; and `FAMILIA_BIND=0.0.0.0` with `FAMILIA_EXTRA` set to `--tools all` (in cmd.exe: `set "FAMILIA_EXTRA=--tools all"`; single quotes would stay in the value) starts a LAN-bound server with tools on instead of being refused.
+  - **macOS:** llama.cpp v1.1.1 / b12977 has not been built or smoke-tested on macOS.
+  - **FreeBSD:** on angel / FreeBSD 15.2, the v1.1.1 / b12977 runtime is built and installed natively; Qwen4 load and health passed. Token-limited inference requests returned punctuation only, so semantic/model quality is not verified; the projector was not tested. Familia installer/pin integration remains tracked by [#632](https://github.com/brianreborn/familia/issues/632), pending review/merge.
 
 - **hermes fails with HTTP 400 or "below the 64K minimum"**
   - **Cause:** running stock `hermes` with `~/.hermes`. That config has compression off and points at models with small contexts (for example an 8,192-token `general` server), so a long turn overflows the slot and nothing compacts it (seen again 2026-10-18; first in [#19](https://github.com/brianreborn/familia/issues/19)).

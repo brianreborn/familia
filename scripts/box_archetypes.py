@@ -53,8 +53,9 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "ctx_bias": "short",
         "parallel_bias": 1,
         "notes": (
-            "On-device assistant: tiny decision + compact chat/general. "
-            "Tight RAM floor; Vulkan when verified. Jump-host SSH typical (angel→galaxy*)."
+            "On-device assistant: compact chat/general; vision models accept image input and return text, "
+            "while image generation requires a separate runtime. Tight RAM floor; Vulkan when verified. "
+            "Jump-host SSH typical (angel→galaxy*)."
         ),
     },
     "tablet": {

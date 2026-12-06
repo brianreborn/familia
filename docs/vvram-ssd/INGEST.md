@@ -26,7 +26,7 @@ Bench method: [BENCH.md](./BENCH.md)
 
 | Host | Role in this R&D | Today | This scaffold |
 |------|------------------|-------|---------------|
-| **angel** (FreeBSD, i5-4570, 24 GiB, 4T) | large model Q4_K_M (~18.7 GiB); SSD swap/mmap/spill | Nodes `removed-large-coder` / `removed-large-chat` **planned**; runtime `llama-b11669-freebsd` | **Software VVRAM layer** (LAYER.md) + in-tree nvso soft ABI. Userspace `-n` is CI. FreeBSD 15.1 `nvso.ko` build is the `c3d9834` note; a live load is not in that note. |
+| **angel** (FreeBSD, i5-4570, 24 GiB, 4T) | SSD swap/mmap/spill research | The large-model deployment was retired; native v1.1.1 / b12977 is installed, with Qwen4 load/health passed but semantic output unverified. | **Software VVRAM layer** (LAYER.md) + in-tree nvso soft ABI. Userspace `-n` is CI. FreeBSD 15.1 `nvso.ko` build is the `c3d9834` note; a live load is not in that note. |
 | **gabriel** | Same class FreeBSD desktop (twin / follow-on) | Not in graph yet | Same LAYER policy; share nvso when host facts land |
 | **qodesh** (Win, G84 8600 GT, CC 1.1, ~256 MiB) | Verified `gpu-legacy` sm11 path; CUDA 6.5 / nvidia 340 era | Offline; CPU llama for GGUF; sm11 for stories15M/SmolLM | **G84 bridge** only — do not claim SO domains on stock silicon; queue Worker checklist |
 | **centos10-bigram** | Same G84 profile on Linux | nouveau owns card; 340.108 built but unbound | Linux prototype notes only; FreeBSD-first APIs preferred |
@@ -35,7 +35,7 @@ Bench method: [BENCH.md](./BENCH.md)
 
 ## What we claim vs what we do not
 
-**Claim now:** software SSD-as-working-set for 33B on 24 GiB (mmap + swap + spill); FreeBSD-first **API surface** + design sketches for soft domains / custom FW / DMA descs; bridge plan from `gpu-legacy` sm11.
+**Claim now:** FreeBSD-first **API surface** + design sketches for soft domains / custom FW / DMA descs; bridge plan from `gpu-legacy` sm11. SSD-as-working-set for a 33B model on 24 GiB (mmap + swap + spill) is a research goal, not a current deployment claim.
 
 **Do not claim:** stock G84 has independent SO domains, open SandForce FW on angel’s SSD, or working zero-copy GPU↔SSD DMA. Those need silicon/FW/OS work tracked in G84-BRIDGE.
 
