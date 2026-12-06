@@ -63,6 +63,32 @@ def test_local_active_node_with_unimplemented_runtime_fails_closed():
         start_graph.validate_local_nodes(g, "miryam", ["cuda-sm11-decision"], check_files=False)
 
 
+def test_phone_memory_usage_safety(tmp_path, monkeypatch, capsys):
+    g = graph()
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemAvailable: 3072000 kB\n")
+    real_open = open
+
+    def fake_open(path, *args, **kwargs):
+        return real_open(meminfo if path == "/proc/meminfo" else path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", fake_open)
+    with pytest.raises(start_graph.StartupError, match="--memory-usage-safety"):
+        start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "warn")
+    assert "WARNING" in capsys.readouterr().err
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "off")
+    assert not capsys.readouterr().err
+    meminfo.write_text("MemAvailable: 4096000 kB\n")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    meminfo.unlink()
+    with pytest.raises(start_graph.StartupError, match="cannot determine"):
+        start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "warn")
+    assert "cannot determine" in capsys.readouterr().err
+    start_graph.check_phone_memory_headroom(g, "miryam", ["coder"], {}, "on")
+
+
 def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(tmp_path, monkeypatch):
     fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
     fetcher.parent.mkdir(parents=True)
@@ -260,6 +286,18 @@ def test_dry_run_prints_full_command_per_node(tmp_path):
     line = next(l for l in r.stdout.splitlines() if l.startswith("familia-graph: node chat: "))
     argv = line.split(": ", 2)[2].split()
     assert argv[0] == "llama-server" and argv[1] == "-m" and "--port" in argv and "-t" in argv
+
+
+@pytest.mark.parametrize("mode", ["off", "warn", "on"])
+def test_memory_usage_safety_option_passes_through_launcher(tmp_path, mode):
+    import subprocess, yaml
+    p = tmp_path / "g.yaml"
+    p.write_text(yaml.safe_dump(_two_host()))
+    r = subprocess.run(["sh", os.path.join(ROOT, "start.sh"), "--dry-run", "--graph", str(p),
+                        "--host", "h1", "--fleet", "--memory-usage-safety", mode],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    assert "node chat:" in r.stdout
 
 
 def test_launch_preflight_checks_the_real_binary(monkeypatch):
