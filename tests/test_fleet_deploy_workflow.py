@@ -16,6 +16,17 @@ def load_controller():
     return module
 
 
+def test_timed_out_command_preserves_partial_output():
+    controller = load_controller()
+    rc, output = controller.run(
+        [sys.executable, "-u", "-c",
+         "import sys, time; sys.stdout.buffer.write(b'partial\\xff'); sys.stdout.flush(); time.sleep(10)"],
+        timeout=1,
+    )
+    assert rc == 124
+    assert output == "partial\ufffd\nTIMEOUT\n"
+
+
 def test_fleet_deploy_only_uses_its_deployment_triggers():
     path = Path(__file__).resolve().parents[1] / ".github/workflows/fleet-deploy.yml"
     workflow = yaml.safe_load(path.read_text(encoding="utf-8"))

@@ -43,7 +43,10 @@ def run(cmd: list[str], timeout: int) -> tuple[int, str]:
                            timeout=timeout, check=False)
         return p.returncode, p.stdout[-12000:]
     except subprocess.TimeoutExpired as e:
-        return 124, (e.stdout or "")[-12000:] + "\nTIMEOUT\n"
+        output = e.stdout or ""
+        if isinstance(output, bytes):
+            output = output.decode(errors="replace")
+        return 124, output[-12000:] + "\nTIMEOUT\n"
 
 
 def record(entry: dict) -> None:
