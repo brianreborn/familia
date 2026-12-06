@@ -107,7 +107,7 @@ def serve_tree(tmp_path):
     (t / "scripts" / "licenses.py").write_text("raise SystemExit(0)\n")
     rt = tmp_path / "rt dir ü" / "llama-server"; rt.parent.mkdir(); rt.write_text(STUB_RUNTIME); rt.chmod(0o755)
     out = tmp_path / "argv.json"
-    env = dict(os.environ, FAMILIA_MEMCAP="0", FAMILIA_GUARD="0", FAMILIA_LOG_DIR=str(tmp_path / "logs"),
+    env = dict(os.environ, FAMILIA_MEMCAP="0", FAMILIA_GUARD="0", REPACK="on", FAMILIA_LOG_DIR=str(tmp_path / "logs"),
                STUB_OUT=str(out))
     env.pop("FAMILIA_HOST", None)
 
@@ -146,8 +146,10 @@ def _win_reserved(name):
     isr = getattr(ntpath, "isreserved", None)
     if isr: return isr(name)
     stem = name.rstrip(" .").split(".")[0].upper()
-    return name != name.rstrip(" .") or stem in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
-                                                    *(f"LPT{i}" for i in range(1, 10))}
+    return name != name.rstrip(" .") or stem in {
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        *(f"{prefix}{i}" for prefix in ("COM", "LPT") for i in "123456789¹²³"),
+    }
 
 
 @pytest.mark.parametrize("name", ["CON", "nul", "Prn", "aux", "com1", "LPT9", "con.d", "coder.", "coder ",

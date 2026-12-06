@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,13 +43,28 @@ def run(cmd: list[str], timeout: int) -> tuple[int, str]:
                            timeout=timeout, check=False)
         return p.returncode, p.stdout[-12000:]
     except subprocess.TimeoutExpired as e:
-        return 124, (e.stdout or "")[-12000:] + "\nTIMEOUT\n"
+        output = e.stdout or ""
+        if isinstance(output, bytes):
+            output = output.decode(errors="replace")
+        return 124, output[-12000:] + "\nTIMEOUT\n"
 
 
 def record(entry: dict) -> None:
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with LEDGER.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
+
+
+def is_angel_controller() -> bool:
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    try:
+        import start_graph
+        graph = start_graph.graph_validator.load(str(ROOT / "graph.yaml"))
+        return start_graph._os_host_matches(graph, socket.gethostname()) == "angel"
+    except Exception:
+        return False
 
 
 def deploy(host: str, ref: str, *, apply: bool, timeout: int) -> dict:
@@ -73,6 +90,10 @@ def main() -> int:
     ap.add_argument("--retry", action="store_true", help="retry failed hosts with documented backoff")
     args = ap.parse_args()
     hosts = [h.strip() for h in args.hosts.split(",") if h.strip()]
+    if args.apply and "angel" in hosts and not is_angel_controller():
+        print(json.dumps({"host": "angel", "ref": args.ref, "status": "refused",
+                          "output": "angel is a local target; run on the declared angel host"}))
+        return 2
     failures = 0
     for host in hosts:
         attempt = 0
