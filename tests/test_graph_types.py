@@ -28,10 +28,12 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert previous_archs <= set(runtime["supported_archs"])
     assert int(BASE["nodes"]["coder"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
     assert int(BASE["nodes"]["embed"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    freebsd = BASE["runtimes"]["llama-b11669-freebsd"]
+    freebsd = BASE["runtimes"]["llama-b12977-freebsd"]
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
     assert previous_archs <= set(freebsd["supported_archs"])
+    assert freebsd["build"] == "b12977 (llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["commit"] == "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 def test_version_required():
     x = g(); x["version"] = 1; has(x, "version: expected 2")
@@ -212,6 +214,19 @@ def test_server_args_spec_flags():
     for f in ("-md", "--spec-draft-n-max", "--spec-draft-n-min", "--spec-draft-p-min"): assert f in a
     assert "--draft-max" not in a  # removed upstream
     assert "--embeddings" in validate_graph.server_args(g(), "embed")
+
+
+@pytest.mark.parametrize("binary, expected", [
+    ("llama-server", "llama-server"),
+    ("./llama-server", "/tmp/familia/./llama-server"),
+    ("bin/llama-server", "/tmp/familia/bin/llama-server"),
+    ("/opt/bin/llama-server", "/opt/bin/llama-server"),
+])
+def test_server_args_runtime_binary_resolution(binary, expected):
+    x = g()
+    x["_path"] = "/tmp/familia/graph.yaml"
+    x["runtimes"][x["nodes"]["coder"]["runtime"]]["bin"] = binary
+    assert validate_graph.server_args(x, "coder")[0] == expected
 
 
 def test_server_tools_args_and_loopback():
@@ -526,13 +541,31 @@ def test_smollm2_catalog_and_measured_notes():
 
 
 def test_runtime_pkg_pin_and_phone7_vulkan():
-    x = g(); assert x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] == "pkg:llama-cpp=0.6.0"
+    x = g(); assert x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] == "pkg:llama-cpp=1.1.1"
     assert x["hosts"]["phone7"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "planned"
     assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "main"; has(x, "is not a git sha")
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+
+
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
+    x = g()
+    x["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    model = x["models"][model_name]
+    assert model["fetch_pick"] == pick
+    assert model["mmproj_sha256"]
+    args = validate_graph.server_args(x, "lfm3-vision-chat-1")
+    assert args[args.index("--mmproj") + 1] == os.path.expanduser(model["mmproj"])
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    del model["mmproj"]
+    has(x, "mmproj_sha256: requires mmproj")
 
 
 def test_server_env_hides_vulkan_when_cpu_only():
@@ -639,6 +672,9 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+    rt["bin"] = "~/.local/share/familia/runtime/b12977/llama-server"
+    a = validate_graph.server_args(x, "coder")
+    assert a[0] == os.path.expanduser(rt["bin"])
 
 
 def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():

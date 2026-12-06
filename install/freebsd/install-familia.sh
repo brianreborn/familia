@@ -26,11 +26,11 @@ REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 # Pinned familia release commit; bump together with this file's published SHA256.
 FAMILIA_REF=1c5cba46e6f3b4cc1f010e72dbe6fc9a11ab51b2
 REF=$FAMILIA_REF
-# Pinned llama.cpp source from the brianreborn tracking fork (v1.0.0, build b12359).
-LLAMA_TAG=b12359
-LLAMA_SHA=2a8600387b40f2820d17973067020ce11377904d
+# Pinned llama.cpp source from the brianreborn tracking fork (v1.1.1, build b12977).
+LLAMA_TAG=b12977
+LLAMA_SHA=f1ede44c26dfe03518d9e5502d28daa03653bf61
 LLAMA_URL=${FAMILIA_LLAMA_URL:-https://github.com/brianreborn/llama.cpp.git}
-LLAMA_BUILD_NUMBER=12359
+LLAMA_BUILD_NUMBER=12977
 DRY=0; AUTO_DEPS=0; YES=0; UNINSTALL=0
 KEY="$HOME/.config/familia/api.key"
 
@@ -144,7 +144,7 @@ else
   git -C "$SRC" -c advice.detachedHead=false checkout -q --detach "$LLAMA_SHA" || die "could not check out llama.cpp $LLAMA_SHA"
   [ "$(git -C "$SRC" rev-parse HEAD)" = "$LLAMA_SHA" ] || die "llama.cpp HEAD is not pinned $LLAMA_SHA"
   J=$(getconf NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-  cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_NUMBER="$LLAMA_BUILD_NUMBER" -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF >&2 || die "cmake configure failed"
+  cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_NUMBER="$LLAMA_BUILD_NUMBER" -DLLAMA_BUILD_IS_DEV=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF >&2 || die "cmake configure failed"
   cmake --build "$SRC/build" --target llama-server -j "$J" >&2 || die "llama.cpp build failed"
   { cp "$SRC/build/bin/llama-server" "$LS.tmp.$$" && mv "$LS.tmp.$$" "$LS"; } || die "could not install $LS"
   printf '%s\n' "$LLAMA_SHA" > "$RT/.built-sha"

@@ -40,6 +40,7 @@ scripts/dogfood/loop.sh|dogfood fix loop driver, run by the operator on a dev no
 scripts/dogfood/pytest_vs_baseline.sh|dogfood loop internals: compares a candidate fix's pytest results to the baseline
 scripts/perf/spec_bench.py|draft/n-gram speculative decoding bench, lossless check, one host (#91)
 scripts/launch_matrix.py|dev launch matrix: every engine x local model through bench_guard, classifies launch failures vs crashes
+scripts/stop_thrashing_tune.py|operator tuner for a running server and its panel environment; not an interactive menu action
 scripts/launch_status.py|library + CLI for launch status protocol v1 and fleet memory admission budget; called by launchers
 scripts/self_improve_attach.py|shared Harness² / Terminal-RSI attach hook called by hermes.sh and start_graph.py; not a standalone menu action
 scripts/measure_prompt.py|dev measurement of fixed-prompt size for hermes / Harness2 (#89, #85)

@@ -103,11 +103,96 @@ def test_freebsd_host_runs_its_nodes_without_starting_a_gateway():
     assert remote_gateways == [("roomz", "miryam")]
 
 
+@pytest.mark.parametrize(("host", "node"), [
+    ("galaxy1", "lfm3-vision-chat-1"),
+    ("galaxy2", "lfm3-vision-chat-2"),
+])
+def test_phone_vision_requires_explicit_graph_activation(host, node, tmp_path, monkeypatch, capsys):
+    import yaml
+
+    def unexpected_gate(*args):
+        pytest.fail("an inactive phone topology must not gate or fetch models")
+
+    monkeypatch.setattr(start_graph, "_run_gate_and_sync", unexpected_gate)
+    assert start_graph.run(["--host", host, "--fleet"]) == 0
+    assert "nothing started" in capsys.readouterr().out
+
+    selected = graph()
+    selected["nodes"][node]["status"] = "active"
+    path = tmp_path / "vision.yaml"
+    path.write_text(yaml.safe_dump(selected), encoding="utf-8")
+    assert start_graph.run(["--host", host, "--graph", str(path), "--dry-run"]) == 0
+    output = capsys.readouterr().out
+    assert f"node {node}:" in output
+    assert "--mmproj" in output
+
+
 def test_local_active_node_with_unimplemented_runtime_fails_closed():
     g = graph()
     g["nodes"]["cuda-sm11-decision"]["host"] = "miryam"
     with pytest.raises(start_graph.StartupError, match="unsupported runtime kind"):
         start_graph.validate_local_nodes(g, "miryam", ["cuda-sm11-decision"], check_files=False)
+
+
+def test_phone_memory_usage_safety(tmp_path, monkeypatch, capsys):
+    g = graph()
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemAvailable: 3072000 kB\n")
+    real_open = open
+
+    def fake_open(path, *args, **kwargs):
+        return real_open(meminfo if path == "/proc/meminfo" else path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", fake_open)
+    with pytest.raises(start_graph.StartupError, match="--memory-usage-safety"):
+        start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "warn")
+    assert "WARNING" in capsys.readouterr().err
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "off")
+    assert not capsys.readouterr().err
+    meminfo.write_text("MemAvailable: 4096000 kB\n")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    meminfo.unlink()
+    with pytest.raises(start_graph.StartupError, match="cannot determine"):
+        start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "warn")
+    assert "cannot determine" in capsys.readouterr().err
+    start_graph.check_phone_memory_headroom(g, "miryam", ["coder"], {}, "on")
+
+
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(
+        tmp_path, monkeypatch, model_name, pick):
+    fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+    fetcher.parent.mkdir(parents=True)
+    fetcher.touch()
+    weights = tmp_path / "model.gguf"
+    projector = tmp_path / "mmproj.gguf"
+    g = graph()
+    g["models"][model_name].update(gguf=str(weights), mmproj=str(projector))
+    g["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    calls = []
+
+    def fake_run(argv, *, cwd, env):
+        calls.append((argv, cwd, env))
+        weights.write_bytes(b"existing model")
+        projector.write_bytes(b"downloaded projector")
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(start_graph.subprocess, "run", fake_run)
+    start_graph.ensure_local_models(tmp_path, g, ["lfm3-vision-chat-1"], {})
+    assert len(calls) == 1
+    assert calls[0][0] == ["sh", str(fetcher), "--pick", pick]
+    assert projector.read_bytes() == b"downloaded projector"
+
+    weights.write_bytes(b"preserve model")
+    start_graph.ensure_local_models(tmp_path, g, ["lfm3-vision-chat-1"], {})
+    assert len(calls) == 1
+    assert weights.read_bytes() == b"preserve model"
 
 
 def test_graph_proxy_manifest_preserves_graph_routes_without_remote_aliases():
@@ -289,6 +374,18 @@ def test_dry_run_prints_full_command_per_node(tmp_path):
     line = next(l for l in r.stdout.splitlines() if l.startswith("familia-graph: node chat: "))
     argv = line.split(": ", 2)[2].split()
     assert argv[0] == "llama-server" and argv[1] == "-m" and "--port" in argv and "-t" in argv
+
+
+@pytest.mark.parametrize("mode", ["off", "warn", "on"])
+def test_memory_usage_safety_option_passes_through_launcher(tmp_path, mode):
+    import subprocess, yaml
+    p = tmp_path / "g.yaml"
+    p.write_text(yaml.safe_dump(_two_host()))
+    r = subprocess.run(["sh", os.path.join(ROOT, "start.sh"), "--dry-run", "--graph", str(p),
+                        "--host", "h1", "--fleet", "--memory-usage-safety", mode],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    assert "node chat:" in r.stdout
 
 
 def test_launch_preflight_checks_the_real_binary(monkeypatch):

@@ -23,11 +23,24 @@ def _render(tmp_path, kind):
     out = tmp_path / "familia-start"
     pfx = tmp_path / "pfx"
     subprocess.run(["sh", "-c", 'cat > "$1" <<EOS\n' + m.group(1) + "\nEOS\n", "sh", str(out)], check=True,
-                   env=dict(os.environ, PREFIX_DIR=str(pfx), PREFIX=str(pfx), VKDIR=str(tmp_path / "vk")))
+                   env=dict(os.environ, PREFIX_DIR=str(pfx), PREFIX=str(pfx), VKDIR=str(tmp_path / "vk"),
+                            REPO=str(tmp_path / "repo")))
     dest = pfx / "repo" / "scripts"
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy(os.path.join(ROOT, "scripts", "tools_persist.py"), dest / "tools_persist.py")
     return out
+
+
+def test_termux_launcher_defaults_to_graph(tmp_path):
+    script = _render(tmp_path, "termux")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "start.sh").write_text('printf "%s\\n" "$@"\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("FAMILIA_", "LLAMA_"))}
+    r = subprocess.run(["sh", str(script), "--host", "galaxy1", "--dry-run"], env=env,
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.splitlines() == ["--host", "galaxy1", "--dry-run"]
 
 
 @pytest.fixture(params=["termux", "linux"])

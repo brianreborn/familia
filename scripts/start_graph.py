@@ -337,11 +337,40 @@ def port_available(host, port):
     return True
 
 
-def validate_local_nodes(graph, host, nodes, *, check_files):
+def check_phone_memory_headroom(graph, host, nodes, totals, mode):
+    """Apply the optional live-memory margin before starting phone nodes."""
+    host_info = graph["hosts"][host]
+    if mode == "off" or not nodes or not (
+        host_info.get("kind") == "phone" or str(host_info.get("os", "")).lower().startswith("android")
+    ):
+        return
+    problem = None
+    try:
+        with open("/proc/meminfo", encoding="ascii") as meminfo:
+            available = next(int(line.split()[1]) // 1024 for line in meminfo
+                             if line.startswith("MemAvailable:"))
+    except (OSError, StopIteration, ValueError, IndexError):
+        problem = "cannot determine available phone memory"
+    else:
+        estimate = totals.get(host)
+        if estimate is None:
+            problem = f"cannot estimate memory for {host}"
+        elif available < estimate + 2048:
+            problem = (f"phone memory headroom: {available} MiB available, estimated {estimate:.0f} MiB "
+                       "plus 2048 MiB reserve")
+    if problem:
+        problem += "; close apps or use --memory-usage-safety warn/off to allow OS reclaim"
+        if mode == "on":
+            raise StartupError(problem)
+        print(f"familia-graph: WARNING: {problem}", file=sys.stderr)
+
+
+def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety="warn"):
     if check_files:
-        errors, _ = graph_validator.validate(graph, check_files=True, host=host)
+        errors, totals = graph_validator.validate(graph, check_files=True, host=host)
         if errors:
             raise StartupError("graph preflight failed:\n  " + "\n  ".join(errors))
+        check_phone_memory_headroom(graph, host, nodes, totals, memory_usage_safety)
     plans = []
     for name in nodes:
         node = graph["nodes"][name]
@@ -388,6 +417,45 @@ def validate_local_nodes(graph, host, nodes, *, check_files):
                     raise StartupError(f"launch guard refused node {name}:\n{details}")
         plans.append((name, argv))
     return plans
+
+
+def ensure_local_models(root, graph, nodes, env):
+    """Fetch only explicitly opted-in model picks whose graph files are missing."""
+    missing_by_pick = {}
+    models_by_pick = {}
+    for node_name in nodes:
+        model = graph["models"][graph["nodes"][node_name]["model"]]
+        pick = model.get("fetch_pick")
+        if not pick:
+            continue
+        models_by_pick.setdefault(pick, []).append(model)
+        paths = [model["gguf"]]
+        if model.get("mmproj"):
+            paths.append(model["mmproj"])
+        if any(
+            not (Path(path).expanduser() if Path(path).expanduser().is_absolute()
+                 else root / Path(path).expanduser()).is_file()
+            for path in paths
+        ):
+            missing_by_pick[pick] = True
+
+    for pick in sorted(missing_by_pick):
+        fetcher = root / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+        if not fetcher.is_file():
+            raise StartupError(f"model {pick!r} is missing and pinned fetch-models.sh is unavailable")
+        result = subprocess.run(["sh", str(fetcher), "--pick", pick], cwd=root, env=env)
+        if result.returncode:
+            raise StartupError(f"fetch-models.sh --pick {pick} failed with status {result.returncode}")
+        for model in models_by_pick[pick]:
+            paths = [model["gguf"]]
+            if model.get("mmproj"):
+                paths.append(model["mmproj"])
+            for path in paths:
+                expanded = Path(path).expanduser()
+                if not (expanded if expanded.is_absolute() else root / expanded).is_file():
+                    raise StartupError(
+                        f"fetch-models.sh --pick {pick} succeeded but did not install {path}"
+                    )
 
 
 def graph_proxy_manifest(host, gateway, aliases):
@@ -585,6 +653,8 @@ def run(args=None):
     parser.add_argument("--host", help="declared graph host; defaults to an exact local hostname match")
     parser.add_argument("--dry-run", action="store_true", help="validate and show the local plan without starting services")
     parser.add_argument("--yes", action="store_true", help="accept the graph's reviewed licenses")
+    parser.add_argument("--memory-usage-safety", choices=("off", "warn", "on"), default="warn",
+                        help="phone live-memory headroom: off, warn (default), or on (block)")
     parser.add_argument(
         "--fleet",
         action="store_true",
@@ -666,6 +736,7 @@ def run(args=None):
         _fleet_banner(host)
 
         launch_env = _run_gate_and_sync(ROOT, options.yes, graph_path)
+        ensure_local_models(ROOT, graph, nodes, launch_env)
         # Harness² / Terminal-RSI: put accepted versions in place for any agent whose
         # self_improve mode is on, before model servers / llama UI come up (docs/harness2.md).
         try:
@@ -674,7 +745,8 @@ def run(args=None):
         except SystemExit as e:
             # Pentest refuse only; other sync issues warn+continue inside attach.
             raise StartupError(str(e)) from e
-        plans = validate_local_nodes(graph, host, nodes, check_files=True)
+        plans = validate_local_nodes(graph, host, nodes, check_files=True,
+                                     memory_usage_safety=options.memory_usage_safety)
         for name, _ in plans:
             node = graph["nodes"][name]
             if not port_available(node["bind"], node["port"]):
