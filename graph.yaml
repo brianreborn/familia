@@ -701,7 +701,7 @@ nodes:
     port: 18112
     cache_ram_mib: 256
     threads: 3
-    status: active
+    status: planned
   coder:
     status: active
     model: qwen35-2b-q4km
