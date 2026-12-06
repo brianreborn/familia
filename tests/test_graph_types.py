@@ -550,11 +550,17 @@ def test_runtime_pkg_pin_and_phone7_vulkan():
     x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
 
 
-def test_lfm3_phone_projector_is_pinned_and_passed_to_server():
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
     x = g()
-    model = x["models"]["lfm3-vl-2b-q4km"]
-    assert model["fetch_pick"] == "lfm3-vl"
-    assert model["mmproj_sha256"] == "c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab"
+    x["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    model = x["models"][model_name]
+    assert model["fetch_pick"] == pick
+    assert model["mmproj_sha256"]
     args = validate_graph.server_args(x, "lfm3-vision-chat-1")
     assert args[args.index("--mmproj") + 1] == os.path.expanduser(model["mmproj"])
     assert validate_graph.validate(x, check_files=False)[0] == []

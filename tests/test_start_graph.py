@@ -160,18 +160,21 @@ def test_phone_memory_usage_safety(tmp_path, monkeypatch, capsys):
     start_graph.check_phone_memory_headroom(g, "miryam", ["coder"], {}, "on")
 
 
-def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(
+        tmp_path, monkeypatch, model_name, pick):
     fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
     fetcher.parent.mkdir(parents=True)
     fetcher.touch()
     weights = tmp_path / "model.gguf"
     projector = tmp_path / "mmproj.gguf"
-    g = {
-        "models": {"vision": {
-            "gguf": str(weights), "mmproj": str(projector), "fetch_pick": "lfm3-vl",
-        }},
-        "nodes": {"vision-node": {"model": "vision"}},
-    }
+    g = graph()
+    g["models"][model_name].update(gguf=str(weights), mmproj=str(projector))
+    g["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
     calls = []
 
     def fake_run(argv, *, cwd, env):
@@ -181,13 +184,13 @@ def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(t
         return type("Result", (), {"returncode": 0})()
 
     monkeypatch.setattr(start_graph.subprocess, "run", fake_run)
-    start_graph.ensure_local_models(tmp_path, g, ["vision-node"], {})
+    start_graph.ensure_local_models(tmp_path, g, ["lfm3-vision-chat-1"], {})
     assert len(calls) == 1
-    assert calls[0][0] == ["sh", str(fetcher), "--pick", "lfm3-vl"]
+    assert calls[0][0] == ["sh", str(fetcher), "--pick", pick]
     assert projector.read_bytes() == b"downloaded projector"
 
     weights.write_bytes(b"preserve model")
-    start_graph.ensure_local_models(tmp_path, g, ["vision-node"], {})
+    start_graph.ensure_local_models(tmp_path, g, ["lfm3-vision-chat-1"], {})
     assert len(calls) == 1
     assert weights.read_bytes() == b"preserve model"
 
