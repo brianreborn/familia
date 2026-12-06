@@ -23,6 +23,13 @@ def test_install_gum_script_parses_and_dry_run_mentions_local_bin(tmp_path):
     assert "gum" in out.lower()
 
 
+def test_install_gum_download_is_resilient():
+    text = open(GUM, encoding="utf-8").read()
+    assert "--http1.1" in text
+    assert "--retry-all-errors" in text
+    assert "--retry-max-time 600" in text
+
+
 def test_install_sh_dry_run_mentions_gum_and_prelim_stock():
     r = subprocess.run(["sh", INSTALL, "--dry-run"], cwd=ROOT,
                        capture_output=True, text=True, timeout=30)

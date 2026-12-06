@@ -16,6 +16,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -419,6 +420,29 @@ def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety
     return plans
 
 
+def model_fetch_env(env):
+    """Prefix a curl wrapper that forces HTTP/1.1 and bounded resilient retries."""
+    base = dict(env)
+    if os.name == "nt":
+        return base, None
+    real_curl = shutil.which("curl", path=base.get("PATH") or os.environ.get("PATH"))
+    if not real_curl:
+        return base, None
+    wrapper_dir = tempfile.TemporaryDirectory(prefix="familia-curl-http1-")
+    wrapper = Path(wrapper_dir.name) / "curl"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        "exec " + shlex.quote(real_curl)
+        + " --http1.1 --retry 5 --retry-all-errors --retry-delay 2"
+        " --connect-timeout 20 --retry-max-time 3600 \"$@\"\n",
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o700)
+    base["PATH"] = str(wrapper_dir.name) + os.pathsep + (base.get("PATH") or os.environ.get("PATH", ""))
+    base["FAMILIA_CURL_HTTP"] = "1.1"
+    return base, wrapper_dir
+
+
 def ensure_local_models(root, graph, nodes, env):
     """Fetch only explicitly opted-in model picks whose graph files are missing."""
     missing_by_pick = {}
@@ -443,7 +467,12 @@ def ensure_local_models(root, graph, nodes, env):
         fetcher = root / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
         if not fetcher.is_file():
             raise StartupError(f"model {pick!r} is missing and pinned fetch-models.sh is unavailable")
-        result = subprocess.run(["sh", str(fetcher), "--pick", pick], cwd=root, env=env)
+        fetch_env, curl_wrapper_dir = model_fetch_env(env)
+        try:
+            result = subprocess.run(["sh", str(fetcher), "--pick", pick], cwd=root, env=fetch_env)
+        finally:
+            if curl_wrapper_dir is not None:
+                curl_wrapper_dir.cleanup()
         if result.returncode:
             raise StartupError(f"fetch-models.sh --pick {pick} failed with status {result.returncode}")
         for model in models_by_pick[pick]:
