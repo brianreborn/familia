@@ -402,6 +402,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/self_improve_attach.py` | shared Harness² / Terminal-RSI attach hook called by hermes.sh and start_graph.py; not a standalone menu action |
 | `scripts/perf/spec_bench.py` | draft/n-gram speculative decoding bench, lossless check, one host (#91) |
 | `scripts/launch_matrix.py` | dev launch matrix: every engine x local model through bench_guard, classifies launch failures vs crashes |
+| `scripts/stop_thrashing_tune.py` | operator probe for paging and a suggested step-down; `--apply` writes panel settings |
 | `scripts/launch_status.py` | library + CLI for launch status protocol v1 and fleet memory admission budget; called by launchers |
 | `scripts/measure_prompt.py` | dev measurement of fixed-prompt size for hermes / Harness2 (#89, #85) |
 | `scripts/perf/bench_capped.sh` | perf helper: one capped llama-bench run, called by sweep drivers |
