@@ -317,6 +317,16 @@ def test_publish_falls_back_when_link_is_denied(tmp_path, monkeypatch):
     assert fa.load_or_create_key_file(pth) == k1
 
 
+def test_publish_falls_back_when_link_is_unavailable(tmp_path, monkeypatch):
+    import familia_auth as fa
+    pth = str(tmp_path / "api-keys")
+    with monkeypatch.context() as patch:
+        patch.delattr(fa.os, "link")
+        key = fa.load_or_create_key_file(pth)
+        assert fa.load_or_create_key_file(pth) == key
+    assert key and os.stat(pth).st_mode & 0o777 == 0o600
+
+
 def test_wait_for_key_retries(monkeypatch):
     import familia_auth as fa
     calls = {"n": 0}
