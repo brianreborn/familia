@@ -706,6 +706,12 @@ EOS
     ;;
 esac
 
+# Worker model plan (read-only; never downloads): sources the one picker, install/lib/model-tier.sh,
+# shared with install/termux/worker. Informational only; the graph still decides what this host serves.
+_MT=$REPO_DIR/install/lib/model-tier.sh; [ -f "$_MT" ] || _MT=$(dirname -- "$0")/../lib/model-tier.sh
+if [ -f "$_MT" ]; then
+  ( MODEL_TIER_SH=$_MT; . "$_MT" && model_plan_summary ) 2>/dev/null | while IFS= read -r _l; do say "$_l"; done || true
+fi
 say "installation completed successfully."
 say "prefix root: $PREFIX"
 say "active symlink: $SYMLINK_PREFIX"

@@ -414,5 +414,11 @@ if [ -f "$REPO/scripts/install-gum.sh" ]; then
     sh "$REPO/scripts/install-gum.sh" --yes || say "warning: gum not installed; retry: sh $REPO/scripts/install-gum.sh"
   fi
 fi
+# Worker model plan (read-only; never downloads): sources the one picker, install/lib/model-tier.sh,
+# shared with install/termux/worker. Informational only; the graph still decides what this host serves.
+_MT=$REPO/install/lib/model-tier.sh; [ -f "$_MT" ] || _MT=$(dirname -- "$0")/../lib/model-tier.sh
+if [ -f "$_MT" ]; then
+  ( MODEL_TIER_SH=$_MT; . "$_MT" && model_plan_summary ) 2>/dev/null | while IFS= read -r _l; do say "$_l"; done || true
+fi
 say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server)"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"

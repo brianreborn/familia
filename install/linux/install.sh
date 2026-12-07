@@ -445,5 +445,11 @@ if [ -f "$GUM_SH" ]; then
     XDG_BIN_HOME=$BIN_DIR sh "$GUM_SH" $GF || say "warning: gum not installed; retry: sh $GUM_SH  (legacy: ./familia --legacy-menu)"
   fi
 fi
+# Worker model plan (read-only; never downloads): sources the one picker, install/lib/model-tier.sh,
+# shared with install/termux/worker. Informational only; the graph still decides what this host serves.
+_MT=$PREFIX/repo/install/lib/model-tier.sh; [ -f "$_MT" ] || _MT=$(dirname -- "$0")/../lib/model-tier.sh
+if [ -f "$_MT" ]; then
+  ( MODEL_TIER_SH=$_MT; . "$_MT" && model_plan_summary ) 2>/dev/null | while IFS= read -r _l; do say "$_l"; done || true
+fi
 say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf familia-start"
 say "what now: run $PREFIX/repo/familia for the Charm/gum home (Talk to the protomodel). Quick start: $PREFIX/repo/QUICKSTART.md"
