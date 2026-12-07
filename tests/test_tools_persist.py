@@ -477,3 +477,22 @@ def test_windows_launcher_skips_the_hook(monkeypatch):
 
 def test_read_only_names_match_validate_graph():
     assert list(tp.READ_ONLY_TOOLS) == list(validate_graph.READ_ONLY_TOOLS)
+
+
+def _env_with(tmp_path, **kw):
+    return dict(os.environ, XDG_CONFIG_HOME=str(tmp_path), **kw)
+
+
+@pytest.mark.parametrize("typ,expect", [("chat", True), ("CODER", True), (" general ", True), ("reasoning", True),
+                                        ("decision", False), ("embed", False), ("guardian", False), ("x", False)])
+def test_default_grant_is_read_only_by_node_type(tmp_path, typ, expect):
+    """#199: nothing saved and no flag: loopback launches get the graph's per-TYPE read-only grant."""
+    got = tp.apply_args("127.0.0.1", 9941, [], env=_env_with(tmp_path, FAMILIA_NODE_TYPE=typ))
+    assert got == (["--tools", ",".join(tp.READ_ONLY_TOOLS)] if expect else [])
+
+
+def test_default_grant_unset_type_is_chat_and_never_off_loopback(tmp_path):
+    env = _env_with(tmp_path)
+    env.pop("FAMILIA_NODE_TYPE", None)
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == ["--tools", ",".join(tp.READ_ONLY_TOOLS)]
+    assert tp.apply_args("192.0.2.7", 9941, [], env=env) == []
