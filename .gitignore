@@ -45,3 +45,4 @@ generated/code-bootstraps-llama.cpp-1.0.0
 # Host-local generated graphs may include listener binds (#104). Never commit.
 /generated/graph-*.local.yaml
 /local.tags
+/local.binding.yaml
