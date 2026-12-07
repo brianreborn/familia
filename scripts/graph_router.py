@@ -91,10 +91,10 @@ def nodes_from_graph(graph, here=None):
     """Routable nodes of a familia graph.yaml (hosts overlay applied by familia_yaml).
     Planned and slash-only TYPEs are recorded as refusals, not dropped silently."""
     out, refused = {}, {}
+    import validate_graph as vg
     hosts = graph.get("hosts") or {}
     models = graph.get("models") or {}
     for name, n in (graph.get("nodes") or {}).items():
-        import validate_graph as vg
         if n.get("status") != "active":
             refused[name] = f"node {name} is {n.get('status') or 'not active'}; not auto-routable"; continue
         node_role = vg.normalize_role(n.get("role"))
@@ -113,7 +113,6 @@ def nodes_from_graph(graph, here=None):
                 refused[name] = f"node {name} on host {h} binds loopback ({n.get('bind')}); unreachable from {here}"; continue
         tools = False
         try:
-            import validate_graph as vg
             tools = bool(vg.tool_policy(graph, name))
         except Exception:
             pass
