@@ -442,3 +442,15 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/start_graph.py` | graph dry-run helper (prints `via graph_router` = default gateway, or `via graph-proxy` with `router: false`); hosts.start-preview twin retired — use hosts.start / start.sh |
 | `scripts/hermes-escalation-config.sh` | default environment settings for escalation-ready hermes runs |
 | `scripts/watchdog_test.sh` | test helper running a command under a timeout watchdog for CI/local testing |
+| `install/lib/model-tier.sh` | sourced lib (model picker, primary/sidecar budgets); not run directly |
+| `install/termux/bootstrap.sh` | Termux phone bootstrap you download and run before familia is on disk |
+| `install/termux/boot/familia-worker.sh` | Termux:Boot hook; started by the phone at boot |
+| `install/termux/worker/doctor.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/ensure-role.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/guard.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/lib.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/setup.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/start.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/stop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
