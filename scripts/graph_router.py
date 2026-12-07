@@ -172,6 +172,50 @@ def _route(cfg, name, spec):
             "slash": spec.get("slash", True)}
 
 
+def _node_type(graph, name):
+    import validate_graph as vg
+    n = graph["nodes"][name]
+    return vg.normalize_role(n.get("role")) or vg.normalize_role(((graph.get("models") or {}).get(n.get("model")) or {}).get("role"))
+
+
+def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported):
+    """#199: graph aliases alone leave routing a no-op in two cases. (1) A routable node no
+    alias points at (a host with active nodes but no gateway alias, or a TYPE with no alias such
+    as chat/decision) was unreachable. (2) A request for a TYPE name had no route. Only when the
+    config declares no `routes:` of its own, add in graph order:
+      * a route named like each routable node nothing else targets;
+      * a route named like a TYPE (role) for the routable nodes of that TYPE, a fallback list when
+        there are several (placement is the host; first reachable answers), same kind only.
+    Explicit aliases, routes and refusals always win a name; nothing here overrides them. A node
+    whose tool grant goes beyond the read-only set is never exposed implicitly: it is refused
+    (409, with the reason) until an operator routes it explicitly."""
+    import validate_graph as vg
+    covered = {cfg["raw_routes"][a] for a in imported if isinstance(cfg["raw_routes"].get(a), str)}
+    ok = []
+    for n in graph_nodes:
+        pol = vg.tool_policy(graph, n)
+        if pol == "all" or (isinstance(pol, list) and not set(pol) <= set(vg.READ_ONLY_TOOLS)):
+            why = f"node {n} grants tools beyond read-only; route it explicitly (routes.yaml) to expose it"
+            cfg["refused"].setdefault(n, why); cfg["refused_routes"].setdefault(n, why)
+            continue
+        ok.append(n)
+    for n in ok:
+        if n not in covered and n not in cfg["raw_routes"] and NAME_RE.match(str(n)):
+            cfg["raw_routes"][n] = n
+    by_type = {}
+    for n in ok:
+        t = _node_type(graph, n)
+        if t and t not in SLASH_ONLY:
+            by_type.setdefault(t, []).append(n)
+    for t, names in by_type.items():
+        if (t in cfg["raw_routes"] or t in cfg["refused_routes"] or t in specs or t in cfg["refused"]
+                or not NAME_RE.match(t)):
+            continue
+        if len({specs[n]["kind"] if isinstance(specs[n], dict) else "chat" for n in names}) != 1:
+            continue
+        cfg["raw_routes"][t] = names if len(names) > 1 else names[0]
+
+
 def compile_config(doc, base_dir=".", graph=None, here=None):
     """routes.yaml dict -> {nodes, routes}. Raises ConfigError with one clear message."""
     if not isinstance(doc, dict) or doc.get("version", 1) != 1:
@@ -184,12 +228,16 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
         graph = familia_yaml.load(os.path.join(base_dir, doc["graph"]))
     here = doc.get("host", here)
     specs = {}
+    graph_nodes = []
     if graph is not None:
         specs, cfg["refused"] = nodes_from_graph(graph, here)
+        graph_nodes = list(specs)
         for alias, a in (graph.get("aliases") or {}).items():   # graph aliases are routes for free
             if isinstance(a, dict) and isinstance(a.get("node"), str):
                 if alias not in cfg["raw_routes"]:
                     cfg["raw_routes"][alias] = a["node"]; imported.add(alias)
+        if not doc.get("routes"):
+            _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported)
     for n, s in (doc.get("nodes") or {}).items():
         specs[n] = s if n not in specs or not isinstance(s, dict) else {**specs[n], **s}
     for n, s in specs.items():
