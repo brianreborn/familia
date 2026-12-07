@@ -1,0 +1,3166 @@
+{
+ "schema": 2,
+ "id": "openbmb--MiniCPM5-1B-GGUF--MiniCPM5-1B-Q4_K_M",
+ "repo": "openbmb/MiniCPM5-1B-GGUF",
+ "revision": "195bf3e132f23992a3966fa716c4937f17f5d860",
+ "file": "MiniCPM5-1B-Q4_K_M.gguf",
+ "sha256": "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa",
+ "bytes": 688065920,
+ "quant": "Q4_K_M",
+ "arch": "llama",
+ "roles": [
+  "chat"
+ ],
+ "license": "apache-2.0",
+ "license_source": "openbmb/MiniCPM5-1B-GGUF card license",
+ "ctx": 131072,
+ "ctx_source": "GGUF llama.context_length",
+ "card_ctx": 131072,
+ "card_ctx_source": "openbmb/MiniCPM5-1B-GGUF README.md:L82",
+ "base_model": null,
+ "base_revision": null,
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "ambiguous: 2 recommended sets and no single default; set card_set",
+ "card_sampling_modes": {
+  "Think": {
+   "temp": 0.9,
+   "top-p": 0.95
+  },
+  "No Think": {
+   "temp": 0.7,
+   "top-p": 0.95
+  }
+ },
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "llama.cpp (CLI",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 0.7,
+    "top-p": 0.8
+   },
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L133"
+  },
+  {
+   "label": "llama.cpp (OpenAI-compatible HTTP server",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 0.7,
+    "top-p": 0.8
+   },
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L148"
+  },
+  {
+   "label": "Think",
+   "kind": "recommended",
+   "mode": "thinking",
+   "params": {
+    "temp": 0.9,
+    "top-p": 0.95
+   },
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L177"
+  },
+  {
+   "label": "No Think",
+   "kind": "recommended",
+   "mode": "non-thinking",
+   "params": {
+    "temp": 0.7,
+    "top-p": 0.95
+   },
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L178"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L133-133",
+   "file": "README.md",
+   "lines": [
+    133,
+    133
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-cli -m MiniCPM5-1B-Q4_K_M.gguf -n 2048 --temp 0.7 --top-p 0.8 -c 8192",
+   "llama": [
+    {
+     "tool": "llama-cli",
+     "raw": "llama-cli -m MiniCPM5-1B-Q4_K_M.gguf -n 2048 --temp 0.7 --top-p 0.8 -c 8192",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-1B-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-n",
+       "canonical": "--predict",
+       "value": "2048",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.7",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.8",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "195bf3e132f23992a3966fa716c4937f17f5d860",
+   "scope": "model"
+  },
+  {
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L139-139",
+   "file": "README.md",
+   "lines": [
+    139,
+    139
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m MiniCPM5-1B-Q4_K_M.gguf --port 8080 -c 8192 --jinja",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m MiniCPM5-1B-Q4_K_M.gguf --port 8080 -c 8192 --jinja",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-1B-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "195bf3e132f23992a3966fa716c4937f17f5d860",
+   "scope": "model"
+  },
+  {
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L143-151",
+   "file": "README.md",
+   "lines": [
+    143,
+    151
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8080/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"MiniCPM5-1B\",\n    \"messages\": [{\"role\":\"user\",\"content\":\"Who are you? Please briefly introduce yourself.\"}],\n    \"temperature\": 0.7,\n    \"top_p\": 0.8,\n    \"max_tokens\": 256\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0.7",
+      "from": "temperature: 0.7"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.8",
+      "from": "top_p: 0.8"
+     },
+     {
+      "flag": "-n",
+      "value": "256",
+      "from": "max_tokens: 256"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "card",
+   "doc_sha": "195bf3e132f23992a3966fa716c4937f17f5d860",
+   "scope": "model"
+  },
+  {
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L185-186",
+   "file": "README.md",
+   "lines": [
+    185,
+    186
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path openbmb/MiniCPM5-1B --port 30000 \\\n    --tool-call-parser minicpm5      # or: --tool-call-parser auto",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser minicpm5"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-1B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "card",
+   "doc_sha": "195bf3e132f23992a3966fa716c4937f17f5d860",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L261-263",
+   "file": "README.md",
+   "lines": [
+    261,
+    263
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone https://github.com/vllm-project/vllm.git\ncd vllm\npip install -e .",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L269-269",
+   "file": "README.md",
+   "lines": [
+    269,
+    269
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "uv pip install -U vllm --torch-backend=auto --extra-index-url https://wheels.vllm.ai/nightly",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L275-275",
+   "file": "README.md",
+   "lines": [
+    275,
+    275
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve openbmb/MiniCPM5-15B-A2.5B --served-model-name MiniCPM5-15B-A2.5B --port 8000",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L283-284",
+   "file": "README.md",
+   "lines": [
+    283,
+    284
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve openbmb/MiniCPM5-15B-A2.5B --served-model-name MiniCPM5-15B-A2.5B --port 8000 \\\n  --speculative-config '{\"method\":\"dspark\",\"model\":\"openbmb/MiniCPM5-15B-A2.5B-DSpark\",\"num_speculative_tokens\":7}'",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--speculative-config {\"method\":\"dspark\",\"model\":\"openbmb/MiniCPM5-15B-A2.5B-DSpark\",\"num_speculative_tokens\":7}",
+      "why": "MTP / speculative heads of the safetensors checkpoint are not in this GGUF; no llama.cpp equivalent here"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L287",
+   "file": "README.md",
+   "lines": [
+    287,
+    287
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "--enable-auto-tool-choice --tool-call-parser minicpm5 --reasoning-parser qwen3",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L290-291",
+   "file": "README.md",
+   "lines": [
+    290,
+    291
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve openbmb/MiniCPM5-15B-A2.5B --served-model-name MiniCPM5-15B-A2.5B --port 8000 \\\n  --enable-auto-tool-choice --tool-call-parser minicpm5 --reasoning-parser qwen3",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--enable-auto-tool-choice"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser qwen3"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L297-303",
+   "file": "README.md",
+   "lines": [
+    297,
+    303
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8000/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"MiniCPM5-15B-A2.5B\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n    \"max_tokens\": 512, \"temperature\": 1.0, \"top_p\": 0.95\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_tokens: 512"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L315-317",
+   "file": "README.md",
+   "lines": [
+    315,
+    317
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone https://github.com/sgl-project/sglang.git\ncd sglang\npip install -e \"python[all]\"",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L323-323",
+   "file": "README.md",
+   "lines": [
+    323,
+    323
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path openbmb/MiniCPM5-15B-A2.5B --served-model-name MiniCPM5-15B-A2.5B --port 8000",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-15B-A2.5B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L328",
+   "file": "README.md",
+   "lines": [
+    328,
+    328
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "--speculative-algorithm DSPARK --speculative-draft-model-path openbmb/MiniCPM5-15B-A2.5B-DSpark --speculative-dspark-block-size 7",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L331-332",
+   "file": "README.md",
+   "lines": [
+    331,
+    332
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path openbmb/MiniCPM5-15B-A2.5B --served-model-name MiniCPM5-15B-A2.5B --port 8000 \\\n  --speculative-algorithm DSPARK --speculative-draft-model-path openbmb/MiniCPM5-15B-A2.5B-DSpark --speculative-dspark-block-size 7",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-15B-A2.5B",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--speculative-algorithm DSPARK",
+      "why": "MTP / NEXTN speculative decoding of the checkpoint; not available for this GGUF"
+     },
+     {
+      "arg": "--speculative-draft-model-path openbmb/MiniCPM5-15B-A2.5B-DSpark",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--speculative-dspark-block-size 7",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L335",
+   "file": "README.md",
+   "lines": [
+    335,
+    335
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "--tool-call-parser minicpm5 --reasoning-parser qwen3",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L338-339",
+   "file": "README.md",
+   "lines": [
+    338,
+    339
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path openbmb/MiniCPM5-15B-A2.5B --served-model-name MiniCPM5-15B-A2.5B --port 8000 \\\n  --tool-call-parser minicpm5 --reasoning-parser qwen3",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser minicpm5"
+     },
+     {
+      "flag": "--reasoning-format",
+      "value": "deepseek",
+      "from": "--reasoning-parser qwen3"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-15B-A2.5B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L345-351",
+   "file": "README.md",
+   "lines": [
+    345,
+    351
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8000/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"MiniCPM5-15B-A2.5B\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n    \"max_tokens\": 512, \"temperature\": 1.0, \"top_p\": 0.95\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_tokens: 512"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L363-366",
+   "file": "README.md",
+   "lines": [
+    363,
+    366
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "git clone https://github.com/ggml-org/llama.cpp.git\ncd llama.cpp\ncmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON\ncmake --build build --config Release --target llama-server -j",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L374-374",
+   "file": "README.md",
+   "lines": [
+    374,
+    374
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-server -m MiniCPM5-15B-A2.5B-Q4_K_M.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./llama-server -m MiniCPM5-15B-A2.5B-Q4_K_M.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-15B-A2.5B-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-a",
+       "canonical": "--alias",
+       "value": "MiniCPM5-15B-A2.5B",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L385-385",
+   "file": "README.md",
+   "lines": [
+    385,
+    385
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-server -m MiniCPM5-15B-A2.5B-BF16.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./llama-server -m MiniCPM5-15B-A2.5B-BF16.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-15B-A2.5B-BF16.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-a",
+       "canonical": "--alias",
+       "value": "MiniCPM5-15B-A2.5B",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L391-391",
+   "file": "README.md",
+   "lines": [
+    391,
+    391
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-server -m MiniCPM5-15B-A2.5B-Q8_0.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./llama-server -m MiniCPM5-15B-A2.5B-Q8_0.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-15B-A2.5B-Q8_0.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-a",
+       "canonical": "--alias",
+       "value": "MiniCPM5-15B-A2.5B",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L399-400",
+   "file": "README.md",
+   "lines": [
+    399,
+    400
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "./llama-server -m MiniCPM5-15B-A2.5B-Q4_K_M.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja \\\n -md MiniCPM5-15B-A2.5B-DSpark.gguf --spec-type draft-dspark --spec-draft-n-max 7 --spec-draft-p-min 0 --n-gpu-layers-draft 99",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "./llama-server -m MiniCPM5-15B-A2.5B-Q4_K_M.gguf -a MiniCPM5-15B-A2.5B --port 8080 -ngl 99 -fa on --min-p 0 -c 8192 --jinja   -md MiniCPM5-15B-A2.5B-DSpark.gguf --spec-type draft-dspark --spec-draft-n-max 7 --spec-draft-p-min 0 --n-gpu-layers-draft 99",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-15B-A2.5B-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-a",
+       "canonical": "--alias",
+       "value": "MiniCPM5-15B-A2.5B",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-md",
+       "canonical": "--spec-draft-model",
+       "value": "MiniCPM5-15B-A2.5B-DSpark.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-type",
+       "canonical": "--spec-type",
+       "value": "draft-dspark",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-draft-n-max",
+       "canonical": "--spec-draft-n-max",
+       "value": "7",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-draft-p-min",
+       "canonical": "--spec-draft-p-min",
+       "value": "0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--n-gpu-layers-draft",
+       "canonical": "--spec-draft-ngl",
+       "value": "99",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L408-414",
+   "file": "README.md",
+   "lines": [
+    408,
+    414
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8080/v1/chat/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"MiniCPM5-15B-A2.5B\",\n        \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n        \"temperature\": 1.0, \"top_p\": 0.95, \"min_p\": 0.0, \"max_tokens\": 512\n    }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     },
+     {
+      "flag": "--min-p",
+      "value": "0.0",
+      "from": "min_p: 0.0"
+     },
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_tokens: 512"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L422-423",
+   "file": "README.md",
+   "lines": [
+    422,
+    423
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "# MiniCPM5 support is in Transformers 5.25.0 and newer\npip install -U \"transformers>=5.25.0\" accelerate torch",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L427-441",
+   "file": "README.md",
+   "lines": [
+    427,
+    441
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\nmodel_id = \"openbmb/MiniCPM5-15B-A2.5B\"\ntokenizer = AutoTokenizer.from_pretrained(model_id)\nmodel = AutoModelForCausalLM.from_pretrained(model_id, dtype=\"auto\", device_map=\"auto\")\nmessages = [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}]\ninputs = tokenizer.apply_chat_template(\n    messages,\n    tokenize=True,\n    add_generation_prompt=True,\n    enable_thinking=True, # Set to False to disable thinking mode\n    return_dict=True,\n    return_tensors=\"pt\",\n).to(model.device)\noutputs = model.generate(**inputs, max_new_tokens=512)\nprint(tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[-1]:], skip_special_tokens=True))",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_new_tokens: 512"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":true}",
+      "from": "enable_thinking=True"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-15B-A2.5B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L456-485",
+   "file": "README.md",
+   "lines": [
+    456,
+    485
+   ],
+   "lang": "python",
+   "tool": "openai-client",
+   "kind": "code",
+   "text": "from openai import OpenAI\n\nclient = OpenAI(base_url=\"http://localhost:8000/v1\", api_key=\"EMPTY\")\n\ntools = [{\n    \"type\": \"function\",\n    \"function\": {\n        \"name\": \"get_weather\",\n        \"description\": \"Get current weather for a city.\",\n        \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"city\": {\"type\": \"string\", \"description\": \"City name\"},\n                \"unit\": {\"type\": \"string\", \"enum\": [\"celsius\", \"fahrenheit\"]},\n            },\n            \"required\": [\"city\"],\n        },\n    },\n}]\n\nresp = client.chat.completions.create(\n    model=\"MiniCPM5-15B-A2.5B\",\n    messages=[{\"role\": \"user\", \"content\": \"Check today's weather in Beijing and Shanghai in celsius.\"}],\n    tools=tools,\n    temperature=1.0, top_p=0.95,\n    max_tokens=2048,\n    # Uncomment to disable thinking mode:\n    # extra_body={\"chat_template_kwargs\": {\"enable_thinking\": False}},\n)\nprint(resp.choices[0].message.tool_calls)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "chat_template_kwargs: {\"enable_thinking\": false}"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     },
+     {
+      "flag": "-n",
+      "value": "2048",
+      "from": "max_tokens: 2048"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L584-586",
+   "file": "README.md",
+   "lines": [
+    584,
+    586
+   ],
+   "lang": "bash",
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "python -m pip install --upgrade huggingface_hub\nhf download FlagRelease/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS \\\n  --local-dir ./models/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L609-632",
+   "file": "README.md",
+   "lines": [
+    609,
+    632
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": ": \"${MINICPM5_VLLM_REF:?Set the vLLM revision required by the model card}\"\n: \"${MINICPM5_PLUGIN_REF:?Set the vLLM-plugin-FL revision required by the model card}\"\n: \"${MINICPM5_GEMS_REF:?Set the FlagGems revision required by the model card}\"\n\n# 1. Install vLLM for the T-Head backend.\ngit clone https://github.com/vllm-project/vllm.git\ncd vllm\ngit checkout \"$MINICPM5_VLLM_REF\"\nVLLM_TARGET_DEVICE=empty python -m pip install -v --no-build-isolation --no-deps .\ncd ..\n\n# 2. Install vLLM-plugin-FL.\ngit clone https://github.com/flagos-ai/vllm-plugin-FL.git\ncd vllm-plugin-FL\ngit checkout \"$MINICPM5_PLUGIN_REF\"\npython -m pip install --no-build-isolation -e .\ncd ..\n\n# 3. Install FlagGems.\ngit clone https://github.com/flagos-ai/FlagGems.git\ncd FlagGems\ngit checkout \"$MINICPM5_GEMS_REF\"\npython -m pip install --no-build-isolation -e .\ncd ..",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L642-656",
+   "file": "README.md",
+   "lines": [
+    642,
+    656
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "from vllm import LLM, SamplingParams\n\n\nif __name__ == \"__main__\":\n    prompts = [\"Explain why the sky appears blue.\"]\n    sampling_params = SamplingParams(max_tokens=512, temperature=0.0)\n\n    llm = LLM(\n        model=\"./models/MiniCPM5-15B-A2.5B-BF16-zhenwu-FlagOS\",\n        trust_remote_code=True,\n    )\n    outputs = llm.generate(prompts, sampling_params)\n    for output in outputs:\n        print(f\"Prompt: {output.prompt!r}\")\n        print(f\"Generated: {output.outputs[0].text!r}\")",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "512",
+      "from": "max_tokens: 512"
+     },
+     {
+      "flag": "--temp",
+      "value": "0.0",
+      "from": "temperature: 0.0"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: ./models"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L660-660",
+   "file": "README.md",
+   "lines": [
+    660,
+    660
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "VLLM_PLUGINS=fl python inference.py",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L731-732",
+   "file": "README.md",
+   "lines": [
+    731,
+    732
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "pip install \"vllm>=0.21\"\nvllm serve openbmb/MiniCPM5-2B --port 8000",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L736-743",
+   "file": "README.md",
+   "lines": [
+    736,
+    743
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8000/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"openbmb/MiniCPM5-2B\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n    \"max_tokens\": 128,\n    \"temperature\": 1.0, \"top_p\": 0.95\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "128",
+      "from": "max_tokens: 128"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L749-750",
+   "file": "README.md",
+   "lines": [
+    749,
+    750
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "pip install \"sglang[srt]>=0.5.16\"\npython -m sglang.launch_server --model-path openbmb/MiniCPM5-2B --port 30000",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-2B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L754-761",
+   "file": "README.md",
+   "lines": [
+    754,
+    761
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:30000/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"openbmb/MiniCPM5-2B\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n    \"max_tokens\": 128,\n    \"temperature\": 1.0, \"top_p\": 0.95\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "128",
+      "from": "max_tokens: 128"
+     },
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L767-773",
+   "file": "README.md",
+   "lines": [
+    767,
+    773
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server \\\n  --model-path openbmb/MiniCPM5-2B \\\n  --trust-remote-code \\\n  --speculative-algorithm DSPARK \\\n  --speculative-draft-model-path openbmb/MiniCPM5-2B-DSpark \\\n  --speculative-dspark-block-size 7 \\\n  --port 30000",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-2B",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--trust-remote-code",
+      "why": "n/a for GGUF"
+     },
+     {
+      "arg": "--speculative-algorithm DSPARK",
+      "why": "MTP / NEXTN speculative decoding of the checkpoint; not available for this GGUF"
+     },
+     {
+      "arg": "--speculative-draft-model-path openbmb/MiniCPM5-2B-DSpark",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--speculative-dspark-block-size 7",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L779-779",
+   "file": "README.md",
+   "lines": [
+    779,
+    779
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m MiniCPM5-2B-F16.gguf -a MiniCPM5-2B --port 8080 -ngl 99 -c 8192 --jinja",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m MiniCPM5-2B-F16.gguf -a MiniCPM5-2B --port 8080 -ngl 99 -c 8192 --jinja",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM5-2B-F16.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-a",
+       "canonical": "--alias",
+       "value": "MiniCPM5-2B",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "8192",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L785-791",
+   "file": "README.md",
+   "lines": [
+    785,
+    791
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8080/v1/chat/completions \\\n    -H \"Content-Type: application/json\" \\\n    -d '{\n        \"model\": \"MiniCPM5-2B\",\n        \"messages\": [{\"role\": \"user\", \"content\": \"1+1=?\"}],\n        \"temperature\": 1.0, \"top_p\": 0.95, \"min_p\": 0.0, \"max_tokens\": 256\n    }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "1",
+      "from": "temperature: 1.0"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     },
+     {
+      "flag": "--min-p",
+      "value": "0.0",
+      "from": "min_p: 0.0"
+     },
+     {
+      "flag": "-n",
+      "value": "256",
+      "from": "max_tokens: 256"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L799-799",
+   "file": "README.md",
+   "lines": [
+    799,
+    799
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U \"transformers>=5.6\" accelerate torch",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L803-821",
+   "file": "README.md",
+   "lines": [
+    803,
+    821
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\nmodel_id = \"openbmb/MiniCPM5-2B\"\ntokenizer = AutoTokenizer.from_pretrained(model_id)\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_id,\n    torch_dtype=\"auto\",\n    device_map=\"auto\",\n)\nmessages = [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}]\ninputs = tokenizer.apply_chat_template(\n    messages,\n    tokenize=True,\n    add_generation_prompt=True,\n    enable_thinking=True,\n    return_dict=True,\n    return_tensors=\"pt\",\n).to(model.device)\noutputs = model.generate(**inputs, max_new_tokens=128)\nprint(tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[-1]:], skip_special_tokens=True))",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "128",
+      "from": "max_new_tokens: 128"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":true}",
+      "from": "enable_thinking=True"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L829-830",
+   "file": "README.md",
+   "lines": [
+    829,
+    830
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path openbmb/MiniCPM5-2B --port 30000 \\\n    --tool-call-parser minicpm5      # or: --tool-call-parser auto",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser minicpm5"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-2B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-2B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L920-921",
+   "file": "README.md",
+   "lines": [
+    920,
+    921
+   ],
+   "lang": "PowerShell",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install flag-gems==4.2.1rc0\npip install triton==3.5.1",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L929-930",
+   "file": "README.md",
+   "lines": [
+    929,
+    930
+   ],
+   "lang": "Bash",
+   "tool": "python",
+   "kind": "code",
+   "text": "import flag_gems\nflag_gems.enable(record=True, once=True, path=\"/root/gems.txt\")",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L934-940",
+   "file": "README.md",
+   "lines": [
+    934,
+    940
+   ],
+   "lang": "PowerShell",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve ${model_path} \\\n--trust-remote-code \\\n--dtype bfloat16 \\\n--enforce-eager \\\n--port ${Port} \\\n--served-model-name ${model_name} \\\n--gpu-memory-utilization 0.85",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--trust-remote-code",
+      "why": "n/a for GGUF"
+     },
+     {
+      "arg": "--dtype bfloat16",
+      "why": "weights dtype is fixed by the GGUF quant"
+     },
+     {
+      "arg": "--enforce-eager",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--gpu-memory-utilization 0.85",
+      "why": "vLLM memory fraction; n/a"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1015-1015",
+   "file": "README.md",
+   "lines": [
+    1015,
+    1015
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "pip install \"vllm>=0.21\" && vllm serve openbmb/MiniCPM5-1B --port 8000",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1021-1028",
+   "file": "README.md",
+   "lines": [
+    1021,
+    1028
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:8000/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"openbmb/MiniCPM5-1B\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n    \"max_tokens\": 128,\n    \"temperature\": 0.7\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "128",
+      "from": "max_tokens: 128"
+     },
+     {
+      "flag": "--temp",
+      "value": "0.7",
+      "from": "temperature: 0.7"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1034-1034",
+   "file": "README.md",
+   "lines": [
+    1034,
+    1034
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "pip install \"sglang[srt]>=0.5.12\" && python -m sglang.launch_server --model-path openbmb/MiniCPM5-1B --port 30000",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-1B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1040-1047",
+   "file": "README.md",
+   "lines": [
+    1040,
+    1047
+   ],
+   "lang": "bash",
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl http://localhost:30000/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"openbmb/MiniCPM5-1B\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}],\n    \"max_tokens\": 128,\n    \"temperature\": 0.7\n  }'",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "128",
+      "from": "max_tokens: 128"
+     },
+     {
+      "flag": "--temp",
+      "value": "0.7",
+      "from": "temperature: 0.7"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1053-1053",
+   "file": "README.md",
+   "lines": [
+    1053,
+    1053
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U \"transformers>=5.6\" accelerate torch",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1059-1080",
+   "file": "README.md",
+   "lines": [
+    1059,
+    1080
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_id = \"openbmb/MiniCPM5-1B\"\ntokenizer = AutoTokenizer.from_pretrained(model_id)\nmodel = AutoModelForCausalLM.from_pretrained(\n    model_id,\n    torch_dtype=\"auto\",\n    device_map=\"auto\",\n)\n\nmessages = [{\"role\": \"user\", \"content\": \"Who are you? Please briefly introduce yourself.\"}]\ninputs = tokenizer.apply_chat_template(\n    messages,\n    tokenize=True,\n    add_generation_prompt=True,\n    enable_thinking=False,\n    return_dict=True,\n    return_tensors=\"pt\",\n).to(model.device)\n\noutputs = model.generate(**inputs, max_new_tokens=128)\nprint(tokenizer.decode(outputs[0][inputs[\"input_ids\"].shape[-1]:], skip_special_tokens=True))",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "128",
+      "from": "max_new_tokens: 128"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "enable_thinking=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1097-1098",
+   "file": "README.md",
+   "lines": [
+    1097,
+    1098
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model-path openbmb/MiniCPM5-1B --port 30000 \\\n    --tool-call-parser minicpm5      # or: --tool-call-parser auto",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--jinja",
+      "value": null,
+      "from": "--tool-call-parser minicpm5"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM5-1B",
+      "why": "the model is the GGUF file"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1115-1116",
+   "file": "README.md",
+   "lines": [
+    1115,
+    1116
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "@minicpm5-deploy   serve openbmb/MiniCPM5-1B with vLLM on port 8000\n@minicpm5-finetune use unsloth + LoRA on /data/my_chat.jsonl, write to ./out",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM5-1B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1235-1248",
+   "file": "README.md",
+   "lines": [
+    1235,
+    1248
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "import torch\nfrom transformers import AutoModelForCausalLM, AutoTokenizer\n\nmodel_path = \"openbmb/MiniCPM-SALA\"\ntokenizer = AutoTokenizer.from_pretrained(model_path)\nmodel = AutoModelForCausalLM.from_pretrained(model_path, trust_remote_code=True, device_map=\"auto\")\nmodel.eval()\n\nprompts = [\"My name is\", \"The capital of China is\"]\nwith torch.no_grad():\n    inputs = tokenizer(prompts, return_tensors=\"pt\").to(model.device)\n    outputs = model.generate(**inputs)\noutput_texts = tokenizer.batch_decode(outputs)\nprint(output_texts)",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1262-1270",
+   "file": "README.md",
+   "lines": [
+    1262,
+    1270
+   ],
+   "lang": "bash",
+   "tool": "git",
+   "kind": "command",
+   "text": "# Clone repository\ngit clone -b minicpm_sala https://github.com/OpenBMB/sglang.git\ncd sglang\n\n# One-click installation (creates venv and compiles all dependencies)\nbash install_minicpm_sala.sh\n\n# Or specify PyPI mirror\nbash install_minicpm_sala.sh https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1285-1300",
+   "file": "README.md",
+   "lines": [
+    1285,
+    1300
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "# Activate environment\nsource sglang_minicpm_sala_env/bin/activate\n\n# Launch Inference Server (Replace MODEL_PATH with actual path)\nMODEL_PATH=/path/to/your/MiniCPM-SALA\n\npython3 -m sglang.launch_server \\\n    --model ${MODEL_PATH} \\\n    --trust-remote-code \\\n    --disable-radix-cache \\\n    --attention-backend minicpm_flashinfer \\\n    --chunked-prefill-size 8192 \\\n    --max-running-requests 32 \\\n    --skip-server-warmup \\\n    --port 31111 \\\n    --dense-as-sparse",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model ${MODEL_PATH}",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--trust-remote-code",
+      "why": "n/a for GGUF"
+     },
+     {
+      "arg": "--disable-radix-cache",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--attention-backend minicpm_flashinfer",
+      "why": "n/a"
+     },
+     {
+      "arg": "--chunked-prefill-size 8192",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--max-running-requests 32",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--skip-server-warmup",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--dense-as-sparse",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1319-1336",
+   "file": "README.md",
+   "lines": [
+    1319,
+    1336
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "# 0. Ensure uv is installed\npip install uv\n\n# 1. Create venv\nuv venv --python 3.12 sglang_minicpm_sala_env\nsource sglang_minicpm_sala_env/bin/activate\n\n# 2. Install SGLang\nuv pip install --upgrade pip setuptools wheel\nuv pip install -e ./python[all]\n\n# 3. Compile CUDA Extensions\n# (Ensure dependencies are cloned to 3rdparty/)\ncd 3rdparty/infllmv2_cuda_impl && python setup.py install && cd ../..\ncd 3rdparty/sparse_kernel && python setup.py install && cd ../..\n\n# 4. Install extra deps\nuv pip install tilelang flash-linear-attention",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1432-1445",
+   "file": "README.md",
+   "lines": [
+    1432,
+    1445
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "# Enable reasoning mode\nprompt_text = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n    enable_thinking=True\n)\n# Enable non-reasoning mode\nprompt_text = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n    enable_thinking=False\n)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":true}",
+      "from": "enable_thinking=True"
+     },
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "enable_thinking=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1453-1488",
+   "file": "README.md",
+   "lines": [
+    1453,
+    1488
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import AutoModelForCausalLM, AutoTokenizer\nimport torch\ntorch.manual_seed(0)\n\npath = 'openbmb/MiniCPM4.1-8B'\ndevice = \"cuda\"\ntokenizer = AutoTokenizer.from_pretrained(path)\nmodel = AutoModelForCausalLM.from_pretrained(path, torch_dtype=torch.bfloat16, device_map=device, trust_remote_code=True)\n\n# User can directly use the chat interface\n# responds, history = model.chat(tokenizer, \"Write an article about Artificial Intelligence.\", temperature=0.7, top_p=0.7)\n# print(responds)\n\n# User can also use the generate interface\nmessages = [\n    {\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"},\n]\nprompt_text = tokenizer.apply_chat_template(\n    messages,\n    tokenize=False,\n    add_generation_prompt=True,\n)\nmodel_inputs = tokenizer([prompt_text], return_tensors=\"pt\").to(device)\n\nmodel_outputs = model.generate(\n    **model_inputs,\n    max_new_tokens=32768,\n    top_p=0.95,\n    temperature=0.6\n)\noutput_token_ids = [\n    model_outputs[i][len(model_inputs[i]):] for i in range(len(model_inputs['input_ids']))\n]\n\nresponses = tokenizer.batch_decode(output_token_ids, skip_special_tokens=True)[0]\nprint(responses)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0.6",
+      "from": "temperature: 0.6"
+     },
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     },
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_new_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1497-1500",
+   "file": "README.md",
+   "lines": [
+    1497,
+    1500
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone -b feature_infer https://github.com/OpenBMB/infllmv2_cuda_impl.git\ncd infllmv2_cuda_impl\ngit submodule update --init --recursive\npip install -e . # or python setup.py install",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1506-1518",
+   "file": "README.md",
+   "lines": [
+    1506,
+    1518
+   ],
+   "lang": "json",
+   "tool": "json",
+   "kind": "config",
+   "text": "{\n    ...,\n    \"sparse_config\": {\n        \"kernel_size\": 32,\n        \"kernel_stride\": 16,\n        \"init_blocks\": 1,\n        \"block_size\": 64,\n        \"window_size\": 2048,\n        \"topk\": 64,\n        \"use_nope\": false,\n        \"dense_len\": 8192\n    }\n}",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1538-1546",
+   "file": "README.md",
+   "lines": [
+    1538,
+    1546
+   ],
+   "lang": "json",
+   "tool": "json",
+   "kind": "config",
+   "text": "{\n    ...,\n    \"rope_scaling\": {\n        \"rope_type\": \"longrope\",\n        \"long_factor\": [0.9982316082870437, 1.033048153422584, 1.0749920956484724, 1.1255096879436193, 1.1863348602111476, 1.259543828902579, 1.3476188888731149, 1.4535223827776373, 1.5807816745852985, 1.7335856049489526, 1.9168922912975785, 2.1365471404135326, 2.3994084200118646, 2.713475511863602, 3.0880118452194134, 3.533650295140154, 4.062463396503134, 4.687974098908333, 5.425075306704039, 6.289818967956352, 7.29902962722721, 8.6357018163639, 10.210822723989212, 12.053807765671676, 14.193944598909404, 16.65780676784363, 19.463620727694074, 22.628311203524586, 26.150106147261315, 30.02526691405111, 34.23183327975347, 38.73811934094828, 43.502489489729555, 48.47627117965394, 53.61139491762471, 58.857366522037935, 64.16798299215064, 69.51359464319125, 74.86555458220285, 80.21497790341579, 85.55322183307433, 90.89611806932027, 96.26245306514224, 101.68269304046481, 107.18619510219668, 112.82253283014026, 118.63764063163615, 119.88866203644656, 120.9462882391725, 121.837565139014, 122.58663780572562, 123.2147719894291, 123.74049454862576, 124.17980424685767, 124.54641761955492, 124.85202548028222, 125.10654406389756, 125.31835105170659, 125.49450117164764, 125.64091910903052, 125.76256945356558, 125.86360463815589, 125.94749252260765, 126.01712561287873],\n        \"short_factor\": [0.9982316082870437, 1.033048153422584, 1.0749920956484724, 1.1255096879436193, 1.1863348602111476, 1.259543828902579, 1.3476188888731149, 1.4535223827776373, 1.5807816745852985, 1.7335856049489526, 1.9168922912975785, 2.1365471404135326, 2.3994084200118646, 2.713475511863602, 3.0880118452194134, 3.533650295140154, 4.062463396503134, 4.687974098908333, 5.425075306704039, 6.289818967956352, 7.29902962722721, 8.6357018163639, 10.210822723989212, 12.053807765671676, 14.193944598909404, 16.65780676784363, 19.463620727694074, 22.628311203524586, 26.150106147261315, 30.02526691405111, 34.23183327975347, 38.73811934094828, 43.502489489729555, 48.47627117965394, 53.61139491762471, 58.857366522037935, 64.16798299215064, 69.51359464319125, 74.86555458220285, 80.21497790341579, 85.55322183307433, 90.89611806932027, 96.26245306514224, 101.68269304046481, 107.18619510219668, 112.82253283014026, 118.63764063163615, 119.88866203644656, 120.9462882391725, 121.837565139014, 122.58663780572562, 123.2147719894291, 123.74049454862576, 124.17980424685767, 124.54641761955492, 124.85202548028222, 125.10654406389756, 125.31835105170659, 125.49450117164764, 125.64091910903052, 125.76256945356558, 125.86360463815589, 125.94749252260765, 126.01712561287873],\n        \"original_max_position_embeddings\": 65536\n    }\n}",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1560-1561",
+   "file": "README.md",
+   "lines": [
+    1560,
+    1561
+   ],
+   "lang": "bash",
+   "tool": "git",
+   "kind": "command",
+   "text": "cd /your_path\ngit clone https://huggingface.co/openbmb/MiniCPM4.1-8B-Eagle3",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1569-1571",
+   "file": "README.md",
+   "lines": [
+    1569,
+    1571
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone https://github.com/LDLINGLINGLING/vllm.git\ncd vllm\npip install -e .",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1579-1588",
+   "file": "README.md",
+   "lines": [
+    1579,
+    1588
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "VLLM_USE_V1=1 \\\nvllm serve openbmb/MiniCPM4.1-8B \\\n--seed 42 \\\n--trust-remote-code \\\n--speculative-config '{\n  \"model\": \"your/path/MiniCPM4_1-8B-Eagle3-bf16\",\n  \"num_speculative_tokens\": 3,\n  \"method\": \"eagle3\",\n  \"draft_tensor_parallel_size\": 1\n}'",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--seed 42",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--trust-remote-code",
+      "why": "n/a for GGUF"
+     },
+     {
+      "arg": "--speculative-config '{",
+      "why": "MTP / speculative heads of the safetensors checkpoint are not in this GGUF; no llama.cpp equivalent here"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1596-1611",
+   "file": "README.md",
+   "lines": [
+    1596,
+    1611
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "import openai\n\nclient = openai.Client(base_url=\"http://localhost:8000/v1\", api_key=\"EMPTY\")\n\nresponse = client.chat.completions.create(\n    model=\"openbmb/MiniCPM4.1-8B\",\n    messages=[\n        {\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"},\n    ],\n    temperature=0.6,\n    max_tokens=32768,\n    extra_body=dict(add_special_tokens=True),  # Ensures special tokens are added for chat template\n\n)\n\nprint(response.choices[0].message.content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0.6",
+      "from": "temperature: 0.6"
+     },
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1630-1632",
+   "file": "README.md",
+   "lines": [
+    1630,
+    1632
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U vllm \\\n    --pre \\\n    --extra-index-url https://wheels.vllm.ai/nightly",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1638-1658",
+   "file": "README.md",
+   "lines": [
+    1638,
+    1658
+   ],
+   "lang": "python",
+   "tool": "vllm",
+   "kind": "code",
+   "text": "from transformers import AutoTokenizer\nfrom vllm import LLM, SamplingParams\n\nmodel_name = \"openbmb/MiniCPM4.1-8B\"\nprompt = [{\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"}]\n\ntokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)\ninput_text = tokenizer.apply_chat_template(prompt, tokenize=False, add_generation_prompt=True)\n\nllm = LLM(\n    model=model_name,\n    trust_remote_code=True,\n    max_num_batched_tokens=65536,\n    dtype=\"bfloat16\",\n    gpu_memory_utilization=0.8,\n)\nsampling_params = SamplingParams(top_p=0.95, temperature=0.6, max_tokens=32768)\n\noutputs = llm.generate(prompts=input_text, sampling_params=sampling_params)\n\nprint(outputs[0].outputs[0].text)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--top-p",
+      "value": "0.95",
+      "from": "top_p: 0.95"
+     },
+     {
+      "flag": "--temp",
+      "value": "0.6",
+      "from": "temperature: 0.6"
+     },
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1666-1666",
+   "file": "README.md",
+   "lines": [
+    1666,
+    1666
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "vllm serve openbmb/MiniCPM4.1-8B --trust-remote-code",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--trust-remote-code",
+      "why": "n/a for GGUF"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1672-1686",
+   "file": "README.md",
+   "lines": [
+    1672,
+    1686
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "import openai\n\nclient = openai.Client(base_url=\"http://localhost:8000/v1\", api_key=\"EMPTY\")\n\nresponse = client.chat.completions.create(\n    model=\"openbmb/MiniCPM4.1-8B\",\n    messages=[\n        {\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"},\n    ],\n    temperature=0.6,\n    max_tokens=32768,\n    extra_body=dict(add_special_tokens=True),  # Ensures special tokens are added for chat template\n)\n\nprint(response.choices[0].message.content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0.6",
+      "from": "temperature: 0.6"
+     },
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1700-1701",
+   "file": "README.md",
+   "lines": [
+    1700,
+    1701
+   ],
+   "lang": "bash",
+   "tool": "git",
+   "kind": "command",
+   "text": "cd /your_path\ngit clone https://huggingface.co/openbmb/MiniCPM4.1-8B-Eagle3",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1709-1711",
+   "file": "README.md",
+   "lines": [
+    1709,
+    1711
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone https://github.com/LDLINGLINGLING/sglang.git\ncd sglang\npip install -e .",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1719-1729",
+   "file": "README.md",
+   "lines": [
+    1719,
+    1729
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server \\\n  --model-path \"openbmb/MiniCPM4.1-8B\" \\\n  --host \"127.0.0.1\" \\\n  --port 30002 \\\n  --mem-fraction-static 0.9 \\\n  --speculative-algorithm EAGLE3 \\\n  --speculative-draft-model-path \"your/path/MiniCPM4_1-8B-Eagle3-bf16\" \\\n  --speculative-num-steps 3 \\\n  --speculative-eagle-topk 1 \\\n  --speculative-num-draft-tokens 32 \\\n  --temperature 0.7",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-path openbmb/MiniCPM4.1-8B",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--mem-fraction-static 0.9",
+      "why": "SGLang memory pool fraction; n/a"
+     },
+     {
+      "arg": "--speculative-algorithm EAGLE3",
+      "why": "MTP / NEXTN speculative decoding of the checkpoint; not available for this GGUF"
+     },
+     {
+      "arg": "--speculative-draft-model-path your/path/MiniCPM4_1-8B-Eagle3-bf16",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--speculative-num-steps 3",
+      "why": "see --speculative-algorithm"
+     },
+     {
+      "arg": "--speculative-eagle-topk 1",
+      "why": "see --speculative-algorithm"
+     },
+     {
+      "arg": "--speculative-num-draft-tokens 32",
+      "why": "see --speculative-algorithm"
+     },
+     {
+      "arg": "--temperature 0.7",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1737-1750",
+   "file": "README.md",
+   "lines": [
+    1737,
+    1750
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "import openai\n\nclient = openai.Client(base_url=f\"http://localhost:30002/v1\", api_key=\"None\")\n\nresponse = client.chat.completions.create(\n    model=\"openbmb/MiniCPM4.1-8B\",\n    messages=[\n        {\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"},\n    ],\n    temperature=0.6,\n    max_tokens=32768,\n)\n\nprint(response.choices[0].message.content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0.6",
+      "from": "temperature: 0.6"
+     },
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1769-1773",
+   "file": "README.md",
+   "lines": [
+    1769,
+    1773
+   ],
+   "lang": "bash",
+   "tool": "pip",
+   "kind": "command",
+   "text": "git clone -b openbmb https://github.com/OpenBMB/sglang.git\ncd sglang\n\npip install --upgrade pip\npip install -e \"python[all]\"",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1779-1779",
+   "file": "README.md",
+   "lines": [
+    1779,
+    1779
+   ],
+   "lang": "bash",
+   "tool": "sglang",
+   "kind": "command",
+   "text": "python -m sglang.launch_server --model openbmb/MiniCPM4.1-8B --trust-remote-code --port 30000 --chat-template chatml",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-file",
+      "value": "chatml",
+      "from": "--chat-template chatml"
+     }
+    ],
+    "untranslatable": [
+     {
+      "arg": "--model openbmb/MiniCPM4.1-8B",
+      "why": "the model is the GGUF file"
+     },
+     {
+      "arg": "--trust-remote-code",
+      "why": "n/a for GGUF"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1785-1798",
+   "file": "README.md",
+   "lines": [
+    1785,
+    1798
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "import openai\n\nclient = openai.Client(base_url=f\"http://localhost:30000/v1\", api_key=\"None\")\n\nresponse = client.chat.completions.create(\n    model=\"openbmb/MiniCPM4.1-8B\",\n    messages=[\n        {\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"},\n    ],\n    temperature=0.6,\n    max_tokens=32768,\n)\n\nprint(response.choices[0].message.content)",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--temp",
+      "value": "0.6",
+      "from": "temperature: 0.6"
+     },
+     {
+      "flag": "-n",
+      "value": "32768",
+      "from": "max_tokens: 32768"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "family: openbmb/MiniCPM4.1-8B"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1808-1810",
+   "file": "README.md",
+   "lines": [
+    1808,
+    1810
+   ],
+   "lang": "bash",
+   "tool": "git",
+   "kind": "command",
+   "text": "git clone https://github.com/OpenBMB/CPM.cu.git --recursive\ncd CPM.cu\npython3 setup.py install",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1816-1817",
+   "file": "README.md",
+   "lines": [
+    1816,
+    1817
+   ],
+   "lang": "bash",
+   "tool": "python",
+   "kind": "code",
+   "text": "python3 tests/long_prompt_gen.py # generate prompt.txt\npython3 tests/test_generate.py --prompt-file prompt.txt",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1823-1827",
+   "file": "README.md",
+   "lines": [
+    1823,
+    1827
+   ],
+   "lang": "bash",
+   "tool": "python",
+   "kind": "code",
+   "text": "python3 -m cpmcu.cli \\\n    --model-path $BASE_MODEL_PATH \\\n    --draft-model-path $EAGLE3_DRAFT_MODEL_PATH \\\n    --prompt-text \"Tell me about Tsinghua University\" \\\n    --use-eagle3 true",
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1841-1855",
+   "file": "README.md",
+   "lines": [
+    1841,
+    1855
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "# case 1: main-cli\n./build/bin/llama-cli -m MiniCPM4.1-8B-Q4_K_M.gguf -p \"Write an article about Artificial Intelligence.\" -n 1500\n\n# case 2: server\n## launch server\n./build/bin/llama-server -m MiniCPM4.1-8B-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 4096 -fa on &\n\n## send request\ncurl -X POST http://127.0.0.1:8080/v1/chat/completions \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"model\": \"gpt-3.5-turbo\",\n    \"messages\": [{\"role\": \"user\", \"content\": \"Write an article about Artificial Intelligence.\"}],\n    \"max_tokens\": 1500\n  }'",
+   "llama": [
+    {
+     "tool": "llama-cli",
+     "raw": "./build/bin/llama-cli -m MiniCPM4.1-8B-Q4_K_M.gguf -p \"Write an article about Artificial Intelligence.\" -n 1500",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM4.1-8B-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-p",
+       "canonical": "--prompt",
+       "value": "Write an article about Artificial Intelligence.",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-n",
+       "canonical": "--predict",
+       "value": "1500",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    },
+    {
+     "tool": "llama-server",
+     "raw": "./build/bin/llama-server -m MiniCPM4.1-8B-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 4096 -fa on &",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "MiniCPM4.1-8B-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--host",
+       "canonical": "--host",
+       "value": "127.0.0.1",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--port",
+       "canonical": "--port",
+       "value": "8080",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "4096",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [
+      "&"
+     ],
+     "env": null
+    }
+   ],
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM README.md:L1863-1863",
+   "file": "README.md",
+   "lines": [
+    1863,
+    1863
+   ],
+   "lang": null,
+   "tool": "ollama",
+   "kind": "command",
+   "text": "ollama run openbmb/minicpm4.1",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run openbmb/minicpm4.1",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "github",
+   "doc_sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/OpenBMB/MiniCPM-Desk-Pet README.md:L57-57",
+   "file": "README.md",
+   "lines": [
+    57,
+    57
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "xattr -cr /Applications/MiniCPM\\ Desk\\ Pet.app",
+   "doc": "github",
+   "doc_sha": "87dc4d7c39f30f5d9a2753cd60559a0e90287839",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "🧠 **Dual Mode Reasoning**: built-in `<think>` chat template, switch via `enable_thinking`. The same checkpoint serves as both a fast assistant and a deliberate reasoner.",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L52"
+  },
+  {
+   "text": "- **Context Length**: 131,072",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L82"
+  },
+  {
+   "text": "We compare MiniCPM5-1B with strong open-source models in the same size class, including **LFM2.5-1.2B-Thinking**, **Qwen3-0.6B/think** and **Qwen3.5-0.8B/think**. These are capable baselines; within this comparison set, MiniCPM5-1B reaches 1B-class open-source SOTA, with its advantage most visible i",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L90"
+  },
+  {
+   "text": "**RL** combines several complementary training signals. Reasoning RL uses [DAPO-Math-17k](https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k) to strengthen mathematical reasoning. Closed-book QA uses [TriviaQA](https://huggingface.co/datasets/mandarjoshi/trivia_qa) and [NQ-Open](https:/",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L108"
+  },
+  {
+   "text": "Both Ollama and LM Studio can import the GGUF files directly — point them at any of the three files above and pick a model name; the bundled chat template is recognized natively.",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L156"
+  },
+  {
+   "text": "MiniCPM5-1B is a thinking model. The chat template exposes an `enable_thinking` switch via `chat_template_kwargs`:",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L160"
+  },
+  {
+   "text": "| Mode | `chat_template_kwargs` | Behaviour |",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L162"
+  },
+  {
+   "text": "| **Force no-think** | `{\"enable_thinking\": false}` | Template prefills `<think>",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L165"
+  },
+  {
+   "text": "</think>",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L167"
+  },
+  {
+   "text": "| **Force think** | `{\"enable_thinking\": true}` | Template prefills `<think>",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L170"
+  },
+  {
+   "text": "Recommended chat template sampling:",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L173"
+  },
+  {
+   "text": "| **Think** | `temperature=0.9, top_p=0.95` | `enable_thinking=True` |",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L177"
+  },
+  {
+   "text": "| **No Think** | `temperature=0.7, top_p=0.95` | `enable_thinking=False` |",
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L178"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "7451a05cf1e28a79d97d7c0bc951028c0b1915119bf9046acd06a0e3d931f47c",
+  "gguf_chars": 9062,
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token_id": 1,
+  "eos_token_id_source": "GGUF"
+ },
+ "rope": {
+  "rope.freq_base": 5000000.0
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "llama",
+  "general.name": "MiniCPM5 1B",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "openbmb--MiniCPM5-1B-GGUF/195bf3e132f23992a3966fa716c4937f17f5d860",
+  "fetched_bytes": 33111,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": null,
+ "repo_files": {
+  ".gitattributes": {
+   "size": 1562,
+   "sha256": null,
+   "blob": "f15b49c2e62c6e52121f7b498c0b245512d97955",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "MiniCPM5-1B-F16.gguf": {
+   "size": 2166551936,
+   "sha256": "68c40b08b1242754a107b9510af89aa75b10c75843ca7844643c70956b7f1e3d",
+   "blob": "b9764b3377f72f9490bc96373f3a52676369165d",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (2166 MB)"
+  },
+  "MiniCPM5-1B-Q4_K_M.gguf": {
+   "size": 688065920,
+   "sha256": "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa",
+   "blob": "652cd7324a034e742c74fb6b10581772920d8f6a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (688 MB)"
+  },
+  "MiniCPM5-1B-Q8_0.gguf": {
+   "size": 1153529216,
+   "sha256": "0dc7638539067268774c275a14a6ec9c7e01f7eeb2cff606c8590361fa527e4c",
+   "blob": "60e98a00f39bf325da6992a393d887644fb740fd",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1153 MB)"
+  },
+  "README-cn.md": {
+   "size": 15442,
+   "sha256": null,
+   "blob": "d08766d127290cc9a032f33d51417b011084bab6",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.md": {
+   "size": 16107,
+   "sha256": null,
+   "blob": "6c7c9f521e69eb03f0c171e69725a4a08c8cbf75",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "base_repo_files": null,
+ "found_in": [
+  "model_db.py ingest"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": [
+  "base_model (not in the card front matter or GGUF metadata)",
+  "card_defaults: ambiguous: 2 recommended sets and no single default; set card_set"
+ ],
+ "warnings": null,
+ "updated": "2026-12-07",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "llama",
+  "general.type": "model",
+  "general.name": "MiniCPM5 1B",
+  "general.organization": "Openbmb",
+  "general.basename": "MiniCPM5",
+  "general.size_label": "1B",
+  "llama.block_count": 24,
+  "llama.context_length": 131072,
+  "llama.embedding_length": 1536,
+  "llama.feed_forward_length": 4608,
+  "llama.attention.head_count": 16,
+  "llama.attention.head_count_kv": 2,
+  "llama.rope.freq_base": 5000000.0,
+  "llama.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "llama.attention.key_length": 128,
+  "llama.attention.value_length": 128,
+  "llama.vocab_size": 130560,
+  "llama.rope.dimension_count": 128,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "llama-bpe",
+  "tokenizer.ggml.tokens": {
+   "array_len": 130560
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 130560
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 129794
+  },
+  "tokenizer.ggml.bos_token_id": 0,
+  "tokenizer.ggml.eos_token_id": 1,
+  "tokenizer.ggml.unknown_token_id": 130074,
+  "tokenizer.ggml.padding_token_id": 1,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.ggml.add_sep_token": false,
+  "tokenizer.ggml.add_eos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "7451a05cf1e28a79d97d7c0bc951028c0b1915119bf9046acd06a0e3d931f47c",
+   "chars": 9062
+  },
+  "tokenizer.ggml.add_space_prefix": false,
+  "general.quantization_version": 2,
+  "general.file_type": 15,
+  "_gguf_version": 3,
+  "_n_tensors": 219
+ },
+ "base_chain": null,
+ "github": [
+  {
+   "repo": "OpenBMB/MiniCPM",
+   "resolved": "OpenBMB/MiniCPM",
+   "sha": "8f2016e2220fd2c97ac4063d7cf5579dedd69034",
+   "renamed": null,
+   "description": "MiniCPM5: SOTA on-device LLMs, small yet powerful.",
+   "license_spdx": "Apache-2.0",
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "37ee7fe98d19a77fe14b8a0ea31e81c7bd025fb11ceb652991d55eca13455f7f",
+     "bytes": 125029
+    },
+    "license": {
+     "path": "LICENSE",
+     "sha256": "202d02b14796563546e1a1d1e761410fa9e399bf7e1b85d8b43c972658341202",
+     "bytes": 11335
+    }
+   },
+   "extra": null,
+   "snapshot": "github/OpenBMB--MiniCPM/8f2016e2220fd2c97ac4063d7cf5579dedd69034"
+  },
+  {
+   "repo": "OpenBMB/MiniCPM-Desk-Pet",
+   "resolved": "OpenBMB/MiniCPM-Desk-Pet",
+   "sha": "87dc4d7c39f30f5d9a2753cd60559a0e90287839",
+   "renamed": null,
+   "description": "a local-first desktop pet powered by MiniCPM5",
+   "license_spdx": "AGPL-3.0",
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "948e2c91653eef85bca5418d3b381a386b43891e3a309c7437ba83c652b9dcba",
+     "bytes": 6108
+    },
+    "license": {
+     "path": "LICENSE",
+     "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+     "bytes": 34523
+    }
+   },
+   "extra": null,
+   "snapshot": "github/OpenBMB--MiniCPM-Desk-Pet/87dc4d7c39f30f5d9a2753cd60559a0e90287839"
+  }
+ ],
+ "github_dropped": null,
+ "descriptor": {
+  "repo_id": {
+   "effective": "openbmb/MiniCPM5-1B-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "195bf3e132f23992a3966fa716c4937f17f5d860",
+   "source": "pinned (manifest / database)"
+  },
+  "latest_revision": {
+   "effective": "5385560dd3e232bcc3577fd9442c332cad2facbd",
+   "source": "HF API main"
+  },
+  "file": {
+   "effective": "MiniCPM5-1B-Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 688065920,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "openbmb/MiniCPM5-1B-GGUF card license"
+  },
+  "code_license": {
+   "effective": "Apache-2.0",
+   "source": "GitHub github.com/OpenBMB/MiniCPM license (spdx)",
+   "values": [
+    {
+     "value": "Apache-2.0",
+     "source": "GitHub github.com/OpenBMB/MiniCPM license (spdx)"
+    },
+    {
+     "value": "AGPL-3.0",
+     "source": "GitHub github.com/OpenBMB/MiniCPM-Desk-Pet license (spdx)"
+    }
+   ],
+   "conflict": true
+  },
+  "license_file": {
+   "effective": "github.com/OpenBMB/MiniCPM@8f2016e2220f/LICENSE",
+   "source": "GitHub github.com/OpenBMB/MiniCPM",
+   "values": [
+    {
+     "value": "github.com/OpenBMB/MiniCPM@8f2016e2220f/LICENSE",
+     "source": "GitHub github.com/OpenBMB/MiniCPM"
+    },
+    {
+     "value": "github.com/OpenBMB/MiniCPM-Desk-Pet@87dc4d7c39f3/LICENSE",
+     "source": "GitHub github.com/OpenBMB/MiniCPM-Desk-Pet"
+    }
+   ]
+  },
+  "architecture": {
+   "effective": "llama",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "llama",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "llama",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "parameters": {
+   "effective": 1080632832,
+   "source": "HF API gguf.total (openbmb/MiniCPM5-1B-GGUF)"
+  },
+  "size_label": {
+   "effective": "1B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 131072,
+    "quote": "- **Context Length**: 131,072"
+   },
+   "source": "openbmb/MiniCPM5-1B-GGUF README.md:L82",
+   "values": [
+    {
+     "value": {
+      "value": 131072,
+      "quote": "- **Context Length**: 131,072"
+     },
+     "source": "openbmb/MiniCPM5-1B-GGUF README.md:L82"
+    },
+    {
+     "value": {
+      "value": 524288,
+      "quote": "- **Context Length**: 524,288"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L209"
+    },
+    {
+     "value": {
+      "value": 524288,
+      "quote": "**Standard mode**: the following command starts an OpenAI-compatible API server with a default context length of 524,288 tokens. If you run out of GPU memory, increase `--tensor-parallel-size` or reduce `--max-model-len`:"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L272"
+    },
+    {
+     "value": {
+      "value": 524288,
+      "quote": "**Standard mode**: the following command starts an OpenAI-compatible API server with a default context length of 524,288 tokens. If you run out of GPU memory, increase `--tp-size` or reduce `--context-length`:"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L320"
+    },
+    {
+     "value": {
+      "value": 8192,
+      "quote": "Here `-c 8192` sets the context length to 8192 (adjust as needed). llama.cpp sets `min_p=0.05` by default, which discards tokens whose probability falls below 5% of the highest-probability token. This can actually trigger repetition — the d"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L377"
+    },
+    {
+     "value": {
+      "value": 131072,
+      "quote": "| **Context Length**        | 131,072                                      |"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L692"
+    },
+    {
+     "value": {
+      "value": 2026,
+      "quote": "> First large-scale **Sparse + Linear Attention hybrid** for million-token context (2026-02). [HuggingFace](https://huggingface.co/openbmb/MiniCPM-SALA) · [ModelScope](https://www.modelscope.cn/models/OpenBMB/MiniCPM-SALA)"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L1165"
+    },
+    {
+     "value": {
+      "value": 131072,
+      "quote": "MiniCPM-SALA scores higher than the tested open-source LLMs of similar scale on most long-context benchmarks. It achieves the highest scores in the RULER and NoLiMa tests at all context lengths up to 128K, with an overall average score of 3"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L1210"
+    },
+    {
+     "value": {
+      "value": 532480,
+      "quote": "MiniCPM-SALA shows effective length extrapolation, maintaining a score of 81.6 at a 2048K context length despite being trained on up to 520K tokens. The model does this without auxiliary techniques like YaRN, likely due to its NoPE configur"
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L1216"
+    },
+    {
+     "value": {
+      "value": 65536,
+      "quote": "MiniCPM4.1 natively supports context lengths of up to 65,536(64k) tokens. For conversations where the total length (including both input and output) significantly exceeds this limit, we recommend using RoPE scaling techniques for effective "
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L1533"
+    },
+    {
+     "value": {
+      "value": 131072,
+      "quote": "MiniCPM4.1 natively supports context lengths of up to 65,536(64k) tokens. For conversations where the total length (including both input and output) significantly exceeds this limit, we recommend using RoPE scaling techniques for effective "
+     },
+     "source": "github.com/OpenBMB/MiniCPM README.md:L1533"
+    }
+   ]
+  },
+  "ctx": {
+   "effective": 131072,
+   "source": "card: openbmb/MiniCPM5-1B-GGUF README.md:L82",
+   "values": [
+    {
+     "value": 131072,
+     "source": "card: openbmb/MiniCPM5-1B-GGUF README.md:L82"
+    },
+    {
+     "value": 131072,
+     "source": "GGUF llama.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "openbmb/MiniCPM5-1B-GGUF HF API pipeline_tag"
+  },
+  "languages": {
+   "effective": [
+    "en",
+    "zh"
+   ],
+   "source": "openbmb/MiniCPM5-1B-GGUF card language"
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 131072,
+  "native_ctx_source": "card: openbmb/MiniCPM5-1B-GGUF README.md:L82",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (7451a05cf1e2)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation",
+    "also": [
+     "github.com/OpenBMB/MiniCPM README.md:L374-374",
+     "github.com/OpenBMB/MiniCPM README.md:L385-385",
+     "github.com/OpenBMB/MiniCPM README.md:L391-391",
+     "github.com/OpenBMB/MiniCPM README.md:L399-400",
+     "github.com/OpenBMB/MiniCPM README.md:L779-779",
+     "openbmb/MiniCPM5-1B-GGUF README.md:L139-139"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--predict",
+    "value": "2048",
+    "source": "openbmb/MiniCPM5-1B-GGUF README.md:L133-133",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "github.com/OpenBMB/MiniCPM README.md:L1841-1855"
+    ],
+    "conflicts": [
+     {
+      "value": "1500",
+      "source": "github.com/OpenBMB/MiniCPM README.md:L1841-1855"
+     }
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "0.7",
+    "source": "openbmb/MiniCPM5-1B-GGUF README.md:L133-133",
+    "why_required": "sampling in the card's llama-cli command",
+    "also": [
+     "openbmb/MiniCPM5-1B-GGUF README.md:L143-151"
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.8",
+    "source": "openbmb/MiniCPM5-1B-GGUF README.md:L133-133",
+    "why_required": "sampling in the card's llama-cli command",
+    "also": [
+     "openbmb/MiniCPM5-1B-GGUF README.md:L143-151"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--gpu-layers",
+    "value": "99",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L374-374",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "github.com/OpenBMB/MiniCPM README.md:L385-385",
+     "github.com/OpenBMB/MiniCPM README.md:L391-391",
+     "github.com/OpenBMB/MiniCPM README.md:L399-400",
+     "github.com/OpenBMB/MiniCPM README.md:L779-779"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--flash-attn",
+    "value": "on",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L374-374",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "github.com/OpenBMB/MiniCPM README.md:L1841-1855",
+     "github.com/OpenBMB/MiniCPM README.md:L385-385",
+     "github.com/OpenBMB/MiniCPM README.md:L391-391",
+     "github.com/OpenBMB/MiniCPM README.md:L399-400"
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--min-p",
+    "value": "0",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L374-374",
+    "why_required": "sampling in the card's llama-server command",
+    "also": [
+     "github.com/OpenBMB/MiniCPM README.md:L385-385",
+     "github.com/OpenBMB/MiniCPM README.md:L391-391",
+     "github.com/OpenBMB/MiniCPM README.md:L399-400"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-model",
+    "value": "MiniCPM5-15B-A2.5B-DSpark.gguf",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L399-400",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-type",
+    "value": "draft-dspark",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L399-400",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-n-max",
+    "value": "7",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L399-400",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-p-min",
+    "value": "0",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L399-400",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-ngl",
+    "value": "99",
+    "source": "github.com/OpenBMB/MiniCPM README.md:L399-400",
+    "why_required": "performance / tool option in the card's command"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 131072,
+ "native_ctx_source": "card: openbmb/MiniCPM5-1B-GGUF README.md:L82",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "openbmb/MiniCPM5-1B-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "openbmb/MiniCPM5-1B-GGUF card license",
+  "link": "https://spdx.org/licenses/Apache-2.0.html",
+  "link_source": "SPDX license list (standard text of apache-2.0)",
+  "texts": [
+   {
+    "file": "github.com/OpenBMB/MiniCPM@8f2016e2220f/LICENSE",
+    "path": "~/.local/share/gguf/hf-meta/github/OpenBMB--MiniCPM/8f2016e2220fd2c97ac4063d7cf5579dedd69034/LICENSE",
+    "url": "https://github.com/OpenBMB/MiniCPM/blob/8f2016e2220fd2c97ac4063d7cf5579dedd69034/LICENSE",
+    "sha256": "202d02b14796563546e1a1d1e761410fa9e399bf7e1b85d8b43c972658341202",
+    "bytes": 11335,
+    "what": "code (GitHub OpenBMB/MiniCPM, spdx Apache-2.0)"
+   },
+   {
+    "file": "github.com/OpenBMB/MiniCPM-Desk-Pet@87dc4d7c39f3/LICENSE",
+    "path": "~/.local/share/gguf/hf-meta/github/OpenBMB--MiniCPM-Desk-Pet/87dc4d7c39f30f5d9a2753cd60559a0e90287839/LICENSE",
+    "url": "https://github.com/OpenBMB/MiniCPM-Desk-Pet/blob/87dc4d7c39f30f5d9a2753cd60559a0e90287839/LICENSE",
+    "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "bytes": 34523,
+    "what": "code (GitHub OpenBMB/MiniCPM-Desk-Pet, spdx AGPL-3.0)"
+   }
+  ],
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "effective": "apache-2.0",
+    "source": "openbmb/MiniCPM5-1B-GGUF card license"
+   }
+  ]
+ }
+}
