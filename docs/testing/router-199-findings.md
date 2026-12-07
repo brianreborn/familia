@@ -64,3 +64,31 @@ Note: for `embed` an explicit empty/none tools setting is the right answer, not 
 
 These cases are routing acceptance for #119 (`docs/testing/task-suite-acceptance.md`): a router or
 alias change is a radical change; the strict xfails must flip to pass before promotion.
+
+## 5. Status update (slice 1, router layer)
+
+`scripts/graph_router.py` (the gateway behind `familia router`) now routes a graph without aliases
+for every node and TYPE (suite: `tests/test_router_199_graph_router.py`). Rules, only when the config
+declares no `routes:` of its own:
+
+- a route named like each routable node that no alias targets;
+- a route named like each TYPE (role) for its routable nodes: a `fallback` list when there are
+  several same-kind nodes (#150: first reachable answers, so every engine of a role stays reachable);
+- explicit aliases, routes and refusals always win a name; slash-only TYPEs and planned nodes are
+  never routed; a node whose tool grant exceeds read-only is refused (409, with the reason) until an
+  operator routes it explicitly.
+
+| Case | Status after slice 1 |
+|---|---|
+| 2 `chat`, 3 `decision` (router layer) | fixed in graph_router (no alias needed); graph-proxy in `start_graph.py` still refuses `decision` |
+| 4 alias to planned node | graph_router already answers 409 loudly; graph-proxy omission in `start_graph.py:147` open |
+| 5 host with active nodes, no gateway alias | fixed in graph_router (node-name + TYPE routes); the manifest/gateway in `graph.yaml` open |
+| 11 #150 two same-role engines | fixed in graph_router (fallback by role); graph alias schema 1:1 open |
+| `--tools` on graph-launched nodes | not a gap: `validate_graph.tool_policy` grants per TYPE (read-only default, none for decision/embed/guardian); the stale `server_tools` xfails are replaced by a policy test |
+
+Still open (files changing in other PRs, deliberately untouched): cases 1, 6, 8, 9 (`graph.yaml`
+aliases/escalation), graph-proxy `decision`/planned handling and manifest (`start_graph.py`),
+installer launchers without `--tools` (`install/linux`, `install/termux`; also decide whether omitting
+the flag is the explicit "no tools" decision, as it is for graph nodes), code-bootstraps router and
+children (case 13). Open design question: an alias refused on this host (target on another host) does
+not fall back to a local node of the same TYPE; it stays a loud 409.

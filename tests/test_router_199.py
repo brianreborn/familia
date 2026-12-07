@@ -264,14 +264,21 @@ ACTIVE_LS = sorted(k for k, n in GRAPH["nodes"].items()
                    if n.get("status") == "active" and GRAPH["runtimes"][n["runtime"]]["kind"] == "llama-server")
 
 
-@pytest.mark.parametrize("node", [
-    n if GRAPH["nodes"][n].get("server_tools") else
-    pytest.param(n, marks=pytest.mark.xfail(strict=True, reason="#199: no server_tools -> validate_graph.py:419-423 emits no --tools"))
-    for n in ACTIVE_LS
-])
-def test_graph_node_launch_has_explicit_tools(node):
-    st = GRAPH["nodes"][node].get("server_tools")
-    assert st == "all" or (isinstance(st, list) and st)
+@pytest.mark.parametrize("node", ACTIVE_LS)
+def test_graph_node_launch_tools_follow_type_policy(node):
+    """Graph-launched servers get an explicit grant decided per TYPE by validate_graph.tool_policy
+    (H4/CFG-SPEC-TOOLS-001): the argv --tools list when the TYPE may use tools, otherwise none
+    (llama-server ships tools off, so no flag IS the explicit decision). Never exec by default."""
+    import validate_graph as VG
+    pol = VG.tool_policy(GRAPH, node)
+    argv = VG.tools_argv(GRAPH, node)
+    if GRAPH["nodes"][node].get("server_tools") == "all":
+        assert argv == ["--tools", "all"]
+        return
+    assert pol == [] or set(pol) <= set(VG.READ_ONLY_TOOLS), f"{node}: default grant beyond read-only"
+    assert argv == (["--tools", ",".join(pol)] if pol else [])
+    if node_type(GRAPH, node) in ("decision", "embed", "guardian", "pentest", "defender"):
+        assert argv == [], f"{node}: {node_type(GRAPH, node)} must launch without tools"
 
 
 @pytest.mark.parametrize("path", [
