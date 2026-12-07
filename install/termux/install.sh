@@ -21,8 +21,8 @@
 #        --no-runtime  --force-host  --no-wakelock
 #        --branch BRANCH  select the familia branch (default: checkout branch, else main)
 #        --no-path (do not write the $PREFIX/bin/familia shim; scripts/install-cli.sh)
-#   --name is optional: default is the saved name, else the device model or system hostname, else a generated
-#          phone-<id>; it is saved and reused. Never has to match a graph node (install/lib/host-name.sh).
+#   --name is optional: default is the saved name, else a fresh <device-model-or-hostname>-<6hex> name;
+#          it is saved and reused. Never has to match a graph node (install/lib/host-name.sh).
 # Example: sh install/termux/install.sh --dry-run
 set -eu
 
@@ -113,11 +113,11 @@ fi
 
 # Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
 # (the untracked local binding written on the last run), system hostname or device model, else a
-# generated role-style name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
 # has to match a graph node id. Called where the name is first needed, once the checkout exists.
-resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), $2 = installed repo dir
+resolve_host_name() {  # $1 = installed repo dir
   _hnl=""
-  for _c in "${2:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
     if [ -f "$_c" ]; then _hnl=$_c; break; fi
   done
   if [ -z "$_hnl" ]; then
@@ -130,7 +130,7 @@ resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), 
     die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
   fi
   [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
-  HOST_NAME_GENERATE=1; HOST_NAME_ROLE=${1:-node}
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
   NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
   say "host $NAME"
 }
@@ -199,7 +199,7 @@ NPSPEC=numpy; [ -n "$MREPO" ] && [ -f "$MREPO/scripts/cpu_level.py" ] && NPSPEC=
 python -c 'import numpy' 2>/dev/null || run pip install --quiet "$NPSPEC" || say "note: numpy not installed (optional; pkg install python-numpy)"
 else MREPO=""; fi
 if [ -n "$MREPO" ]; then
-  resolve_host_name phone "$REPO"
+  resolve_host_name "$REPO"
   MF=""; [ "$DRY" = 1 ] && MF=--dry-run
   python3 "$MREPO/scripts/host_measure.py" --name "$NAME" --kind phone --reserve-mib "$RESERVE_MIB" --graph "$MREPO/graph.yaml" $MF $FORCE_HOST || say "warning: host measurement failed"
   if [ "$DRY" != 1 ] && [ -f "$REPO/scripts/hostname_pin.py" ]; then

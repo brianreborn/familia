@@ -7,7 +7,7 @@
 # No sudo. Everything goes under ~/.local (override with FAMILIA_PREFIX).
 # Flags: --dry-run  print every action, change nothing
 #        --uninstall remove what this script installed (models dir kept unless --purge)
-#        --name NAME optional host-name override (default: saved name, hostname or model, else generated; never required)
+#        --name NAME optional host-name override (default: the saved name, else a fresh <model-or-hostname>-<6hex>; never required)
 #                     interactive installs prompt with this hostname as the default
 #        --build bNNNN llama.cpp release tag (default b11539, familia's verified build;
 #                     'latest' = newest bNNNN release that has this platform's asset)
@@ -161,11 +161,11 @@ case "$OS/$ARCH" in
 esac
 # Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
 # (the untracked local binding written on the last run), system hostname or device model, else a
-# generated role-style name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
 # has to match a graph node id. Called where the name is first needed, once the checkout exists.
-resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), $2 = installed repo dir
+resolve_host_name() {  # $1 = installed repo dir
   _hnl=""
-  for _c in "${2:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
     if [ -f "$_c" ]; then _hnl=$_c; break; fi
   done
   if [ -z "$_hnl" ]; then
@@ -178,7 +178,7 @@ resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), 
     die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
   fi
   [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
-  HOST_NAME_GENERATE=1; HOST_NAME_ROLE=${1:-node}
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
   NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
   say "host $NAME"
 }
@@ -288,12 +288,12 @@ fi
 # 3. measured host entry (never guessed) + graph validation
 REPO="$PREFIX/repo"
 if [ "$DRY" = 1 ] && [ ! -d "$REPO" ]; then
-  resolve_host_name "$(if [ -d /sys/class/power_supply/BAT0 ]; then echo laptop; else echo desktop; fi)" "$REPO"
+  resolve_host_name "$REPO"
   say "[dry-run] measure host $NAME into $REPO/graph.yaml"
 else
   MFLAGS=""; [ "$DRY" = 1 ] && MFLAGS=--dry-run
   KIND=laptop; [ -d /sys/class/power_supply/BAT0 ] || KIND=desktop
-  resolve_host_name "$KIND" "$REPO"
+  resolve_host_name "$REPO"
   python3 "$REPO/scripts/host_measure.py" --name "$NAME" --kind "$KIND" --graph "$REPO/graph.yaml" $MFLAGS $FORCE_HOST
   if [ "$DRY" != 1 ]; then
     python3 "$REPO/scripts/hostname_pin.py" set "$NAME" || say "warning: could not write hostname pin"

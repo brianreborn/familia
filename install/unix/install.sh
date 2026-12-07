@@ -11,7 +11,7 @@
 #   --auto-deps        install missing OS packages after confirmation (AUTO_DEPS=1)
 #   --uninstall        remove installed files (models kept unless --purge)
 #   --purge            with --uninstall: also remove models
-#   --name NAME        optional override for the host name in graph.yaml (default: saved name, hostname or model, else generated; never required)
+#   --name NAME        optional override for the host name in graph.yaml (default: the saved name, else a fresh <model-or-hostname>-<6hex>; never required)
 #   --branch BRANCH    familia branch (default: current checkout branch, else main)
 #   --build bNNNN      llama.cpp release tag (Linux/macOS pre-built; default b11539)
 #   --no-runtime       skip llama.cpp download/build
@@ -501,11 +501,11 @@ fi
 # Measure host and write to graph.yaml
 # Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
 # (the untracked local binding written on the last run), system hostname or device model, else a
-# generated role-style name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
 # has to match a graph node id. Called where the name is first needed, once the checkout exists.
-resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), $2 = installed repo dir
+resolve_host_name() {  # $1 = installed repo dir
   _hnl=""
-  for _c in "${2:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
     if [ -f "$_c" ]; then _hnl=$_c; break; fi
   done
   if [ -z "$_hnl" ]; then
@@ -518,7 +518,7 @@ resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), 
     die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
   fi
   [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
-  HOST_NAME_GENERATE=1; HOST_NAME_ROLE=${1:-node}
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
   NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
   say "host $NAME"
 }
@@ -526,7 +526,7 @@ resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), 
 KIND="desktop"
 [ "$PLATFORM" = "termux" ] && KIND="phone"
 [ -d /sys/class/power_supply/BAT0 ] && KIND="laptop"
-resolve_host_name "$KIND" "$REPO_DIR"
+resolve_host_name "$REPO_DIR"
 
 GRAPH_FILE="$ETC_DIR/graph.yaml"
 if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then
