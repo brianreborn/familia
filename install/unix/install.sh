@@ -11,7 +11,7 @@
 #   --auto-deps        install missing OS packages after confirmation (AUTO_DEPS=1)
 #   --uninstall        remove installed files (models kept unless --purge)
 #   --purge            with --uninstall: also remove models
-#   --name NAME        host name for graph.yaml (default: short hostname)
+#   --name NAME        optional override for the host name in graph.yaml (default: saved name, system hostname, else generated; never required)
 #   --branch BRANCH    familia branch (default: current checkout branch, else main)
 #   --build bNNNN      llama.cpp release tag (Linux/macOS pre-built; default b11539)
 #   --no-runtime       skip llama.cpp download/build
@@ -499,15 +499,60 @@ if [ ! -e "$KEY_FILE" ]; then
 fi
 
 # Measure host and write to graph.yaml
-[ -n "$NAME" ] || {
-  NAME=$(hostname 2>/dev/null | cut -d. -f1 | tr '[:upper:]' '[:lower:]')
-  if [ -n "$NAME" ] && [ -t 0 ] && [ "${FAMILIA_ACCEPT_LICENSES:-}" != "yes" ] && [ "$DRY" != 1 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
-  fi
+# >>> familia-host-name
+# Host-name resolver. Identical in install/{unix,linux,termux}/install.sh (tests/test_host_name_resolver.py
+# keeps the copies in sync). The name only labels THIS machine in graph.yaml (hosts.<name>); it never has to
+# match a graph node, and --name is an optional override. Order: --name, saved name, system hostname,
+# Android device model (+ short id), generated node-<id>. familia_resolve_host_name sets HOST_NAME and HOST_NAME_SRC.
+_hn_clean() {
+  printf '%s\n' "${1:-}" | head -n 1 | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-' \
+    | sed 's/--*/-/g; s/^[^a-z0-9]*//' | cut -c1-40 | sed 's/[^a-z0-9]*$//'
 }
-[ -n "$NAME" ] || NAME="local-node"
+_hn_useless() { case "${1:-}" in ''|localhost|localdomain|android|none|unknown|default|linux) return 0 ;; esac; return 1; }
+_hn_pin_file() { printf '%s' "${XDG_STATE_HOME:-$HOME/.local/state}/familia/hostname"; }
+_hn_short_id() {
+  _ip4=$( { ifconfig 2>/dev/null || true; ip -4 addr 2>/dev/null || true; } | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9.]*\).*/\2/p' | grep -v '^127\.' | head -n 1)
+  if [ -n "$_ip4" ]; then echo "${_ip4##*.}"; return 0; fi
+  for _f in /etc/machine-id /proc/sys/kernel/random/boot_id; do
+    _b=$(tr -cd 'a-f0-9' < "$_f" 2>/dev/null | cut -c1-6 || true)
+    if [ -n "$_b" ]; then echo "$_b"; return 0; fi
+  done
+  head -c 8 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n' | cut -c1-6
+}
+familia_resolve_host_name() {
+  if [ -n "${1:-}" ]; then
+    HOST_NAME=$(_hn_clean "$1"); HOST_NAME_SRC=--name
+    [ -n "$HOST_NAME" ]; return
+  fi
+  _p=$(head -n 1 "$(_hn_pin_file)" 2>/dev/null || true)
+  if [ -n "$_p" ] && [ "$(_hn_clean "$_p")" = "$_p" ]; then HOST_NAME=$_p; HOST_NAME_SRC=saved; return 0; fi
+  _h=$(hostname 2>/dev/null || uname -n 2>/dev/null || true)
+  _h=$(_hn_clean "${_h%%.*}")
+  if ! _hn_useless "$_h"; then HOST_NAME=$_h; HOST_NAME_SRC=hostname; return 0; fi
+  _m=$(_hn_clean "$(getprop ro.product.model 2>/dev/null || true)")
+  if [ -n "$_m" ]; then
+    HOST_NAME=$(_hn_clean "$_m-$(_hn_short_id || true)"); HOST_NAME_SRC=model
+    [ -n "$HOST_NAME" ] || HOST_NAME=$_m
+    return 0
+  fi
+  HOST_NAME=$(_hn_clean "node-$(_hn_short_id || true)"); HOST_NAME_SRC=generated
+  [ -n "$HOST_NAME" ] || HOST_NAME=node-local
+  return 0
+}
+familia_persist_host_name() {
+  _pf=$(_hn_pin_file); _pd=$(dirname "$_pf")
+  ( umask 077; mkdir -p "$_pd" && printf '%s\n' "$1" > "$_pf.tmp.$$" && mv -f "$_pf.tmp.$$" "$_pf" ) 2>/dev/null \
+    || say "warning: could not save host name to $_pf"
+}
+# <<< familia-host-name
+familia_resolve_host_name "$NAME" || die "--name has no usable characters (use [a-z0-9_-])"
+NAME=$HOST_NAME
+if [ "$HOST_NAME_SRC" != --name ] && [ "$HOST_NAME_SRC" != saved ] && [ -t 0 ] && [ "${FAMILIA_ACCEPT_LICENSES:-}" != "yes" ] && [ "$DRY" != 1 ]; then
+  printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
+  IFS= read -r ANSWER || ANSWER=""
+  if [ -n "$ANSWER" ]; then NAME=$(_hn_clean "$ANSWER"); [ -n "$NAME" ] || die "host name has no usable characters (use [a-z0-9_-])"; fi
+fi
+[ "$DRY" = 1 ] || [ "$HOST_NAME_SRC" = saved ] || familia_persist_host_name "$NAME"
 
 GRAPH_FILE="$ETC_DIR/graph.yaml"
 if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then

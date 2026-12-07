@@ -21,8 +21,8 @@
 #        --no-runtime  --force-host  --no-wakelock
 #        --branch BRANCH  select the familia branch (default: checkout branch, else main)
 #        --no-path (do not write the $PREFIX/bin/familia shim; scripts/install-cli.sh)
-#   --name defaults to <model>-<last IPv4 octet> (or <model>-<boot_id prefix>), unique per phone;
-#          interactive installs prompt with that value as the default.
+#   --name is optional: default is the saved name, else the system hostname, else <model>-<last IPv4 octet>
+#          (or <model>-<id prefix>), else a generated node-<id>; it is saved. Never has to match a graph node.
 # Example: sh install/termux/install.sh --dry-run
 set -eu
 
@@ -111,24 +111,60 @@ if [ "$WAKE" = 1 ]; then
   else say "termux-wake-lock not found; Android may kill the node when the screen is off"; fi
 fi
 
-short_id() {
-  ip4=$( { ifconfig 2>/dev/null || true; ip -4 addr 2>/dev/null || true; } | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9.]*\).*/\2/p' | grep -v '^127\.' | head -n1)
-  if [ -n "$ip4" ]; then echo "${ip4##*.}"; return; fi
-  b=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -cd 'a-f0-9' | cut -c1-6)
-  [ -n "$b" ] && echo "$b"
+# >>> familia-host-name
+# Host-name resolver. Identical in install/{unix,linux,termux}/install.sh (tests/test_host_name_resolver.py
+# keeps the copies in sync). The name only labels THIS machine in graph.yaml (hosts.<name>); it never has to
+# match a graph node, and --name is an optional override. Order: --name, saved name, system hostname,
+# Android device model (+ short id), generated node-<id>. familia_resolve_host_name sets HOST_NAME and HOST_NAME_SRC.
+_hn_clean() {
+  printf '%s\n' "${1:-}" | head -n 1 | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-' \
+    | sed 's/--*/-/g; s/^[^a-z0-9]*//' | cut -c1-40 | sed 's/[^a-z0-9]*$//'
 }
-if [ -z "$NAME" ]; then
-  MODEL=$(getprop ro.product.model 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
-  SID=$(short_id || true)
-  [ -n "$MODEL" ] || MODEL=$(uname -n 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
-  [ -n "$MODEL" ] && NAME="$MODEL${SID:+-$SID}"
-  if [ -n "$NAME" ] && [ -t 0 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+_hn_useless() { case "${1:-}" in ''|localhost|localdomain|android|none|unknown|default|linux) return 0 ;; esac; return 1; }
+_hn_pin_file() { printf '%s' "${XDG_STATE_HOME:-$HOME/.local/state}/familia/hostname"; }
+_hn_short_id() {
+  _ip4=$( { ifconfig 2>/dev/null || true; ip -4 addr 2>/dev/null || true; } | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9.]*\).*/\2/p' | grep -v '^127\.' | head -n 1)
+  if [ -n "$_ip4" ]; then echo "${_ip4##*.}"; return 0; fi
+  for _f in /etc/machine-id /proc/sys/kernel/random/boot_id; do
+    _b=$(tr -cd 'a-f0-9' < "$_f" 2>/dev/null | cut -c1-6 || true)
+    if [ -n "$_b" ]; then echo "$_b"; return 0; fi
+  done
+  head -c 8 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n' | cut -c1-6
+}
+familia_resolve_host_name() {
+  if [ -n "${1:-}" ]; then
+    HOST_NAME=$(_hn_clean "$1"); HOST_NAME_SRC=--name
+    [ -n "$HOST_NAME" ]; return
   fi
+  _p=$(head -n 1 "$(_hn_pin_file)" 2>/dev/null || true)
+  if [ -n "$_p" ] && [ "$(_hn_clean "$_p")" = "$_p" ]; then HOST_NAME=$_p; HOST_NAME_SRC=saved; return 0; fi
+  _h=$(hostname 2>/dev/null || uname -n 2>/dev/null || true)
+  _h=$(_hn_clean "${_h%%.*}")
+  if ! _hn_useless "$_h"; then HOST_NAME=$_h; HOST_NAME_SRC=hostname; return 0; fi
+  _m=$(_hn_clean "$(getprop ro.product.model 2>/dev/null || true)")
+  if [ -n "$_m" ]; then
+    HOST_NAME=$(_hn_clean "$_m-$(_hn_short_id || true)"); HOST_NAME_SRC=model
+    [ -n "$HOST_NAME" ] || HOST_NAME=$_m
+    return 0
+  fi
+  HOST_NAME=$(_hn_clean "node-$(_hn_short_id || true)"); HOST_NAME_SRC=generated
+  [ -n "$HOST_NAME" ] || HOST_NAME=node-local
+  return 0
+}
+familia_persist_host_name() {
+  _pf=$(_hn_pin_file); _pd=$(dirname "$_pf")
+  ( umask 077; mkdir -p "$_pd" && printf '%s\n' "$1" > "$_pf.tmp.$$" && mv -f "$_pf.tmp.$$" "$_pf" ) 2>/dev/null \
+    || say "warning: could not save host name to $_pf"
+}
+# <<< familia-host-name
+familia_resolve_host_name "$NAME" || die "--name has no usable characters (use [a-z0-9_-])"
+NAME=$HOST_NAME
+if [ "$HOST_NAME_SRC" != --name ] && [ "$HOST_NAME_SRC" != saved ] && [ -t 0 ]; then
+  printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
+  IFS= read -r ANSWER || ANSWER=""
+  if [ -n "$ANSWER" ]; then NAME=$(_hn_clean "$ANSWER"); [ -n "$NAME" ] || die "host name has no usable characters (use [a-z0-9_-])"; fi
 fi
-[ -n "$NAME" ] || die "could not determine host name; pass --name (e.g. a57, note9, pixel8)"
+[ "$DRY" = 1 ] || [ "$HOST_NAME_SRC" = saved ] || familia_persist_host_name "$NAME"
 say "host $NAME, prefix $PREFIX_DIR"
 run mkdir -p "$PREFIX_DIR/models"
 # Vulkan: Termux's loader only sees llvmpipe; llama.cpp finds the real GPU (e.g. Xclipse 550)
