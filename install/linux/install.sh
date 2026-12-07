@@ -7,7 +7,7 @@
 # No sudo. Everything goes under ~/.local (override with FAMILIA_PREFIX).
 # Flags: --dry-run  print every action, change nothing
 #        --uninstall remove what this script installed (models dir kept unless --purge)
-#        --name NAME optional host-name override (default: saved name, system hostname, else generated; never required)
+#        --name NAME optional host-name override (default: saved name, hostname or model, else generated; never required)
 #                     interactive installs prompt with this hostname as the default
 #        --build bNNNN llama.cpp release tag (default b11539, familia's verified build;
 #                     'latest' = newest bNNNN release that has this platform's asset)
@@ -159,62 +159,31 @@ case "$OS/$ARCH" in
   FreeBSD/amd64) die "FreeBSD is source-build-only; install no packages. Run ./familia sync --branch $BRANCH, then build from code-bootstraps-llama.cpp with BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh" ;;
   *) die "unsupported platform $OS/$ARCH (Termux: use install/termux/install.sh)" ;;
 esac
-# >>> familia-host-name
-# Host-name resolver. Identical in install/{unix,linux,termux}/install.sh (tests/test_host_name_resolver.py
-# keeps the copies in sync). The name only labels THIS machine in graph.yaml (hosts.<name>); it never has to
-# match a graph node, and --name is an optional override. Order: --name, saved name, system hostname,
-# Android device model (+ short id), generated node-<id>. familia_resolve_host_name sets HOST_NAME and HOST_NAME_SRC.
-_hn_clean() {
-  printf '%s\n' "${1:-}" | head -n 1 | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-' \
-    | sed 's/--*/-/g; s/^[^a-z0-9]*//' | cut -c1-40 | sed 's/[^a-z0-9]*$//'
-}
-_hn_useless() { case "${1:-}" in ''|localhost|localdomain|android|none|unknown|default|linux) return 0 ;; esac; return 1; }
-_hn_pin_file() { printf '%s' "${XDG_STATE_HOME:-$HOME/.local/state}/familia/hostname"; }
-_hn_short_id() {
-  _ip4=$( { ifconfig 2>/dev/null || true; ip -4 addr 2>/dev/null || true; } | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9.]*\).*/\2/p' | grep -v '^127\.' | head -n 1)
-  if [ -n "$_ip4" ]; then echo "${_ip4##*.}"; return 0; fi
-  for _f in /etc/machine-id /proc/sys/kernel/random/boot_id; do
-    _b=$(tr -cd 'a-f0-9' < "$_f" 2>/dev/null | cut -c1-6 || true)
-    if [ -n "$_b" ]; then echo "$_b"; return 0; fi
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# generated role-style name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = role for a generated name (phone|laptop|desktop), $2 = installed repo dir
+  _hnl=""
+  for _c in "${2:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
   done
-  head -c 8 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n' | cut -c1-6
-}
-familia_resolve_host_name() {
-  if [ -n "${1:-}" ]; then
-    HOST_NAME=$(_hn_clean "$1"); HOST_NAME_SRC=--name
-    [ -n "$HOST_NAME" ]; return
-  fi
-  _p=$(head -n 1 "$(_hn_pin_file)" 2>/dev/null || true)
-  if [ -n "$_p" ] && [ "$(_hn_clean "$_p")" = "$_p" ]; then HOST_NAME=$_p; HOST_NAME_SRC=saved; return 0; fi
-  _h=$(hostname 2>/dev/null || uname -n 2>/dev/null || true)
-  _h=$(_hn_clean "${_h%%.*}")
-  if ! _hn_useless "$_h"; then HOST_NAME=$_h; HOST_NAME_SRC=hostname; return 0; fi
-  _m=$(_hn_clean "$(getprop ro.product.model 2>/dev/null || true)")
-  if [ -n "$_m" ]; then
-    HOST_NAME=$(_hn_clean "$_m-$(_hn_short_id || true)"); HOST_NAME_SRC=model
-    [ -n "$HOST_NAME" ] || HOST_NAME=$_m
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
     return 0
   fi
-  HOST_NAME=$(_hn_clean "node-$(_hn_short_id || true)"); HOST_NAME_SRC=generated
-  [ -n "$HOST_NAME" ] || HOST_NAME=node-local
-  return 0
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  HOST_NAME_GENERATE=1; HOST_NAME_ROLE=${1:-node}
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
 }
-familia_persist_host_name() {
-  _pf=$(_hn_pin_file); _pd=$(dirname "$_pf")
-  ( umask 077; mkdir -p "$_pd" && printf '%s\n' "$1" > "$_pf.tmp.$$" && mv -f "$_pf.tmp.$$" "$_pf" ) 2>/dev/null \
-    || say "warning: could not save host name to $_pf"
-}
-# <<< familia-host-name
-familia_resolve_host_name "$NAME" || die "--name has no usable characters (use [a-z0-9_-])"
-NAME=$HOST_NAME
-if [ "$HOST_NAME_SRC" != --name ] && [ "$HOST_NAME_SRC" != saved ] && [ -t 0 ] && [ "$DRY" != 1 ]; then
-  printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-  IFS= read -r ANSWER || ANSWER=""
-  if [ -n "$ANSWER" ]; then NAME=$(_hn_clean "$ANSWER"); [ -n "$NAME" ] || die "host name has no usable characters (use [a-z0-9_-])"; fi
-fi
-[ "$DRY" = 1 ] || [ "$HOST_NAME_SRC" = saved ] || familia_persist_host_name "$NAME"
 
-say "prefix $PREFIX, host $NAME, platform $OS/$ARCH"
+say "prefix $PREFIX, platform $OS/$ARCH"
 run mkdir -p "$PREFIX/models" "$PREFIX/runtime" "$BIN_DIR"
 
 # 1. repo (idempotent: clone once, then fast-forward only)
@@ -319,10 +288,12 @@ fi
 # 3. measured host entry (never guessed) + graph validation
 REPO="$PREFIX/repo"
 if [ "$DRY" = 1 ] && [ ! -d "$REPO" ]; then
-  say "[dry-run] measure host into $REPO/graph.yaml"
+  resolve_host_name "$(if [ -d /sys/class/power_supply/BAT0 ]; then echo laptop; else echo desktop; fi)" "$REPO"
+  say "[dry-run] measure host $NAME into $REPO/graph.yaml"
 else
   MFLAGS=""; [ "$DRY" = 1 ] && MFLAGS=--dry-run
   KIND=laptop; [ -d /sys/class/power_supply/BAT0 ] || KIND=desktop
+  resolve_host_name "$KIND" "$REPO"
   python3 "$REPO/scripts/host_measure.py" --name "$NAME" --kind "$KIND" --graph "$REPO/graph.yaml" $MFLAGS $FORCE_HOST
   if [ "$DRY" != 1 ]; then
     python3 "$REPO/scripts/hostname_pin.py" set "$NAME" || say "warning: could not write hostname pin"
