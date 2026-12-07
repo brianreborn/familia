@@ -25,8 +25,8 @@ import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets,
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from loopback import is_loopback  # noqa: E402
 import elevated_tools  # noqa: E402
+from loopback import is_loopback  # noqa: E402
 
 SLASH_ONLY = {"guardian", "pentest", "defender"}
 KINDS = {"chat", "embedding"}
