@@ -110,11 +110,16 @@ Every installer ends by putting `familia` on your PATH for your user only (no ro
 | Dry run (changes nothing) | `--dry-run` | `--dry-run` | `-DryRun` or `-WhatIf` |
 | Uninstall (keeps models) | `--uninstall` | `--uninstall` | `-Uninstall` |
 | Remove everything | `--uninstall --purge` | `--uninstall --purge` | `-Uninstall -Purge` |
-| Host name | `--name` | `--name` | `-Name` |
+| Host name (optional override) | `--name` | `--name` | `-Name` |
 | Familia branch | `--branch BRANCH` | `--branch BRANCH` | `-Branch BRANCH` |
 | Skip runtime | `--no-runtime` | `--no-runtime` | `-NoRuntime` |
 | Don't put `familia` on PATH | `--no-path` | `--no-path` | `-NoPath` |
 | Release channel ([release-channels.md](release-channels.md)) | `--channel bleeding\|stable`, `--stable-days N` | not yet (env `FAMILIA_CHANNEL`) | not yet |
+
+Host name: the Linux/macOS and Termux installers never need `--name`. They use the saved name
+(`$XDG_STATE_HOME/familia/hostname`), else the system hostname, else on Android the device model plus a
+short id, else a generated `node-<id>`, and save it. The name only labels this machine under `hosts:` in
+`graph.yaml`; it does not have to match any example node there.
 
 Safety: no secrets are read or written; downloads are checksum-verified;
 nothing runs as root/admin; installers are idempotent. Measuring a host only
