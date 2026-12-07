@@ -383,7 +383,7 @@ def test_elevated_opt_in_routes_the_node_and_warns_loudly(gateway, monkeypatch, 
     err = capsys.readouterr().err
     assert "WARNING" in err and "allow_elevated_tools is ON" in err and "run commands or write files" in err
     assert served(call("k2")) == "k2"
-    assert cfg["routes"]["coder"]["nodes"] == ["k1", "k2"] and cfg["elevated_routed"] == ["k2"]
+    assert cfg["routes"]["coder"]["nodes"] == ["k1"] and cfg["elevated_routed"] == ["k2"]   # by name only
 
 
 def test_elevated_warning_repeats_on_every_compile_and_never_when_off(gateway, monkeypatch, capsys):
@@ -414,3 +414,58 @@ def test_elevated_opt_in_does_not_widen_an_alias_fallback(gateway, monkeypatch):
     g = _remote_alias({"k1": ("coder", {"server_tools": "all"})})     # alias target grants none
     cfg, call = gateway(g, "h1")
     assert call("svc")[0] == 409 and "svc" not in cfg["fallbacks"]
+
+
+# ----------------------------------------------- Systems review: R2 (no escalation by failover), R1 (host unknown)
+def test_opt_in_elevated_node_is_never_in_a_type_route_or_a_failover(gateway, monkeypatch):
+    monkeypatch.setenv("FAMILIA_ALLOW_ELEVATED_TOOLS", "1")
+    cfg, call = gateway(_elevated_graph(), "h1", up={"k2"})          # k1 (read-only) is down, k2 (exec) is up
+    assert cfg["routes"]["coder"]["nodes"] == ["k1"] and cfg["routes"]["k2"]["nodes"] == ["k2"]
+    st, body = call("coder")
+    assert st >= 500 and "k2" not in json.dumps(body)               # fails, rather than served by the exec node
+    assert served(call("k2")) == "k2"                               # still reachable by its own name
+
+
+def test_opt_in_elevated_nodes_alone_form_no_type_route(gateway, monkeypatch):
+    monkeypatch.setenv("FAMILIA_ALLOW_ELEVATED_TOOLS", "1")
+    g = _graph({"k1": ("coder", {"server_tools": "all"}), "k2": ("coder", {"server_tools": "all"})})
+    cfg, call = gateway(g, "h1")
+    assert "coder" not in cfg["routes"] and set(cfg["elevated_routed"]) == {"k1", "k2"}
+    assert call("coder")[0] == 404 and served(call("k1")) == "k1"
+
+
+def test_opt_in_off_is_unchanged_type_route_only_read_only(gateway):
+    cfg, _ = gateway(_elevated_graph(), "h1")
+    assert cfg["routes"]["coder"]["nodes"] == ["k1"] and cfg["elevated_routed"] == []
+
+
+def _two_hosts_same_port():
+    g = _graph({"a": ("decision", {"server_tools": []})}, host="h1")
+    g["hosts"]["h2"] = {"addr": "REPLACE_ME"}
+    g["nodes"]["b"] = dict(g["nodes"]["a"], host="h2")                 # same port on another host
+    return g
+
+
+def test_unknown_host_skips_implicit_routes_and_says_so(capsys):
+    cfg = gr.compile_config({}, graph=_two_hosts_same_port(), here=None)
+    err = capsys.readouterr().err
+    assert "implicit TYPE/node routes skipped" in err and "host is unknown" in err
+    assert "decision" not in cfg["routes"]       # no TYPE route spanning hosts (per-node routes are the old default)
+
+
+def test_unknown_host_keeps_explicit_graph_aliases():
+    g = _two_hosts_same_port()
+    g["aliases"] = {"svc": {"node": "a"}}
+    cfg = gr.compile_config({}, graph=g, here=None)
+    assert cfg["routes"]["svc"]["nodes"] == ["a"]
+
+
+def test_known_host_still_gets_implicit_routes_for_its_own_nodes(capsys):
+    cfg = gr.compile_config({}, graph=_two_hosts_same_port(), here="h1")
+    assert "skipped" not in capsys.readouterr().err
+    assert cfg["routes"]["decision"]["nodes"] == ["a"] and "b" in cfg["refused"]
+
+
+def test_explicit_routes_with_unknown_host_are_unaffected(capsys):
+    cfg = gr.compile_config({"routes": {"x": "a"}}, graph=_two_hosts_same_port(), here=None)
+    assert cfg["routes"]["x"]["nodes"] == ["a"] and "skipped" not in capsys.readouterr().err
