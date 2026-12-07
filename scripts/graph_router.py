@@ -582,6 +582,17 @@ def kv_handoff_to(src, dst, turn):
         return False
 
 
+def _raise_if_overflow(res, ref):
+    """A node's exceed_context_size_error 400 becomes our Overflow (returned, never retried elsewhere)."""
+    if isinstance(res, tuple) and _is_overflow_reply(res[0], res[2]):
+        try:
+            up = json.loads(res[2])["error"]
+        except Exception:
+            up = {}
+        raise Overflow(f"node {ref} refused the request: {up.get('message') or 'exceeds the context window'}",
+                       node=ref, n_prompt_tokens=up.get("n_prompt_tokens"), n_ctx=up.get("n_ctx"))
+
+
 class Router:
     def __init__(self, cfg, handoff=kv_handoff_to):
         self.cfg = cfg
@@ -608,13 +619,7 @@ class Router:
             outer = stream_to
             stream_to = lambda st, h, it: outer(st, dict(h, **{"X-Familia-Node": ref}), it)
         res = call_node(n, path, body, stream_to)
-        if isinstance(res, tuple) and _is_overflow_reply(res[0], res[2]):
-            try:
-                up = json.loads(res[2])["error"]
-            except Exception:
-                up = {}
-            raise Overflow(f"node {ref} refused the request: {up.get('message') or 'exceeds the context window'}",
-                           node=ref, n_prompt_tokens=up.get("n_prompt_tokens"), n_ctx=up.get("n_ctx"))
+        _raise_if_overflow(res, ref)
         return (*res, ref) if isinstance(res, tuple) else (None, None, None, ref)
 
     def route(self, name, path, body, trail, stream_to=None):
