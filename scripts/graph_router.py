@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from loopback import is_loopback  # noqa: E402
+import tool_loop  # noqa: E402
 
 SLASH_ONLY = {"guardian", "pentest", "defender"}
 KINDS = {"chat", "embedding"}
@@ -81,8 +82,15 @@ def _node(name, spec):
     kv = spec.get("kv")
     if kv is not None and not (isinstance(kv, dict) and kv.get("slot_dir") and kv.get("model_path")):
         raise ConfigError(f"node {name}: kv needs slot_dir and model_path (plus model_version, quant, cache_type_k/v)")
+    try:
+        agent_loop = tool_loop.parse_config(f"node {name}", spec.get("agent_loop"))
+    except ValueError as e:
+        raise ConfigError(str(e))
+    if agent_loop and (remote or kind != "chat"):
+        raise ConfigError(f"node {name}: agent_loop runs Server Tools and needs a loopback chat node")
     return {"name": name, "url": f"http://{u.netloc}", "host": u.hostname, "port": u.port, "kind": kind,
-            "remote": remote, "tools": bool(spec.get("tools")), "key_file": spec.get("key_file"),
+            "remote": remote, "tools": bool(spec.get("tools")) or bool(agent_loop), "key_file": spec.get("key_file"),
+            "agent_loop": agent_loop,
             "graph_host": spec.get("graph_host"), "context_tokens": context_tokens,
             "kv": kv, "handoff_to": spec.get("handoff_to")}
 
@@ -267,6 +275,14 @@ def cleartext_key_warnings(cfg):
             out.append(f"graph-router: WARNING: node {n} at {node['url']} is remote and gets a bearer key over "
                        f"plain http; anyone on that network path can read it (use an SSH tunnel or keep it loopback)")
     return out
+
+
+def _tools_api(node):
+    """The node's own Server Tools (GET/POST /tools), limited to agent_loop.allow (loopback only)."""
+    import familia_auth, server_tools_mcp
+    key_file = (os.path.expanduser(node["key_file"]) if node.get("key_file")
+                else familia_auth.instance_key_file(port=node["port"]))
+    return server_tools_mcp.Bridge(node["host"], node["port"], set(node["agent_loop"]["allow"]), key_file)
 
 
 class Down(Exception):
@@ -602,12 +618,15 @@ class Router:
     def node(self, n):
         return self.cfg["nodes"][n]
 
-    def run(self, ref, path, body, trail, stream_to=None):
-        """Resolve ref (route or node) and serve. Returns (status, headers, raw, node_name)."""
+    def run(self, ref, path, body, trail, stream_to=None, agentic=True):
+        """Resolve ref (route or node) and serve. Returns (status, headers, raw, node_name).
+        agentic=False (internal calls such as the router's classifier) never runs a tool loop."""
         if ref in self.cfg["routes"] and not (self.cfg["routes"][ref]["type"] == "single"
                                               and self.cfg["routes"][ref]["nodes"] == [ref] and ref in self.cfg["nodes"]):
             return self.route(ref, path, body, trail, stream_to)
         n = self.node(ref)
+        if agentic and path == "/v1/chat/completions" and tool_loop.wants_loop(n.get("agent_loop"), body):
+            return self._agentic(ref, n, path, body, stream_to)
         tgt = self.cfg["nodes"].get(n.get("handoff_to") or "")
         if tgt and n.get("kv") and tgt.get("kv") and _needs_window(n, body):
             self._turns[ref] = self._turns.get(ref, 0) + 1
@@ -621,6 +640,37 @@ class Router:
         res = call_node(n, path, body, stream_to)
         _raise_if_overflow(res, ref)
         return (*res, ref) if isinstance(res, tuple) else (None, None, None, ref)
+
+    def _agentic(self, ref, n, path, body, stream_to):
+        """Node configured with agent_loop: run the server-side tool loop (scripts/tool_loop.py).
+        Down before the first reply lets a fallback try the next node; after that, tools may
+        already have run, so it is a 502 for this route and never a silent re-run elsewhere."""
+        calls = [0]
+
+        def call_model(b):
+            try:
+                res = call_node(n, path, b)
+            except Down as e:
+                if calls[0] == 0:
+                    raise
+                raise RouteError(502, f"node {ref} went away mid tool loop: {e}", node=ref)
+            calls[0] += 1
+            return res
+
+        st, h, raw, info = tool_loop.run(body, n["agent_loop"], call_model, _tools_api(n),
+                                         fit=lambda b: _fit_context(n, b))
+        _raise_if_overflow((st, h, raw), ref)
+        hdr = {"X-Familia-Node": ref, "X-Familia-Tool-Loop": info["state"],
+               "X-Familia-Tool-Iterations": str(info["iterations"]), "X-Familia-Tool-Calls": str(info["tool_calls"])}
+        h = {k: v for k, v in (h or {}).items() if k.lower() not in ("content-length", "transfer-encoding")}
+        if body.get("stream") and st == 200:
+            sse = tool_loop.to_sse(raw)
+            h = dict(h, **hdr, **{"Content-Type": "text/event-stream"})
+            if stream_to is not None:
+                stream_to(st, h, iter([sse]))
+                return None, None, None, ref
+            return st, h, sse, ref
+        return st, dict(h, **hdr), raw, ref
 
     def route(self, name, path, body, trail, stream_to=None):
         rt = self.cfg["routes"][name]
@@ -673,7 +723,7 @@ class Router:
                                + ", ".join(labels) + ". No other text."}, {"role": "user", "content": msg}],
                  "temperature": 0, "max_tokens": 8, "stream": False}
             try:
-                st, _, raw, _ = self.run(rt["router"], "/v1/chat/completions", q, trail)
+                st, _, raw, _ = self.run(rt["router"], "/v1/chat/completions", q, trail, agentic=False)
             except Down as e:
                 if not rt["default"]: raise RouteError(503, f"route {name}: router node failed: {e}", route=name)
                 st, raw = None, None
