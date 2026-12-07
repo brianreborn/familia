@@ -470,6 +470,17 @@ def _units(messages):
     return out
 
 
+def _window_bounds(messages):
+    """(head, last_user): messages[:head] are the leading system/developer messages and
+    messages[last_user:] the last user turn and what follows it; the history between may be windowed."""
+    head = 0
+    while head < len(messages) and isinstance(messages[head], dict) and messages[head].get("role") in ("system", "developer"):
+        head += 1
+    last_user = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"),
+                    default=len(messages) - 1)
+    return head, max(last_user, head)
+
+
 def _requested_tokens(body):
     """The request's max_tokens (default DEFAULT_COMPLETION_RESERVE); RouteError 400 unless a positive integer."""
     try:
@@ -526,12 +537,7 @@ def _fit_context(node, body):
             warnings.append(f"tool output truncated for node {node['name']} before context limit "
                             f"prompt_tokens={prompt}/{limit}; nonce_prefix={nonce[:32]}")
     if prompt > available:
-        head = 0
-        while head < len(messages) and isinstance(messages[head], dict) and messages[head].get("role") in ("system", "developer"):
-            head += 1
-        last_user = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"),
-                        default=len(messages) - 1)
-        last_user = max(last_user, head)
+        head, last_user = _window_bounds(messages)
         units = _units(messages[head:last_user])
         sysmsgs, tail = messages[:head], messages[last_user:]
         dropped = 0
