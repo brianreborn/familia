@@ -470,6 +470,17 @@ def _units(messages):
     return out
 
 
+def _requested_tokens(body):
+    """The request's max_tokens (default DEFAULT_COMPLETION_RESERVE); RouteError 400 unless a positive integer."""
+    try:
+        requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
+    except (TypeError, ValueError):
+        raise RouteError(400, "max_tokens must be a positive integer")
+    if requested < 1:
+        raise RouteError(400, "max_tokens must be a positive integer")
+    return requested
+
+
 def _fit_context(node, body):
     """Fit a request to the node's window instead of refusing it.
 
@@ -484,12 +495,7 @@ def _fit_context(node, body):
     limit = node.get("context_tokens")
     if not limit:
         return body
-    try:
-        requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
-    except (TypeError, ValueError):
-        raise RouteError(400, "max_tokens must be a positive integer")
-    if requested < 1:
-        raise RouteError(400, "max_tokens must be a positive integer")
+    requested = _requested_tokens(body)
     # room kept for the reply while fitting history: all of max_tokens up to a quarter of the window
     floor = min(requested, max(16, limit // 4))
     available = limit - floor
