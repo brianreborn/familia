@@ -38,6 +38,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-HOSTS-008 | `reserve_ram_mib` | opt | int | min 0 | IMPLEMENTED | `scripts/box_archetypes.py`, `scripts/ctx_vvram.py`, `scripts/dogfood/dispatch.py`, `scripts/graph_types.py`, `scripts/host_measure.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-HOSTS-009 | `notes` | opt | str | — | IMPLEMENTED | `scripts/box_archetypes.py`, `scripts/graph_types.py`, `scripts/system_agents.py` |
 | CFG-GRAPH-HOSTS-010 | `reported` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py` |
+| CFG-GRAPH-HOSTS-016 | `sidecar_ram_mib` | opt | int | min 0 | IMPLEMENTED | `scripts/graph_types.py` |
 | CFG-GRAPH-HOSTS-011 | `windows` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/host_measure.py`, `scripts/monitor.py` |
 | CFG-GRAPH-HOSTS-012 | `local_names` | opt | strlist | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/host_measure.py`, `scripts/start_graph.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-HOSTS-013 | `addr` | opt | str | — | IMPLEMENTED | `scripts/android_target.py`, `scripts/escalation_proxy.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/hosts_overlay.py`, `scripts/monitor.py` +2 |

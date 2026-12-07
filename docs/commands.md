@@ -329,6 +329,19 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/runtime_dir.py` | helper module the launchers and admission ledger import (private runtime dir); not run directly |
 | `scripts/runtime_dir.sh` | helper sourced by the shell launchers (private runtime dir); not run directly |
 | `install/windows/install.bat` | double-click wrapper for install\windows\install.ps1, which the Windows menu runs |
+| `install/termux/bootstrap.sh` | phone swarm-worker bootstrap: download, then `sh ./familia-phone-bootstrap.sh` (install/termux/README-A57.md); not the graph installer |
+| `install/termux/boot/familia-worker.sh` | Termux:Boot starter for the swarm worker; off unless `setup.sh --enable-boot` |
+| `install/termux/worker/setup.sh` | swarm-worker setup run by `install/termux/bootstrap.sh`; idempotent |
+| `install/termux/worker/start.sh` | swarm-worker start; run by setup.sh, the boot starter and the update loop |
+| `install/termux/worker/stop.sh` | swarm-worker stop; run by hand or by setup.sh |
+| `install/termux/worker/doctor.sh` | swarm-worker status and budget report; run by hand |
+| `install/termux/worker/ensure-role.sh` | swarm-worker on-demand model swap (vision, audio, LFM3 text) |
+| `install/termux/worker/guard.sh` | swarm-worker thermal and battery guard; sourced by the worker loop |
+| `install/termux/worker/lib.sh` | swarm-worker shared shell library; sourced, not run |
+| `install/termux/worker/update.sh` | swarm-worker self-update (stash, never reset); run by the update loop |
+| `install/termux/worker/update-loop.sh` | swarm-worker 30-minute update timer; started by setup.sh |
+| `install/lib/model-tier.sh` | shared model catalog and picker; sourced by the swarm worker and install/{termux,linux,unix}/install.sh |
+| `install/lib/host-name.sh` | shared host-name resolver; sourced by the installers and the swarm worker |
 | `start-green-roomz.sh` | guard stub; the real one is deployed onto the phone by android_start.sh |
 | `scripts/monitor/probe.py` | read-only probe the monitor pipes to each host over SSH |
 | `scripts/monitor/probe.ps1` | Windows version of the probe the monitor pipes over SSH |
