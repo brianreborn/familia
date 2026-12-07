@@ -75,10 +75,11 @@ def test_disable_removes_the_file_and_reports_other_sources(home):
     run_tty(["enable"], "ENABLE\n", home)
     r = run_tty(["disable"], "", home)
     assert r.returncode == 0 and "OFF" in r.stdout and ET.source({"XDG_CONFIG_HOME": str(home)}) is None
+    assert "Restart the router" in r.stdout          # a running router keeps its compiled policy (Systems R3)
     run_tty(["enable"], "ENABLE\n", home)
     env = dict(os.environ, XDG_CONFIG_HOME=str(home), FAMILIA_ALLOW_ELEVATED_TOOLS="1")
     r = subprocess.run([sys.executable, str(SCRIPT), "disable"], capture_output=True, text=True, env=env)
-    assert r.returncode == 1 and "still ON" in r.stdout
+    assert r.returncode == 1 and "still ON" in r.stdout and "Restart the router" in r.stdout
 
 
 def test_toggle_on_then_off(home):

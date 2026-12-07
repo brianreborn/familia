@@ -190,14 +190,15 @@ def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated=No
     Explicit aliases, routes and refusals always win a name; nothing here overrides them. A node
     whose tool grant goes beyond the read-only set is never exposed implicitly: it is refused
     (409, saying how to enable it) unless the allow_elevated_tools opt-in is on (`elevated`, see
-    scripts/elevated_tools.py) or an operator routes it explicitly."""
+    scripts/elevated_tools.py) or an operator routes it explicitly. Even then it is reachable by
+    its node name only, never through a TYPE route, so a failover cannot escalate the grant."""
     import validate_graph as vg
     covered = {cfg["raw_routes"][a] for a in imported if isinstance(cfg["raw_routes"].get(a), str)}
     ok = []
     for n in graph_nodes:
         pol = vg.tool_policy(graph, n)
         if pol == "all" or (isinstance(pol, list) and not set(pol) <= set(vg.READ_ONLY_TOOLS)):
-            if elevated:   # explicit opt-in (elevated_tools.py): routed, and listed loudly
+            if elevated:   # explicit opt-in (elevated_tools.py): routed by node name only, and listed loudly
                 cfg["elevated_routed"].append(n)
             else:
                 why = elevated_tools.REFUSED_HOW_TO.format(node=f"node {n}")
@@ -209,6 +210,8 @@ def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated=No
             cfg["raw_routes"][n] = n
     by_type = {}
     for n in ok:
+        if n in cfg["elevated_routed"]:   # never in a TYPE route: a failover must not escalate the grant
+            continue
         t = _node_type(graph, n)
         if t and t not in SLASH_ONLY:
             by_type.setdefault(t, []).append(n)
@@ -275,7 +278,13 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
             if isinstance(a, dict) and isinstance(a.get("node"), str):
                 if alias not in cfg["raw_routes"]:
                     cfg["raw_routes"][alias] = a["node"]; imported.add(alias)
-        if not doc.get("routes"):
+        if not doc.get("routes") and here is None:
+            # nodes_from_graph treats an unknown host as "everything is local" (one loopback address), so
+            # TYPE routes could span hosts and be answered by an unrelated server on a shared port.
+            print("graph-router: implicit TYPE/node routes skipped: this host is unknown "
+                  "(set `host:` in the routes config or pass --host-id); only graph aliases are routed",
+                  file=sys.stderr)
+        elif not doc.get("routes"):
             _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated)
     for n, s in (doc.get("nodes") or {}).items():
         specs[n] = s if n not in specs or not isinstance(s, dict) else {**specs[n], **s}

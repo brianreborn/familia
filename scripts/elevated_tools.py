@@ -112,7 +112,8 @@ def disable(env=None, out=None):
     except FileNotFoundError:
         pass
     left = source(env)
-    print("allow_elevated_tools OFF." if left is None else f"file setting removed, but still ON from {left}.", file=out)
+    print("allow_elevated_tools OFF. Restart the router to apply (a running router keeps routing elevated nodes until it restarts)."
+          if left is None else f"file setting removed, but still ON from {left}. Restart the router to apply.", file=out)
     return 0 if left is None else 1
 
 
