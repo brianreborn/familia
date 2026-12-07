@@ -414,5 +414,5 @@ if [ -f "$REPO/scripts/install-gum.sh" ]; then
     sh "$REPO/scripts/install-gum.sh" --yes || say "warning: gum not installed; retry: sh $REPO/scripts/install-gum.sh"
   fi
 fi
-say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server)"
+say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf FAMILIA_NODE_TYPE=chat for a standalone server; without FAMILIA_NODE_TYPE no server tools)"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"
