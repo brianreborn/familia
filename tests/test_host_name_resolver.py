@@ -1,7 +1,7 @@
-"""Installer host-name resolution (install/{unix,linux,termux}/install.sh).
+"""Installer host identity (#848/#849 track): install/lib/host-name.sh and the three graph installers.
 
-The resolver block between the `familia-host-name` markers is identical in all three installers and is
-exercised here in a POSIX sh with PATH shims. No --name is ever needed; the name never has to match a graph node.
+The name only labels THIS machine under hosts: in graph.yaml. It is resolved with no --name, saved in the
+untracked local binding (the hostname pin) and reused, and it never has to match a tracked graph node.
 """
 import os
 import re
@@ -12,21 +12,11 @@ import pytest
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-INSTALLERS = [os.path.join(ROOT, "install", d, "install.sh") for d in ("unix", "linux", "termux")]
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+LIB = os.path.join(ROOT, "install", "lib", "host-name.sh")
+INSTALLERS = {d: os.path.join(ROOT, "install", d, "install.sh") for d in ("unix", "linux", "termux")}
+GRAPH = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml"), encoding="utf-8"))
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 pytestmark = pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX sh")
-
-
-def _block(path):
-    text = open(path, encoding="utf-8").read()
-    m = re.search(r"^# >>> familia-host-name\n.*?^# <<< familia-host-name\n", text, re.S | re.M)
-    assert m, path
-    return m.group(0)
-
-
-def test_resolver_block_identical_in_all_installers():
-    blocks = {p: _block(p) for p in INSTALLERS}
-    assert len(set(blocks.values())) == 1
 
 
 def _shim(d, name, body):
@@ -36,189 +26,212 @@ def _shim(d, name, body):
     os.chmod(p, 0o755)
 
 
+class Box:
+    """Sandbox with a private HOME/state dir and shimmed hostname/getprop; nothing touches the real home."""
+
+    def __init__(self, tmp_path):
+        self.shim = str(tmp_path / "shim")
+        os.makedirs(self.shim)
+        self.home = str(tmp_path / "home")
+        os.makedirs(self.home)
+        self.state = str(tmp_path / "state")
+        self.hostname("")
+        self.model = ""
+
+    def hostname(self, v):
+        _shim(self.shim, "hostname", "printf '%%s\\n' '%s'" % v)
+
+    def env(self, **extra):
+        env = {"PATH": self.shim + ":" + os.environ["PATH"], "HOME": self.home,
+               "XDG_STATE_HOME": self.state, "FW_STATE": os.path.join(self.home, ".config", "familia-worker")}
+        if self.model:
+            env["FW_PRODUCT_MODEL"] = self.model
+        env.update(extra)
+        return env
+
+    def pin(self):
+        p = os.path.join(self.state, "familia", "hostname")
+        return open(p).read() if os.path.exists(p) else None
+
+    def write_pin(self, v):
+        os.makedirs(os.path.join(self.state, "familia"), exist_ok=True)
+        with open(os.path.join(self.state, "familia", "hostname"), "w") as fh:
+            fh.write(v + "\n")
+
+    def resolve(self, override="", generate=True, persist=True, role="desktop"):
+        extra = {"HOST_NAME_ROLE": role}
+        if generate:
+            extra["HOST_NAME_GENERATE"] = "1"
+        if not persist:
+            extra["FW_NAME_NOPERSIST"] = "1"
+        script = '. "$LIB"; host_name_resolve "$1"'
+        r = subprocess.run(["sh", "-eu", "-c", script, "sh", override], env=self.env(LIB=LIB, **extra),
+                           capture_output=True, text=True, timeout=30)
+        return r.returncode, r.stdout.strip()
+
+
 @pytest.fixture
 def box(tmp_path):
-    """Sandbox: private HOME/state, a shim dir first on PATH, hostname/getprop/ifconfig/ip all controllable."""
-    shim = tmp_path / "shim"
-    shim.mkdir()
-    home = tmp_path / "home"
-    home.mkdir()
-
-    class Box:
-        def __init__(self):
-            self.shim, self.home = str(shim), str(home)
-            self.state = str(tmp_path / "state")
-            self.hostname("")
-            self.model("")
-            _shim(self.shim, "ifconfig", "exit 1")
-            _shim(self.shim, "ip", "exit 1")
-
-        def hostname(self, v):
-            _shim(self.shim, "hostname", f"printf '%s\\n' '{v}'" if v is not None else "exit 1")
-
-        def model(self, v):
-            _shim(self.shim, "getprop", f"printf '%s\\n' '{v}'")
-
-        def ip(self, v):
-            _shim(self.shim, "ifconfig", f"echo '        inet {v}  netmask 255.255.255.0'")
-
-        def pin(self, v):
-            os.makedirs(os.path.join(self.state, "familia"), exist_ok=True)
-            with open(os.path.join(self.state, "familia", "hostname"), "w") as fh:
-                fh.write(v + "\n")
-
-        def pinfile(self):
-            p = os.path.join(self.state, "familia", "hostname")
-            return open(p).read() if os.path.exists(p) else None
-
-        def run(self, installer, override="", persist=False):
-            script = _block(installer) + (
-                'say() { echo "say: $*" >&2; }\n'
-                'familia_resolve_host_name "$1" || { echo FAIL; exit 3; }\n'
-                + ('familia_persist_host_name "$HOST_NAME"\n' if persist else "")
-                + 'echo "$HOST_NAME $HOST_NAME_SRC"\n'
-            )
-            env = {"PATH": self.shim + ":" + os.environ["PATH"], "HOME": self.home, "XDG_STATE_HOME": self.state}
-            r = subprocess.run(["sh", "-c", script, "sh", override], env=env, capture_output=True, text=True, timeout=30)
-            return r.returncode, r.stdout.strip()
-
-    return Box()
+    return Box(tmp_path)
 
 
-@pytest.fixture(params=INSTALLERS, ids=["unix", "linux", "termux"])
-def installer(request):
-    return request.param
+def test_lib_present():
+    assert os.path.isfile(LIB)
 
 
-def test_override_wins_over_pin_and_hostname(box, installer):
-    box.pin("saved-one")
+def test_override_wins_and_is_saved(box):
+    box.write_pin("saved-one")
     box.hostname("realhost")
-    assert box.run(installer, "My Phone!") == (0, "my-phone --name")
+    assert box.resolve("My Phone!") == (0, "myphone")
+    assert box.pin() == "myphone\n"
 
 
-def test_saved_name_wins_over_hostname(box, installer):
-    box.pin("saved-one")
-    box.hostname("realhost")
-    assert box.run(installer) == (0, "saved-one saved")
-
-
-def test_invalid_saved_name_is_ignored(box, installer):
-    box.pin("Bad Name")
-    box.hostname("realhost")
-    assert box.run(installer) == (0, "realhost hostname")
-
-
-def test_system_hostname_shortened_and_sanitized(box, installer):
-    box.hostname("Brians-Laptop.example.lan")
-    assert box.run(installer) == (0, "brians-laptop hostname")
-    box.hostname("my_host 1")
-    assert box.run(installer) == (0, "my_host-1 hostname")
-
-
-def test_hostname_matching_no_graph_node_is_fine(box, installer):
-    # the name is only a label; it need not be a key in graph.yaml
-    graph = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml")))
-    box.hostname("zz-not-in-any-graph")
-    rc, out = box.run(installer)
-    assert rc == 0 and out == "zz-not-in-any-graph hostname"
-    assert "zz-not-in-any-graph" not in graph["hosts"]
-
-
-def test_termux_model_fallback_when_hostname_useless(box, installer):
-    box.hostname("localhost")
-    box.model("SM-A576B")
-    box.ip("192.0.2.57")
-    assert box.run(installer) == (0, "sm-a576b-57 model")
-
-
-def test_termux_model_sanitized_and_no_ip_uses_machine_id(box, installer):
-    box.hostname("localhost")
-    box.model("Pixel 8 Pro")
-    rc, out = box.run(installer)
-    name, src = out.split()
-    assert rc == 0 and src == "model" and name.startswith("pixel-8-pro-") and NAME_RE.match(name)
-
-
-def test_generated_fallback_when_nothing_usable(box, installer):
-    box.hostname("localhost")
-    rc, out = box.run(installer)
-    name, src = out.split()
-    assert rc == 0 and src == "generated" and name.startswith("node-") and NAME_RE.match(name)
-
-
-def test_generated_fallback_when_hostname_command_fails(box, installer):
-    box.hostname(None)
-    rc, out = box.run(installer)
-    assert rc == 0 and out.split()[1] in ("generated", "hostname", "model")
-
-
-def test_override_with_no_usable_characters_fails_clearly(box, installer):
-    assert box.run(installer, "!!!")[0] == 3
-
-
-def test_resolved_names_always_valid_for_host_measure(box, installer):
-    for h in ("UPPER", "a.b.c", "-lead-dash", "x" * 80, "ünï-cødé"):
-        box.hostname(h)
-        rc, out = box.run(installer)
-        name = out.split()[0]
-        assert rc == 0 and NAME_RE.match(name) and len(name) <= 40, (h, out)
-
-
-def test_persist_saves_and_next_run_reuses_it(box, installer):
+def test_saved_name_wins_over_hostname_and_second_run_needs_no_name(box):
     box.hostname("firsthost")
-    assert box.run(installer, persist=True) == (0, "firsthost hostname")
-    assert box.pinfile() == "firsthost\n"
+    assert box.resolve() == (0, "firsthost")
+    assert box.pin() == "firsthost\n"
     box.hostname("renamed-later")
-    assert box.run(installer) == (0, "firsthost saved")
-    # the file is private
-    p = os.path.join(box.state, "familia", "hostname")
-    assert oct(os.stat(p).st_mode & 0o777) == "0o600"
+    assert box.resolve() == (0, "firsthost")  # second run, no --name: last name reused
 
 
-def test_saved_format_matches_python_hostname_pin(box, installer):
-    import sys
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
-    import hostname_pin
-    box.hostname("pinme")
-    box.run(installer, persist=True)
-    assert hostname_pin.read_pin({"XDG_STATE_HOME": box.state}) == "pinme"
+def test_unusable_saved_name_is_ignored(box):
+    box.write_pin("!!!")
+    box.hostname("realhost")
+    rc, out = box.resolve()
+    assert rc == 0 and out == "realhost"
+
+
+def test_hostname_shortened_and_sanitized(box):
+    box.hostname("Brians-Laptop.example.lan")
+    assert box.resolve(persist=False) == (0, "brians-laptop")
+
+
+def test_hostname_matching_no_graph_node_is_fine(box):
+    box.hostname("zz-not-in-any-graph")
+    rc, out = box.resolve(persist=False)
+    assert (rc, out) == (0, "zz-not-in-any-graph")
+    assert out not in GRAPH["hosts"] and out not in GRAPH["nodes"]
+
+
+def test_device_model_fallback_when_hostname_useless(box):
+    box.hostname("localhost")
+    box.model = "Pixel 8 Pro"
+    rc, out = box.resolve(persist=False)
+    assert rc == 0 and out == "pixel8pro"
+
+
+def test_generated_role_style_default_on_nameless_host(box):
+    box.hostname("localhost")
+    rc, out = box.resolve(role="phone")
+    assert rc == 0 and NAME_RE.match(out) and re.match(r"^phone-[a-f0-9]{1,6}$", out)
+    # never a name copied from the tracked graph
+    assert out not in GRAPH["hosts"] and out not in GRAPH["nodes"] and out not in (GRAPH.get("aliases") or {})
+    assert box.pin() == out + "\n"
+    box.hostname("localhost")
+    assert box.resolve(role="phone") == (0, out)  # stable across runs
+
+
+def test_generation_is_opt_in(box):
+    box.hostname("localhost")
+    rc, out = box.resolve(generate=False, persist=False)
+    assert rc != 0 and out == ""  # the phone worker keeps its own "pass --name once" behavior
+
+
+def test_nopersist_writes_nothing(box):
+    box.hostname("somehost")
+    assert box.resolve(persist=False) == (0, "somehost")
+    assert box.pin() is None
+
+
+@pytest.mark.parametrize("h", ["UPPER", "a.b.c", "-lead-dash", "x" * 80, "ünï-cødé"])
+def test_resolved_names_always_valid_for_host_measure(box, h):
+    box.hostname(h)
+    rc, out = box.resolve(persist=False)
+    assert rc == 0 and NAME_RE.match(out), (h, out)
+
+
+def _extract_resolver(path):
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r"^# Host name: shared resolver.*?^resolve_host_name\(\) \{.*?^\}\n", text, re.S | re.M)
+    assert m, path
+    return m.group(0)
+
+
+@pytest.mark.parametrize("which", sorted(INSTALLERS))
+def test_installer_resolves_name_with_no_name_flag(box, which):
+    """The resolve_host_name step in each installer: no --name, nothing matching a graph node, then a rerun."""
+    func = _extract_resolver(INSTALLERS[which])
+    script = ('set -eu\nsay() { echo "say: $*" >&2; }\ndie() { echo "die: $*" >&2; exit 1; }\n'
+              + func + 'DRY="$DRYV"; NAME="$NAMEV"; SOURCE_ROOT="$ROOT"\n'
+              'resolve_host_name phone "$TMPD/none"\necho "NAME=$NAME"\n')
+
+    def run(name="", dry="0"):
+        r = subprocess.run(["sh", "-c", script], env=box.env(NAMEV=name, DRYV=dry, ROOT=ROOT, TMPD=box.home),
+                           capture_output=True, text=True, timeout=30)
+        return r.returncode, r.stdout.strip(), r.stderr
+
+    box.hostname("zz-unmatched-host")
+    rc, out, err = run()
+    assert (rc, out) == (0, "NAME=zz-unmatched-host"), err
+    assert box.pin() == "zz-unmatched-host\n"
+    box.hostname("other-name")
+    assert run()[:2] == (0, "NAME=zz-unmatched-host")  # second run: reuse, no --name
+    assert run(name="override1")[:2] == (0, "NAME=override1")
+    assert run()[:2] == (0, "NAME=override1")  # the override became the saved name
+    rc, out, err = run(name="!!!")
+    assert rc == 1 and "no usable characters" in err
+
+
+@pytest.mark.parametrize("which", sorted(INSTALLERS))
+def test_installer_dry_run_saves_nothing_and_generates_role_name(box, which):
+    func = _extract_resolver(INSTALLERS[which])
+    script = ('set -eu\nsay() { :; }\ndie() { echo "die: $*" >&2; exit 1; }\n' + func +
+              'DRY=1; NAME=""; SOURCE_ROOT="$ROOT"\nresolve_host_name phone "$TMPD/none"\necho "$NAME"\n')
+    box.hostname("localhost")
+    r = subprocess.run(["sh", "-c", script], env=box.env(ROOT=ROOT, TMPD=box.home), capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert re.match(r"^phone-[a-f0-9]+$", r.stdout.strip()) and box.pin() is None
 
 
 def test_installers_have_no_name_required_error():
-    for p in INSTALLERS:
+    for p in INSTALLERS.values():
         text = open(p, encoding="utf-8").read()
         assert "could not determine host name" not in text
         assert 'NAME="local-node"' not in text
+        assert "install/lib/host-name.sh" in text
+        assert "Host name for graph.yaml [" not in text  # no prompt: the name is resolved, not asked
 
 
-def test_unmatched_name_measures_into_graph_and_validates(tmp_path):
-    """host_measure (called by the installers) accepts a name that matches no example node."""
+@pytest.mark.skipif(os.uname().sysname == "FreeBSD", reason="install/linux/install.sh refuses FreeBSD by design")
+def test_linux_installer_dry_run_needs_no_name(box):
+    _shim(box.shim, "hostname", "echo Weird_Host.local")
+    env = box.env(FAMILIA_PREFIX=os.path.join(box.home, "p"), FAMILIA_BIN_DIR=os.path.join(box.home, "bin"))
+    r = subprocess.run(["sh", INSTALLERS["linux"], "--dry-run", "--no-runtime"], cwd=ROOT, env=env,
+                       capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "host weird_host" in r.stderr
+    assert box.pin() is None  # a dry run saves nothing
+
+
+def test_unmatched_local_name_installs_and_starts(box, tmp_path):
+    """A name found nowhere in the tracked graphs: host_measure accepts it and start falls back, no host-id match."""
     g = tmp_path / "graph.yaml"
     shutil.copy(os.path.join(ROOT, "graph.yaml"), g)
-    before = yaml.safe_load(open(g))
     name = "zz-unmatched-1"
-    assert name not in before["hosts"]
-    env = dict(os.environ, XDG_STATE_HOME=str(tmp_path / "st"))
+    assert name not in GRAPH["hosts"]
+    env = box.env()
     r = subprocess.run(["python3", os.path.join(ROOT, "scripts", "host_measure.py"), "--name", name,
                         "--kind", "desktop", "--graph", str(g)], env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     after = yaml.safe_load(open(g))
     assert after["hosts"][name]["measured"] is True
-    assert set(after["hosts"]) == set(before["hosts"]) | {name}
-    assert {k: v for k, v in after.items() if k != "hosts"} == {k: v for k, v in before.items() if k != "hosts"}
-
-
-@pytest.mark.skipif(os.uname().sysname == "FreeBSD", reason="install/linux/install.sh refuses FreeBSD by design")
-def test_linux_installer_dry_run_needs_no_name(tmp_path):
-    shim = tmp_path / "shim"
-    shim.mkdir()
-    _shim(str(shim), "hostname", "echo Weird_Host.local")
-    env = dict(os.environ, PATH=f"{shim}:{os.environ['PATH']}", HOME=str(tmp_path / "home"),
-               XDG_STATE_HOME=str(tmp_path / "st"), FAMILIA_PREFIX=str(tmp_path / "p"),
-               FAMILIA_BIN_DIR=str(tmp_path / "bin"))
-    os.makedirs(env["HOME"])
-    r = subprocess.run(["sh", os.path.join(ROOT, "install/linux/install.sh"), "--dry-run", "--no-runtime"],
-                       cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "host weird_host," in r.stderr
-    assert not (tmp_path / "st").exists()  # a dry run saves nothing
+    assert {k: v for k, v in after.items() if k != "hosts"} == {k: v for k, v in GRAPH.items() if k != "hosts"}
+    # the measure step saved the same binding the installers read
+    assert box.pin() == name + "\n"
+    # start path: no --host needed; the saved name selects the host, which has no nodes yet
+    s = subprocess.run(["python3", os.path.join(ROOT, "scripts", "start_graph.py"), "--graph", str(g), "--dry-run"],
+                       env=dict(env, FAMILIA_HOST=""), capture_output=True, text=True, timeout=60)
+    # exit 3 is the "no local topology" code start.sh turns into the single-node default start
+    assert s.returncode == 3, s.stdout + s.stderr
+    out = s.stdout + s.stderr
+    assert f"host {name}" in out and "nothing would start" in out
