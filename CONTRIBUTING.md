@@ -9,7 +9,7 @@ Every config file and every program that reads or writes one is described in [do
 - CI/offline gate (CFG-RULE-002): `tests/test_config_docs.py` runs `scripts/config_docs.py --check`.
 - No IPs, usernames, ports or keys in tracked files (docs/config/credentials.md).
 
-Process: branch `swarm/<owner>/<topic>` from origin/main, open a PR with `Fixes #N`, no merge without Brian's explicit yes (#151).
+Process: branch `swarm/<owner>/<topic>` from origin/main, open a PR with `Fixes #N`, no merge without Brian's explicit yes (#151). Merge with a merge commit only, after pushing a backup ref of the target's current tip (`backup/<branch>-pre-pr<N>-<YYYYMMDD-HHMM>`). Do not squash, rebase-merge, force-push, rewrite history, or delete a branch.
 
 ## Console and log output style (ASCII/ANSI house style)
 

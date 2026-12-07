@@ -28,3 +28,12 @@ gate also checks whether a pin remains reachable from the default branch or a
 tag. If a pin is reachable only from non-default branches, it prints a warning:
 deleting those branch refs would make future pin syncs fail. This durability
 warning does not turn an otherwise fetchable pin into a failure.
+
+## Merging
+
+Land changes on `main` with a merge commit only. Before each merge, push a
+backup ref of the target's current tip, named
+`backup/<branch>-pre-pr<N>-<YYYYMMDD-HHMM>`. Do not squash or rebase-merge.
+The former `merge-passing-pr` job in `.github/workflows/fleet-deploy.yml`
+ran `gh pr merge --auto --squash` and has been removed; do not restore it.
+
