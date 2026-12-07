@@ -75,7 +75,7 @@ declares no `routes:` of its own:
 - a route named like each TYPE (role) for its routable nodes: a `fallback` list when there are
   several same-kind nodes (#150: first reachable answers, so every engine of a role stays reachable);
 - explicit aliases, routes and refusals always win a name; slash-only TYPEs and planned nodes are
-  never routed; a node whose tool grant exceeds read-only is refused (409, with the reason) until an
+  never routed; a node whose tool grant exceeds read-only is refused (409, with how to enable it) unless `allow_elevated_tools` is on (section 6) or an
   operator routes it explicitly.
 
 | Case | Status after slice 1 |
@@ -84,11 +84,49 @@ declares no `routes:` of its own:
 | 4 alias to planned node | graph_router already answers 409 loudly; graph-proxy omission in `start_graph.py:147` open |
 | 5 host with active nodes, no gateway alias | fixed in graph_router (node-name + TYPE routes); the manifest/gateway in `graph.yaml` open |
 | 11 #150 two same-role engines | fixed in graph_router (fallback by role); graph alias schema 1:1 open |
+| alias refused on this host (target on another host) | falls back to a local node of the same TYPE (owner decision above); 409 only when none is eligible |
 | `--tools` on graph-launched nodes | not a gap: `validate_graph.tool_policy` grants per TYPE (read-only default, none for decision/embed/guardian); the stale `server_tools` xfails are replaced by a policy test |
 
 Still open (files changing in other PRs, deliberately untouched): cases 1, 6, 8, 9 (`graph.yaml`
 aliases/escalation), graph-proxy `decision`/planned handling and manifest (`start_graph.py`),
-installer launchers without `--tools` (`install/linux`, `install/termux`; also decide whether omitting
-the flag is the explicit "no tools" decision, as it is for graph nodes), code-bootstraps router and
-children (case 13). Open design question: an alias refused on this host (target on another host) does
-not fall back to a local node of the same TYPE; it stays a loud 409.
+code-bootstraps router and
+children (case 13).
+
+Decided (owner, 2026-12-06): an alias refused on this host because its target runs on another host
+falls back to an active local node of the same TYPE and kind (host is placement only). Never to a
+guardian/pentest/defender or planned node, never to a node whose tool grant exceeds the alias target's.
+The 409 stays only when no eligible local node exists. Which node served is in `X-Familia-Node`, in
+`/v1/models` (`familia.fallback_for`) and in the router log at startup. Installer launchers
+(`familia-start` on Linux and Termux) now pass the same explicit read-only `--tools` grant graph launches
+get, through the `tools_persist.py` hook that runs before exec: `FAMILIA_NODE_TYPE` (default `chat`)
+picks the TYPE; chat/coder/general/reasoning get read-only on a loopback bind, decision/embed/guardian and
+unknown TYPEs get none; `--tools none` opts out and is remembered.
+
+## 6. Elevated-tool nodes: explicit opt-in (`allow_elevated_tools`)
+
+Nodes whose tool grant goes beyond read-only (server_tools `all`, or any tool that can run commands or
+write files) are refused (409) by the implicit routes by default. The owner's rule: allow them only by an
+explicit menu option with ample warning. Setting `allow_elevated_tools`, on when any of:
+
+- the file `${XDG_CONFIG_HOME:-~/.config}/familia/allow_elevated_tools` exists (the menu writes it, mode 0600);
+- `FAMILIA_ALLOW_ELEVATED_TOOLS=1` in the environment;
+- `allow_elevated_tools: true` (boolean) in routes.yaml.
+
+Menu entry (key `adv.router-elevated-tools`, runs `python3 scripts/elevated_tools.py toggle`):
+
+- label: `Router: allow nodes with elevated tools (off by default; asks for confirmation)`
+- warning shown before enabling (exact text, `scripts/elevated_tools.py` `WARNING`):
+
+```
+WARNING: ELEVATED TOOLS.
+Some nodes are launched with tools that can RUN COMMANDS or WRITE FILES on this host.
+If you turn this on, the router will route requests to those nodes.
+Anything that can reach the router with a valid key, and any text a model reads, can then
+trigger those tools on this host. Only turn this on for a host and network you fully trust.
+It is off by default and stays off until you confirm here.
+```
+
+- confirmation: type `ENABLE` exactly at a real terminal; anything else cancels; no bypass flag; no terminal means nothing changes.
+- while on, every router start and every route compile logs a loud `WARNING: allow_elevated_tools is ON ...`
+  and each elevated node routed is listed. It never widens an alias fallback past the alias's own grant.
+- the 409 for a refused node says how to enable it and that the tools can run commands or write files.
