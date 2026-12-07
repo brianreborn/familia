@@ -1,44 +1,46 @@
 #!/bin/sh
-# install/lib/model-tier.sh — reusable model catalog + memory-tier picker.
+# install/lib/model-tier.sh — model catalog, memory budget, and on-demand swap picker.
 # POSIX sh. Sourced by install/termux/worker and, later, by install/termux/install.sh
-# and install/linux/install.sh (and install/unix/install.sh). Do not fork a second copy
-# of this policy into those installers; source this file.
+# and install/linux/install.sh (and install/unix/install.sh). Do not fork a second copy.
 #
-# Target stack when MemAvailable allows: LFM3-1.7B text + LFM3-VL vision + LFM3-Audio,
-# each a separate llama-server on loopback. Degrade in steps: drop audio, then vision,
-# then MiniCPM5-1B text alone. Override: FW_TIER=full|lfm3-vl|lfm3|minicpm5 or FW_MEM_AVAIL_MIB.
+# Swap semantics reuse familia's existing design, not a new one:
+#   - llama.cpp router --models-max LRU eviction + POST /models/load (scripts/proto_chat.sh,
+#     DESIGN.md MODELS_MAX, docs/research/small-models-research.md). Issue backdrop: graph
+#     residency was TBD in docs/configuration-graph.md; live load of an unloaded model is
+#     proto_chat.sh. Escalation swap-in/swap-back is #39 (session stuck), a different path.
+#   - graph selection: default|fallback (scripts/graph_types.py). MiniCPM5 is default text.
+# Because VL/audio need their own --mmproj, the phone worker applies the same models-max
+# / LRU rules across separate loopback llama-server processes (see ensure-role.sh).
 #
-# RAM figures in models.tsv (ram_est_mib) are estimates, not phone measurements.
-# Evidence and the threshold arithmetic: install/termux/worker/graph/NOTES.md.
+# Classes (models.tsv class column):
+#   primary — heavy work (MiniCPM5, LFM3 text, VL, audio). Share the swap pool and
+#             count toward the resident limit.
+#   sidecar — router, tuner, embedder, classifier. Always resident on a separate
+#             small budget subtracted BEFORE the primary budget is computed. Never
+#             counted as primaries. Never evicted by a primary swap.
+# sidecar-router is reserved in the catalog even if no weights ship on the phones yet.
+#
+# Default text/coding model is MiniCPM5 (text_default=yes): LFM3 tends to loop, so
+# bigger phones (Note9) also default to MiniCPM5. LFM3 text is swapped in only on
+# an explicit ask. VL and audio are LFM3 companions loaded on demand. If
+# MemAvailable allows several primaries, they stay resident side by side.
+#
+# Overrides: FW_MEM_AVAIL_MIB, FW_STACK_HEADROOM_MIB, FW_SIDECAR_BUDGET_MIB, FW_TIER (test).
 #
 # Public API (call after sourcing):
-#   model_catalog          path to models.tsv
-#   model_field KEY COL    column by name (role,file,sha256,bytes,url,license,license_url,
-#                          ram_est_mib,ctx,mmproj_file,mmproj_sha256,mmproj_bytes,mmproj_url)
-#   model_disk_mib KEY     GGUF (+ mmproj if any) disk MiB
-#   model_ram_est_mib KEY  estimated runtime MiB
-#   mem_avail_mib          MemAvailable, or FW_MEM_AVAIL_MIB
-#   stack_headroom_mib     FW_STACK_HEADROOM_MIB (default 512)
-#   stack_need_mib TIER    estimated RAM + headroom for that tier
-#   stack_pick [AVAIL]     prints tier name
-#   stack_pick_reason AVAIL TIER
-#   stack_text_key TIER    text model key for the tier
-#   stack_has_vision TIER  / stack_has_audio TIER  (return 0 if on)
-#   stack_roles TIER       "text=KEY vision=KEY|off audio=KEY|off"
-#   fw_text_port / fw_vision_port NAME / fw_audio_port NAME
-#   mib_of BYTES
-#   url_is_loopback URL
+#   model_catalog / model_field KEY COL / model_disk_mib KEY / model_ram_est_mib KEY
+#   model_class KEY / model_keys [class] / default_text_key
+#   mem_avail_mib / stack_headroom_mib / sidecar_budget_mib / primary_budget_mib [AVAIL]
+#   models_max [AVAIL]            # how many primaries can be co-resident (text+vl+audio)
+#   preload_primaries [AVAIL]     # space-separated keys to start up front
+#   swap_plan REQUEST LOADED AVAIL  # prints: load=KEY evict=K1,K2 reason=...
+#   sampler_flags KEY             # --temp etc. from knobs; empty if unset
+#   fw_text_port / fw_vision_port NAME / fw_audio_port NAME / fw_port_reserved PORT
+#   mib_of BYTES / url_is_loopback URL / stack_install_order
 
-# Resolve this file's directory even when sourced.
 _MT_HERE=$(CDPATH='' cd -- "$(dirname -- "${MODEL_TIER_SH:-$0}")" && pwd)
-# When sourced, $0 is the caller; allow an explicit path or walk common layouts.
 if [ ! -f "$_MT_HERE/models.tsv" ]; then
-  for _mt_c in \
-      "${MODEL_TIER_DIR:-}" \
-      "${FW_TIER_DIR:-}" \
-      "$_MT_HERE" \
-      "$(CDPATH='' cd -- "$(dirname -- "${MODEL_TIER_SH:-}")" 2>/dev/null && pwd)"
-  do
+  for _mt_c in "${MODEL_TIER_DIR:-}" "${FW_TIER_DIR:-}" "$_MT_HERE"; do
     [ -n "$_mt_c" ] && [ -f "$_mt_c/models.tsv" ] && _MT_HERE=$_mt_c && break
   done
 fi
@@ -46,23 +48,28 @@ MODEL_CATALOG=${MODEL_CATALOG:-$_MT_HERE/models.tsv}
 
 model_catalog() { echo "$MODEL_CATALOG"; }
 
-# Columns (1-indexed, tab-separated, # comments skipped):
-# 1 key 2 role 3 file 4 sha256 5 bytes 6 url 7 license 8 license_url
-# 9 ram_est_mib 10 ctx 11 mmproj_file 12 mmproj_sha256 13 mmproj_bytes 14 mmproj_url
+# 1 key 2 role 3 class 4 file 5 sha256 6 bytes 7 url 8 license 9 license_url
+# 10 ram_est_mib 11 ctx 12 mmproj_file 13 mmproj_sha256 14 mmproj_bytes 15 mmproj_url
+# 16 text_default 17 temperature 18 top_p 19 top_k 20 min_p 21 repeat_penalty 22 penalty_last_n
+# 23 jinja 24 think 25 kv_type 26 reasoning_preserve 27 dry_multiplier 28 dry_allowed_length 29 dry_penalty_last_n
 _model_col() {
   case "$1" in
-    key) echo 1 ;; role) echo 2 ;; file) echo 3 ;; sha256) echo 4 ;; bytes) echo 5 ;;
-    url) echo 6 ;; license) echo 7 ;; license_url) echo 8 ;; ram_est_mib) echo 9 ;;
-    ctx) echo 10 ;; mmproj_file) echo 11 ;; mmproj_sha256) echo 12 ;;
-    mmproj_bytes) echo 13 ;; mmproj_url) echo 14 ;; *) return 1 ;;
+    key) echo 1 ;; role) echo 2 ;; class) echo 3 ;; file) echo 4 ;; sha256) echo 5 ;;
+    bytes) echo 6 ;; url) echo 7 ;; license) echo 8 ;; license_url) echo 9 ;;
+    ram_est_mib) echo 10 ;; ctx) echo 11 ;; mmproj_file) echo 12 ;;
+    mmproj_sha256) echo 13 ;; mmproj_bytes) echo 14 ;; mmproj_url) echo 15 ;;
+    text_default) echo 16 ;; temperature) echo 17 ;; top_p) echo 18 ;;
+    top_k) echo 19 ;; min_p) echo 20 ;; repeat_penalty) echo 21 ;;
+    penalty_last_n) echo 22 ;; jinja) echo 23 ;; think) echo 24 ;;
+    kv_type) echo 25 ;; reasoning_preserve) echo 26 ;; dry_multiplier) echo 27 ;;
+    dry_allowed_length) echo 28 ;; dry_penalty_last_n) echo 29 ;; *) return 1 ;;
   esac
 }
 
 model_field() {
-  # model_field KEY COLNAME
   _c=$(_model_col "$2") || return 1
   awk -F'\t' -v k="$1" -v c="$_c" '
-    /^#/ || NF<5 {next}
+    /^#/ || NF<4 {next}
     $1==k { v=$c; if (v=="-"||v=="") v=""; print v; found=1; exit }
     END { exit found?0:1 }
   ' "$MODEL_CATALOG"
@@ -77,6 +84,29 @@ model_disk_mib() {
 }
 
 model_ram_est_mib() { model_field "$1" ram_est_mib; }
+model_class() { model_field "$1" class; }
+
+model_keys() {
+  # model_keys [primary|sidecar] — all keys, or one class
+  awk -F'\t' -v c="${1:-}" '
+    /^#/ || NF<4 {next}
+    c=="" || $3==c { print $1 }
+  ' "$MODEL_CATALOG"
+}
+
+model_has_file() {
+  _f=$(model_field "$1" file) || return 1
+  [ -n "$_f" ]
+}
+
+default_text_key() {
+  [ -n "${FW_TEXT_KEY:-}" ] && { echo "$FW_TEXT_KEY"; return; }
+  awk -F'\t' '
+    /^#/ || NF<16 {next}
+    $16=="yes" && $2=="text" { print $1; found=1; exit }
+    END { if (!found) print "minicpm5" }
+  ' "$MODEL_CATALOG"
+}
 
 mem_avail_mib() {
   if [ -n "${FW_MEM_AVAIL_MIB:-}" ]; then echo "$FW_MEM_AVAIL_MIB"; return; fi
@@ -85,66 +115,180 @@ mem_avail_mib() {
 
 stack_headroom_mib() { echo "${FW_STACK_HEADROOM_MIB:-512}"; }
 
-# Tiers, highest first: full (text LFM3 + VL + audio), lfm3-vl, lfm3, minicpm5.
-stack_need_mib() {
+# Sidecar budget: the reserved floor (default 256, the sidecar-router slot) or the
+# sum of configured sidecar ram_est, whichever is larger. Subtracted first.
+sidecar_budget_mib() {
+  if [ -n "${FW_SIDECAR_BUDGET_MIB:-}" ]; then echo "$FW_SIDECAR_BUDGET_MIB"; return; fi
+  awk -F'\t' '
+    /^#/ || NF<10 {next}
+    $3=="sidecar" { s+=($10+0); n++ }
+    END {
+      floor=256
+      if (s<floor) s=floor
+      printf "%d", s
+    }
+  ' "$MODEL_CATALOG"
+}
+
+primary_budget_mib() {
+  _av=${1:-$(mem_avail_mib)}
   _h=$(stack_headroom_mib)
-  _t=$(model_ram_est_mib lfm3)
-  _v=$(model_ram_est_mib lfm3vl)
-  _a=$(model_ram_est_mib lfm3audio)
-  _s=$(model_ram_est_mib minicpm5)
+  _s=$(sidecar_budget_mib)
+  if [ -z "$_av" ]; then echo 0; return; fi
+  awk -v a="$_av" -v h="$_h" -v s="$_s" 'BEGIN{ v=a-h-s; if (v<0) v=0; printf "%d", v }'
+}
+
+# How many of (default text, vl, audio) fit in the primary budget, in that order.
+# LFM3 text is not preloaded (explicit ask only).
+_primary_order() {
+  echo "$(default_text_key) lfm3vl lfm3audio"
+}
+
+models_max() {
+  # Default text always counts as 1 (it is started even if slightly over the
+  # comfortable primary budget). Companions only if they fully fit after it.
+  _bud=$(primary_budget_mib "${1:-}")
+  _n=1
+  _t=$(default_text_key)
+  _tr=$(model_ram_est_mib "$_t")
+  _left=$((_bud-_tr))
+  [ "$_left" -lt 0 ] && _left=0
+  for _k in $(_primary_order); do
+    [ "$_k" = "$_t" ] && continue
+    _r=$(model_ram_est_mib "$_k") || continue
+    [ "$_left" -ge "$_r" ] || break
+    _left=$((_left-_r))
+    _n=$((_n+1))
+  done
+  echo "$_n"
+}
+
+preload_primaries() {
+  if [ -n "${FW_PRELOAD:-}" ]; then echo "$FW_PRELOAD"; return; fi
+  case "${FW_TIER:-}" in
+    minicpm5|lfm3) echo "$(default_text_key)"; return ;;
+    lfm3-vl|minicpm5+vl)
+      echo "$(default_text_key) lfm3vl"; return ;;
+    full|minicpm5+vl+audio) ;; # fall through to budget
+  esac
+  _t=$(default_text_key)
+  _bud=$(primary_budget_mib "${1:-}")
+  _tr=$(model_ram_est_mib "$_t")
+  _left=$((_bud-_tr))
+  [ "$_left" -lt 0 ] && _left=0
+  _out=$_t
+  for _k in $(_primary_order); do
+    [ "$_k" = "$_t" ] && continue
+    _r=$(model_ram_est_mib "$_k") || continue
+    [ "$_left" -ge "$_r" ] || break
+    _left=$((_left-_r))
+    _out="$_out $_k"
+  done
+  echo "$_out"
+}
+
+# swap_plan REQUEST LOADED AVAIL
+# REQUEST is a model key (minicpm5, lfm3, lfm3vl, lfm3audio).
+# LOADED is comma- or space-separated currently loaded PRIMARY keys (LRU: oldest first).
+# Sidecars are not passed in and are never evicted here.
+# Prints: load=KEY evict=A,B reason=...
+swap_plan() {
+  _req=$1
+  _loaded=${2:-}
+  _av=${3:-$(mem_avail_mib)}
+  _cls=$(model_class "$_req") || { echo "load= evict= reason=unknown-key"; return 1; }
+  if [ "$_cls" = sidecar ]; then
+    printf 'load=%s evict= reason=sidecar-always-resident\n' "$_req"
+    return 0
+  fi
+  # already loaded?
+  case " $_loaded " in *" $_req "*|*"${_req},"*)
+    printf 'load=%s evict= reason=already-resident\n' "$_req"
+    return 0
+    ;;
+  esac
+  _need=$(model_ram_est_mib "$_req")
+  _bud=$(primary_budget_mib "$_av")
+  _used=0
+  _list=""
+  if [ -z "$_loaded" ] && [ "$_req" = "$(default_text_key)" ]; then
+    printf 'load=%s evict= reason=default-text (started even if tight; sidecar budget %s, headroom %s reserved first)\n'       "$_req" "$(sidecar_budget_mib)" "$(stack_headroom_mib)"
+    return 0
+  fi
+  # normalize loaded to spaces, primaries only
+  for _k in $(printf '%s' "$_loaded" | tr ',;' '  '); do
+    [ -n "$_k" ] || continue
+    [ "$(model_class "$_k")" = primary ] || continue
+    _list="$_list $_k"
+    _r=$(model_ram_est_mib "$_k")
+    _used=$((_used+_r))
+  done
+  _free=$((_bud-_used))
+  [ "$_free" -lt 0 ] && _free=0
+  _evict=""
+  if [ "$_free" -ge "$_need" ]; then
+    printf 'load=%s evict= reason=fits-beside-residents (primary budget %s MiB, used %s, need %s)\n' \
+      "$_req" "$_bud" "$_used" "$_need"
+    return 0
+  fi
+  # Evict LRU primaries (oldest first) until the request fits. Never evict sidecars
+  # (they are not in _list). Do not evict the request itself.
+  _keep=$_list
+  _used2=$_used
+  for _k in $_list; do
+    [ "$_used2" -le $((_bud-_need)) ] && break
+    [ "$_k" = "$_req" ] && continue
+    _r=$(model_ram_est_mib "$_k")
+    _evict="$_evict $_k"
+    _used2=$((_used2-_r))
+  done
+  _evict=$(echo "$_evict" | sed 's/^ *//;s/ /,/g')
+  if [ "$_used2" -le $((_bud-_need)) ]; then
+    printf 'load=%s evict=%s reason=lru-evict-to-fit (primary budget %s MiB, need %s; llama.cpp --models-max / LRU)\n' \
+      "$_req" "$_evict" "$_bud" "$_need"
+    return 0
+  fi
+  printf 'load= evict=%s reason=cannot-fit (primary budget %s MiB, need %s)\n' "$_evict" "$_bud" "$_need"
+  return 1
+}
+
+sampler_flags() {
+  # Emit llama-server flags from models.tsv. Never adds --reasoning-budget.
+  # Server-side values must win; clients must not override (swarm-pull fix is RE).
+  _out=""
+  _j=$(model_field "$1" jinja)
+  case "$_j" in yes|on|true) _out="$_out --jinja" ;; esac
+  _t=$(model_field "$1" temperature) && [ -n "$_t" ] && _out="$_out --temp $_t"
+  _p=$(model_field "$1" top_p) && [ -n "$_p" ] && _out="$_out --top-p $_p"
+  _k=$(model_field "$1" top_k) && [ -n "$_k" ] && _out="$_out --top-k $_k"
+  _m=$(model_field "$1" min_p) && [ -n "$_m" ] && _out="$_out --min-p $_m"
+  _r=$(model_field "$1" repeat_penalty) && [ -n "$_r" ] && _out="$_out --repeat-penalty $_r"
+  _n=$(model_field "$1" penalty_last_n) && [ -n "$_n" ] && _out="$_out --repeat-last-n $_n"
+  _d=$(model_field "$1" dry_multiplier)
+  if [ -n "$_d" ] && [ "$_d" != 0 ] && [ "$_d" != 0.0 ]; then
+    _out="$_out --dry-multiplier $_d"
+    _da=$(model_field "$1" dry_allowed_length) && [ -n "$_da" ] && _out="$_out --dry-allowed-length $_da"
+    _dn=$(model_field "$1" dry_penalty_last_n) && [ -n "$_dn" ] && _out="$_out --dry-penalty-last-n $_dn"
+  fi
+  _th=$(model_field "$1" think)
+  case "$_th" in on|off) _out="$_out --reasoning $_th" ;; esac
+  _rp=$(model_field "$1" reasoning_preserve)
+  case "$_rp" in no|off|false) _out="$_out --no-reasoning-preserve" ;; esac
+  _kv=$(model_field "$1" kv_type)
+  [ -n "$_kv" ] && _out="$_out -ctk $_kv -ctv $_kv"
+  echo "$_out" | sed 's/^ *//'
+}
+
+# Ports. Reserved list is familia graph + Termux sshd + green-roomz / bootstrap.
+# Polyglos has no ports reserved in familia; still skip any port already bound
+# and these well-known ones so a coworker app is not displaced.
+fw_port_reserved() {
   case "$1" in
-    full)    echo $((_t+_v+_a+_h)) ;;
-    lfm3-vl) echo $((_t+_v+_h)) ;;
-    lfm3)    echo $((_t+_h)) ;;
-    minicpm5) echo $((_s+_h)) ;;
+    22|8022|8080|9931|9941|9951|18100|18101|18111|18120|18121|18200|18201|18202|18203|6969) return 0 ;;
     *) return 1 ;;
   esac
 }
 
-stack_pick() {
-  if [ -n "${FW_TIER:-}" ]; then echo "$FW_TIER"; return; fi
-  _av=${1:-$(mem_avail_mib)}
-  if [ -z "$_av" ]; then echo minicpm5; return; fi
-  for _t in full lfm3-vl lfm3 minicpm5; do
-    _n=$(stack_need_mib "$_t")
-    [ "$_av" -ge "$_n" ] && { echo "$_t"; return; }
-  done
-  echo minicpm5
-}
-
-stack_pick_reason() {
-  # args: AVAIL TIER
-  _av=$1; _tier=$2; _n=$(stack_need_mib "$_tier"); _h=$(stack_headroom_mib)
-  if [ -n "${FW_TIER:-}" ]; then
-    printf 'FW_TIER=%s override (MemAvailable %s MiB, %s needs %s including %s MiB headroom)\n' \
-      "$_tier" "${_av:--}" "$_tier" "$_n" "$_h"
-    return
-  fi
-  if [ -z "$_av" ]; then
-    printf 'MemAvailable unreadable; using minicpm5 (safer default). %s needs %s MiB including %s MiB headroom.\n' \
-      "$_tier" "$_n" "$_h"
-    return
-  fi
-  printf 'MemAvailable %s MiB; chose %s (needs %s MiB = estimated runtime + %s MiB headroom). Full stack needs %s, lfm3-vl %s, lfm3 %s, minicpm5 %s.\n' \
-    "$_av" "$_tier" "$_n" "$_h" \
-    "$(stack_need_mib full)" "$(stack_need_mib lfm3-vl)" "$(stack_need_mib lfm3)" "$(stack_need_mib minicpm5)"
-}
-
-stack_text_key() {
-  case "$1" in minicpm5) echo minicpm5 ;; lfm3|lfm3-vl|full) echo lfm3 ;; *) echo minicpm5 ;; esac
-}
-stack_has_vision() { case "$1" in full|lfm3-vl) return 0 ;; *) return 1 ;; esac; }
-stack_has_audio()  { case "$1" in full) return 0 ;; *) return 1 ;; esac; }
-
-stack_roles() {
-  _tk=$(stack_text_key "$1")
-  _v=off; _a=off
-  stack_has_vision "$1" && _v=lfm3vl
-  stack_has_audio "$1" && _a=lfm3audio
-  printf 'text=%s vision=%s audio=%s\n' "$_tk" "$_v" "$_a"
-}
-
-# Loopback ports used by the A57 worker stack. Vision ports match the #851 graph excerpt.
 fw_text_port() { echo "${FW_PORT:-18114}"; }
 fw_vision_port() {
   [ -n "${FW_VISION_PORT:-}" ] && { echo "$FW_VISION_PORT"; return; }
@@ -159,5 +303,35 @@ url_is_loopback() {
   printf '%s' "$1" | grep -Eq '^https?://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/?$'
 }
 
-# Install priority when storage is limited: fallback text, then LFM3 text, then vision, then audio.
-stack_install_order() { echo minicpm5 lfm3 lfm3vl lfm3audio; }
+# Install order: default text first, then LFM3 text, VL, audio. Sidecars are not downloaded.
+stack_install_order() { echo "$(default_text_key) lfm3 lfm3vl lfm3audio"; }
+
+# Compat wrappers (old drop-tier names). Prefer preload_primaries / swap_plan.
+stack_need_mib() {
+  # approximate: default text, plus optional companions, plus headroom+sidecar already in budget math
+  case "$1" in
+    minicpm5) echo $(( $(model_ram_est_mib minicpm5) + $(stack_headroom_mib) + $(sidecar_budget_mib) )) ;;
+    lfm3) echo $(( $(model_ram_est_mib lfm3) + $(stack_headroom_mib) + $(sidecar_budget_mib) )) ;;
+    *) echo $(( $(model_ram_est_mib minicpm5) + $(stack_headroom_mib) + $(sidecar_budget_mib) )) ;;
+  esac
+}
+
+stack_label() {
+  _p=$(preload_primaries "${1:-}")
+  case "$_p" in
+    *lfm3audio*) echo minicpm5+vl+audio ;;
+    *lfm3vl*) echo minicpm5+vl ;;
+    *) echo "$(default_text_key)" ;;
+  esac
+}
+# Compat name used by older snippets/tests.
+stack_pick() { stack_label "${1:-}"; }
+stack_pick_reason() {
+  _av=${1:-$(mem_avail_mib)}
+  _lab=${2:-$(stack_label "$_av")}
+  printf 'primary budget %s MiB (MemAvailable %s, sidecar reserve %s, headroom %s); models-max %s; preload: %s; default text %s (class primary). Sidecars stay resident and are never evicted by a primary swap.\n'     "$(primary_budget_mib "$_av")" "${_av:--}" "$(sidecar_budget_mib)" "$(stack_headroom_mib)" "$(models_max "$_av")" "$(preload_primaries "$_av")" "$(default_text_key)"
+}
+stack_roles() { preload_primaries; }
+stack_text_key() { default_text_key; }
+stack_has_vision() { case " $(preload_primaries) " in *" lfm3vl "*) return 0 ;; *) return 1 ;; esac; }
+stack_has_audio() { case " $(preload_primaries) " in *" lfm3audio "*) return 0 ;; *) return 1 ;; esac; }

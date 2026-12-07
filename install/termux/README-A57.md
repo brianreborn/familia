@@ -1,29 +1,34 @@
-# A57 swarm worker (galaxy1 / galaxy2)
+# Android/Termux swarm worker (A57, Note9, same scripts)
 
-Internet-only. The phones talk to GitHub and Hugging Face; llama servers stay on the phone (loopback). No LAN host is required.
+Internet-only. The phone talks to GitHub and Hugging Face; llama servers stay on the phone (loopback). No LAN host is required. One tree covers every arm64 Termux phone; RAM and SoC decide how many primaries stay resident. There is no device-specific fork.
 
-The bootstrap and the worker scripts live in the familia source tree (`install/termux/`, `install/lib/`). The memory-tier picker is `install/lib/model-tier.sh` — a single lib for Termux and, later, Linux installers.
+The bootstrap and the worker scripts live in the familia source tree (`install/termux/`, `install/lib/`). The picker (`install/lib/model-tier.sh`) and the hostname pin (`install/lib/host-name.sh`) are a single lib for Termux and, later, Linux installers.
 
-One-liner (paste in Termux; use galaxy2 on the other phone):
+One-liner (same command on every phone; `--name` is an optional override only):
 
-    curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh -s -- --name galaxy1
+    curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh
+
+The name is reused from any earlier familia or worker pin, then derived from the device model on a fresh phone (`note9`, `a57`, …) and written to the canonical hostname_pin path (`$XDG_STATE_HOME/familia/hostname` or `~/.local/state/familia/hostname`). Existing `galaxy1` / `galaxy2` pins are kept.
 
 Or unpack a tarball and run setup:
 
 1. `tar -xzf ~/storage/downloads/a57-swarm-worker-20261207.tar.gz -C ~`   (run `termux-setup-storage` once if ~/storage is missing)
-2. `sh ~/familia-worker/setup.sh --name galaxy1`   (galaxy2 on the other phone; answers its real prompts)
+2. `sh ~/familia-worker/setup.sh`   (answers its real prompts; `--name` only to override)
 3. `sh ~/familia-worker/doctor.sh`
 
-After setup: `sh ~/familia-worker/start.sh` and `sh ~/familia-worker/stop.sh`.
+After setup: `sh ~/familia-worker/start.sh` and `sh ~/familia-worker/stop.sh`. Swap a companion in with `sh ~/familia-worker/ensure-role.sh lfm3vl` (or `lfm3audio`, or `lfm3` for an explicit LFM3 text ask).
 
 Notes
-- Target stack, when MemAvailable fits with 512 MiB headroom: LFM3-1.7B text (port 18114, swarm-pull) + LFM3-VL vision + LFM3-Audio, each a separate loopback llama-server. Otherwise drop audio, then vision; bottom is MiniCPM5-1B alone. Setup and start both re-read MemAvailable. If LFM3 fails to load, start falls back to MiniCPM5. See `install/termux/worker/graph/NOTES.md`.
-- Setup prints every model's download size before it fetches. It installs MiniCPM5, LFM3, VL and Audio when disk slack allows (~4350 MiB plus 1024 MiB slack). Optional smaller text: `--model lfm25`. Pin a tier: `--tier full|lfm3-vl|lfm3|minicpm5`.
+- Default text/coding model is MiniCPM5-1B (`text_default=yes` in `install/lib/models.tsv`) on every phone, including the Note9 (LFM3 tends to loop). LFM3 text, VL and audio stay on disk and swap in on demand (or stay resident when the primary budget allows). See `install/termux/worker/graph/NOTES.md`.
+- Classes: `primary` (MiniCPM5, LFM3 text, VL, audio) share the swap pool and count toward models-max. `sidecar` (router, tuner, embedder, classifier) is always resident on a separate small RAM budget subtracted before the primary budget; it is never counted as a primary and is never evicted by a primary swap. A `sidecar-router` row is reserved even though no weights ship on the phones yet.
+- Swap reuses familia's llama.cpp `--models-max` LRU + `POST /models/load` semantics (`scripts/proto_chat.sh`, DESIGN.md `MODELS_MAX`). Because VL/audio need `--mmproj`, the worker applies those rules across separate loopback llama-server processes (`ensure-role.sh`). Escalation #39 is a different path (mid-session swap-back) and is not replaced.
+- Setup prints every model's download size and class before it fetches. It installs MiniCPM5, LFM3, VL and Audio when disk slack allows (~4350 MiB plus 1024 MiB slack). Optional smaller text: `--model lfm25`. Sampler flags in `models.tsv` are applied server-side (LFM3 text: jinja, temp 0.1, top_k 50, top_p 1.0, min_p 0.0, repeat 1.1 / last 64, thinking on, f16 K/V, no `--reasoning-budget`; VL/audio: `--reasoning off`). MiniCPM5 samplers are unresearched. **Server-side values must win**; swarm-pull still sends `temperature: 0.3` until RE stops the client override.
 - Idempotent: re-run setup any time. Local git work is stashed (never reset, never popped) and reported.
 - Prompts you answer: `gh` device-flow login (swarm RUNNER account, not the repo owner), each new model license, "arm LIVE?" (default dry-run). Later: `sh setup.sh --mode live`.
 - Self-update: every 30 minutes the worker fast-forwards `~/familia` from origin main and refreshes `install/lib` + `install/termux/worker` from `deploy/a57-worker`, then re-runs setup idempotently. That is the deploy channel. Same stash-never-reset rule.
 - Gentle: 2 threads, nice 10, loopback + API key, wake lock, guard pauses the loop above 42 C or below 20% battery (not charging). `--cpu` forces CPU; default tries Vulkan.
 - MiniCPM5-1B is architecture `llama`; LFM3 family is `lfm3`. Termux llama-cpp 1.1.1 already lists both; no source build is required.
 - Audio evidence is only what #851 recorded (loads; audio reply untested). No coder quality claim for MiniCPM5 or LFM3 on the phones.
-- `doctor.sh [--verify]` shows each server's on/off status, estimated RAM, rss if running, and why. Boot start is off; `setup.sh --enable-boot` (needs the Termux:Boot app).
-- max_tokens 8192 (sprint override); truncated drafts are rejected, never posted. Load average on these phones idles at 13-17 (Android); no load gate is set.
+- `doctor.sh [--verify]` shows each server's on/off status, class, estimated RAM, rss if running, sidecar vs primary budgets, models-max, and why. Boot start is off; `setup.sh --enable-boot` (needs the Termux:Boot app).
+- Ports 18114 (text), 18110/18112 (vision), 18116/18118 (audio) skip the reserved set (22, 8022, 8080, 9931, 9941, 9951, 18100, 18101, 18111, 18120, 18121, 18200–18203, 6969) and do not kill an occupant already bound (Polyglos / other familia services). Override with `FW_PORT` / `FW_VISION_PORT` / `FW_AUDIO_PORT`.
+- max_tokens 8192 (sprint override); truncated drafts are rejected, never posted. Load average on the A57s idles at 13-17 (Android); no load gate is set.

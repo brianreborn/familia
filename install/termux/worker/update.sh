@@ -20,9 +20,10 @@ install_tree() {
   [ -d "$src/install/termux/worker" ] || [ -d "$src/install/lib" ] || return 1
   mkdir -p "$FW_DIR/lib" "$FW_HOME/.termux/boot"
   if [ -d "$src/install/lib" ]; then
-    cp -f "$src/install/lib/model-tier.sh" "$FW_DIR/lib/model-tier.sh" 2>/dev/null || true
-    cp -f "$src/install/lib/models.tsv" "$FW_DIR/lib/models.tsv" 2>/dev/null || true
-    chmod 755 "$FW_DIR/lib/model-tier.sh" 2>/dev/null || true
+    for f in "$src/install/lib/"*; do
+      [ -f "$f" ] && cp -f "$f" "$FW_DIR/lib/$(basename "$f")"
+    done
+    chmod 755 "$FW_DIR/lib/"*.sh 2>/dev/null || true
   fi
   if [ -d "$src/install/termux/worker" ]; then
     for f in "$src/install/termux/worker/"*; do

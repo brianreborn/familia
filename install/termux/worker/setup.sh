@@ -1,19 +1,22 @@
 #!/bin/sh
-# familia swarm worker setup for a Galaxy A57 (Termux, aarch64, unrooted). Idempotent.
-# usage: sh setup.sh [--name galaxy1|galaxy2] [--tier full|lfm3-vl|lfm3|minicpm5]
+# familia swarm worker setup for Android/Termux (A57, Note9, same scripts). Idempotent.
+# usage: sh setup.sh [--name NAME] [--tier minicpm5|minicpm5+vl|minicpm5+vl+audio]
 #        [--model minicpm5|lfm3|lfm25] [--model-file PATH] [--mode live|dry-run]
 #        [--cpu] [--branch main] [--no-pkg] [--no-model] [--no-start]
 #        [--enable-boot|--disable-boot] [--update] [--dry-run]
+# --name is an optional override only. The name is resolved from a saved pin, then
+# from the device model (note9, a57, …), and persisted to the hostname_pin path.
 # Internet-only: models from pinned Hugging Face revisions (sha256 checked);
 # familia checkout from GitHub; worker talks to GitHub and local llama servers on loopback.
-# Memory policy (install/lib/model-tier.sh): full LFM3 text+VL+audio if MemAvailable
-# fits with headroom; else drop audio, then vision; bottom is MiniCPM5-1B alone.
+# Memory policy (install/lib/model-tier.sh): MiniCPM5 is the default text/coding model.
+# LFM3 text, VL and audio stay available and swap in on demand (llama.cpp --models-max
+# LRU across loopback servers). Sidecars reserve a small budget first and are never evicted.
 # Never resets or deletes local git work (dirty tree is stashed, never popped, and reported).
 # No tokens or keys ship in this overlay: gh login is an interactive device flow.
 set -eu
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 . "$HERE/lib.sh"
-source_tier
+source_libs
 umask 077
 
 NAME=""; MODEL_PIN=""; MODEL_FILE=""; MODE=""; CPU=0; BRANCH=main; NOPKG=0; NOMODEL=0; NOSTART=0
@@ -33,7 +36,7 @@ while [ $# -gt 0 ]; do
     --no-start) NOSTART=1 ;;
     --enable-boot) BOOT=on ;;
     --disable-boot) BOOT=off ;;
-    --vision) warn "--vision is no longer opt-in; vision starts when MemAvailable allows (see --tier)" ;;
+    --vision) warn "--vision is not opt-in; VL stays on disk and is preloaded or swapped in when the primary budget allows" ;;
     --update) UPDATE=1; NOSTART=1 ;;
     --dry-run|-n) DRY=1 ;;
     -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -60,40 +63,42 @@ say "state: arch=$arch android=$(getprop ro.build.version.release 2>/dev/null ||
 free_kb=$(df -Pk "$FW_HOME" 2>/dev/null | awk 'NR==2{print $4}')
 [ -z "${free_kb:-}" ] || [ "$free_kb" -gt 5000000 ] || warn "only $((free_kb/1024)) MiB free in HOME; the full model set is about 4350 MiB on disk"
 
-if [ -z "$NAME" ]; then NAME=$(worker_name 2>/dev/null || true); fi
-if [ -z "$NAME" ]; then
-  [ "$UPDATE" = 1 ] && die "worker name unknown; pass --name galaxy1 or --name galaxy2"
-  tty_ok || die "worker name unknown; pass --name galaxy1 or --name galaxy2"
-  printf 'Worker name (galaxy1 or galaxy2): ' >&2
-  if [ -t 0 ]; then read -r NAME || NAME=""; else read -r NAME </dev/tty || NAME=""; fi
+# --name / FW_NAME is an optional override; otherwise reuse the saved pin or
+# derive from the device model. Never prompt.
+if [ "$DRY" = 0 ]; then mkdir -p "$FW_STATE"; fi
+if [ -n "$NAME" ]; then
+  NAME=$(host_name_resolve "$NAME") || die "bad worker name '$NAME' (a-z 0-9 _-, max 32)"
+else
+  NAME=$(host_name_resolve) || die "could not resolve a worker name (no saved pin, no device model); pass --name once to set it"
 fi
-valid_name "$NAME" || die "bad worker name '$NAME' (a-z 0-9 -, max 32)"
-case "$NAME" in galaxy1|galaxy2) ;; *) warn "name '$NAME' is not galaxy1/galaxy2; the swarm allowlists use those" ;; esac
-[ "$DRY" = 1 ] || { mkdir -p "$FW_STATE"; printf '%s\n' "$NAME" > "$FW_STATE/name"; }
-say "worker name: $NAME"
+say "worker name: $NAME (pin $(host_pin_path))"
 
 if [ -n "$MODEL_PIN" ]; then
   model_field "$MODEL_PIN" file >/dev/null || die "unknown model '$MODEL_PIN'"
   case "$MODEL_PIN" in
-    minicpm5) FW_TIER=minicpm5; export FW_TIER ;;
-    lfm3) [ -n "$TIER_FLAG" ] || { FW_TIER=lfm3; export FW_TIER; } ;;
-    lfm25) warn "lfm25 is an optional text model, not part of the default stack; it will be installed if requested, but the tier picker still applies unless --tier is set" ;;
+    minicpm5) FW_TEXT_KEY=minicpm5; export FW_TEXT_KEY ;;
+    lfm3) warn "LFM3 text is not the default (it tends to loop); it will be installed and swapped in on an explicit ask. Use FW_TEXT_KEY=lfm3 only to override." ;;
+    lfm25) warn "lfm25 is an optional text model, not part of the default stack; it will be installed if requested" ;;
+    sidecar-*) die "sidecar '$MODEL_PIN' has no weights to install (reserved slot)" ;;
   esac
 fi
 [ -z "$MODE" ] && MODE=$(cfg_get mode "")
 case "$MODE" in ""|live|dry-run) ;; *) die "--mode must be live or dry-run" ;; esac
 
-TIER=$(stack_pick "$AVAIL")
+TIER=$(stack_label "$AVAIL")
+PRELOAD=$(preload_primaries "$AVAIL")
+MMAX=$(models_max "$AVAIL")
 REASON=$(stack_pick_reason "${AVAIL:--}" "$TIER")
-say "tier: $TIER ($(stack_roles "$TIER"))"
+say "label: $TIER  models-max $MMAX  preload: $PRELOAD  default text: $(default_text_key)"
 say "$REASON"
-say "models (disk / estimated runtime, not measured on the phones):"
-for k in minicpm5 lfm3 lfm3vl lfm3audio lfm25; do
-  printf 'fw:   %s  %s MiB disk, ~%s MiB RAM est, ctx %s  %s\n' \
-    "$k" "$(model_disk_mib "$k")" "$(model_ram_est_mib "$k")" "$(model_field "$k" ctx)" "$(model_field "$k" file)" >&2
+say "models (disk / estimated runtime, not measured on the phones; class primary|sidecar):"
+for k in $(model_keys); do
+  _f=$(model_field "$k" file)
+  [ -n "$_f" ] || _f="(reserved, no weights yet)"
+  printf 'fw:   %s  class=%s  %s MiB disk, ~%s MiB RAM est, ctx %s  %s\n' \
+    "$k" "$(model_class "$k")" "$(model_disk_mib "$k")" "$(model_ram_est_mib "$k")" "$(model_field "$k" ctx)" "$_f" >&2
 done
-say "default stack is LFM3 text + VL + audio when MemAvailable fits (full needs $(stack_need_mib full) MiB including $(stack_headroom_mib) MiB headroom)."
-say "otherwise drop audio ($(stack_need_mib lfm3-vl) MiB), then vision ($(stack_need_mib lfm3) MiB); bottom is MiniCPM5-1B alone ($(stack_need_mib minicpm5) MiB)."
+say "sidecar budget $(sidecar_budget_mib) MiB is reserved first; primary budget $(primary_budget_mib) MiB after $(stack_headroom_mib) MiB headroom."
 
 # ---- 1. packages ------------------------------------------------------------------------------
 if [ "$NOPKG" = 0 ]; then
@@ -191,9 +196,14 @@ SP_SRC="$REPO/scripts/swarm/swarm-pull"
 if [ "$DRY" = 0 ]; then
   mkdir -p "$FW_DIR/lib"
   if [ -f "$MODEL_CATALOG" ]; then
-    cp -f "$MODEL_CATALOG" "$FW_DIR/lib/models.tsv.tmp" && mv -f "$FW_DIR/lib/models.tsv.tmp" "$FW_DIR/lib/models.tsv"
-    cp -f "$MODEL_TIER_SH" "$FW_DIR/lib/model-tier.sh.tmp" && mv -f "$FW_DIR/lib/model-tier.sh.tmp" "$FW_DIR/lib/model-tier.sh"
-    chmod 755 "$FW_DIR/lib/model-tier.sh"
+    if [ -d "$MODEL_TIER_DIR" ]; then
+      for f in "$MODEL_TIER_DIR/"*; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        cp -f "$f" "$FW_DIR/lib/$base.tmp" && mv -f "$FW_DIR/lib/$base.tmp" "$FW_DIR/lib/$base"
+      done
+      chmod 755 "$FW_DIR/lib/"*.sh 2>/dev/null || true
+    fi
   fi
 fi
 
@@ -252,8 +262,13 @@ fetch_blob() { # fetch_blob PATH SHA BYTES URL LICENSE LICURL LABEL
 }
 
 install_key() {
-  # install_key KEY — GGUF + mmproj if listed
+  # install_key KEY — GGUF + mmproj if listed. Skip reserved sidecar slots with no file.
   _k=$1
+  _f=$(model_field "$_k" file)
+  if [ -z "$_f" ]; then
+    say "skip $_k: reserved $(model_class "$_k") slot, no weights on the phones yet"
+    return 0
+  fi
   fetch_blob "$(model_path "$_k")" "$(model_field "$_k" sha256)" "$(model_field "$_k" bytes)" \
     "$(model_field "$_k" url)" "$(model_field "$_k" license)" "$(model_field "$_k" license_url)" "$_k" || return 1
   _mp=$(model_field "$_k" mmproj_file)
@@ -269,8 +284,8 @@ SLACK_MIB=${FW_DISK_SLACK_MIB:-1024}
 
 if [ "$NOMODEL" = 1 ]; then say "model step skipped (--no-model)"
 else
-  # Install in priority order while free space stays above slack. Always try the
-  # fallback + current tier's roles; also install the rest of the stack if storage allows.
+  # Install default text, then LFM3 text/VL/audio while free space stays above slack.
+  # Sidecars with no file are skipped by install_key.
   want=""
   [ -n "$MODEL_PIN" ] && want="$MODEL_PIN"
   for k in $(stack_install_order); do
@@ -304,6 +319,11 @@ ensure_key() {
 TEXT_PORT=$(fw_text_port)
 VIS_PORT=$(fw_vision_port "$NAME")
 AUD_PORT=$(fw_audio_port "$NAME")
+for _p in "$TEXT_PORT" "$VIS_PORT" "$AUD_PORT"; do
+  if fw_port_reserved "$_p"; then
+    die "port $_p is reserved (Polyglos / familia / Termux services). Set FW_PORT / FW_VISION_PORT / FW_AUDIO_PORT."
+  fi
+done
 ensure_key "$TEXT_PORT"
 ensure_key "$VIS_PORT"
 ensure_key "$AUD_PORT"
@@ -327,15 +347,18 @@ write_serve() {
   _script="$SWARM_DIR/serve-${_role}.sh"
   _mmflag=""
   [ -n "$_mm" ] && _mmflag="--mmproj \"$_mm\""
+  _samp=$(sampler_flags "$_key")
   if [ "$DRY" = 0 ]; then
     cat > "$_script" <<EOS
 #!/bin/sh
-# generated by familia-worker/setup.sh for role $_role (loopback only).
+# generated by familia-worker/setup.sh for role $_role key $_key (loopback only).
 VK="$VK"; NGL=\${FW_NGL:-$NGL}
 [ "\$(cat "$FW_STATE/backend" 2>/dev/null)" = cpu ] && NGL=0
 [ "\$NGL" != 0 ] && [ -d "\$VK" ] && export LD_LIBRARY_PATH="\$VK\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
-EXTRA=""; llama-server --help 2>&1 | grep -q -- '--reasoning-budget' && EXTRA="--reasoning-budget 0"
-exec nice -n 10 llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX_$_role:-$_ctx} -np 1 -t 2 -ngl "\$NGL" \\
+# Sampler/think/KV flags come from models.tsv (sampler_flags). Do not force
+# a zero reasoning budget; LFM3 text keeps thinking on for agent turns.
+EXTRA="$_samp"
+exec nice -n 10 llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_ctx} -np 1 -t 2 -ngl "\$NGL" \\
   --alias $_role --api-key-file "$_kf" \$EXTRA
 EOS
     chmod 700 "$_script"
@@ -343,15 +366,16 @@ EOS
     say "[dry-run] would write $_script (key=$_key port=$_port)"
   fi
 }
-# Write a serve script for every first-class role so start.sh can pick at runtime.
-write_serve text lfm3 "$TEXT_PORT"
-# MiniCPM5 uses a second script so start.sh can fall back without rewriting files.
+# Write a serve script for every primary role so start.sh / ensure-role.sh can swap at runtime.
 write_serve text-minicpm5 minicpm5 "$TEXT_PORT"
+write_serve text-lfm3 lfm3 "$TEXT_PORT"
 write_serve vision lfm3vl "$VIS_PORT"
 write_serve audio lfm3audio "$AUD_PORT"
-# Compat name used by older start snippets.
-if [ "$DRY" = 0 ] && [ -f "$SWARM_DIR/serve-text.sh" ]; then
-  ln -sf "$SWARM_DIR/serve-text.sh" "$SWARM_DIR/serve-llama.sh"
+say "server-side sampler flags come from models.tsv and must win; swarm-pull still sends temperature 0.3 until RE stops the client override."
+# Default text server is MiniCPM5. LFM3 text is swapped in only on an explicit ask.
+if [ "$DRY" = 0 ]; then
+  ln -sfn "$SWARM_DIR/serve-text-minicpm5.sh" "$SWARM_DIR/serve-text.sh"
+  ln -sfn "$SWARM_DIR/serve-text.sh" "$SWARM_DIR/serve-llama.sh"
 fi
 
 if [ "$DRY" = 0 ]; then
@@ -437,8 +461,12 @@ esac
 if [ "$DRY" = 0 ]; then
   printf '%s\n' "$TIER" > "$FW_STATE/tier"
   printf '%s\n' "$REASON" > "$FW_STATE/reason"
-  printf '%s\n' "$(stack_text_key "$TIER")" > "$FW_STATE/text-model"
+  printf '%s\n' "$(default_text_key)" > "$FW_STATE/text-model"
   printf '%s\n' "${AVAIL:--}" > "$FW_STATE/mem-mib"
+  printf '%s\n' "$PRELOAD" > "$FW_STATE/preload"
+  printf '%s\n' "$MMAX" > "$FW_STATE/models-max"
+  printf '%s\n' "$(sidecar_budget_mib)" > "$FW_STATE/sidecar-budget"
+  printf '%s\n' "$(primary_budget_mib)" > "$FW_STATE/primary-budget"
 fi
 if [ "$DRY" = 0 ] && [ "$NOMODEL" = 0 ]; then
   if [ "$NOSTART" = 0 ]; then
@@ -451,4 +479,4 @@ if [ "$DRY" = 0 ] && [ "$NOMODEL" = 0 ]; then
   fi
 fi
 [ "$DRY" = 1 ] || sh "$FW_DIR/doctor.sh" || true
-say "setup done (mode=$MODE tier=$TIER)"
+say "setup done (mode=$MODE label=$TIER preload=$PRELOAD default-text=$(default_text_key))"

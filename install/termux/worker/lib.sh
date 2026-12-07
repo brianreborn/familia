@@ -1,6 +1,6 @@
 # familia-worker common helpers (POSIX sh). Sourced by the other scripts.
-# The model catalog and memory-tier policy live in install/lib/model-tier.sh — source it
-# via source_tier (do not copy that policy into this file).
+# The model catalog, swap/budget picker and hostname pin live in install/lib/
+# (model-tier.sh, host-name.sh). Source them via source_libs (do not copy that policy here).
 FW_HOME=${FW_HOME:-$HOME}
 FW_PREFIX=${FW_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}
 FW_DIR=${FW_DIR:-$FW_HOME/familia-worker}
@@ -25,7 +25,10 @@ warn() { printf 'fw: WARN %s\n' "$*" >&2; }
 die()  { printf 'fw: ERROR %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 is_termux() { [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ] || [ "${FW_ALLOW_NON_TERMUX:-0}" = 1 ]; }
-valid_name() { printf '%s' "$1" | grep -Eq '^[a-z0-9][a-z0-9-]{0,31}$'; }
+valid_name() {
+  if type host_name_valid >/dev/null 2>&1; then host_name_valid "$1"; return; fi
+  printf '%s' "$1" | grep -Eq '^[a-z0-9][a-z0-9_-]{0,31}$'
+}
 
 repo_dir() {
   if [ -d "$FAMILIA_ROOT/repo/.git" ]; then echo "$FAMILIA_ROOT/repo"
@@ -33,10 +36,14 @@ repo_dir() {
   else echo "$FAMILIA_ROOT/repo"; fi
 }
 worker_name() {
+  # Saved pin / --name override / device-model default. Never prompts.
+  if type host_name_resolve >/dev/null 2>&1; then
+    if [ -n "${FW_NAME:-}" ]; then host_name_resolve "$FW_NAME"; return; fi
+    host_name_resolve
+    return
+  fi
   if [ -n "${FW_NAME:-}" ]; then echo "$FW_NAME"; return; fi
   if [ -s "$FW_STATE/name" ]; then cat "$FW_STATE/name"; return; fi
-  h=$(hostname 2>/dev/null | cut -d. -f1 | tr 'A-Z' 'a-z')
-  case "$h" in galaxy1|galaxy2) echo "$h"; return;; esac
   return 1
 }
 cfg_get() { [ -f "$FW_STATE/$1" ] && cat "$FW_STATE/$1" || echo "${2:-}"; }
@@ -70,6 +77,37 @@ source_tier() {
   MODEL_CATALOG=$MODEL_TIER_DIR/models.tsv
   # shellcheck disable=SC1090
   . "$_sh"
+}
+
+# Source install/lib/host-name.sh from the same directory as the picker.
+source_host() {
+  _sh=""
+  for _c in       "${FW_HOST_LIB:-}"       "${MODEL_TIER_DIR:-}/host-name.sh"       "$(repo_dir 2>/dev/null)/install/lib/host-name.sh"       "$HERE/../../../lib/host-name.sh"       "$HERE/lib/host-name.sh"       "$FW_DIR/lib/host-name.sh"
+  do
+    [ -n "$_c" ] && [ -f "$_c" ] && _sh=$_c && break
+  done
+  [ -n "$_sh" ] || die "install/lib/host-name.sh not found (checkout install/lib or $FW_DIR/lib)"
+  # shellcheck disable=SC1090
+  . "$_sh"
+}
+
+source_libs() { source_tier; source_host; }
+
+# Do not start (or kill) a port already reserved or already bound.
+fw_port_busy() {
+  fw_port_reserved "$1" && return 0
+  if have ss; then
+    ss -lnt 2>/dev/null | grep -Eq ":$1[ )]" && return 0
+  fi
+  # IPv4 listen ports from /proc/net/tcp (hex).
+  if [ -r /proc/net/tcp ]; then
+    awk -v p="$1" 'NR>1 {
+      split($2, a, ":");
+      if (strtonum("0x" a[2])==p+0) exit 0
+    }
+    END { exit 1 }' /proc/net/tcp 2>/dev/null && return 0
+  fi
+  return 1
 }
 
 model_path() { echo "$MODEL_DIR/$(model_field "$1" file)"; }

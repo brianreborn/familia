@@ -3,7 +3,7 @@
 # usage: sh doctor.sh [--verify] [--fetch-check]   exit 1 if any FAIL
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 . "$HERE/lib.sh"
-source_tier
+source_libs
 VERIFY=0; FETCH=0
 for a in "$@"; do case "$a" in --verify) VERIFY=1 ;; --fetch-check) FETCH=1 ;; esac; done
 FAILS=0
@@ -13,7 +13,7 @@ fl()   { printf 'FAIL  %s\n' "$*"; FAILS=$((FAILS+1)); }
 hd()   { printf '\n== %s\n' "$*"; }
 ver()  { have "$1" || { fl "$1 missing"; return; }; ok "$1: $("$@" 2>&1 | head -n1)"; }
 
-NAME=$(worker_name 2>/dev/null || echo UNSET)
+NAME=$(host_name_resolve 2>/dev/null || cfg_get name UNSET)
 TEXT_PORT=$(fw_text_port)
 VIS_PORT=$(fw_vision_port "$NAME")
 AUD_PORT=$(fw_audio_port "$NAME")
@@ -67,18 +67,26 @@ if [ -f "$SWARM_DIR/swarm-pull" ]; then
 else fl "no $SWARM_DIR/swarm-pull"; fi
 
 hd "memory policy"
+_side=$(cfg_get sidecar-budget "$(sidecar_budget_mib)")
+_pbud=$(cfg_get primary-budget "$(primary_budget_mib)")
+_mmax=$(cfg_get models-max "$(models_max)")
+_preload=$(cfg_get preload "$(preload_primaries)")
+_res=$(cfg_get resident "")
 printf 'MemAvailable now: %s MiB (last pick: %s MiB)\n' "${AVAIL:--}" "${MEM:--}"
-printf 'headroom: %s MiB | thresholds: full %s | lfm3-vl %s | lfm3 %s | minicpm5 %s\n' \
-  "$(stack_headroom_mib)" "$(stack_need_mib full)" "$(stack_need_mib lfm3-vl)" "$(stack_need_mib lfm3)" "$(stack_need_mib minicpm5)"
-[ -n "$TIER" ] && ok "active tier: $TIER  text=$TEXT_KEY vision=$VISION audio=$AUDIO" || wn "no tier recorded (run start.sh)"
+printf 'headroom: %s MiB | sidecar budget: %s MiB (reserved first, always resident, never evicted by a primary swap)\n'   "$(stack_headroom_mib)" "$_side"
+printf 'primary budget: %s MiB | models-max: %s | preload: %s | resident: %s\n'   "$_pbud" "$_mmax" "${_preload:--}" "${_res:--}"
+printf 'default text: %s (class primary). LFM3 text is swapped in only on an explicit ask.\n' "$(default_text_key)"
+[ -n "$TIER" ] && ok "active label: $TIER  text=$TEXT_KEY vision=$VISION audio=$AUDIO  models-max=$_mmax" || wn "no start label recorded (run start.sh)"
 [ -n "$REASON" ] && printf '      why: %s\n' "$REASON"
+# reserved sidecar slot
+ok "sidecar-router: class=sidecar  reserved (~$(model_ram_est_mib sidecar-router) MiB budget, no weights on the phones yet)"
 
 report_model() {
   # report_model KEY LABEL
   _k=$1; _lab=$2
   _f=$(model_path "$_k")
   if [ -f "$_f" ]; then
-    ok "$_lab $_k on disk: $_f ($(model_disk_mib "$_k") MiB disk, ~$(model_ram_est_mib "$_k") MiB RAM est)"
+    ok "$_lab $_k class=$(model_class "$_k") on disk: $_f ($(model_disk_mib "$_k") MiB disk, ~$(model_ram_est_mib "$_k") MiB RAM est)"
     if [ "$VERIFY" = 1 ]; then
       _sha=$(model_field "$_k" sha256); _b=$(model_field "$_k" bytes)
       [ "$(wc -c < "$_f" | tr -d ' ')" = "$_b" ] && [ "$(sha256sum "$_f" | cut -d' ' -f1)" = "$_sha" ] && ok "$_lab sha256 verified" || fl "$_lab sha256/size MISMATCH"
@@ -94,8 +102,8 @@ report_model() {
 }
 
 hd "models on disk"
-report_model minicpm5 fallback
-report_model lfm3 text
+report_model minicpm5 "default-text"
+report_model lfm3 "lfm3-text"
 report_model lfm3vl vision
 report_model lfm3audio audio
 
@@ -110,22 +118,22 @@ report_server() {
   [ -n "$_rss" ] && _ram="$_ram, rss ${_rss} MiB"
   if [ "$_want" = on ] || [ "$_want" = 1 ]; then
     if [ "$_health" = up ]; then
-      ok "$_lab ON  127.0.0.1:$_port  model=$_key  $_ram"
+      ok "$_lab ON  127.0.0.1:$_port  model=$_key  class=$(model_class "$_key")  $_ram"
     else
-      fl "$_lab wanted ON but not healthy on 127.0.0.1:$_port  model=$_key  $_ram"
+      fl "$_lab wanted ON but not healthy on 127.0.0.1:$_port  model=$_key  class=$(model_class "$_key")  $_ram"
     fi
     [ -n "$_pid" ] && ok "$_lab pid $_pid" || wn "$_lab pidfile not alive"
   else
     if [ "$_health" = up ]; then
-      wn "$_lab is up on 127.0.0.1:$_port but the current tier has it OFF"
+      wn "$_lab is up on 127.0.0.1:$_port but it is not in the current resident set"
     else
-      ok "$_lab OFF  (would use 127.0.0.1:$_port, model=$_key, $_ram)  reason: $REASON"
+      ok "$_lab OFF  (would use 127.0.0.1:$_port, model=$_key class=$(model_class "$_key"), $_ram)  reason: $REASON"
     fi
   fi
 }
 
 hd "servers (loopback)"
-report_server text "$TEXT_PORT" "$FW_STATE/llama.pid" on "${TEXT_KEY:-lfm3}"
+report_server text "$TEXT_PORT" "$FW_STATE/llama.pid" on "${TEXT_KEY:-minicpm5}"
 report_server vision "$VIS_PORT" "$FW_STATE/vision.pid" "$VISION" lfm3vl
 report_server audio "$AUD_PORT" "$FW_STATE/audio.pid" "$AUDIO" lfm3audio
 _kf=$(key_file_for "$TEXT_PORT")

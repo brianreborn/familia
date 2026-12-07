@@ -1,11 +1,11 @@
 #!/bin/sh
-# Internet-only A57 swarm-worker bootstrap. Lives at install/termux/bootstrap.sh.
-# Safe to pipe from GitHub:
-#   curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh -s -- --name galaxy1
-# (use --name galaxy2 on the other phone).
+# Internet-only Android/Termux swarm-worker bootstrap. Lives at install/termux/bootstrap.sh.
+# Safe to pipe from GitHub (same command on every phone; --name is an optional override):
+#   curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh
 # Installs curl/git/tar if needed, fetches this branch, copies install/lib and
 # install/termux/worker into place, then runs setup.sh (prompts stay on the tty).
-# Does not contain the memory-tier policy: that lives in install/lib/model-tier.sh.
+# Hostname, model catalog, and swap/budget policy live in install/lib/ (host-name.sh,
+# model-tier.sh). The same tree works on the A57s and the Note9; RAM/SoC drive residency.
 set -eu
 REPO_SLUG=${FAMILIA_REPO_SLUG:-brianreborn/familia}
 OVERLAY_BRANCH=${FW_OVERLAY_BRANCH:-deploy/a57-worker}
@@ -34,8 +34,8 @@ if ! have curl || ! have git || ! have tar; then
 fi
 
 say "overlay: $ARCHIVE"
-say "target stack when memory allows: LFM3-1.7B text (~1080 MiB) + LFM3-VL + LFM3-Audio, separate loopback servers."
-say "otherwise the picker drops audio, then vision; bottom is MiniCPM5-1B (~656 MiB) alone."
+say "default text/coding model is MiniCPM5-1B. LFM3 text, VL and audio stay on disk and swap in on demand."
+say "sidecars (router/etc.) are a reserved always-resident budget, subtracted before the primary swap pool."
 say "setup prints sizes and MemAvailable before any download, and will also shallow-clone familia from GitHub."
 
 umask 077
@@ -58,13 +58,14 @@ ROOT=""
 for d in "$TMP/src"/* "$TMP/src"; do
   [ -d "$d/install/termux/worker" ] && [ -f "$d/install/lib/model-tier.sh" ] && ROOT=$d && break
 done
-[ -n "$ROOT" ] || die "archive is missing install/lib/model-tier.sh or install/termux/worker"
+[ -n "$ROOT" ] || die "archive is missing install/lib or install/termux/worker"
 
 say "installing worker into $DEST/familia-worker (lib from install/lib)"
 mkdir -p "$DEST/familia-worker/lib" "$DEST/familia-worker/graph" "$DEST/.termux/boot"
-cp -f "$ROOT/install/lib/model-tier.sh" "$DEST/familia-worker/lib/model-tier.sh"
-cp -f "$ROOT/install/lib/models.tsv" "$DEST/familia-worker/lib/models.tsv"
-chmod 755 "$DEST/familia-worker/lib/model-tier.sh"
+for f in "$ROOT/install/lib/"*; do
+  [ -f "$f" ] && cp -f "$f" "$DEST/familia-worker/lib/$(basename "$f")"
+done
+chmod 755 "$DEST/familia-worker/lib/"*.sh 2>/dev/null || true
 for f in "$ROOT/install/termux/worker/"*; do
   [ -e "$f" ] || continue
   base=$(basename "$f")
