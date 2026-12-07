@@ -231,3 +231,16 @@ def test_inventory_files_are_gitignored():
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "/local.enroll.yaml" in ignore
     assert "/registry/hosts.local.yaml" in ignore
+
+
+def test_fleet_deploy_workflow_reads_enroll_from_secret_or_variable_safely():
+    wf = (ROOT / ".github" / "workflows" / "fleet-deploy.yml").read_text(encoding="utf-8")
+    assert "secrets.FAMILIA_ENROLL_YAML" in wf and "vars.FAMILIA_ENROLL_YAML" in wf
+    assert "umask 077" in wf and 'mktemp -d "$RUNNER_TEMP/' in wf
+    assert "FAMILIA_ENROLL_FILE=" in wf
+    # Skip with a notice, never fail, when nothing is configured.
+    assert "::notice" in wf and "ready=false" in wf and "exit 0" in wf
+    assert wf.count("steps.enroll.outputs.ready == 'true'") >= 3  # deploy, cleanup, ledger
+    # The content is never echoed or traced.
+    assert "set -x" not in wf and "echo \"$ENROLL" not in wf and "cat \"$d/local.enroll" not in wf
+    assert "rm -f --" in wf
