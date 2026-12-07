@@ -9,6 +9,7 @@ Expected routing per node TYPE, host = placement only (docs/testing/router-199-f
 """
 import copy
 import json
+import os
 import sys
 import threading
 import urllib.error
@@ -63,6 +64,7 @@ def _graph(spec, host="h1"):
 @pytest.fixture
 def gateway(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))     # per-instance keys never touch $HOME
+    monkeypatch.delenv("FAMILIA_ALLOW_ELEVATED_TOOLS", raising=False)
     import familia_auth
     servers = []
 
@@ -232,10 +234,34 @@ def test_fixture_decision_host_routes_decision_by_type(gateway):
     assert served(call("box-coder")) == "box-coder"
 
 
-def test_fixture_alias_to_other_host_is_a_loud_409_not_a_silent_default(gateway):
+def test_fixture_alias_to_other_host_falls_back_to_local_node_of_same_type(gateway):
     cfg, call = gateway(FIXTURE, "box")
-    st, body = call("coder")      # alias coder -> miryam node
+    st, body = call("coder")      # alias coder -> miryam node; box has its own coder-TYPE node
+    assert (st, body["served_by"]) == (200, "box-coder")
+    assert call("general")[1]["served_by"] == "box-coder"   # general -> coder TYPE alias, same placement rule
+    assert cfg["fallbacks"]["coder"] == {"for": "coder", "nodes": ["box-coder"]}
+
+
+def test_fixture_fallback_is_exposed_in_models_and_logged_for_the_operator(gateway, capsys):
+    cfg, call = gateway(FIXTURE, "box")
+    import graph_router as G
+    srv = G.make_server(cfg, "127.0.0.1", 0)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        m = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/v1/models", timeout=5).read())
+    finally:
+        srv.shutdown(); srv.server_close()
+    by = {x["id"]: x["familia"] for x in m["data"]}
+    assert by["coder"]["status"] == "ready" and by["coder"]["fallback_for"] == "coder"
+    assert "fallback_for" not in by["box-coder"]
+
+
+def test_fixture_no_local_node_of_that_type_stays_a_loud_409(gateway):
+    cfg, call = gateway(FIXTURE, "box")
+    st, body = call("embed")      # alias embed -> miryam; box has no embed-TYPE node
     assert st == 409 and "miryam" in body["error"]["message"]
+    assert "embed" not in cfg["fallbacks"]
 
 
 def test_fixture_exec_node_on_angel_is_refused_with_reason(gateway):
@@ -243,9 +269,148 @@ def test_fixture_exec_node_on_angel_is_refused_with_reason(gateway):
     assert not cfg["routes"]
     st, body = call("angel-coder")
     assert st == 409 and "beyond read-only" in body["error"]["message"]
+    st, body = call("coder")      # alias -> miryam; angel's only coder-TYPE node has exec tools: not a stand-in
+    assert st == 409 and "miryam" in body["error"]["message"] and not cfg["fallbacks"]
 
 
 def test_fixture_gateway_host_keeps_its_existing_aliases(gateway):
     cfg, call = gateway(FIXTURE, "miryam")
     assert {"coder", "general", "embed"} <= set(cfg["routes"])
     assert served(call("general")) == "coder"     # graph.yaml alias; unchanged here
+
+
+# ----------------------------------------------- alias on another host -> local TYPE node
+def _remote_alias(local_nodes, target_extra=None, target_role="coder"):
+    """Local host h1 with `local_nodes`; alias `svc` -> node `far` on h2 (no addr: unreachable from h1)."""
+    g = _graph(local_nodes)
+    g["hosts"]["h2"] = {"addr": "REPLACE_ME"}
+    g["models"]["m-far"] = {"role": target_role}
+    g["nodes"]["far"] = {"host": "h2", "status": "active", "runtime": "rt", "bind": "0.0.0.0", "port": 2,
+                         "model": "m-far", "role": target_role, "embeddings": target_role == "embed", **(target_extra or {})}
+    g["aliases"]["svc"] = {"node": "far", "gateway": "gw"}
+    return g
+
+
+def test_fallback_only_to_same_type_and_kind(gateway):
+    g = _remote_alias({"c1": ("chat", {}), "k1": ("coder", {}), "e1": ("embed", {})}, target_extra={"bind": "127.0.0.1"})
+    cfg, call = gateway(g, "h1")
+    assert served(call("svc")) == "k1" and cfg["fallbacks"]["svc"]["nodes"] == ["k1"]
+
+
+def test_fallback_skips_planned_and_slash_only_and_stays_409(gateway):
+    g = _remote_alias({"k1": ("coder", {"status": "planned"}), "g1": ("guardian", {}), "p1": ("pentest", {})})
+    cfg, call = gateway(g, "h1")
+    st, body = call("svc")
+    assert st == 409 and not cfg["fallbacks"]
+
+
+@pytest.mark.parametrize("role", ["guardian", "pentest", "defender"])
+def test_alias_to_slash_only_type_never_falls_back(gateway, role):
+    g = _remote_alias({"local": (role, {}), "k1": ("coder", {})}, target_role=role)
+    cfg, call = gateway(g, "h1")
+    assert call("svc")[0] == 409 and "svc" not in cfg["fallbacks"]
+
+
+def test_fallback_never_exceeds_the_alias_tool_grant(gateway):
+    # target is non-loopback on another host: grant is none, so a read-only local coder is beyond it
+    g = _remote_alias({"k1": ("coder", {}), "k2": ("coder", {"server_tools": []})})
+    cfg, call = gateway(g, "h1")
+    assert cfg["fallbacks"]["svc"]["nodes"] == ["k2"] and served(call("svc")) == "k2"
+    g = _remote_alias({"k1": ("coder", {})})
+    _, call = gateway(g, "h1")
+    assert call("svc")[0] == 409
+
+
+def test_fallback_excludes_exec_node_when_alias_is_read_only(gateway):
+    g = _remote_alias({"k1": ("coder", {"server_tools": "all"}), "k2": ("coder", {"server_tools": ["read_file", "exec_shell_command"]}),
+                       "k3": ("coder", {"server_tools": ["read_file"]})},
+                      target_extra={"bind": "127.0.0.1", "server_tools": ["read_file", "get_info"]})
+    cfg, call = gateway(g, "h1")
+    assert cfg["fallbacks"]["svc"]["nodes"] == ["k3"] and served(call("svc")) == "k3"
+
+
+def test_fallback_allows_exec_node_when_alias_grants_the_same(gateway):
+    g = _remote_alias({"k1": ("coder", {"server_tools": "all"})},
+                      target_extra={"bind": "127.0.0.1", "server_tools": "all"})
+    cfg, call = gateway(g, "h1")
+    assert served(call("svc")) == "k1"
+
+
+def test_fallback_several_local_nodes_first_reachable_answers(gateway):
+    g = _remote_alias({"k1": ("coder", {"server_tools": []}), "k2": ("coder", {"server_tools": []})})
+    cfg, call = gateway(g, "h1")
+    assert cfg["fallbacks"]["svc"]["nodes"] == ["k1", "k2"] and served(call("svc")) == "k1"
+    _, call = gateway(g, "h1", up={"k2"})
+    assert served(call("svc")) == "k2"
+
+
+def test_no_fallback_when_the_alias_is_planned_not_remote(gateway):
+    g = _remote_alias({"k1": ("coder", {"server_tools": []})}, target_extra={"status": "planned"})
+    cfg, call = gateway(g, "h1")
+    st, body = call("svc")
+    assert st == 409 and "planned" in body["error"]["message"]
+
+
+# ----------------------------------------------- allow_elevated_tools opt-in (off by default)
+def _elevated_graph():
+    return _graph({"k1": ("coder", {"server_tools": []}), "k2": ("coder", {"server_tools": "all"})})
+
+
+def test_elevated_off_by_default_409_says_how_to_enable_and_warns(gateway):
+    cfg, call = gateway(_elevated_graph(), "h1")
+    assert "k2" not in cfg["routes"] and cfg["routes"]["coder"]["nodes"] == ["k1"]
+    st, body = call("k2")
+    msg = body["error"]["message"]
+    assert st == 409
+    assert "allow_elevated_tools" in msg and "FAMILIA_ALLOW_ELEVATED_TOOLS" in msg
+    assert "run commands or write files" in msg and "trust" in msg
+
+
+@pytest.mark.parametrize("how", ["env", "doc", "file"])
+def test_elevated_opt_in_routes_the_node_and_warns_loudly(gateway, monkeypatch, tmp_path, capsys, how):
+    doc = None
+    if how == "env":
+        monkeypatch.setenv("FAMILIA_ALLOW_ELEVATED_TOOLS", "1")
+    elif how == "doc":
+        doc = {"allow_elevated_tools": True}
+    else:
+        import elevated_tools
+        p = elevated_tools.setting_path()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "w").write("enabled\n")
+    capsys.readouterr()
+    cfg, call = gateway(_elevated_graph(), "h1", doc=doc)
+    err = capsys.readouterr().err
+    assert "WARNING" in err and "allow_elevated_tools is ON" in err and "run commands or write files" in err
+    assert served(call("k2")) == "k2"
+    assert cfg["routes"]["coder"]["nodes"] == ["k1", "k2"] and cfg["elevated_routed"] == ["k2"]
+
+
+def test_elevated_warning_repeats_on_every_compile_and_never_when_off(gateway, monkeypatch, capsys):
+    g = _elevated_graph()
+    gr.compile_config({}, graph=g, here="h1")
+    assert "allow_elevated_tools" not in capsys.readouterr().err
+    monkeypatch.setenv("FAMILIA_ALLOW_ELEVATED_TOOLS", "1")
+    for _ in range(2):
+        gr.compile_config({}, graph=g, here="h1")
+    assert capsys.readouterr().err.count("allow_elevated_tools is ON") == 2
+
+
+@pytest.mark.parametrize("val", ["0", "", "no", "false"])
+def test_elevated_env_off_values_stay_off(gateway, monkeypatch, val):
+    monkeypatch.setenv("FAMILIA_ALLOW_ELEVATED_TOOLS", val)
+    cfg, call = gateway(_elevated_graph(), "h1")
+    assert "k2" in cfg["refused_routes"]
+
+
+@pytest.mark.parametrize("val", ["true", "yes", 1, "1"])
+def test_elevated_doc_key_must_be_the_boolean_true(gateway, val):
+    cfg, _ = gateway(_elevated_graph(), "h1", doc={"allow_elevated_tools": val})
+    assert "k2" in cfg["refused_routes"]
+
+
+def test_elevated_opt_in_does_not_widen_an_alias_fallback(gateway, monkeypatch):
+    monkeypatch.setenv("FAMILIA_ALLOW_ELEVATED_TOOLS", "1")
+    g = _remote_alias({"k1": ("coder", {"server_tools": "all"})})     # alias target grants none
+    cfg, call = gateway(g, "h1")
+    assert call("svc")[0] == 409 and "svc" not in cfg["fallbacks"]
