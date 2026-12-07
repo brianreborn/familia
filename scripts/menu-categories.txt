@@ -74,7 +74,7 @@ node.lfm3-vision-chat-2|models|node lfm3-vision-chat-2 (image chat on galaxy2)|g
 node.coder|models|node coder (coder on miryam)|graph:nodes.coder
 node.embed|models|node embed (embed on miryam)|graph:nodes.embed
 node.cpu-resident-coder|models|node cpu-resident-coder (coder on qodesh)|graph:nodes.cpu-resident-coder
-node.angel-coder|models|node angel-coder (coder on angel)|graph:nodes.angel-coder
+node.freebsd-coder|models|node freebsd-coder (small FreeBSD coder)|graph:nodes.freebsd-coder
 node.dogfood-decision|models|node dogfood-decision (decision on box)|graph:nodes.dogfood-decision
 node.dogfood-coder|models|node dogfood-coder (coder on box)|graph:nodes.dogfood-coder
 node.fleet-guardian|models|node fleet-guardian (guardian on miryam)|graph:nodes.fleet-guardian
