@@ -2656,19 +2656,262 @@ def model_key():
     return ""
 
 
-def model_http(url, prompt, max_tokens, thinking=False):
-    import urllib.request
-    import urllib.error
+# ---------------------------------------------------------------------------
+# Sampler, thinking and loop guard for the local model (LFM3 loop fix).
+#
+# Sampler: the server (or the GGUF's embedded sampling keys) owns temperature,
+# top_p, top_k and friends. The client sends none of them unless the user set
+# a SWARM_MODEL_* variable below. The one exception is the loop-guard retry,
+# which sends DRY on purpose.
+# Thinking: SWARM_MODEL_THINK_MODE = server (default) | on | off.
+#   server: send nothing; the server flags and chat template decide.
+#   on:     send chat_template_kwargs.enable_thinking=true and ask for a
+#           <think> block in the prompt.
+#   off:    send enable_thinking=false, no <think> request.
+# Never "on" against a server started with --reasoning-budget 0.
+# ---------------------------------------------------------------------------
+LOOP_WINDOW_CHARS = 1500
+LOOP_SPAN_CHARS = 40
+LOOP_SPAN_REPEATS = 3
+TOOL_REPEAT_LIMIT = 3
+TOOL_MAX_ROUNDS = 8
+TOOL_MAX_TOKENS = 2048
+DRY_RETRY_SAMPLER = {
+    "dry_multiplier": 0.8,
+    "dry_base": 1.75,
+    "dry_allowed_length": 3,
+    "dry_penalty_last_n": 512,
+}
+
+# env name -> (request/JSON key, llama-cli flag, type)
+_USER_SAMPLER_ENV = (
+    ("SWARM_MODEL_TEMPERATURE", "temperature", "--temp", float),
+    ("SWARM_MODEL_TOP_P", "top_p", "--top-p", float),
+    ("SWARM_MODEL_TOP_K", "top_k", "--top-k", int),
+    ("SWARM_MODEL_MIN_P", "min_p", "--min-p", float),
+    ("SWARM_MODEL_REPEAT_PENALTY", "repeat_penalty", "--repeat-penalty", float),
+)
+_DRY_CLI_FLAGS = (
+    ("dry_multiplier", "--dry-multiplier"),
+    ("dry_base", "--dry-base"),
+    ("dry_allowed_length", "--dry-allowed-length"),
+    ("dry_penalty_last_n", "--dry-penalty-last-n"),
+)
+
+
+def user_sampler():
+    """Sampler fields the user explicitly set via SWARM_MODEL_*. Empty by default."""
+    out = {}
+    for name, key, _flag, typ in _USER_SAMPLER_ENV:
+        raw = env(name).strip()
+        if not raw:
+            continue
+        try:
+            out[key] = typ(raw)
+        except ValueError:
+            log("ignoring non-numeric %s" % name)
+    return out
+
+
+def think_mode():
+    m = (env("SWARM_MODEL_THINK_MODE", "server") or "server").strip().lower()
+    return m if m in ("server", "on", "off") else "server"
+
+
+def think_requested(thinking):
+    """True when the prompt and the wire should ask for thinking."""
+    return bool(thinking) and think_mode() == "on"
+
+
+def chat_payload(prompt, max_tokens, thinking=False, sampler=None):
+    """Request body for the local server. No sampler keys unless the user set
+    them or this is the loop-guard retry (sampler = DRY_RETRY_SAMPLER)."""
     payload = {
         "model": env("SWARM_MODEL_NAME", "local"),
         "messages": [{"role": "user", "content": prompt}],
         "max_tokens": max_tokens,
-        "temperature": 0.3,
+        "stream": True,
+        "stream_options": {"include_usage": True},
     }
-    # Small models: thinking on. llama-server reads this for Qwen-style templates.
-    if thinking:
+    payload.update(user_sampler())
+    if sampler:
+        payload.update(sampler)
+    mode = think_mode()
+    if mode == "on" and thinking:
         payload["chat_template_kwargs"] = {"enable_thinking": True}
-    body = json.dumps(payload).encode("utf-8")
+    elif mode == "off":
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
+    return payload
+
+
+class LoopGuard(object):
+    """Incremental repeat detector for streamed text.
+
+    Trips when a LOOP_SPAN_CHARS-char span occurs LOOP_SPAN_REPEATS times,
+    without overlap, inside the last LOOP_WINDOW_CHARS chars. A longer
+    repeated span always contains a repeated 40-char span, so only 40-char
+    shingles are tracked. Work per fed chunk is O(len(chunk)): each new
+    shingle is hashed once, evicted once, and only shingles touched by the
+    chunk are counted. Memory is bounded by the window."""
+
+    def __init__(self, window=LOOP_WINDOW_CHARS, span=LOOP_SPAN_CHARS,
+                 repeats=LOOP_SPAN_REPEATS):
+        self.window = int(window)
+        self.span = int(span)
+        self.repeats = int(repeats)
+        self._buf = ""        # last window + span chars
+        self._base = 0        # absolute offset of _buf[0]
+        self._seen = {}       # shingle -> list of absolute start offsets
+        self._order = []      # (start, shingle) in arrival order (eviction queue)
+        self._head = 0
+        self.tripped = ""
+
+    def feed(self, chunk):
+        """Add streamed text. Returns a reason string on the first trip, else ''."""
+        if self.tripped or not chunk:
+            return self.tripped
+        old_len = self._base + len(self._buf)
+        self._buf += chunk
+        total = self._base + len(self._buf)
+        first = max(self._base, old_len - self.span + 1)
+        touched = set()
+        for start in range(first, total - self.span + 1):
+            sh = self._buf[start - self._base:start - self._base + self.span]
+            if not sh.strip():
+                continue
+            self._seen.setdefault(sh, []).append(start)
+            self._order.append((start, sh))
+            touched.add(sh)
+        # evict shingles that left the window, then trim the text buffer
+        floor = total - self.window
+        while self._head < len(self._order) and self._order[self._head][0] < floor:
+            st, sh = self._order[self._head]
+            self._head += 1
+            lst = self._seen.get(sh)
+            if lst and lst[0] == st:
+                lst.pop(0)
+                if not lst:
+                    del self._seen[sh]
+        if self._head > 4096:
+            self._order = self._order[self._head:]
+            self._head = 0
+        keep_from = max(self._base, floor)
+        if keep_from > self._base:
+            self._buf = self._buf[keep_from - self._base:]
+            self._base = keep_from
+        for sh in touched:
+            lst = self._seen.get(sh)
+            if lst and len(lst) >= self.repeats and self._non_overlapping(lst) >= self.repeats:
+                self.tripped = "%d-char span repeated %d times in the last %d chars" % (
+                    self.span, self.repeats, self.window)
+                return self.tripped
+        return ""
+
+    def _non_overlapping(self, offsets):
+        n, last = 0, None
+        for o in offsets:
+            if last is None or o - last >= self.span:
+                n += 1
+                last = o
+        return n
+
+
+def find_text_loop(text):
+    """One-shot check of finished text (llama-cli path). Returns reason or ''."""
+    g = LoopGuard()
+    tail = text or ""
+    for i in range(0, len(tail), 256):
+        r = g.feed(tail[i:i + 256])
+        if r:
+            return r
+    return ""
+
+
+def tool_call_key(name, args):
+    """Stable identity of a tool call: name plus canonical JSON args."""
+    if isinstance(args, str):
+        try:
+            args = json.loads(args) if args.strip() else {}
+        except ValueError:
+            pass
+    try:
+        canon = json.dumps(args, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    except (TypeError, ValueError):
+        canon = repr(args)
+    return hashlib.sha256((str(name) + "\0" + canon).encode("utf-8", "replace")).hexdigest()
+
+
+class ToolCallGuard(object):
+    """Trips on the TOOL_REPEAT_LIMIT-th identical tool call in a row."""
+
+    def __init__(self, limit=TOOL_REPEAT_LIMIT):
+        self.limit = int(limit)
+        self._last = None
+        self._n = 0
+
+    def check(self, name, args):
+        key = tool_call_key(name, args)
+        if key == self._last:
+            self._n += 1
+        else:
+            self._last, self._n = key, 1
+        if self._n >= self.limit:
+            return "tool call %s repeated %d times" % (name, self._n)
+        return ""
+
+    def reset(self):
+        self._last, self._n = None, 0
+
+
+def _sse_deltas(lines):
+    """Yield parsed JSON objects from an SSE byte/str line iterator."""
+    for raw in lines:
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", "replace")
+        raw = raw.strip()
+        if not raw.startswith("data:"):
+            continue
+        data = raw[5:].strip()
+        if data == "[DONE]":
+            return
+        try:
+            yield json.loads(data)
+        except ValueError:
+            continue
+
+
+def consume_chat_stream(lines):
+    """Read an OpenAI-style SSE chat stream. Returns (text, finish_reason, n_tokens).
+    Answer text and reasoning text each get their own LoopGuard, so a
+    think-phase loop is caught too. Raises LoopDetected and stops reading."""
+    answer, reason_txt = [], []
+    gans, grea = LoopGuard(), LoopGuard()
+    finish, n_comp = "", None
+    for obj in _sse_deltas(lines):
+        usage = obj.get("usage")
+        if isinstance(usage, dict) and usage.get("completion_tokens") is not None:
+            n_comp = usage.get("completion_tokens")
+        for ch in obj.get("choices") or []:
+            if ch.get("finish_reason"):
+                finish = ch["finish_reason"]
+            d = ch.get("delta") or {}
+            c = d.get("content")
+            if c:
+                answer.append(c)
+                if gans.feed(c):
+                    raise LoopDetected(gans.tripped, text="".join(answer))
+            r = d.get("reasoning_content")
+            if r:
+                reason_txt.append(r)
+                if grea.feed(r):
+                    raise LoopDetected("reasoning: " + grea.tripped, text="".join(answer))
+    return "".join(answer), finish, n_comp
+
+
+def model_http(url, prompt, max_tokens, thinking=False, sampler=None):
+    import urllib.request
+    import urllib.error
+    body = json.dumps(chat_payload(prompt, max_tokens, thinking, sampler)).encode("utf-8")
     key = ""
     for attempt in (1, 2):
         req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=body,
@@ -2677,12 +2920,7 @@ def model_http(url, prompt, max_tokens, thinking=False):
             req.add_header("Authorization", "Bearer " + key)
         try:
             with urllib.request.urlopen(req, timeout=int(env("SWARM_MODEL_TIMEOUT", "900"))) as r:
-                obj = json.loads(r.read().decode("utf-8", "replace"))
-            choice = (obj.get("choices") or [{}])[0]
-            msg = choice.get("message") or {}
-            usage = obj.get("usage") or {}
-            n_comp = usage.get("completion_tokens")
-            return msg.get("content") or "", choice.get("finish_reason") or "", n_comp
+                return consume_chat_stream(r)
         except urllib.error.HTTPError as e:
             if e.code == 401 and attempt == 1:
                 key = model_key()
@@ -2693,6 +2931,56 @@ def model_http(url, prompt, max_tokens, thinking=False):
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
             raise ForgeError("model http unreachable/timeout: %s" % type(e).__name__)
     raise ForgeError("model http failed")
+
+
+def run_tool_loop(chat, execute, messages, tools=None, max_rounds=TOOL_MAX_ROUNDS,
+                  max_tokens=TOOL_MAX_TOKENS):
+    """Bounded tool loop for agentic callers.
+
+    chat(messages, tools, max_tokens, sampler) -> assistant message dict
+    ({"content": str, "tool_calls": [{"id", "function": {"name", "arguments"}}]}).
+    execute(name, args_json) -> str result.
+    Caps: at most TOOL_MAX_ROUNDS rounds, max_tokens never above TOOL_MAX_TOKENS.
+    A text loop (LoopDetected from chat) or the 3rd identical tool call in a
+    row aborts the round; the round is retried once per run with the DRY
+    sampler, then the run fails with LoopDetected. Returns the final text."""
+    rounds = max(1, min(int(max_rounds), TOOL_MAX_ROUNDS))
+    cap = max(1, min(int(max_tokens), TOOL_MAX_TOKENS))
+    msgs = list(messages)
+    guard = ToolCallGuard()
+    sampler = None
+    retried = False
+    done = 0
+    while done < rounds:
+        try:
+            msg = chat(list(msgs), tools, cap, sampler)
+            calls = (msg or {}).get("tool_calls") or []
+            trip = ""
+            for c in calls:
+                fn = c.get("function") or {}
+                trip = guard.check(fn.get("name", ""), fn.get("arguments", ""))
+                if trip:
+                    break
+            if trip:
+                raise LoopDetected(trip, text=(msg or {}).get("content") or "")
+        except LoopDetected as e:
+            if retried:
+                raise
+            retried = True
+            sampler = dict(DRY_RETRY_SAMPLER)
+            guard.reset()
+            log("tool loop retry once with DRY after: %s" % e)
+            continue
+        done += 1
+        if not calls:
+            return (msg or {}).get("content") or ""
+        msgs.append(msg)
+        for c in calls:
+            fn = c.get("function") or {}
+            result = execute(fn.get("name", ""), fn.get("arguments", ""))
+            msgs.append({"role": "tool", "tool_call_id": c.get("id", ""),
+                         "content": str(result)})
+    raise ToolLoopError("tool rounds exhausted (cap %d)" % rounds)
 
 
 def _cli_generated_tokens(err, out):
@@ -2709,7 +2997,21 @@ def _cli_generated_tokens(err, out):
     return n
 
 
-def model_cli(gguf, prompt, max_tokens):
+def _cli_sampler_args(sampler=None):
+    """llama-cli flags: only user-set sampler fields, plus DRY on the loop retry."""
+    vals = dict(user_sampler())
+    vals.update(sampler or {})
+    out = []
+    for _n, key, flag, _t in _USER_SAMPLER_ENV:
+        if key in vals:
+            out += [flag, str(vals[key])]
+    for key, flag in _DRY_CLI_FLAGS:
+        if key in vals:
+            out += [flag, str(vals[key])]
+    return out
+
+
+def model_cli(gguf, prompt, max_tokens, sampler=None):
     exe = env("SWARM_LLAMA_BIN") or which("llama-completion") or which("llama-cli")
     if not exe:
         raise ForgeError("no llama-completion/llama-cli")
@@ -2722,8 +3024,8 @@ def model_cli(gguf, prompt, max_tokens):
         fd = None
         ctx = _cli_ctx_size(max_tokens)
         argv = [exe, "-m", gguf, "-f", tmp, "-n", str(max_tokens), "-c", str(ctx),
-                "-t", env("SWARM_MODEL_THREADS", "3"), "--temp", "0.3", "-no-cnv",
-                "--no-display-prompt"]
+                "-t", env("SWARM_MODEL_THREADS", "3"), "-no-cnv",
+                "--no-display-prompt"] + _cli_sampler_args(sampler)
         rc, out, err = run_cmd(argv, timeout=int(env("SWARM_MODEL_TIMEOUT", "900")))
         if rc != 0 and not out.strip():
             argv = [exe, "-m", gguf, "-f", tmp, "-n", str(max_tokens), "-c", str(ctx), "-t",
@@ -2758,6 +3060,17 @@ class DraftRejected(ForgeError):
         self.reason = reason or "rejected"
         self.text = text or ""
         ForgeError.__init__(self, detail or ("draft rejected: %s" % self.reason))
+
+
+class LoopDetected(DraftRejected):
+    """The model is repeating itself (text span or tool call). reason == "loop"."""
+
+    def __init__(self, detail, text=""):
+        DraftRejected.__init__(self, "loop", "model loop: %s" % detail, text=text)
+
+
+class ToolLoopError(ForgeError):
+    """Tool loop ended without an answer (round cap or repeated call after the retry)."""
 
 
 _GATE_LOGGED = False
@@ -3004,7 +3317,17 @@ def validate_draft(draft, nonce, expected_sha="", min_len=None, live_note=False)
         _reject_partial_live_note(text)
 
 
-def _model_draft_once(prompt, max_tokens=700, thinking=False):
+def _model_cli_guarded(gguf, prompt, max_tokens, sampler=None):
+    """llama-cli has no stream to watch; check the finished text for a loop."""
+    extra = {"sampler": sampler} if sampler else {}
+    txt, n_gen = model_cli(gguf, prompt, max_tokens, **extra)
+    why = find_text_loop(txt)
+    if why:
+        raise LoopDetected(why, text=txt)
+    return txt, n_gen
+
+
+def _model_draft_once(prompt, max_tokens=700, thinking=False, sampler=None):
     """One local-model completion. Truncation is always rejected."""
     url = env("SWARM_MODEL_URL")
     gguf = env("SWARM_MODEL_GGUF")
@@ -3017,20 +3340,24 @@ def _model_draft_once(prompt, max_tokens=700, thinking=False):
             raise ForgeError("SWARM_MODEL_URL must be localhost")
         log("model draft via %s (max_tokens=%s thinking=%s)" % (url, max_tokens, int(bool(thinking))))
         try:
+            # sampler only on the loop retry; keeps the call shape otherwise
+            extra = {"sampler": sampler} if sampler else {}
             txt, finish, n_gen = _unpack_model_result(
-                model_http(url, prompt, max_tokens, thinking=thinking))
+                model_http(url, prompt, max_tokens, thinking=thinking, **extra))
             how = "http " + url
+        except DraftRejected:
+            raise
         except Exception as e:
             if not gguf:
                 raise
             log("model http failed (%s); falling back to llama cli" % e)
-            txt, n_gen = model_cli(gguf, prompt, max_tokens)
+            txt, n_gen = _model_cli_guarded(gguf, prompt, max_tokens, sampler)
             finish = ""
             used_cli = True
             how = "llama-cli " + os.path.basename(gguf)
     elif gguf:
         log("model draft via llama cli %s (max_tokens=%s)" % (os.path.basename(gguf), max_tokens))
-        txt, n_gen = model_cli(gguf, prompt, max_tokens)
+        txt, n_gen = _model_cli_guarded(gguf, prompt, max_tokens, sampler)
         used_cli = True
         how = "llama-cli " + os.path.basename(gguf)
     else:
@@ -3056,22 +3383,33 @@ def model_draft(prompt, max_tokens=700, thinking=False):
     """Local open model only. HTTP to a localhost endpoint (SWARM_MODEL_URL)
     or a one-shot llama-completion on SWARM_MODEL_GGUF (no listener).
     Returns (text, how). A truncated or unclosed-think completion is retried
-    once at the same cap, then DraftRejected. Never returns a partial."""
-    last = None
-    for attempt in (1, 2):
+    once at the same cap, then DraftRejected. A detected loop (repeated span)
+    is retried once with the DRY sampler, then DraftRejected("loop").
+    Never returns a partial."""
+    sampler = None
+    trunc_retried = False
+    loop_retried = False
+    while True:
         try:
-            return _model_draft_once(prompt, max_tokens, thinking)
+            return _model_draft_once(prompt, max_tokens, thinking, sampler)
         except DraftRejected as e:
-            last = e
-            if attempt == 2 or e.reason not in ("truncated", "unclosed-think"):
-                raise
-            log("model draft retry once after %s (same cap %s)" % (
-                e.reason, max_tokens))
-    raise last
+            if e.reason == "loop" and not loop_retried:
+                loop_retried = True
+                sampler = dict(DRY_RETRY_SAMPLER)
+                log("model draft loop (%s); retry once with DRY sampler" % e)
+                continue
+            if e.reason in ("truncated", "unclosed-think") and not trunc_retried:
+                trunc_retried = True
+                log("model draft retry once after %s (same cap %s)" % (
+                    e.reason, max_tokens))
+                continue
+            raise
 
 
 def _think_lead(thinking):
-    if not thinking:
+    # Ask for a <think> block only when THINK_MODE=on. In server/off mode the
+    # server flags and chat template own thinking (see think_mode()).
+    if not think_requested(thinking):
         return ""
     return (
         "Think step by step before the final answer. "
