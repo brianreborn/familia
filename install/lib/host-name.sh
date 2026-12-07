@@ -247,7 +247,9 @@ _hn_allocate() {
 }
 
 _hn_from_device() {
-  _pref=$(_hn_fresh_prefix) || return 1
+  # leave room for -<6 hex> and a -NN taken-suffix inside the 32-char name limit
+  _pref=$(_hn_fresh_prefix | cut -c1-22)
+  [ -n "$_pref" ] || return 1
   _suf=$(_hn_device_suffix) || _suf=""
   _hn_allocate "$_pref" "$_suf"
 }
