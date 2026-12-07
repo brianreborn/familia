@@ -78,13 +78,15 @@ def _node(name, spec):
             raise ConfigError(f"node {name}: context_tokens must be an integer")
         if context_tokens < 1:
             raise ConfigError(f"node {name}: context_tokens must be positive")
+    if not isinstance(spec.get("chunking", True), bool):
+        raise ConfigError(f"node {name}: chunking must be true or false")
     kv = spec.get("kv")
     if kv is not None and not (isinstance(kv, dict) and kv.get("slot_dir") and kv.get("model_path")):
         raise ConfigError(f"node {name}: kv needs slot_dir and model_path (plus model_version, quant, cache_type_k/v)")
     return {"name": name, "url": f"http://{u.netloc}", "host": u.hostname, "port": u.port, "kind": kind,
             "remote": remote, "tools": bool(spec.get("tools")), "key_file": spec.get("key_file"),
             "graph_host": spec.get("graph_host"), "context_tokens": context_tokens,
-            "kv": kv, "handoff_to": spec.get("handoff_to")}
+            "kv": kv, "handoff_to": spec.get("handoff_to"), "chunking": spec.get("chunking", True)}
 
 
 def nodes_from_graph(graph, here=None):
@@ -559,8 +561,37 @@ def _fit_context(node, body):
         fitted["max_tokens"] = room
         warnings.append(f"max_tokens clamped {requested}->{room} for node {node['name']} (prompt_tokens={prompt}/{limit})")
     if warnings:
-        fitted["_familia_context_warning"] = "; ".join(warnings)
+        prior = body.get("_familia_context_warning")
+        fitted["_familia_context_warning"] = "; ".join(warnings + ([prior] if prior else []))
     return fitted
+
+
+def _chunk_input(node, body):
+    """Read oversized input in chunks on this node (scripts/context_chunker.py) before the
+    deterministic window in _fit_context. Refuses (Overflow 400 with a reason) only when chunking
+    is impossible; a node that goes down mid-read raises Down so a fallback route moves on."""
+    import context_chunker as cc
+    if not node.get("context_tokens") or not cc.enabled(node):
+        return body
+    def complete(messages, max_tokens):
+        st, _, raw = call_node(node, "/v1/chat/completions",
+                               {"model": node["name"], "messages": messages, "max_tokens": max_tokens,
+                                "temperature": 0, "stream": False, "cache_prompt": False})
+        if st != 200:
+            raise cc.Chunking("chunk_read_failed", f"node {node['name']} answered HTTP {st} to a chunk read")
+        return _content(raw, f"node {node['name']} chunk read")
+    def count(text):
+        t = _node_tokens(node, text)
+        return t if t is not None else (len(text.encode("utf-8")) + 1) // 2
+    try:
+        out, warnings = cc.prepare(node, body, measure=lambda b: _measure(node, b), count=count, complete=complete,
+                                   requested=_requested_tokens(body), window_bounds=_window_bounds, units=_units)
+    except cc.Chunking as e:
+        raise Overflow(f"request exceeds node {node['name']} context window and cannot be read in chunks: {e}",
+                       node=node["name"], n_ctx=node["context_tokens"], reason=e.reason)
+    if warnings:
+        out["_familia_context_warning"] = "; ".join(warnings)
+    return out
 
 
 def _needs_window(node, body):
@@ -615,7 +646,7 @@ class Router:
             if self.handoff(n, tgt, self._turns[ref]):
                 ref, n = n["handoff_to"], tgt      # receiver now holds the KV
             # refused: same node, PR 1 sliding window below
-        body = _fit_context(n, body)
+        body = _fit_context(n, _chunk_input(n, body))
         if stream_to is not None:
             outer = stream_to
             stream_to = lambda st, h, it: outer(st, dict(h, **{"X-Familia-Node": ref}), it)
