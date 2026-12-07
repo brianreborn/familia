@@ -12,8 +12,13 @@ Rules (fail closed):
   * opt-in per node; `allow` is an explicit, non-empty list of tool names ("all" is refused);
   * only tools that are both allow-listed and listed by the node as type "server" are offered
     or executed; any other name the model emits is answered with an error, never run;
-  * at most `max_iterations` tool rounds (hard cap MAX_ITERATIONS_CAP), then one last call
-    with no tools so the client still gets a final answer;
+  * at most `max_iterations` tool rounds (hard cap MAX_ITERATIONS_CAP = 8), then one last call
+    with no tools so the client still gets a final answer; tool rounds ask for at most
+    TOOL_MAX_TOKENS (2048) completion tokens, the final answer keeps the client's cap;
+  * loop guard (scripts/loop_guard.py): a reply that repeats a 40+ char span 3 times in its last
+    1500 chars, or the 3rd identical tool call in a row, aborts that round (the call is not run);
+    the round is retried once with the DRY sampler, a second trip ends the request with a clean
+    502 (state `loop`), never a partial answer;
   * a tool error, bad arguments or an unknown tool is fed back to the model as the tool
     result (short text, no upstream body echoed), so the model can recover;
   * a client that sends its own `tools`/`functions`, or tool_choice "none", runs its own loop:
@@ -24,7 +29,9 @@ import json
 import re
 import time
 
-MAX_ITERATIONS_CAP = 16
+import loop_guard
+
+MAX_ITERATIONS_CAP = loop_guard.MAX_TOOL_ROUNDS   # 8
 DEFAULT_MAX_ITERATIONS = 4
 DEFAULT_RESULT_CHARS = 8000
 RESULT_CHARS_RANGE = (256, 65536)
@@ -138,17 +145,58 @@ def run(body, cfg, call_model, tools_api, fit=None):
     base["stream"] = False
     messages = list(body.get("messages") or [])
     executed = 0
+    calls_guard = loop_guard.ToolCallGuard()
+    state = {"retried": False}
+
+    def info_of(name, iterations):
+        return {"state": name, "iterations": iterations, "tool_calls": executed}
+
+    def tool_round_body(msgs):
+        req = dict(base, messages=msgs, tools=tools)
+        for k in ("max_tokens", "max_completion_tokens"):   # tool rounds stay short
+            if isinstance(req.get(k), int) and not isinstance(req.get(k), bool):
+                req[k] = min(req[k], loop_guard.TOOL_MAX_TOKENS)
+        if not any(isinstance(req.get(k), int) for k in ("max_tokens", "max_completion_tokens")):
+            req["max_tokens"] = loop_guard.TOOL_MAX_TOKENS
+        return req
+
+    def guarded(req, check_calls=True):
+        """call_model plus the loop guard. On a trip: one retry with DRY, then give up.
+        Returns (st, h, raw, msg, trip); trip is '' unless the retry also looped."""
+        snap = calls_guard.snapshot()
+        while True:
+            st, h, raw = call_model(fit(req))
+            msg, trip = None, ""
+            if st == 200:
+                try:
+                    msg = json.loads(raw)["choices"][0]["message"]
+                except Exception:
+                    msg = None
+                trip = loop_guard.reply_loop(msg, calls_guard if check_calls else None)
+            if not trip:
+                return st, h, raw, msg, ""
+            if state["retried"]:
+                return st, h, raw, msg, trip
+            state["retried"] = True
+            calls_guard.restore(snap)
+            req = dict(req, **loop_guard.DRY_RETRY_SAMPLER)
+
+    def loop_failed(trip, iterations):
+        err = {"error": {"type": "loop_detected", "message": "model loop detected after one DRY retry: " + trip}}
+        return (502, {"Content-Type": "application/json"}, json.dumps(err).encode(),
+                info_of("loop", iterations))
+
     for i in range(cfg["max_iterations"]):
-        st, h, raw = call_model(fit(dict(base, messages=messages, tools=tools)))
+        st, h, raw, msg, trip = guarded(tool_round_body(messages))
         if st != 200:
-            return st, h, raw, {"state": "upstream-error", "iterations": i + 1, "tool_calls": executed}
-        try:
-            msg = json.loads(raw)["choices"][0]["message"]
-        except Exception:
-            return st, h, raw, {"state": "bad-reply", "iterations": i + 1, "tool_calls": executed}
+            return st, h, raw, info_of("upstream-error", i + 1)
+        if trip:
+            return loop_failed(trip, i + 1)
+        if msg is None:
+            return st, h, raw, info_of("bad-reply", i + 1)
         calls = msg.get("tool_calls") if isinstance(msg, dict) else None
         if not calls or not isinstance(calls, list):
-            return st, h, raw, {"state": "final", "iterations": i + 1, "tool_calls": executed}
+            return st, h, raw, info_of("final", i + 1)
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for j, c in enumerate(calls):
             cid = c.get("id") if isinstance(c, dict) and isinstance(c.get("id"), str) else f"call_{i}_{j}"
@@ -159,8 +207,10 @@ def run(body, cfg, call_model, tools_api, fit=None):
                 executed += 1
             messages.append({"role": "tool", "tool_call_id": cid, "content": out})
     final = {k: v for k, v in base.items() if k not in ("tools", "tool_choice", "parallel_tool_calls")}
-    st, h, raw = call_model(fit(dict(final, messages=messages)))
-    return st, h, raw, {"state": "capped", "iterations": cfg["max_iterations"] + 1, "tool_calls": executed}
+    st, h, raw, _msg, trip = guarded(dict(final, messages=messages), check_calls=False)
+    if trip:
+        return loop_failed(trip, cfg["max_iterations"] + 1)
+    return st, h, raw, info_of("capped", cfg["max_iterations"] + 1)
 
 
 def to_sse(raw):
