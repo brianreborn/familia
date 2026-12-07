@@ -477,3 +477,46 @@ def test_windows_launcher_skips_the_hook(monkeypatch):
 
 def test_read_only_names_match_validate_graph():
     assert list(tp.READ_ONLY_TOOLS) == list(validate_graph.READ_ONLY_TOOLS)
+
+
+def _env_with(tmp_path, **kw):
+    return dict(os.environ, XDG_CONFIG_HOME=str(tmp_path), **kw)
+
+
+@pytest.mark.parametrize("typ,expect", [("chat", True), ("CODER", True), (" general ", True), ("reasoning", True),
+                                        ("decision", False), ("embed", False), ("guardian", False), ("x", False)])
+def test_default_grant_is_read_only_by_node_type(tmp_path, typ, expect):
+    """#199: nothing saved and no flag: loopback launches get the graph's per-TYPE read-only grant."""
+    got = tp.apply_args("127.0.0.1", 9941, [], env=_env_with(tmp_path, FAMILIA_NODE_TYPE=typ))
+    assert got == (["--tools", ",".join(tp.READ_ONLY_TOOLS)] if expect else [])
+
+
+@pytest.mark.parametrize("typ", [None, "", "   ", "\t"])
+def test_default_grant_unset_or_empty_type_means_no_tools(tmp_path, typ, capsys):
+    """#199 review N1: the launcher cannot tell what model it serves; an unknown TYPE fails closed."""
+    env = _env_with(tmp_path)
+    env.pop("FAMILIA_NODE_TYPE", None)
+    if typ is not None:
+        env["FAMILIA_NODE_TYPE"] = typ
+    assert tp.default_node_type(env) == ""
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == []
+    err = capsys.readouterr().err
+    assert "no tools granted" in err and "FAMILIA_NODE_TYPE=chat" in err      # tells the operator what to set
+
+
+def test_default_grant_is_never_off_loopback(tmp_path, capsys):
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="chat")
+    assert tp.apply_args("192.0.2.7", 9941, [], env=env) == []
+    assert "no tools granted" not in capsys.readouterr().err                   # off loopback: nothing, no hint
+
+
+def test_known_type_prints_no_hint(tmp_path, capsys):
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="chat")
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env)
+    assert capsys.readouterr().err == ""
+
+def test_node_type_is_lowercased_not_casefolded(tmp_path):
+    # U+017F (long s) casefolds to "s": "reasoning" spelled with it must not match (Systems review P3)
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="rea\u017foning")
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == []
+    assert tp.default_node_type({"FAMILIA_NODE_TYPE": " CoDer "}) == "coder"

@@ -20,6 +20,12 @@ false there). The writer itself still avoids Unix-only calls on Windows:
 no fchmod, no directory fsync, and os.replace is retried when the dest is
 in use.
 
+With no flag and nothing saved, a loopback launch gets the explicit read-only grant for its TYPE
+(FAMILIA_NODE_TYPE; chat/coder/general/reasoning only. Unset, empty, decision/embed/guardian and
+unknown TYPEs get NO tools), the same grant graph launches get (#199). The launcher cannot tell what
+model FAMILIA_MODEL points at, so the operator states it: FAMILIA_NODE_TYPE=chat. `--tools none` opts
+out and is remembered.
+
 A non-matching bind never receives --tools. The bind allowlist is the same
 as familia_tools_check: 127.0.0.1, ::1, and localhost.
 """
@@ -44,6 +50,20 @@ READ_ONLY_TOOLS = ("read_file", "file_glob_search", "grep_search", "get_info")
 _KNOWN = set(KNOWN_TOOLS)
 _READ_ONLY = set(READ_ONLY_TOOLS)
 _LAUNCHER_BINDS = {"127.0.0.1", "::1", "localhost"}
+
+
+# Node TYPEs that get the read-only default grant (validate_graph.TOOL_CAPABLE_BY_TYPE, True entries).
+# decision/embed/vision/diffusion and the guardian/pentest/defender TYPEs, and any unknown TYPE, get none.
+_TOOL_TYPES = frozenset({"coder", "chat", "general", "reasoning"})
+NODE_TYPE_ENV = "FAMILIA_NODE_TYPE"
+
+
+def default_node_type(env=None):
+    """TYPE of the model this launcher serves: FAMILIA_NODE_TYPE, lowercased (not casefolded:
+    casefold maps some non-ASCII letters onto ASCII ones). Unset or empty is '' (unknown): the standalone launcher cannot tell what model it serves, so an unknown TYPE never
+    gets the default grant (fail closed, #199 review N1). Anything not in _TOOL_TYPES gets none."""
+    env = os.environ if env is None else env
+    return str(env.get(NODE_TYPE_ENV) or "").strip().lower()
 
 
 def launcher_persists_tools():
@@ -467,6 +487,16 @@ def _decide_locked(bind, port, saw, value, env):
     # Re-read while the lock is held so a concurrent writer cannot change
     # the file between the stat and the value we return.
     saved = _read_saved(port, env)
+    if saved is None:
+        # Nothing saved and no flag: the explicit default grant (#199), the same one graph launches
+        # get per TYPE: read-only on a loopback bind for tool-capable types, none otherwise.
+        if _launcher_bind(bind):
+            if default_node_type(env) in _TOOL_TYPES:
+                return "append", ",".join(READ_ONLY_TOOLS)
+            sys.stderr.write("familia-start: no tools granted: %s is unset or not a tool-capable type. "
+                             "For a chat/coder/general/reasoning model set %s=chat (read-only tools); "
+                             "embedding, decision and guardian models get none.\n" % (NODE_TYPE_ENV, NODE_TYPE_ENV))
+        return "keep", ""
     if not saved or saved == "none":
         return "keep", ""
     capped = _cap_read_only(saved)

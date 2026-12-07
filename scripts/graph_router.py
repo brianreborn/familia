@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from loopback import is_loopback  # noqa: E402
+import elevated_tools  # noqa: E402
 
 SLASH_ONLY = {"guardian", "pentest", "defender"}
 KINDS = {"chat", "embedding"}
@@ -91,10 +92,10 @@ def nodes_from_graph(graph, here=None):
     """Routable nodes of a familia graph.yaml (hosts overlay applied by familia_yaml).
     Planned and slash-only TYPEs are recorded as refusals, not dropped silently."""
     out, refused = {}, {}
+    import validate_graph as vg
     hosts = graph.get("hosts") or {}
     models = graph.get("models") or {}
     for name, n in (graph.get("nodes") or {}).items():
-        import validate_graph as vg
         if n.get("status") != "active":
             refused[name] = f"node {name} is {n.get('status') or 'not active'}; not auto-routable"; continue
         node_role = vg.normalize_role(n.get("role"))
@@ -113,7 +114,6 @@ def nodes_from_graph(graph, here=None):
                 refused[name] = f"node {name} on host {h} binds loopback ({n.get('bind')}); unreachable from {here}"; continue
         tools = False
         try:
-            import validate_graph as vg
             tools = bool(vg.tool_policy(graph, name))
         except Exception:
             pass
@@ -173,24 +173,119 @@ def _route(cfg, name, spec):
             "slash": spec.get("slash", True)}
 
 
+def _node_type(graph, name):
+    import validate_graph as vg
+    n = graph["nodes"][name]
+    return vg.normalize_role(n.get("role")) or vg.normalize_role(((graph.get("models") or {}).get(n.get("model")) or {}).get("role"))
+
+
+def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated=None):
+    """#199: graph aliases alone leave routing a no-op in two cases. (1) A routable node no
+    alias points at (a host with active nodes but no gateway alias, or a TYPE with no alias such
+    as chat/decision) was unreachable. (2) A request for a TYPE name had no route. Only when the
+    config declares no `routes:` of its own, add in graph order:
+      * a route named like each routable node nothing else targets;
+      * a route named like a TYPE (role) for the routable nodes of that TYPE, a fallback list when
+        there are several (placement is the host; first reachable answers), same kind only.
+    Explicit aliases, routes and refusals always win a name; nothing here overrides them. A node
+    whose tool grant goes beyond the read-only set is never exposed implicitly: it is refused
+    (409, saying how to enable it) unless the allow_elevated_tools opt-in is on (`elevated`, see
+    scripts/elevated_tools.py) or an operator routes it explicitly. Even then it is reachable by
+    its node name only, never through a TYPE route, so a failover cannot escalate the grant."""
+    import validate_graph as vg
+    covered = {cfg["raw_routes"][a] for a in imported if isinstance(cfg["raw_routes"].get(a), str)}
+    ok = []
+    for n in graph_nodes:
+        pol = vg.tool_policy(graph, n)
+        if pol == "all" or (isinstance(pol, list) and not set(pol) <= set(vg.READ_ONLY_TOOLS)):
+            if elevated:   # explicit opt-in (elevated_tools.py): routed by node name only, and listed loudly
+                cfg["elevated_routed"].append(n)
+            else:
+                why = elevated_tools.REFUSED_HOW_TO.format(node=f"node {n}")
+                cfg["refused"].setdefault(n, why); cfg["refused_routes"].setdefault(n, why)
+                continue
+        ok.append(n)
+    for n in ok:
+        if n not in covered and n not in cfg["raw_routes"] and NAME_RE.match(str(n)):
+            cfg["raw_routes"][n] = n
+    by_type = {}
+    for n in ok:
+        if n in cfg["elevated_routed"]:   # never in a TYPE route: a failover must not escalate the grant
+            continue
+        t = _node_type(graph, n)
+        if t and t not in SLASH_ONLY:
+            by_type.setdefault(t, []).append(n)
+    for t, names in by_type.items():
+        if (t in cfg["raw_routes"] or t in cfg["refused_routes"] or t in specs or t in cfg["refused"]
+                or not NAME_RE.match(t)):
+            continue
+        if len({specs[n]["kind"] if isinstance(specs[n], dict) else "chat" for n in names}) != 1:
+            continue
+        cfg["raw_routes"][t] = names if len(names) > 1 else names[0]
+
+
+def _grant_within(cand, ceiling):
+    """True when tool grant `cand` gives no more than `ceiling` ("all" or a list of tool names)."""
+    if ceiling == "all":
+        return True
+    if cand == "all":
+        return False
+    return set(cand or []) <= set(ceiling or [])
+
+
+def _alias_fallback(cfg, graph, here, graph_nodes, target):
+    """Local nodes that stand in for a graph alias whose target runs on another host (#199).
+    Host is placement only: the alias means its TYPE, so an active local node of the same TYPE and
+    kind serves it, in graph order (first reachable answers). Never a slash-only/fail-closed or
+    planned node, and never one whose tool grant exceeds the alias target's own. [] when none."""
+    import validate_graph as vg
+    gn = (graph.get("nodes") or {}).get(target)
+    if here is None or not gn or gn.get("status") != "active" or target in cfg["nodes"] or gn.get("host") == here:
+        return []
+    if vg.is_fail_closed(graph, target):
+        return []
+    typ = _node_type(graph, target)
+    if not typ or typ in SLASH_ONLY:
+        return []
+    kind = "embedding" if gn.get("embeddings") else "chat"
+    ceiling = vg.tool_policy(graph, target)
+    return [n for n in graph_nodes
+            if n in cfg["nodes"] and _node_type(graph, n) == typ and cfg["nodes"][n]["kind"] == kind
+            and not vg.is_fail_closed(graph, n) and _grant_within(vg.tool_policy(graph, n), ceiling)]
+
+
 def compile_config(doc, base_dir=".", graph=None, here=None):
     """routes.yaml dict -> {nodes, routes}. Raises ConfigError with one clear message."""
     if not isinstance(doc, dict) or doc.get("version", 1) != 1:
         raise ConfigError("routes config needs version: 1")
-    cfg = {"nodes": {}, "refused": {}, "raw_routes": dict(doc.get("routes") or {}),
+    cfg = {"nodes": {}, "refused": {}, "fallbacks": {}, "raw_routes": dict(doc.get("routes") or {}),
            "refused_routes": {k: str(v) for k, v in dict(doc.get("refused_routes") or {}).items()}}
     imported = set()
     if graph is None and doc.get("graph"):
         import familia_yaml
         graph = familia_yaml.load(os.path.join(base_dir, doc["graph"]))
     here = doc.get("host", here)
+    elevated = elevated_tools.source(doc=doc)
+    cfg["elevated_routed"] = []
+    if elevated:   # loud on every compile (startup and each reload), not just once
+        print("graph-router: " + elevated_tools.LOG_WARNING.format(source=elevated), file=sys.stderr)
     specs = {}
+    graph_nodes = []
     if graph is not None:
         specs, cfg["refused"] = nodes_from_graph(graph, here)
+        graph_nodes = list(specs)
         for alias, a in (graph.get("aliases") or {}).items():   # graph aliases are routes for free
             if isinstance(a, dict) and isinstance(a.get("node"), str):
                 if alias not in cfg["raw_routes"]:
                     cfg["raw_routes"][alias] = a["node"]; imported.add(alias)
+        if not doc.get("routes") and here is None:
+            # nodes_from_graph treats an unknown host as "everything is local" (one loopback address), so
+            # TYPE routes could span hosts and be answered by an unrelated server on a shared port.
+            print("graph-router: implicit TYPE/node routes skipped: this host is unknown "
+                  "(set `host:` in the routes config or pass --host-id); only graph aliases are routed",
+                  file=sys.stderr)
+        elif not doc.get("routes"):
+            _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated)
     for n, s in (doc.get("nodes") or {}).items():
         specs[n] = s if n not in specs or not isinstance(s, dict) else {**specs[n], **s}
     for n, s in specs.items():
@@ -207,6 +302,11 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
             routes[r] = _route(cfg, r, s)
         except ConfigError as e:
             if r not in imported: raise
+            fb = _alias_fallback(cfg, graph, here, graph_nodes, cfg["raw_routes"][r]) if isinstance(cfg["raw_routes"][r], str) else []
+            if fb:   # target on another host: a local node of the same TYPE serves the alias (#199)
+                routes[r] = _route(cfg, r, fb if len(fb) > 1 else fb[0])
+                cfg["fallbacks"][r] = {"for": cfg["raw_routes"][r], "nodes": fb}
+                continue
             cfg["refused_routes"][r] = str(e)   # graph alias to a planned/slash-only node: 409, not dropped
     cfg["routes"] = routes
     _check_cycles(cfg)
@@ -830,7 +930,8 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             if p == "/v1/models":
                 data = [
                     {"id": r, "object": "model", "owned_by": "familia",
-                     "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready"}}
+                     "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready",
+                                 **({"fallback_for": cfg["fallbacks"][r]["for"]} if r in cfg["fallbacks"] else {})}}
                     for r, rt in cfg["routes"].items()
                 ]
                 data.extend(
@@ -939,6 +1040,11 @@ def main(argv=None):
         print(w, file=sys.stderr)
     for r, why in sorted(cfg["refused_routes"].items()):
         print(f"graph-router: route {r} refused (409): {why}", file=sys.stderr)
+    for n in cfg["elevated_routed"]:
+        print(f"graph-router: WARNING: node {n} has elevated tools (can run commands or write files) and is routed "
+              "because allow_elevated_tools is on", file=sys.stderr)
+    for r, fb in sorted(cfg["fallbacks"].items()):
+        print(f"graph-router: alias {r} targets {fb['for']} on another host; served by local {', '.join(fb['nodes'])} (same TYPE)", file=sys.stderr)
     for r, rt in sorted(cfg["routes"].items()):
         print(f"graph-router: route {r} [{rt['type']}/{rt['kind']}] -> {', '.join(_refs(rt))}", file=sys.stderr)
     if a.check: return 0
