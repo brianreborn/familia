@@ -36,6 +36,7 @@ hosts.phones|models|Start every phone listed in graph.yaml|item:hosts.phones
 hosts.watchdog|models|Keep a phone's node running (restart it if it stops answering)|item:hosts.watchdog
 adv.args|models|validate_graph: the llama-server arguments for one node|item:adv.args
 adv.routes|models|graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools)|item:adv.routes
+adv.router-elevated-tools|models|Router: allow nodes with elevated tools (off by default; asks for confirmation)|item:adv.router-elevated-tools
 adv.verify|models|validate_graph: also verify model sha256 and runtimes (slow)|item:adv.verify
 adv.graph-edit|models|modify_graph: assign models: key to a type-named node (prefer --host for private topology)|item:adv.graph-edit
 adv.protograph|models|protograph: recipe -> graph.yaml (dry run; skills/protograph/SKILL.md)|item:adv.protograph
