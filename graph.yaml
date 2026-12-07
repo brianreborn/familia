@@ -149,7 +149,7 @@ hosts:
     kind: desktop
     # Facts measured 2026-10-19 on the host (registered Grok Bot machine). Address and login live only in
     # the private ~/.config/familia/monitor.json / ~/.ssh/config, never here.
-    # Hardware profile: registry/hosts.yaml -> nvidia-g84-8600gt-x86v3-centos10. No node is placed here yet:
+    # Hardware profile: registry/hosts.local.yaml (untracked) -> nvidia-g84-8600gt-x86v3-centos10. No node is placed here yet:
     # which roles move is the owner's call (docs/perf/centos-bigram-models.md section 7).
     measured: true
     os: linux                    # CentOS Stream 10, kernel 6.12
