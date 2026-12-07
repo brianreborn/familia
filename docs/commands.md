@@ -347,6 +347,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/check_pins.py` | CI-only verifier for full-SHA repository pins; invoked by the pin-integrity workflow, not a user command |
 | `scripts/familia_auth.py` | library: per-instance API key headers for proxies and probes |
 | `scripts/bind_auth_guard.py` | pre-start auth guard called by scripts/serve.sh and scripts/windows/start.bat; refuses a launch argv that would bind without a valid --api-key-file (DESIGN.md Security) |
+| `scripts/graph_samples.py` | builds the sample graph types generated/graph-TYPE.yaml from graph.yaml (#848); developer/operator helper |
 | `scripts/guardian_ready.py` | offline guardian/defender readiness check (#147); developer/CI helper |
 | `scripts/hosts_overlay.py` | library: local host connection overlay (#104) used by graph loaders |
 | `scripts/offline_improve.sh` | thin wrapper for scripts/offline_improve.py |
