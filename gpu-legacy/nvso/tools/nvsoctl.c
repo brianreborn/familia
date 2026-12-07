@@ -1,6 +1,6 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
- * nvsoctl — ABI dump + soft domain round-trip against /dev/nvso0.
+ * nvsoctl — ABI dump, PCI inventory, and soft domain round-trip against /dev/nvso0.
  * Builds on Linux and FreeBSD (no kmod required for -n).
  */
 #include <errno.h>
@@ -10,26 +10,166 @@
 #include <string.h>
 #include <unistd.h>
 #include <stdint.h>
+#include <limits.h>
 
 #include "../include/nvso.h"
 #include "../include/nvso_ioctl.h"
 
 #ifdef __linux__
+#include <dirent.h>
 #include <sys/ioctl.h>
 #endif
 #ifdef __FreeBSD__
 #include <sys/ioctl.h>
 #endif
 
+#ifdef __FreeBSD__
+#ifndef NVSO_PCICONF_COMMAND
+#define NVSO_PCICONF_COMMAND "/sbin/pciconf -l"
+#endif
+
+static int
+parse_pci_ids(const char *line, unsigned long *vendor, unsigned long *device)
+{
+        const char *vendor_text = strstr(line, "vendor=");
+        const char *device_text = strstr(line, "device=");
+        char *end;
+
+        if (vendor_text == NULL || device_text == NULL)
+                return (0);
+        errno = 0;
+        *vendor = strtoul(vendor_text + 7, &end, 0);
+        if (errno != 0 || end == vendor_text + 7)
+                return (0);
+        errno = 0;
+        *device = strtoul(device_text + 7, &end, 0);
+        return (errno == 0 && end != device_text + 7);
+}
+#endif
+
+#ifdef __linux__
+static int
+read_hex_file(const char *path, unsigned long *value)
+{
+        char text[64], *end;
+        FILE *file;
+
+        file = fopen(path, "r");
+        if (file == NULL)
+                return (-1);
+        if (fgets(text, sizeof(text), file) == NULL) {
+                fclose(file);
+                return (-1);
+        }
+        fclose(file);
+        errno = 0;
+        *value = strtoul(text, &end, 0);
+        return (errno == 0 && end != text ? 0 : -1);
+}
+
+static int
+list_linux_nvidia_devices(void)
+{
+        const char *root = getenv("NVSO_PCI_SYSFS_ROOT");
+        char vendor_path[PATH_MAX], device_path[PATH_MAX];
+        struct dirent *entry;
+        DIR *devices;
+        unsigned long vendor, device;
+        int found = 0;
+
+        if (root == NULL || root[0] == '\0')
+                root = "/sys/bus/pci/devices";
+        devices = opendir(root);
+        if (devices == NULL) {
+                fprintf(stderr, "nvsoctl: cannot read PCI inventory %s: %s\n",
+                    root, strerror(errno));
+                return (2);
+        }
+        printf("NVIDIA PCI inventory (Linux sysfs; PCI identity only, "
+            "not driver/CUDA availability):\n");
+        while ((entry = readdir(devices)) != NULL) {
+                if (entry->d_name[0] == '.')
+                        continue;
+                if (snprintf(vendor_path, sizeof(vendor_path), "%s/%s/vendor",
+                    root, entry->d_name) >= (int)sizeof(vendor_path) ||
+                    snprintf(device_path, sizeof(device_path), "%s/%s/device",
+                    root, entry->d_name) >= (int)sizeof(device_path))
+                        continue;
+                if (read_hex_file(vendor_path, &vendor) != 0 ||
+                    vendor != 0x10de ||
+                    read_hex_file(device_path, &device) != 0)
+                        continue;
+                printf("  %s vendor=0x%04lx device=0x%04lx\n",
+                    entry->d_name, vendor, device);
+                found++;
+        }
+        closedir(devices);
+        if (!found)
+                puts("  no NVIDIA PCI functions found");
+        return (0);
+}
+#endif
+
+#ifdef __FreeBSD__
+static int
+list_freebsd_nvidia_devices(void)
+{
+        char line[512];
+        unsigned long vendor, device;
+        FILE *pciconf;
+        int found = 0;
+
+        pciconf = popen(NVSO_PCICONF_COMMAND, "r");
+        if (pciconf == NULL) {
+                fprintf(stderr, "nvsoctl: cannot start pciconf: %s\n",
+                    strerror(errno));
+                return (2);
+        }
+        printf("NVIDIA PCI inventory (pciconf; PCI identity only, "
+            "not driver/CUDA availability):\n");
+        while (fgets(line, sizeof(line), pciconf) != NULL) {
+                if (!parse_pci_ids(line, &vendor, &device) || vendor != 0x10de)
+                        continue;
+                printf("  %s", line);
+                if (strchr(line, '\n') == NULL)
+                        putchar('\n');
+                found++;
+        }
+        if (pclose(pciconf) != 0) {
+                fprintf(stderr, "nvsoctl: pciconf failed\n");
+                return (2);
+        }
+        if (!found)
+                puts("  no NVIDIA PCI functions found");
+        return (0);
+}
+#endif
+
+static int
+list_nvidia_devices(void)
+{
+#ifdef __linux__
+        return (list_linux_nvidia_devices());
+#elif defined(__FreeBSD__)
+        return (list_freebsd_nvidia_devices());
+#else
+        fprintf(stderr, "nvsoctl: PCI inventory listing is supported on Linux and FreeBSD\n");
+        return (2);
+#endif
+}
+
 static void
 usage(const char *argv0)
 {
         fprintf(stderr,
-            "usage: %s [-n] [-d /dev/nvso0]\n"
+            "usage: %s [-n | -l] [-d /dev/nvso0]\n"
             "  -n   dry-run: print ABI and ioctl numbers, then exit 0\n"
-            "  -d   device path (default /dev/nvso0); ignored with -n\n"
+            "  -l   list NVIDIA PCI functions from local OS inventory (read-only)\n"
+            "  -d   device path (default /dev/nvso0); ignored with -n and -l\n"
             "Without -n: DOMAIN_CREATE + MAP + GATE (+ soft QUEUE_EXPORT/DMA_POST)\n"
             "round-trip. Missing device exits 2. A failed step exits 3.\n"
+            "PCI listing does not verify a bound driver, CUDA runtime, or GPU "
+            "usability.\n"
             "Soft bookkeeping only — not hardware HVVRAM or SSD firmware.\n", argv0);
 }
 
@@ -67,7 +207,7 @@ int
 main(int argc, char **argv)
 {
         const char *dev = "/dev/nvso0";
-        int opt, dry = 0, fd, rc;
+        int opt, dry = 0, list = 0, fd, rc;
         struct nvso_domain_create_req creq;
         struct nvso_map_req mreq;
         struct nvso_domain_gate_req greq;
@@ -76,13 +216,21 @@ main(int argc, char **argv)
         struct nvgpu_dma_post_req preq;
         struct nvgpu_dma_desc descs[2];
 
-        while ((opt = getopt(argc, argv, "nd:h")) != -1) {
+        while ((opt = getopt(argc, argv, "nld:h")) != -1) {
                 switch (opt) {
                 case 'n': dry = 1; break;
+                case 'l': list = 1; break;
                 case 'd': dev = optarg; break;
                 case 'h': default: usage(argv[0]); return opt == 'h' ? 0 : 1;
                 }
         }
+
+        if (list && dry) {
+                usage(argv[0]);
+                return 1;
+        }
+        if (list)
+                return list_nvidia_devices();
 
         print_abi();
         if (dry)

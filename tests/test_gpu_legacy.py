@@ -16,6 +16,20 @@ def test_async_init_requires_event_synchronize():
     assert guard in async_line
 
 
+def test_async_fence_has_a_bounded_failure_path():
+    source = (GPU / "sm11_shim.c").read_text()
+    assert "#define SM11_FENCE_TIMEOUT_MS 5000.0" in source
+    fence = source.split("static int sm11_fence(void) {", 1)[1].split(
+        "static unsigned char* pin_take", 1
+    )[0]
+    timeout = fence.split("if (sm11_time_ms() >= deadline) {", 1)[1].split(
+        "\n        }", 1
+    )[0]
+    assert "g_ready = 0;" in timeout
+    assert "g_pinoff = 0;" not in timeout
+    assert "disabling GPU path" in source
+
+
 def test_matvec_keeps_double_precision_timer():
     source = (GPU / "bench_matvec.c").read_text()
     assert "#define time_in_ms() sm11_time_ms()" in source
