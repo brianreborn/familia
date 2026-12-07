@@ -445,5 +445,5 @@ if [ -f "$GUM_SH" ]; then
     XDG_BIN_HOME=$BIN_DIR sh "$GUM_SH" $GF || say "warning: gum not installed; retry: sh $GUM_SH  (legacy: ./familia --legacy-menu)"
   fi
 fi
-say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf familia-start"
+say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf FAMILIA_NODE_TYPE=chat familia-start (FAMILIA_NODE_TYPE=chat|coder|general|reasoning grants read-only server tools on loopback; without it no tools)"
 say "what now: run $PREFIX/repo/familia for the Charm/gum home (Talk to the protomodel). Quick start: $PREFIX/repo/QUICKSTART.md"
