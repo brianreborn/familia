@@ -514,3 +514,9 @@ def test_known_type_prints_no_hint(tmp_path, capsys):
     env = _env_with(tmp_path, FAMILIA_NODE_TYPE="chat")
     assert tp.apply_args("127.0.0.1", 9941, [], env=env)
     assert capsys.readouterr().err == ""
+
+def test_node_type_is_lowercased_not_casefolded(tmp_path):
+    # U+017F (long s) casefolds to "s": "reasoning" spelled with it must not match (Systems review P3)
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="rea\u017foning")
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == []
+    assert tp.default_node_type({"FAMILIA_NODE_TYPE": " CoDer "}) == "coder"

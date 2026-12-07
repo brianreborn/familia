@@ -59,11 +59,11 @@ NODE_TYPE_ENV = "FAMILIA_NODE_TYPE"
 
 
 def default_node_type(env=None):
-    """TYPE of the model this launcher serves: FAMILIA_NODE_TYPE, casefolded. Unset or empty is ''
-    (unknown): the standalone launcher cannot tell what model it serves, so an unknown TYPE never
+    """TYPE of the model this launcher serves: FAMILIA_NODE_TYPE, lowercased (not casefolded:
+    casefold maps some non-ASCII letters onto ASCII ones). Unset or empty is '' (unknown): the standalone launcher cannot tell what model it serves, so an unknown TYPE never
     gets the default grant (fail closed, #199 review N1). Anything not in _TOOL_TYPES gets none."""
     env = os.environ if env is None else env
-    return str(env.get(NODE_TYPE_ENV) or "").strip().casefold()
+    return str(env.get(NODE_TYPE_ENV) or "").strip().lower()
 
 
 def launcher_persists_tools():
