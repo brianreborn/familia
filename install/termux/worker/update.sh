@@ -1,7 +1,7 @@
 #!/bin/sh
 # Non-interactive self-update. Fast-forwards the familia checkout from origin/main
 # (stash local work, never reset, never pop) and refreshes install/lib +
-# install/termux/worker from the deploy/a57-worker branch, then runs setup.sh --update.
+# install/termux/worker from FW_OVERLAY_BRANCH (default main), then runs setup.sh --update.
 # Merges to familia main and to this branch are the deploy channel.
 # Safe to run from a timer. Does not download models.
 set -eu

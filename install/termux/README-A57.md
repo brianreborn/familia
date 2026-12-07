@@ -6,7 +6,7 @@ The bootstrap and the worker scripts live in the familia source tree (`install/t
 
 One-liner (same command on every phone; `--name` is an optional override only):
 
-    curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh
+    f=bootstrap.sh && curl -fsSLo "$f" https://raw.githubusercontent.com/brianreborn/familia/main/install/termux/bootstrap.sh && sh "./$f"
 
 The name is reused from any earlier familia or worker pin (existing `galaxy1` / `galaxy2` pins stay). A fresh phone is `{model}-{suffix}` — model prefix (`note9`, `a57`, …) plus the first 6 hex chars of sha256 of a non-secret stable id (Android ID, else a first-run install token). Never the bare prefix, never a serial or IMEI. If a public `swarm/<name>/` branch already uses that name, the next free index (`-2`, `-3`, …) is pinned instead. Canonical path: `$XDG_STATE_HOME/familia/hostname` or `~/.local/state/familia/hostname`. The same `install/lib/host-name.sh` is what install/linux and install/unix will source.
 
@@ -25,7 +25,7 @@ Notes
 - Setup prints every model's download size and class before it fetches. It installs MiniCPM5, LFM3, VL and Audio when disk slack allows (~4350 MiB plus 1024 MiB slack). Optional smaller text: `--model lfm25`. Sampler flags in `models.tsv` are applied server-side (LFM3 text: jinja, temp 0.1, top_k 50, top_p 1.0, min_p 0.0, repeat 1.1 / last 64, thinking on, f16 K/V, no `--reasoning-budget`; VL/audio: `--reasoning off`). MiniCPM5 samplers are unresearched. **Server-side values must win**; swarm-pull still sends `temperature: 0.3` until RE stops the client override.
 - Idempotent: re-run setup any time. Local git work is stashed (never reset, never popped) and reported.
 - Prompts you answer: `gh` device-flow login (swarm RUNNER account, not the repo owner), each new model license, "arm LIVE?" (default dry-run). Later: `sh setup.sh --mode live`.
-- Self-update: every 30 minutes the worker fast-forwards `~/familia` from origin main and refreshes `install/lib` + `install/termux/worker` from `deploy/a57-worker`, then re-runs setup idempotently. That is the deploy channel. Same stash-never-reset rule.
+- Self-update: every 30 minutes the worker fast-forwards `~/familia` from origin main and refreshes `install/lib` + `install/termux/worker` from the same branch (main by default; `FW_OVERLAY_BRANCH` overrides), then re-runs setup idempotently. That is the deploy channel. Same stash-never-reset rule.
 - Gentle: 2 threads, nice 10, loopback + API key, wake lock, guard pauses the loop above 42 C or below 20% battery (not charging). `--cpu` forces CPU; default tries Vulkan.
 - MiniCPM5-1B is architecture `llama`; LFM3 family is `lfm3`. Termux llama-cpp 1.1.1 already lists both; no source build is required.
 - Audio evidence is only what #851 recorded (loads; audio reply untested). No coder quality claim for MiniCPM5 or LFM3 on the phones.

@@ -1,14 +1,14 @@
 #!/bin/sh
 # Internet-only Android/Termux swarm-worker bootstrap. Lives at install/termux/bootstrap.sh.
-# Safe to pipe from GitHub (same command on every phone; --name is an optional override):
-#   curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh
+# Download, then run (same command on every phone; --name is an optional override):
+#   f=bootstrap.sh && curl -fsSLo "$f" https://raw.githubusercontent.com/brianreborn/familia/main/install/termux/bootstrap.sh && sh "./$f"
 # Installs curl/git/tar if needed, fetches this branch, copies install/lib and
 # install/termux/worker into place, then runs setup.sh (prompts stay on the tty).
 # Hostname, model catalog, and swap/budget policy live in install/lib/ (host-name.sh,
 # model-tier.sh). The same tree works on the A57s and the Note9; RAM/SoC drive residency.
 set -eu
 REPO_SLUG=${FAMILIA_REPO_SLUG:-brianreborn/familia}
-OVERLAY_BRANCH=${FW_OVERLAY_BRANCH:-deploy/a57-worker}
+OVERLAY_BRANCH=${FW_OVERLAY_BRANCH:-main}
 ARCHIVE=${FW_BOOTSTRAP_ARCHIVE:-https://github.com/${REPO_SLUG}/archive/refs/heads/${OVERLAY_BRANCH}.tar.gz}
 DEST=${FW_HOME:-${HOME:?HOME is unset}}
 

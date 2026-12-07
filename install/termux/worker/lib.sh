@@ -15,7 +15,7 @@ PATH="$FW_PREFIX/bin:$PATH"; export PATH
 
 REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 REPO_SLUG=${FAMILIA_REPO_SLUG:-brianreborn/familia}
-OVERLAY_BRANCH=${FW_OVERLAY_BRANCH:-deploy/a57-worker}
+OVERLAY_BRANCH=${FW_OVERLAY_BRANCH:-main}
 OVERLAY_CACHE=${FW_OVERLAY_CACHE:-$FW_HOME/.cache/familia-worker-overlay}
 # Sparse familia checkout: swarm-pull, installers, graph.
 SPARSE_PATHS=${FW_SPARSE_PATHS:-scripts/swarm install graph.yaml}
