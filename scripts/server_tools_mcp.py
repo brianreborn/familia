@@ -74,8 +74,12 @@ class Bridge:
                         "inputSchema": fn.get("parameters") or {"type": "object", "properties": {}}})
         return out
 
+    def names(self):
+        """Names of the permitted server tools the endpoint lists right now."""
+        return {t["name"] for t in self.list_tools()}
+
     def call_tool(self, name, args):
-        if not self.permitted(name) or name not in {t["name"] for t in self.list_tools()}:
+        if not self.permitted(name) or name not in self.names():
             return {"content": [{"type": "text", "text": "unknown or not permitted tool: %s" % name}], "isError": True}
         params = {k: v for k, v in (args or {}).items() if k not in RUNTIME_ONLY_PARAMS}
         body = self._call({"tool": name, "params": params})

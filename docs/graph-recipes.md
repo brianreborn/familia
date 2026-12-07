@@ -112,6 +112,31 @@ mismatch -> 400; a graph alias to a planned or slash-only node -> 409 naming the
 `X-Familia-Route` and `X-Familia-Node`; chains add `X-Familia-Chain`, routers `X-Familia-Route-Label`.
 Timeouts: `FAMILIA_ROUTER_CONNECT_S` (3), `FAMILIA_ROUTER_TIMEOUT_S` (600). Binds 127.0.0.1 only.
 
+### Agentic nodes: `agent_loop` (server-side tool loop)
+
+A llama-server started with `--tools` only lists and runs its Server Tools; a plain client (curl,
+Talk, the Green-Roomz gateway) gets raw `tool_calls` nobody executes. Set `agent_loop` on a node in
+the routes file and graph_router runs the loop itself (`scripts/tool_loop.py`):
+
+```yaml
+nodes:
+  coder:
+    agent_loop:
+      allow: [read_file, grep_search]   # required, explicit names; "all" is refused
+      max_iterations: 4                 # tool rounds, 1..16 (default 4); then one final call without tools
+      result_chars: 8000                # per tool result fed back, 256..65536 (default 8000)
+```
+
+- Offered and executed: only names in `allow` that the node lists as type `server`. Any other
+  name, bad arguments or a tool failure is sent back to the model as the tool result, never run.
+- Loopback chat nodes only (config error otherwise); uses the node's own key like `tools: true`.
+- A client that sends its own `tools`/`functions`, or `tool_choice: "none"`, is passed through
+  untouched (it runs its own loop). The router's classifier call never gets tools.
+- `stream: true` gets the final answer as SSE after the loop. Replies carry `X-Familia-Tool-Loop`
+  (`final`, `capped`, `no-tools`, `tools-unavailable`, `upstream-error`, `bad-reply`),
+  `X-Familia-Tool-Iterations` and `X-Familia-Tool-Calls`.
+- If the node drops after a tool has run, the route answers 502 instead of re-running on a fallback.
+
 ## Not available yet (SPEC in docs/config/routing-spec.md)
 - Alias policies other than ordered fallback (`competing | tandem | escalate`), CFG-SPEC-ALIAS-001.
   An ordered list (= `first-active`) works today.
