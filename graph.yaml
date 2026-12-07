@@ -533,6 +533,20 @@ models:
     notes: Official guardian weight (docs/guardian-weights.md). Q2_K ~3.0 GiB. sha256 is registry HF LFS oid; verify with activate_guardian_weights.py --measure. Fetch before activating fleet-guardian / freebsd-guardian.
     db: RavichandranJ--Dolphin3-Cyber-8B-GGUF--Dolphin3.0-Llama3.1-8B-abliterated.Q2_K
 
+  # MiniCPM5-1B: the default text/coding model of the Termux swarm worker (install/lib/models.tsv text_default=yes).
+  # Official GGUF, architecture llama. LFM3 tends to loop, so it is not the phone default. Speed was benchmarked on a
+  # desktop CPU only; there is no coder evaluation and nothing is measured on a phone.
+  minicpm5-1b-q4km:
+    gguf: ~/.local/share/gguf/models/general/MiniCPM5-1B-Q4_K_M.gguf
+    sha256: 81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa   # openbmb/MiniCPM5-1B-GGUF@195bf3e; LFS oid
+    arch: llama
+    trained_ctx: 131072
+    role: chat
+    text_roles: [general, coder]   # a role mapping (the phone default coder), not a coder evaluation
+    class: primary
+    db: openbmb--MiniCPM5-1B-GGUF--MiniCPM5-1B-Q4_K_M
+    notes: "Default text/coding model of the phone swarm worker. Official GGUF, Apache-2.0. No coder evaluation."
+
   # LFM3 family: LFM3-VL accepts image input and returns text; output-image generation is separate.
   # The pinned model fetcher downloads the main GGUF and its projector only when either is missing.
   lfm3-17b-uncensored-q4km:
@@ -542,6 +556,7 @@ models:
     trained_ctx: 262144
     role: chat
     text_roles: [general, coder]
+    class: primary               # heavyweight work model (the default class; see scripts/graph_types.py MODEL_CLASSES)
     db: AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M
     notes: >-
       Text-role evidence: code-bootstraps-llama.cpp@6ab58d7 config/model-sets.json and config/models-manifest.json map this same GGUF to general and coder profiles. This does not declare audio or vision capability. llama-bench b11944 box x86_64 CPU 8t: pp512 184, tg128 22 t/s (#183).
@@ -555,6 +570,7 @@ models:
     trained_ctx: 128000
     role: chat
     notes: "opt-in vision; mmproj-LFM3-VL-2B-Q8_0.gguf sha256 c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab. Tested b11944: image prompt answered."
+    class: primary
     db: LiquidAI--LFM3-VL-2B-GGUF--LFM3-VL-2B-Q4_K_M
   lfm3-omni-2b-q4km:
     gguf: ~/.local/share/gguf/models-optional/lfm3-omni/LFM3-Omni-2B-Q4_K_M.gguf
@@ -577,6 +593,7 @@ models:
     trained_ctx: 128000
     role: chat
     notes: "opt-in audio; mmproj-LFM3-Audio-2B-Q8_0.gguf sha256 26601e904245a85bd8f3cf320a629e897cfc01c1d09369e8b4fd951f13024d3e. PARTIAL TESTED: loads, audio reply untested."
+    class: primary
     db: LiquidAI--LFM3-Audio-2B-GGUF--LFM3-Audio-2B-Q4_K_M
 
 nodes:
@@ -669,6 +686,67 @@ nodes:
     cache_ram_mib: 128           # min MemAvailable 1945 MiB during the run; reserve 5120
     status: planned
 
+  # Termux swarm worker (install/termux/worker): text, vision and audio are separate loopback llama servers.
+  # Nodes are named by role and model, never by host; galaxy1 is only the example placement. The worker picks and
+  # swaps models from install/lib/model-tier.sh and does not read these nodes. `selection: default` is the
+  # MiniCPM5 text/coding node; `selection: fallback` is LFM3 text, used only on an explicit ask. They share one
+  # port because only one text server runs at a time.
+  phone-coder-minicpm5:
+    model: minicpm5-1b-q4km
+    role: coder
+    selection: default
+    card_set: No Think
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 16384
+    override_reasons:
+      ctx: "phone memory budget; the card's 131072 context is not viable on a phone. 16384 is policy, not measured."
+      card_set: "the card lists Think and No Think and no default; No Think is chosen as the non-thinking set. Not researched for agent use on phones."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+  phone-coder-lfm3:
+    model: lfm3-17b-uncensored-q4km
+    role: coder
+    selection: fallback
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 16384
+    override_reasons:
+      ctx: "phone memory budget; the card's 262144 context is not viable on a phone. 16384 is policy, not measured."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+    note: "Same port as phone-coder-minicpm5; only one text server runs. LFM3 tends to loop, so it is an explicit ask only."
+  phone-audio-lfm3:
+    model: lfm3-audio-2b-q4km
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 2048
+    override_reasons:
+      ctx: "phone memory budget; the model card's 128k context is not viable on a phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18116
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+    note: "#851 evidence: loads; audio reply untested."
   lfm3-vision-chat-1:
     model: lfm3-vl-2b-q4km
     host: galaxy1

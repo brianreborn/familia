@@ -64,6 +64,19 @@ build-automation.sh|legacy one-off llama.cpp v0.7.0 patch/build helper for a gre
 install/linux/deps.sh|Linux/macOS helper behind install/deps.sh; not a separate menu action
 install/termux/deps.sh|Termux helper behind install/deps.sh; Termux install.sh also installs default PKGS
 install/freebsd/deps.sh|FreeBSD helper behind install/deps.sh (opt-in pkg); not a separate menu action
+install/termux/bootstrap.sh|phone swarm-worker bootstrap: download, then sh ./familia-phone-bootstrap.sh (install/termux/README-A57.md); not the graph installer
+install/termux/boot/familia-worker.sh|Termux:Boot starter for the swarm worker; off unless setup.sh --enable-boot
+install/termux/worker/setup.sh|swarm-worker setup run by install/termux/bootstrap.sh; idempotent
+install/termux/worker/start.sh|swarm-worker start; run by setup.sh, the boot starter and the update loop
+install/termux/worker/stop.sh|swarm-worker stop; run by hand or by setup.sh
+install/termux/worker/doctor.sh|swarm-worker status and budget report; run by hand
+install/termux/worker/ensure-role.sh|swarm-worker on-demand model swap (vision, audio, LFM3 text); run by hand or the worker
+install/termux/worker/guard.sh|swarm-worker thermal and battery guard; sourced by the worker loop
+install/termux/worker/lib.sh|swarm-worker shared shell library; sourced, not run
+install/termux/worker/update.sh|swarm-worker self-update (stash, never reset); run by the update loop
+install/termux/worker/update-loop.sh|swarm-worker 30-minute update timer; started by setup.sh
+install/lib/model-tier.sh|shared model catalog and picker; sourced by the swarm worker and install/{termux,linux,unix}/install.sh, not run
+install/lib/host-name.sh|shared host-name resolver; sourced by the installers and the swarm worker, not run
 scripts/build_appimage.sh|operator AppImage packaging for milestones; not an end-user menu task
 scripts/perf/box_multi_size_smoke.py|perf/dev smoke hitting decision+coder ports; run by operators on a box, not menu
 scripts/perf/hvvram_sparse_gather.py|operator benchmark for bounded HVVRAM sparse-gather experiments; not an end-user task

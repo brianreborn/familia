@@ -70,6 +70,9 @@ node.vulkan-handset-decision|models|node vulkan-handset-decision (decision on ph
 node.vulkan-handset-general|models|node vulkan-handset-general (general on phone8)|graph:nodes.vulkan-handset-general
 node.lfm3-vision-chat-1|models|node lfm3-vision-chat-1 (image chat on galaxy1)|graph:nodes.lfm3-vision-chat-1
 node.lfm3-vision-chat-2|models|node lfm3-vision-chat-2 (image chat on galaxy2)|graph:nodes.lfm3-vision-chat-2
+node.phone-coder-minicpm5|models|node phone-coder-minicpm5 (default coder on a phone, planned example)|graph:nodes.phone-coder-minicpm5
+node.phone-coder-lfm3|models|node phone-coder-lfm3 (LFM3 text fallback on a phone, planned example)|graph:nodes.phone-coder-lfm3
+node.phone-audio-lfm3|models|node phone-audio-lfm3 (audio on a phone, planned example)|graph:nodes.phone-audio-lfm3
 node.coder|models|node coder (coder on miryam)|graph:nodes.coder
 node.embed|models|node embed (embed on miryam)|graph:nodes.embed
 node.cpu-resident-coder|models|node cpu-resident-coder (coder on qodesh)|graph:nodes.cpu-resident-coder
