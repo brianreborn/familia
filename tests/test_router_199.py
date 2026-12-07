@@ -295,8 +295,9 @@ def test_installer_launchers_pass_explicit_read_only_tools(launcher, typ):
     assert launcher(bind="127.0.0.1", node_type=typ) == READ_ONLY_ARGV
 
 
-def test_installer_launchers_default_type_is_chat(launcher, monkeypatch):
-    # no node_type override: FAMILIA_NODE_TYPE unset -> chat -> read-only grant
+def test_installer_launchers_unset_type_gets_no_tools(launcher, monkeypatch):
+    # #199 review N1: FAMILIA_NODE_TYPE unset -> unknown TYPE -> no grant (the launcher cannot tell
+    # what model FAMILIA_MODEL points at; the operator states it).
     import subprocess as sp
     real = sp.run
 
@@ -304,7 +305,7 @@ def test_installer_launchers_default_type_is_chat(launcher, monkeypatch):
         kw["env"] = {k: v for k, v in kw["env"].items() if k != "FAMILIA_NODE_TYPE"}
         return real(cmd, **kw)
     monkeypatch.setattr(sp, "run", run)
-    assert launcher(bind="127.0.0.1") == READ_ONLY_ARGV
+    assert launcher(bind="127.0.0.1") == []
 
 
 @pytest.mark.parametrize("typ", ["decision", "embed", "guardian", "pentest", "defender", "vision", "nonsense"])
