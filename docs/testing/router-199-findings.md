@@ -132,4 +132,14 @@ It is off by default and stays off until you confirm here.
 - confirmation: type `ENABLE` exactly at a real terminal; anything else cancels; no bypass flag; no terminal means nothing changes.
 - while on, every router start and every route compile logs a loud `WARNING: allow_elevated_tools is ON ...`
   and each elevated node routed is listed. It never widens an alias fallback past the alias's own grant.
+- an elevated node is routed by its own node name only. It is never part of a TYPE route or its failover
+  list, so a read-only node going down can never be answered by an exec-capable one (Systems review R2).
 - the 409 for a refused node says how to enable it and that the tools can run commands or write files.
+
+## 7. Implicit routes need a known host
+
+Implicit TYPE and node routes are compiled only when the router knows which graph host it runs on
+(`host:` in the routes config, or `--host-id`). With no host, every node would be mapped to one loopback
+address and a TYPE route could span hosts, answered by whatever unrelated server owns that port. In that
+case the router logs `implicit TYPE/node routes skipped: this host is unknown ...` and routes only the
+graph's explicit aliases (and the old one-route-per-node default when there are none) (Systems review R1).
