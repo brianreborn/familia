@@ -118,10 +118,10 @@ Every installer ends by putting `familia` on your PATH for your user only (no ro
 
 Host name: the Linux/macOS and Termux installers never need `--name`. They resolve it with
 `install/lib/host-name.sh`: the saved name (the local, untracked hostname pin,
-`$XDG_STATE_HOME/familia/hostname`), else the Android device model or the system hostname, else a generated
-role-style name (`phone-<id>`, `laptop-<id>`, `desktop-<id>`). The result is saved and reused on the next run;
-`--name` only overrides it. The name labels this machine under `hosts:` in `graph.yaml`; it does not have to
-match any example node there, and nodes are picked by graph type, role or capability, never by host name.
+`$XDG_STATE_HOME/familia/hostname`) is reused on every later run; on the first run a fresh
+`<device-model-or-hostname>-<6 hex>` name is made (`linux-<6 hex>` when the host has no usable name) and
+saved. `--name` only overrides it. The name labels this machine under `hosts:` in `graph.yaml`; it does not
+have to match any example node there, and nodes are picked by graph type, role or capability, never by host name.
 
 Safety: no secrets are read or written; downloads are checksum-verified;
 nothing runs as root/admin; installers are idempotent. Measuring a host only
