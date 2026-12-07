@@ -80,6 +80,8 @@ def _node(name, spec):
             raise ConfigError(f"node {name}: context_tokens must be an integer")
         if context_tokens < 1:
             raise ConfigError(f"node {name}: context_tokens must be positive")
+    if not isinstance(spec.get("chunking", True), bool):
+        raise ConfigError(f"node {name}: chunking must be true or false")
     kv = spec.get("kv")
     if kv is not None and not (isinstance(kv, dict) and kv.get("slot_dir") and kv.get("model_path")):
         raise ConfigError(f"node {name}: kv needs slot_dir and model_path (plus model_version, quant, cache_type_k/v)")
@@ -93,7 +95,7 @@ def _node(name, spec):
             "remote": remote, "tools": bool(spec.get("tools")) or bool(agent_loop), "key_file": spec.get("key_file"),
             "agent_loop": agent_loop,
             "graph_host": spec.get("graph_host"), "context_tokens": context_tokens,
-            "kv": kv, "handoff_to": spec.get("handoff_to")}
+            "kv": kv, "handoff_to": spec.get("handoff_to"), "chunking": spec.get("chunking", True)}
 
 
 def nodes_from_graph(graph, here=None):
@@ -586,6 +588,28 @@ def _units(messages):
     return out
 
 
+def _window_bounds(messages):
+    """(head, last_user): messages[:head] are the leading system/developer messages and
+    messages[last_user:] the last user turn and what follows it; the history between may be windowed."""
+    head = 0
+    while head < len(messages) and isinstance(messages[head], dict) and messages[head].get("role") in ("system", "developer"):
+        head += 1
+    last_user = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"),
+                    default=len(messages) - 1)
+    return head, max(last_user, head)
+
+
+def _requested_tokens(body):
+    """The request's max_tokens (default DEFAULT_COMPLETION_RESERVE); RouteError 400 unless a positive integer."""
+    try:
+        requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
+    except (TypeError, ValueError):
+        raise RouteError(400, "max_tokens must be a positive integer")
+    if requested < 1:
+        raise RouteError(400, "max_tokens must be a positive integer")
+    return requested
+
+
 def _fit_context(node, body):
     """Fit a request to the node's window instead of refusing it.
 
@@ -600,12 +624,7 @@ def _fit_context(node, body):
     limit = node.get("context_tokens")
     if not limit:
         return body
-    try:
-        requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
-    except (TypeError, ValueError):
-        raise RouteError(400, "max_tokens must be a positive integer")
-    if requested < 1:
-        raise RouteError(400, "max_tokens must be a positive integer")
+    requested = _requested_tokens(body)
     # room kept for the reply while fitting history: all of max_tokens up to a quarter of the window
     floor = min(requested, max(16, limit // 4))
     available = limit - floor
@@ -636,12 +655,7 @@ def _fit_context(node, body):
             warnings.append(f"tool output truncated for node {node['name']} before context limit "
                             f"prompt_tokens={prompt}/{limit}; nonce_prefix={nonce[:32]}")
     if prompt > available:
-        head = 0
-        while head < len(messages) and isinstance(messages[head], dict) and messages[head].get("role") in ("system", "developer"):
-            head += 1
-        last_user = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"),
-                        default=len(messages) - 1)
-        last_user = max(last_user, head)
+        head, last_user = _window_bounds(messages)
         units = _units(messages[head:last_user])
         sysmsgs, tail = messages[:head], messages[last_user:]
         dropped = 0
@@ -663,8 +677,37 @@ def _fit_context(node, body):
         fitted["max_tokens"] = room
         warnings.append(f"max_tokens clamped {requested}->{room} for node {node['name']} (prompt_tokens={prompt}/{limit})")
     if warnings:
-        fitted["_familia_context_warning"] = "; ".join(warnings)
+        prior = body.get("_familia_context_warning")
+        fitted["_familia_context_warning"] = "; ".join(warnings + ([prior] if prior else []))
     return fitted
+
+
+def _chunk_input(node, body):
+    """Read oversized input in chunks on this node (scripts/context_chunker.py) before the
+    deterministic window in _fit_context. Refuses (Overflow 400 with a reason) only when chunking
+    is impossible; a node that goes down mid-read raises Down so a fallback route moves on."""
+    import context_chunker as cc
+    if not node.get("context_tokens") or not cc.enabled(node):
+        return body
+    def complete(messages, max_tokens):
+        st, _, raw = call_node(node, "/v1/chat/completions",
+                               {"model": node["name"], "messages": messages, "max_tokens": max_tokens,
+                                "temperature": 0, "stream": False, "cache_prompt": False})
+        if st != 200:
+            raise cc.Chunking("chunk_read_failed", f"node {node['name']} answered HTTP {st} to a chunk read")
+        return _content(raw, f"node {node['name']} chunk read")
+    def count(text):
+        t = _node_tokens(node, text)
+        return t if t is not None else (len(text.encode("utf-8")) + 1) // 2
+    try:
+        out, warnings = cc.prepare(node, body, measure=lambda b: _measure(node, b), count=count, complete=complete,
+                                   requested=_requested_tokens(body), window_bounds=_window_bounds, units=_units)
+    except cc.Chunking as e:
+        raise Overflow(f"request exceeds node {node['name']} context window and cannot be read in chunks: {e}",
+                       node=node["name"], n_ctx=node["context_tokens"], reason=e.reason)
+    if warnings:
+        out["_familia_context_warning"] = "; ".join(warnings)
+    return out
 
 
 def _needs_window(node, body):
@@ -733,7 +776,7 @@ class Router:
             if self.handoff(n, tgt, self._turns[ref]):
                 ref, n = n["handoff_to"], tgt      # receiver now holds the KV
             # refused: same node, PR 1 sliding window below
-        body = _fit_context(n, body)
+        body = _fit_context(n, _chunk_input(n, body))
         if stream_to is not None:
             outer = stream_to
             stream_to = lambda st, h, it: outer(st, dict(h, **{"X-Familia-Node": ref}), it)
