@@ -1,0 +1,65 @@
+"""Frontend clients (Hermes CLI/desktop/webapp, llama-ui) leave the sampler to the server.
+
+The model card recipe (registry card_defaults, e.g. LFM3: temp 0.1, top-k 50, repeat 1.1)
+is applied server-side. A client that sends temperature/top_p/... overrides it and made LFM3
+loop. Thinking is per role: agent turns follow the server/template default; quick one-shot
+aux calls ask for it off. See docs/hermes-clients.md "Sampler and thinking defaults"."""
+import copy
+import json
+import os
+import sys
+import urllib.request
+
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import hermes_harness as hh  # noqa: E402
+
+GRAPH = yaml.safe_load(open(os.path.join(ROOT, "graph.yaml")))
+SAMPLER_KEYS = {"temperature", "top_p", "top_k", "min_p", "repeat_penalty", "repetition_penalty",
+                "presence_penalty", "frequency_penalty", "dry_multiplier", "extra_body",
+                "reasoning_effort", "chat_template_kwargs"}
+
+
+def _walk(obj, path=""):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield path + "/" + str(k), k
+            yield from _walk(v, path + "/" + str(k))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from _walk(v, "%s[%d]" % (path, i))
+
+
+def test_rendered_hermes_config_sets_no_sampler_or_thinking(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    g = copy.deepcopy(GRAPH)
+    home, *_ = hh.render(g, "hermes", user_cfg_path=str(tmp_path / "none.yaml"))
+    cfg = yaml.safe_load(open(os.path.join(home, "config.yaml")))
+    hits = [p for p, k in _walk(cfg) if k in SAMPLER_KEYS]
+    assert hits == [], hits
+
+
+def test_hermes_aux_chat_is_the_quick_role_thinking_off_and_no_sampler(monkeypatch):
+    seen = {}
+
+    class R:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+
+    def fake_urlopen(req, timeout=0):
+        seen["body"] = json.loads(req.data.decode())
+        return R()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert hh.chat("http://127.0.0.1:1/v1", "alias", [{"role": "user", "content": "x"}]) == "ok"
+    body = seen["body"]
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert not (set(body) & (SAMPLER_KEYS - {"chat_template_kwargs"})), sorted(body)
