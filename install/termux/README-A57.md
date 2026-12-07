@@ -8,7 +8,7 @@ One-liner (same command on every phone; `--name` is an optional override only):
 
     curl -fsSL https://raw.githubusercontent.com/brianreborn/familia/deploy/a57-worker/install/termux/bootstrap.sh | sh
 
-The name is reused from any earlier familia or worker pin, then derived from the device model on a fresh phone (`note9`, `a57`, …) and written to the canonical hostname_pin path (`$XDG_STATE_HOME/familia/hostname` or `~/.local/state/familia/hostname`). Existing `galaxy1` / `galaxy2` pins are kept.
+The name is reused from any earlier familia or worker pin (existing `galaxy1` / `galaxy2` pins stay). A fresh phone is `{model}-{suffix}` — model prefix (`note9`, `a57`, …) plus the first 6 hex chars of sha256 of a non-secret stable id (Android ID, else a first-run install token). Never the bare prefix, never a serial or IMEI. If a public `swarm/<name>/` branch already uses that name, the next free index (`-2`, `-3`, …) is pinned instead. Canonical path: `$XDG_STATE_HOME/familia/hostname` or `~/.local/state/familia/hostname`. The same `install/lib/host-name.sh` is what install/linux and install/unix will source.
 
 Or unpack a tarball and run setup:
 
