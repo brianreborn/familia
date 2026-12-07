@@ -11,7 +11,7 @@
 #   --auto-deps        install missing OS packages after confirmation (AUTO_DEPS=1)
 #   --uninstall        remove installed files (models kept unless --purge)
 #   --purge            with --uninstall: also remove models
-#   --name NAME        host name for graph.yaml (default: short hostname)
+#   --name NAME        optional override for the host name in graph.yaml (default: the saved name, else a fresh <model-or-hostname>-<6hex>; never required)
 #   --branch BRANCH    familia branch (default: current checkout branch, else main)
 #   --build bNNNN      llama.cpp release tag (Linux/macOS pre-built; default b11539)
 #   --no-runtime       skip llama.cpp download/build
@@ -499,15 +499,34 @@ if [ ! -e "$KEY_FILE" ]; then
 fi
 
 # Measure host and write to graph.yaml
-[ -n "$NAME" ] || {
-  NAME=$(hostname 2>/dev/null | cut -d. -f1 | tr '[:upper:]' '[:lower:]')
-  if [ -n "$NAME" ] && [ -t 0 ] && [ "${FAMILIA_ACCEPT_LICENSES:-}" != "yes" ] && [ "$DRY" != 1 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = installed repo dir
+  _hnl=""
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
+  done
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
+    return 0
   fi
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
 }
-[ -n "$NAME" ] || NAME="local-node"
+
+KIND="desktop"
+[ "$PLATFORM" = "termux" ] && KIND="phone"
+[ -d /sys/class/power_supply/BAT0 ] && KIND="laptop"
+resolve_host_name "$REPO_DIR"
 
 GRAPH_FILE="$ETC_DIR/graph.yaml"
 if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then
@@ -515,9 +534,6 @@ if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then
   cp "$REPO_DIR/graph.yaml" "$GRAPH_FILE"
 fi
 if [ -f "$REPO_DIR/scripts/host_measure.py" ]; then
-  KIND="desktop"
-  [ "$PLATFORM" = "termux" ] && KIND="phone"
-  [ -d /sys/class/power_supply/BAT0 ] && KIND="laptop"
   if ! python3 "$REPO_DIR/scripts/host_measure.py" --name "$NAME" --kind "$KIND" --graph "$GRAPH_FILE" $FORCE_HOST; then
     say "warning: host measurement failed; no measured graph record was written"
   fi
