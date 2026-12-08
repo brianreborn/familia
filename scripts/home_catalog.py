@@ -4,14 +4,16 @@
 usage: python3 scripts/home_catalog.py AREA VERB [--apply] [ARG...]
        python3 scripts/home_catalog.py --list-home
        python3 scripts/home_catalog.py --items
+       python3 scripts/home_catalog.py --more-items
        python3 scripts/home_catalog.py --select LABEL...
        python3 scripts/home_catalog.py --titles
        python3 scripts/home_catalog.py --verbs
        python3 scripts/home_catalog.py --tree [AREA]
 
-Home order: Talk to the protomodel, Find more models, Search my X / Twitter
-posts, then the six equal areas (models, harnesses, agents, mcp, tools, apps),
-then the older home rows, with Legacy menu last.
+Home order: the everyday paths first (Talk to the model, Start, Stop, Status,
+Change model or size, Update and repair), then More. More holds Find more
+models, Search my X / Twitter posts, the six equal areas (models, harnesses,
+agents, mcp, tools, apps), the older home rows, and Legacy menu last.
 Verbs: install, list, start, stop, status.
 --tree prints every menu item and graph entry under its area, from the
 registry scripts/menu-categories.txt (scripts/menu_registry.py).
@@ -57,9 +59,16 @@ VERBS = ("install", "list", "start", "stop", "status")
 AREA_OF = dict(AREAS)
 TITLES = tuple(title for _, title in AREAS)
 VERBS_TEXT = "install, list, start, stop, status"
-# Selectable home order. The six titles stay equal to each other.
+# Home order: the everyday paths first, plain labels; everything else is behind More.
+COMMON = (
+    "Talk to the model",
+    "Start the model",
+    "Stop the model",
+    "Status",
+    "Change model or size",
+    "Update and repair",
+)
 FRONT_DOOR = (
-    "Talk to the protomodel",
     "Find more models",
     "Search my X / Twitter posts",
 )
@@ -69,9 +78,12 @@ HOME_TAIL = (
     "Configure all graphs",
     "Legacy menu",
 )
-HOME_ITEMS = FRONT_DOOR + TITLES + HOME_TAIL
+MORE = "More"
+HOME_ITEMS = COMMON + (MORE,)
+# Behind More: the six equal areas, the older front-door goals, and the legacy menu last.
+MORE_ITEMS = FRONT_DOOR + TITLES + HOME_TAIL
 LEGACY_GOALS = (
-    "Talk to the protomodel",
+    "Talk to the model",
     "Open llama-ui web cockpit",
     "Find more models",
     "List all models",
@@ -233,6 +245,13 @@ def _alive(pid):
         return True
     except OSError:
         return False
+    # An exited child that nobody reaped yet (a zombie) is not running.
+    try:
+        with open("/proc/%d/stat" % int(pid), encoding="ascii", errors="replace") as fh:
+            if fh.read().rsplit(")", 1)[1].split()[0] == "Z":
+                return False
+    except (OSError, IndexError):
+        pass
     return True
 
 
@@ -679,6 +698,34 @@ def _end_process(pid, expect_token=None):
     return True
 
 
+def _descendants(pid):
+    """(pid, starttime) of every live descendant of pid, read from /proc (empty elsewhere)."""
+    parent = {}
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return []
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % name, encoding="ascii", errors="replace") as fh:
+                rest = fh.read().rsplit(")", 1)[1].split()
+            parent[int(name)] = int(rest[1])
+        except (OSError, IndexError, ValueError):
+            continue
+    out, todo = [], [pid]
+    while todo:
+        cur = todo.pop()
+        for child, ppid in parent.items():
+            if ppid == cur and child != pid:
+                todo.append(child)
+                token, _cmd = process_identity(child)
+                if token:
+                    out.append((child, token))
+    return out
+
+
 def stop_recorded(kind):
     """Signal the recorded pid after a fresh identity check.
 
@@ -696,6 +743,11 @@ def stop_recorded(kind):
                 say("identity was not recorded; refusing to signal")
         else:
             say("no %s process recorded by this menu" % kind)
+        if kind == "models" and server_answer_line().endswith("answering with this instance's key"):
+            say("a model server still answers on :%d, but this menu did not start it, so it was not "
+                "signalled. Stop it where it was started, or start it from this menu next time "
+                "(Start the model records it)." % _port())
+            return 1
         return 0
     pid = int(rec["pid"])
     started, cmd = process_identity(pid)
@@ -707,9 +759,18 @@ def stop_recorded(kind):
         say("pid %s is not a server and is not listening; nothing signaled" % pid)
         return 0
     extras = _extra_stop_targets(pid, port, started)
+    kids = _descendants(pid)
     if not _end_process(pid, expect_token=started):
         return 1
     _signal_group(pid)
+    # A router's model instances run as children in their own sessions; end them too.
+    for kid, kid_token in kids:
+        now, _cmd = process_identity(kid)
+        if now and now == kid_token:
+            try:
+                os.kill(kid, signal.SIGTERM)
+            except OSError:
+                pass
     for extra, extra_token in extras:
         if extra == pid:
             continue
@@ -727,10 +788,13 @@ def stop_recorded(kind):
         say("still listening (pid %s)" % owner)
         return 1
     import time
-    time.sleep(0.2)
+    deadline = time.time() + 15
+    while time.time() < deadline and _alive(pid) and same_process(rec):
+        time.sleep(0.2)
     if _alive(pid) and same_process(rec):
-        say("pid %s still running; record kept" % pid)
-        return 0
+        say("pid %s is still running 15s after the stop signal; record kept. Try Stop again, "
+            "or end it by hand: kill %s" % (pid, pid))
+        return 1
     try:
         os.remove(_state_path(kind))
     except OSError:
@@ -819,6 +883,21 @@ def _linux_port_listening(port):
             if len(fields) >= 4 and fields[1].endswith(":" + port_hex) and fields[3] == "0A":
                 return True
     return False if saw_table else None
+
+
+def server_answer_line():
+    """One line: does a model server answer on this instance's port with its key?"""
+    port = _port()
+    try:
+        import familia_auth
+        rc = familia_auth.probe("http://127.0.0.1:%d" % port, timeout=3)
+    except Exception as exc:  # noqa: BLE001 - status must not crash on a probe error
+        return "server on :%d: could not be probed (%s)" % (port, type(exc).__name__)
+    words = {0: "answering with this instance's key",
+             3: "nothing listening",
+             4: "listening but REJECTS this instance's key",
+             5: "something is listening but does not answer as a model server (yet)"}
+    return "server on :%d: %s" % (port, words.get(rc, "probe result %s" % rc))
 
 
 def describe_record(kind):
@@ -982,6 +1061,7 @@ def models_status(_apply, _extra):
     if doc is None:
         return 1
     say("count: %d" % len(section(doc, "models")))
+    say(server_answer_line())
     describe_record("models")
     say("screen familia-server: %s (informational; stop follows the recorded pid and port)" % screen_session())
     log_lines()
@@ -1881,21 +1961,23 @@ ACTIONS = {
 
 
 def print_home():
-    """Numbered home list. Talk is 1. Legacy menu is last. The six stay equal."""
+    """Numbered home list: the everyday paths, then More (everything else)."""
     say("familia home:")
     n = 1
-    for title in FRONT_DOOR:
+    for title in COMMON:
         say("  %d) %s" % (n, title))
         n += 1
-    for title in TITLES:
-        say("  %d) %-18s %s" % (n, title, VERBS_TEXT))
-        n += 1
-    for title in HOME_TAIL:
-        say("  %d) %s" % (n, title))
-        n += 1
+    say("  %d) %s" % (n, MORE))
     say("  q) Quit")
-    say("Legacy menu is last. It reaches every catalog item: ./familia --legacy-menu")
-    left = [goal for goal in LEGACY_GOALS if goal not in HOME_ITEMS]
+    say("More holds:")
+    for title in FRONT_DOOR:
+        say("     %s" % title)
+    for title in TITLES:
+        say("     %-18s %s" % (title, VERBS_TEXT))
+    for title in HOME_TAIL:
+        say("     %s" % title)
+    say("Legacy menu is last under More. It reaches every catalog item: ./familia --legacy-menu")
+    left = [goal for goal in LEGACY_GOALS if goal not in HOME_ITEMS + MORE_ITEMS]
     if left:
         say("Still reached from the legacy menu: %s." % "; ".join(left))
 
@@ -2017,6 +2099,10 @@ def main(argv=None):
         return 0
     if argv[0] == "--items":
         for title in HOME_ITEMS:
+            say(title)
+        return 0
+    if argv[0] == "--more-items":
+        for title in MORE_ITEMS:
             say(title)
         return 0
     if argv[0] == "--select":

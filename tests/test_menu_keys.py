@@ -283,7 +283,7 @@ def test_pty_familia_menu_arrows_and_numbers():
     p = subprocess.Popen(["bash", MENU, "--dry-run"], cwd=ROOT, stdin=slave, stdout=slave, stderr=slave, env=env)
     try:
         assert b"Choose 1-" in _read_until(master, b"Choose 1-")
-        os.write(master, b"\x1b[B\r")                     # group 2: Skills
+        os.write(master, b"\x1b[B\x1b[B\r")             # group 3: Skills (1 is Everyday)
         assert b"Skills:" in _read_until(master, b"or b: ")
         os.write(master, b"\x1b[B\r")                     # item 2: skills.list
         assert b"[dry-run] python3 scripts/skills.py list" in _read_until(master, b"Press Enter")

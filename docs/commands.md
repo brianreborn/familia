@@ -69,7 +69,19 @@ The interactive menu and `--list` show these paths before the command groups. Fo
 
 ## Menu items by group (legacy catalog)
 
-Default front door is the six-item home (`./familia`). This catalog is the fallback and the CLI for every home action.
+Default front door is the home (`./familia`): the everyday tasks first, everything else under More. This catalog is the fallback and the CLI for every home action. Its top menu shows Everyday, Set up, Models, Hosts and Help; More shows every group.
+
+### Everyday
+
+| Key | Label | POSIX | Windows |
+|---|---|---|---|
+| `everyday.talk` | Talk to the model (starts it if it is not running) | `sh scripts/proto_chat.sh` | |
+| `everyday.start` | Start the model | `python3 scripts/home_catalog.py models start --apply` | `python scripts\home_catalog.py models start --apply` |
+| `everyday.stop` | Stop the model | `python3 scripts/home_catalog.py models stop --apply` | `python scripts\home_catalog.py models stop --apply` |
+| `everyday.status` | Status: what is running | `python3 scripts/home_catalog.py models status` | `python scripts\home_catalog.py models status` |
+| `everyday.selftest` | Check that the model gives a real answer | `python3 scripts/selftest.py` | `python scripts\selftest.py` |
+| `everyday.size` | Change model or size (memory tier) | `sh install/lib/oneshot.sh` | `python install\lib\oneshot.py run` |
+| `everyday.repair` | Update and repair this install (safe to repeat) | `sh scripts/update_repair.sh` | |
 
 ### Set up
 
@@ -492,3 +504,5 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `scripts/menu_input.py` | key input layer (#733 M2) the arrow-key menu imports; probe/decode subcommands are for the menu and tests |
+| `install/lib/preflight.sh` | sourced by install.sh: tools, locale, disk and memory checks before anything changes |
+| `install/lib/llama-runtime.sh` | sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0) |

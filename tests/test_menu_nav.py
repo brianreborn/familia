@@ -91,7 +91,7 @@ def test_key_reader_is_not_loaded_for_pipes_or_dumb_terminals(tmp_path):
 
 
 def test_key_reader_loads_once_on_a_terminal(tmp_path):
-    rc, out = tty_menu(checkout(tmp_path), ["1", "b", "2", "b", "q"])
+    rc, out = tty_menu(checkout(tmp_path), ["2", "b", "3", "b", "q"])
     assert rc == 0, out[-800:]
     assert out.count("LOADED-KEYS") == 1
     assert "[familia > Skills" in out
@@ -103,7 +103,7 @@ def test_name_value_cannot_rearm_or_redirect_the_key_reader(tmp_path):
     (evil / "scripts").mkdir(parents=True)
     (evil / "scripts" / "menu-keys.sh").write_text("echo EVIL-KEYS >&2\n")
     hit = f"ROOT={evil} KEYS_FILE={evil}/scripts/menu-keys.sh KEYS_TRIED= KEYS_OK=yes"
-    rc, out = tty_menu(root, [hit + " 1", "b", "q"], f"ROOT={evil}", "KEYS_TRIED=", f"ITEMS_FILE={evil}/x")
+    rc, out = tty_menu(root, [hit + " 2", "b", "q"], f"ROOT={evil}", "KEYS_TRIED=", f"ITEMS_FILE={evil}/x")
     assert rc == 0, out[-800:]
     assert "EVIL-KEYS" not in out
     for n in ("ROOT", "KEYS_FILE", "KEYS_TRIED", "KEYS_OK", "ITEMS_FILE"):

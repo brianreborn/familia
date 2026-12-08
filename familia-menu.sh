@@ -93,8 +93,14 @@ field() { printf '%s\n' "$ITEMS" | awk -F'|' -v k="$1" -v f="$2" '$1==k {print $
 
 groups() { printf '%s\n' "$ITEMS" | awk -F'|' '!seen[$2]++ {print $2}'; }
 
+short_group() {  # the groups the top menu shows before More
+  case "$1" in "Everyday"|"Set up"|"Models"|"Hosts"|"Help") return 0 ;; esac
+  return 1
+}
+
 group_desc() {
   case "$1" in
+    "Everyday") echo "talk, start, stop, status, change model or size, update and repair" ;;
     "Set up") echo "first-time, update, licenses, settings" ;;
     "Skills") echo "pick the skills your agents use (green-zkillz)" ;;
     "Reach tools (Agent-Reach)") echo "opt agents into Agent-Reach web tools" ;;
@@ -118,23 +124,9 @@ group_desc() {
 }
 
 workflow_paths() {
-  say "HOME: Models, Harnesses, Agents, MCP servers, Tool sets, App store."
-  say "LEGACY CATALOG (fallback). Talk to the protomodel stays on Front door."
-  say "GOALS (pick one; Set up group has the same first-time path as a single choice):"
-  say "  New checkout: setup.first-time  (deps -> licenses -> configure -> install -> PATH)"
-  say "                then ./familia → Talk to the protomodel  (or hosts.start)"
-  say "  Existing graph node: models.check -> hosts.serve <NODE>"
-  say "  Add a model: models.fetch -> add its node to graph.yaml ->"
-  say "               models.check -> hosts.serve <NODE>"
-  say "  All models: models.list-all    All graphs: graphs.list -> graphs.configure"
-  say "  Hermes: models.check -> agents.hermes (license-gated)"
-  say "  ◆ Proving grounds: test.proving-grounds  (fleet + nexus + bt; graded, not pass/fail)"
-  say "NOT DONE YET - FreeBSD llama.cpp 0.7.0 on angel: neither a FreeBSD build nor a"
-  say "model-load smoke test has been run; angel is still unmeasured and cannot host graph nodes."
-  say "After this checkout is available on angel, from code-bootstraps-llama.cpp:"
-  say "  BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh"
-  say "Then verify build-freebsd/bin/llama-server --version, measure angel, and re-check graph.yaml."
-  say ""
+  say "familia menu. Everyday (1) has the common tasks: talk to the model, start, stop,"
+  say "status, change model or size, update and repair. Everything else is under More."
+  say "First time on this machine: Set up -> First-time setup. /word searches every item."
 }
 
 list_items() {
@@ -683,7 +675,8 @@ menu() {
 }
 
 menu_loop() {
-  local gs g n choice items key first=1 page page_size=7 pages start end idx filter total _st
+  local gs g n choice items key first=1 page page_size=7 pages start end idx filter total _st more_n=0
+  local show_all=${FAMILIA_MENU_ALL:-0}
   local -a view=()
   while true; do
     note_interrupt || true
@@ -692,9 +685,19 @@ menu_loop() {
     crumb
     say "familia: what do you want to do?"
     gs=(); n=0
-    while IFS= read -r g; do gs+=("$g"); n=$((n+1)); printf '  %2d) %-36s %s\n' "$n" "$g" "$(group_desc "$g")"; done <<EOF2
+    while IFS= read -r g; do
+      # Short view: everyday groups only; More shows every group (FAMILIA_MENU_ALL=1 starts there).
+      if [ "$show_all" = 0 ] && ! short_group "$g"; then continue; fi
+      gs+=("$g"); n=$((n+1)); printf '  %2d) %-36s %s\n' "$n" "$g" "$(group_desc "$g")"
+    done <<EOF2
 $(groups)
 EOF2
+    if [ "$show_all" = 0 ]; then
+      n=$((n+1)); more_n=$n
+      printf '  %2d) %-36s %s\n' "$n" "More" "every other group: skills, agents, graphs, tests, advanced"
+    else
+      more_n=0
+    fi
     footer top
     _st=0
     menu_read "Choose 1-$n, h help, /search or q: " choice "$n" || _st=$?
@@ -708,7 +711,10 @@ EOF2
     case "$choice" in
       q|Q|quit|exit) return 0 ;;
       h|H|help) nav_help; continue ;;
-      b|B|back) say "Already at the top menu; q quits."; continue ;;
+      b|B|back)
+        if [ "$show_all" = 1 ] && [ "${FAMILIA_MENU_ALL:-0}" != 1 ]; then show_all=0; continue; fi
+        say "Already at the top menu; q quits."; continue ;;
+      m|M|more) show_all=1; continue ;;
     esac
     local rc=0; search_key "$choice" || rc=$?
     case $rc in 0) continue ;; 3) return 0 ;; 4) return 2 ;; esac
@@ -716,6 +722,7 @@ EOF2
       note_invalid
       say "'$choice' isn't one of the choices. Type a number from 1 to $n, /word to search, h for help, or q."; continue
     fi
+    if [ "$choice" = "$more_n" ]; then show_all=1; continue; fi
     g=${gs[$((choice-1))]}
     PENDING_ARGS=("${MENU_ARGS[@]}")
     local all_keys=() all_labels=() all_cmds=() all_needs=()

@@ -10,7 +10,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MENU = os.path.join(ROOT, "familia-menu.sh")
 ITEMS_FILE = os.path.join(ROOT, "scripts", "menu-items.txt")
-GROUPS = ["Set up", "Skills", "Reach tools (Agent-Reach)", "Models", "Graphs", "Agents (hermes)", "App catalog",
+GROUPS = ["Everyday", "Set up", "Skills", "Reach tools (Agent-Reach)", "Models", "Graphs", "Agents (hermes)", "App catalog",
           "Self-improving harness (Harness2)", "Test & benchmark", "Hosts",
           "Advanced: models & graph", "Advanced: agents", "Advanced: hosts & benchmarks",
           "◆ Proving grounds (graded)", "MCP servers", "Tool sets", "App store", "Front door", "Help"]
@@ -106,7 +106,7 @@ def test_local_host_measure_menu_uses_short_hostname_as_default(tmp_path):
     state = tmp_path / "state"
     state.mkdir()
     hostname = subprocess.check_output(["hostname"], text=True).strip().split(".", 1)[0].lower()
-    r = menu("--pipe", "--dry-run", inp="10\n5\n\nlaptop\nq\n", XDG_STATE_HOME=str(state))
+    r = menu("--pipe", "--dry-run", inp="11\n5\n\nlaptop\nq\n", XDG_STATE_HOME=str(state))
     assert r.returncode == 0, (r.stdout, r.stderr)
     assert f"local graph host [{hostname}]" in r.stderr
     assert f"--name {hostname}" in r.stdout
@@ -117,7 +117,7 @@ def test_local_host_measure_menu_prefers_hostname_pin(tmp_path):
     fam = state / "familia"
     fam.mkdir(parents=True)
     (fam / "hostname").write_text("phone7\n", encoding="utf-8")
-    r = menu("--pipe", "--dry-run", inp="10\n5\n\nlaptop\nq\n", XDG_STATE_HOME=str(state))
+    r = menu("--pipe", "--dry-run", inp="11\n5\n\nlaptop\nq\n", XDG_STATE_HOME=str(state))
     assert r.returncode == 0, (r.stdout, r.stderr)
     assert "local graph host [phone7]" in r.stderr
     assert "--name phone7" in r.stdout
@@ -214,30 +214,33 @@ def test_internal_list_is_current():
 def test_no_tty_prints_and_exits_2():
     r = menu()
     assert r.returncode == 2
-    assert "GOALS" in r.stdout and "NOT DONE YET" in r.stdout
+    assert "Everyday (1) has the common tasks" in r.stdout
     assert "skills.menu" in r.stdout and "runs: python3 scripts/skills.py menu" in r.stdout
     assert "no terminal" in r.stderr
 
 
 def test_guided_paths_are_visible_in_interactive_menu_and_list():
+    # Brian 2026-12-08: the everyday paths come first; the rest is behind More.
     for args, inp in ((("--pipe",), "q\n"), (("--list",), None)):
         r = menu(*args, inp=inp)
         assert r.returncode == 0, r.stderr
-        assert "New checkout: setup.first-time" in r.stdout
-        assert "Existing graph node: models.check -> hosts.serve <NODE>" in r.stdout
-        assert "Add a model: models.fetch ->" in r.stdout
-        assert "NOT DONE YET - FreeBSD llama.cpp 0.7.0 on angel" in r.stdout
-        assert "angel is still unmeasured" in r.stdout
+        assert "Everyday (1) has the common tasks" in r.stdout
+        assert "First time on this machine: Set up -> First-time setup" in r.stdout
+    r = menu("--pipe", inp="q\n", FAMILIA_MENU_ALL="0")
+    top = r.stdout.split("what do you want to do?", 1)[1].split("Choose", 1)[0]
+    assert re.search(r"^\s+1\) Everyday", top, re.M), top
+    assert re.search(r"^\s+\d+\) More ", top, re.M), top
+    assert "Advanced:" not in top
 
 
 def test_piped_choices():
-    r = menu("--pipe", inp="2\n2\nb\nq\n")
+    r = menu("--pipe", inp="3\n2\nb\nq\n")
     assert r.returncode == 0, r.stderr
     assert "Running: python3 scripts/skills.py list" in r.stdout
     assert "green-probe" in r.stdout and "license-blocked" in r.stdout
     # Only invalid picks (#227): a valid pick here once ran model_db.py backfill (network) and hung
     # the test for 120 s after the groups were renumbered. --dry-run stays as a second guard.
-    r = menu("--pipe", "--dry-run", inp="99\nx\n2\n99\nb\nq\n")
+    r = menu("--pipe", "--dry-run", inp="99\nx\n1\n99\nb\nq\n")
     assert r.returncode == 0, r.stderr
     assert r.stdout.count("isn't one of the choices") >= 3, r.stdout[-800:]
 
@@ -259,7 +262,7 @@ def test_search_choice_accepts_environment_assignments_and_forwarded_arguments()
 
 def test_long_group_is_paged_instead_of_showing_a_wall_of_items():
     # Hosts has 11 items after the six phone-assistant entries moved to App catalog (page_size 7).
-    r = menu("--pipe", "--dry-run", inp="10\n>\n<\nb\nq\n")
+    r = menu("--pipe", "--dry-run", inp="11\n>\n<\nb\nq\n")
     assert r.returncode == 0, r.stderr
     assert "Page 1 of 2 (items 1-7 of 11)" in r.stdout
     assert "Page 2 of 2 (items 8-11 of 11)" in r.stdout
@@ -331,11 +334,11 @@ def test_familia_home_list_goals():
     r = subprocess.run(["sh", home, "--list-goals"], cwd=ROOT, capture_output=True, text=True, env=env())
     assert r.returncode == 0, r.stderr
     out = r.stdout
-    for goal in ("Talk to the protomodel", "Find more models", "List all models",
+    for goal in ("Talk to the model", "Find more models", "List all models",
                  "Configure all graphs", "Search my X / Twitter posts",
                  "Install / first-time setup", "Proving grounds", "Legacy menu"):
         assert goal in out, goal
-    assert out.split("1)")[1].lstrip().startswith("Talk to the protomodel")
+    assert out.split("1)")[1].lstrip().startswith("Talk to the model")
     # no tty reads the legacy menu; it does not print the home list and exit 0
     r2 = subprocess.run(["sh", os.path.join(ROOT, "familia")], cwd=ROOT, capture_output=True, text=True,
                         env=env(FAMILIA_NO_TTY="1"), input="")
