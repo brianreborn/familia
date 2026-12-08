@@ -29,7 +29,11 @@ menu_key_read() {  # menu_key_read PROMPT VAR COUNT ; returns 1 on EOF
   # Traps live only for this call: the caller's INT/EXIT traps are put back before return.
   __MENU_KEYS_STTY=$(stty -g 2>/dev/null) || __MENU_KEYS_STTY=""
   __mk_int=$(trap -p INT); __mk_exit=$(trap -p EXIT)
-  trap '__menu_keys_restore; trap - INT; kill -INT $$' INT
+  if [ -n "$__mk_int" ]; then  # interactive menu traps INT (#751): Ctrl-C redraws the menu
+    trap '__menu_keys_restore; _interrupted=1' INT
+  else
+    trap '__menu_keys_restore; trap - INT; kill -INT $$' INT
+  fi
   trap '__menu_keys_restore' EXIT
   __mk_out=$("${PY:-python3}" "${ROOT:-.}/scripts/menu_keys.py" pick --prompt "$__mk_p" --count "$__mk_n" --prev --next) || __mk_rc=$?
   __menu_keys_restore
@@ -38,7 +42,8 @@ menu_key_read() {  # menu_key_read PROMPT VAR COUNT ; returns 1 on EOF
   case $__mk_rc in
     0) printf -v "$__mk_var" '%s' "$__mk_out"; return 0 ;;
     4) return 1 ;;
-    130) kill -INT $$; exit 130 ;;  # Ctrl-C: stop like the line prompt does (caller's INT trap runs)
+    130) if [ -n "$__mk_int" ]; then _interrupted=1; return 3; fi  # interactive menu traps INT (#751): Ctrl-C redraws
+         kill -INT $$; exit 130 ;;  # Ctrl-C: stop like the line prompt does (caller's INT trap runs)
     *) MENU_KEYS_BROKEN=1  # picker missing, refused (M2 probe) or died: line prompt from now on
        read_line "$__mk_p" "$__mk_var" ;;
   esac
