@@ -264,25 +264,68 @@ ACTIVE_LS = sorted(k for k, n in GRAPH["nodes"].items()
                    if n.get("status") == "active" and GRAPH["runtimes"][n["runtime"]]["kind"] == "llama-server")
 
 
-@pytest.mark.parametrize("node", [
-    n if GRAPH["nodes"][n].get("server_tools") else
-    pytest.param(n, marks=pytest.mark.xfail(strict=True, reason="#199: no server_tools -> validate_graph.py:419-423 emits no --tools"))
-    for n in ACTIVE_LS
-])
-def test_graph_node_launch_has_explicit_tools(node):
-    st = GRAPH["nodes"][node].get("server_tools")
-    assert st == "all" or (isinstance(st, list) and st)
+@pytest.mark.parametrize("node", ACTIVE_LS)
+def test_graph_node_launch_tools_follow_type_policy(node):
+    """Graph-launched servers get an explicit grant decided per TYPE by validate_graph.tool_policy
+    (H4/CFG-SPEC-TOOLS-001): the argv --tools list when the TYPE may use tools, otherwise none
+    (llama-server ships tools off, so no flag IS the explicit decision). Never exec by default."""
+    import validate_graph as VG
+    pol = VG.tool_policy(GRAPH, node)
+    argv = VG.tools_argv(GRAPH, node)
+    if GRAPH["nodes"][node].get("server_tools") == "all":
+        assert argv == ["--tools", "all"]
+        return
+    assert pol == [] or set(pol) <= set(VG.READ_ONLY_TOOLS), f"{node}: default grant beyond read-only"
+    assert argv == (["--tools", ",".join(pol)] if pol else [])
+    if node_type(GRAPH, node) in ("decision", "embed", "guardian", "pentest", "defender"):
+        assert argv == [], f"{node}: {node_type(GRAPH, node)} must launch without tools"
 
 
-@pytest.mark.parametrize("path", [
-    pytest.param("install/linux/install.sh", marks=pytest.mark.xfail(strict=True, reason="#199: familia-start exec has no --tools")),
-    pytest.param("install/termux/install.sh", marks=pytest.mark.xfail(strict=True, reason="#199: termux launcher exec has no --tools")),
-])
-def test_installer_launchers_pass_explicit_tools(path):
-    text = (ROOT / path).read_text(encoding="utf-8")
-    lines = [l for l in text.splitlines() if re.search(r"exec .*(llama-server|\\\$B)", l)]
-    assert lines
-    assert all("--tools" in l for l in lines), lines
+# Installer launchers (familia-start on Linux, Termux): the same explicit grant graph launches get,
+# via the tools_persist hook that runs right before exec (#199). Rendered from the real heredoc and
+# run against a stub llama-server, so the argv asserted here is what llama-server would receive.
+sys.path.insert(0, str(ROOT / "tests"))
+from test_routing_extra_args import launcher  # noqa: E402,F401  (fixture: termux + linux)
+
+READ_ONLY_ARGV = ["--tools", "read_file,file_glob_search,grep_search,get_info"]
+
+
+@pytest.mark.parametrize("typ", ["chat", "coder", "general", "reasoning"])
+def test_installer_launchers_pass_explicit_read_only_tools(launcher, typ):
+    assert launcher(bind="127.0.0.1", node_type=typ) == READ_ONLY_ARGV
+
+
+def test_installer_launchers_unset_type_gets_no_tools(launcher, monkeypatch):
+    # #199 review N1: FAMILIA_NODE_TYPE unset -> unknown TYPE -> no grant (the launcher cannot tell
+    # what model FAMILIA_MODEL points at; the operator states it).
+    import subprocess as sp
+    real = sp.run
+
+    def run(cmd, **kw):
+        kw["env"] = {k: v for k, v in kw["env"].items() if k != "FAMILIA_NODE_TYPE"}
+        return real(cmd, **kw)
+    monkeypatch.setattr(sp, "run", run)
+    assert launcher(bind="127.0.0.1") == []
+
+
+@pytest.mark.parametrize("typ", ["decision", "embed", "guardian", "pentest", "defender", "vision", "nonsense"])
+def test_installer_launchers_give_no_tools_to_decision_embed_guardian_and_unknown(launcher, typ):
+    assert launcher(bind="127.0.0.1", node_type=typ) == []
+
+
+def test_installer_launchers_never_default_tools_off_loopback_and_do_not_refuse(launcher):
+    assert launcher(bind="192.0.2.7", node_type="chat") == []
+
+
+def test_installer_launchers_explicit_flag_and_opt_out_still_win(launcher):
+    assert launcher("--tools", "read_file", bind="127.0.0.1", node_type="chat") == ["--tools", "read_file"]
+    assert launcher("--tools", "none", bind="127.0.0.1", node_type="chat") == []
+    assert launcher(bind="127.0.0.1", node_type="chat") == []        # the opt-out is remembered
+
+
+def test_installer_launcher_default_grant_never_includes_exec_or_write():
+    for bad in ("exec_shell_command", "write_file", "edit_file"):
+        assert bad not in ",".join(READ_ONLY_ARGV)
 
 
 # ------------------------------------------------- opt-in live graph.yaml

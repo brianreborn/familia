@@ -2663,11 +2663,11 @@ def model_http(url, prompt, max_tokens, thinking=False):
         "model": env("SWARM_MODEL_NAME", "local"),
         "messages": [{"role": "user", "content": prompt}],
         "max_tokens": max_tokens,
-        "temperature": 0.3,
     }
-    # Small models: thinking on. llama-server reads this for Qwen-style templates.
-    if thinking:
-        payload["chat_template_kwargs"] = {"enable_thinking": True}
+    # No client sampler or thinking override: the server flags, the GGUF's
+    # embedded sampling keys and the chat template decide (a client temperature
+    # or enable_thinking beats them and made LFM3 loop). `thinking` only sizes
+    # the token budget and the prompt lead; it is not sent on the wire.
     body = json.dumps(payload).encode("utf-8")
     key = ""
     for attempt in (1, 2):
@@ -2722,7 +2722,7 @@ def model_cli(gguf, prompt, max_tokens):
         fd = None
         ctx = _cli_ctx_size(max_tokens)
         argv = [exe, "-m", gguf, "-f", tmp, "-n", str(max_tokens), "-c", str(ctx),
-                "-t", env("SWARM_MODEL_THREADS", "3"), "--temp", "0.3", "-no-cnv",
+                "-t", env("SWARM_MODEL_THREADS", "3"), "-no-cnv",
                 "--no-display-prompt"]
         rc, out, err = run_cmd(argv, timeout=int(env("SWARM_MODEL_TIMEOUT", "900")))
         if rc != 0 and not out.strip():

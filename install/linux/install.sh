@@ -7,7 +7,7 @@
 # No sudo. Everything goes under ~/.local (override with FAMILIA_PREFIX).
 # Flags: --dry-run  print every action, change nothing
 #        --uninstall remove what this script installed (models dir kept unless --purge)
-#        --name NAME host name for graph.yaml (default: short hostname, lowercased)
+#        --name NAME optional host-name override (default: the saved name, else a fresh <model-or-hostname>-<6hex>; never required)
 #                     interactive installs prompt with this hostname as the default
 #        --build bNNNN llama.cpp release tag (default b11539, familia's verified build;
 #                     'latest' = newest bNNNN release that has this platform's asset)
@@ -159,17 +159,32 @@ case "$OS/$ARCH" in
   FreeBSD/amd64) die "FreeBSD is source-build-only; install no packages. Run ./familia sync --branch $BRANCH, then build from code-bootstraps-llama.cpp with BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh" ;;
   *) die "unsupported platform $OS/$ARCH (Termux: use install/termux/install.sh)" ;;
 esac
-[ -n "$NAME" ] || {
-  NAME=$(hostname 2>/dev/null | cut -d. -f1 | tr '[:upper:]' '[:lower:]')
-  if [ -n "$NAME" ] && [ -t 0 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = installed repo dir
+  _hnl=""
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
+  done
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
+    return 0
   fi
+  # shellcheck source=SCRIPTDIR/../lib/host-name.sh
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
 }
-[ -n "$NAME" ] || die "could not determine host name; pass --name"
 
-say "prefix $PREFIX, host $NAME, platform $OS/$ARCH"
+say "prefix $PREFIX, platform $OS/$ARCH"
 run mkdir -p "$PREFIX/models" "$PREFIX/runtime" "$BIN_DIR"
 
 # 1. repo (idempotent: clone once, then fast-forward only)
@@ -274,10 +289,12 @@ fi
 # 3. measured host entry (never guessed) + graph validation
 REPO="$PREFIX/repo"
 if [ "$DRY" = 1 ] && [ ! -d "$REPO" ]; then
-  say "[dry-run] measure host into $REPO/graph.yaml"
+  resolve_host_name "$REPO"
+  say "[dry-run] measure host $NAME into $REPO/graph.yaml"
 else
   MFLAGS=""; [ "$DRY" = 1 ] && MFLAGS=--dry-run
   KIND=laptop; [ -d /sys/class/power_supply/BAT0 ] || KIND=desktop
+  resolve_host_name "$REPO"
   python3 "$REPO/scripts/host_measure.py" --name "$NAME" --kind "$KIND" --graph "$REPO/graph.yaml" $MFLAGS $FORCE_HOST
   if [ "$DRY" != 1 ]; then
     python3 "$REPO/scripts/hostname_pin.py" set "$NAME" || say "warning: could not write hostname pin"
@@ -445,5 +462,5 @@ if [ -f "$GUM_SH" ]; then
     XDG_BIN_HOME=$BIN_DIR sh "$GUM_SH" $GF || say "warning: gum not installed; retry: sh $GUM_SH  (legacy: ./familia --legacy-menu)"
   fi
 fi
-say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf familia-start"
+say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf FAMILIA_NODE_TYPE=chat familia-start (FAMILIA_NODE_TYPE=chat|coder|general|reasoning grants read-only server tools on loopback; without it no tools)"
 say "what now: run $PREFIX/repo/familia for the Charm/gum home (Talk to the protomodel). Quick start: $PREFIX/repo/QUICKSTART.md"

@@ -204,6 +204,7 @@ The virtual app store (#397): `scripts/app_catalog.py`. It lists every app famil
 |---|---|---|---|
 | `adv.args` | validate_graph: the llama-server arguments for one node | `python3 scripts/validate_graph.py --graph graph.yaml --args <NODE>` | `python scripts\validate_graph.py --graph graph.yaml --args <NODE>` |
 | `adv.routes` | graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools); see docs/graph-recipes.md | `python3 scripts/graph_router.py <ROUTES> --check` | `python scripts\graph_router.py <ROUTES> --check` |
+| `adv.router-elevated-tools` | Router: allow nodes with elevated tools (off by default; asks for confirmation) | `python3 scripts/elevated_tools.py toggle` | `python scripts\elevated_tools.py toggle` |
 | `adv.verify` | validate_graph: also verify model sha256 and runtimes (slow) | `python3 scripts/validate_graph.py --graph graph.yaml --verify-sha --check-runtimes` | `python scripts\validate_graph.py --graph graph.yaml --verify-sha --check-runtimes` |
 | `adv.graph-edit` | modify_graph: assign a models: key to a type-named node | `python3 scripts/modify_graph.py --host angel --assign-model coder=removed-large-model` | `python scripts\modify_graph.py --host angel --assign-model coder=removed-large-model` |
 | `adv.protograph` | protograph: recipe -> graph.yaml (dry run; skills/protograph/SKILL.md) | `python3 scripts/protograph.py <RECIPE>` | `python scripts\protograph.py <RECIPE>` |
@@ -347,6 +348,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/check_pins.py` | CI-only verifier for full-SHA repository pins; invoked by the pin-integrity workflow, not a user command |
 | `scripts/familia_auth.py` | library: per-instance API key headers for proxies and probes |
 | `scripts/bind_auth_guard.py` | pre-start auth guard called by scripts/serve.sh and scripts/windows/start.bat; refuses a launch argv that would bind without a valid --api-key-file (DESIGN.md Security) |
+| `scripts/graph_samples.py` | builds the sample graph types generated/graph-TYPE.yaml from graph.yaml (#848); developer/operator helper |
 | `scripts/guardian_ready.py` | offline guardian/defender readiness check (#147); developer/CI helper |
 | `scripts/hosts_overlay.py` | library: local host connection overlay (#104) used by graph loaders |
 | `scripts/offline_improve.sh` | thin wrapper for scripts/offline_improve.py |
@@ -378,6 +380,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/familia_agent_reach.py` | thin wrapper / library around Agent-Reach; menu uses scripts/agent_reach.py |
 | `scripts/android-model-trials.py` | developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action |
 | `scripts/perf/ctx_overflow_smoke.py` | live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action |
+| `install/lib/host-name.sh` | sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
 | `scripts/isolated/hfchat.py` | adapter that graph nodes of kind isolated_remote call; not run by hand |
 | `scripts/c2c/kv_ship.py` | step of the C2C loopback test (Advanced menu), needs two running servers |
@@ -439,3 +442,15 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/start_graph.py` | graph dry-run helper (prints `via graph_router` = default gateway, or `via graph-proxy` with `router: false`); hosts.start-preview twin retired — use hosts.start / start.sh |
 | `scripts/hermes-escalation-config.sh` | default environment settings for escalation-ready hermes runs |
 | `scripts/watchdog_test.sh` | test helper running a command under a timeout watchdog for CI/local testing |
+| `install/lib/model-tier.sh` | sourced lib (model picker, primary/sidecar budgets); not run directly |
+| `install/termux/bootstrap.sh` | Termux phone bootstrap you download and run before familia is on disk |
+| `install/termux/boot/familia-worker.sh` | Termux:Boot hook; started by the phone at boot |
+| `install/termux/worker/doctor.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/ensure-role.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/guard.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/lib.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/setup.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/start.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/stop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |

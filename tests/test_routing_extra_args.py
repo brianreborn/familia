@@ -59,11 +59,12 @@ def launcher(tmp_path, request):
         (cwd / decoy).write_bytes(b"")
     out = tmp_path / "argv.json"
 
-    def run(*args, extra=None, ok=True, bind=None):
+    def run(*args, extra=None, ok=True, bind=None, node_type="embed"):
+        # embed: a TYPE with no default tool grant, so the argv tests below see only what they pass (#199)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("FAMILIA_", "LLAMA_"))}
         env.update(PATH=f"{bindir}:{os.environ['PATH']}", HOME=str(key.parent), FAMILIA_MODEL=str(model),
                    FAMILIA_API_KEY_FILE=str(key), STUB_OUT=str(out),
-                   XDG_CONFIG_HOME=str(key.parent / ".config"))
+                   XDG_CONFIG_HOME=str(key.parent / ".config"), FAMILIA_NODE_TYPE=node_type)
         if extra is not None:
             env["FAMILIA_EXTRA"] = extra
         if bind is not None:

@@ -112,6 +112,38 @@ mismatch -> 400; a graph alias to a planned or slash-only node -> 409 naming the
 `X-Familia-Route` and `X-Familia-Node`; chains add `X-Familia-Chain`, routers `X-Familia-Route-Label`.
 Timeouts: `FAMILIA_ROUTER_CONNECT_S` (3), `FAMILIA_ROUTER_TIMEOUT_S` (600). Binds 127.0.0.1 only.
 
+### Agentic nodes: `agent_loop` (server-side tool loop)
+
+A llama-server started with `--tools` only lists and runs its Server Tools; a plain client (curl,
+Talk, the Green-Roomz gateway) gets raw `tool_calls` nobody executes. Set `agent_loop` on a node in
+the routes file and graph_router runs the loop itself (`scripts/tool_loop.py`):
+
+```yaml
+nodes:
+  coder:
+    agent_loop:
+      allow: [read_file, grep_search]   # required, explicit names; "all" is refused
+      max_iterations: 4                 # tool rounds, 1..8 (default 4); then one final call without tools
+      result_chars: 8000                # per tool result fed back, 256..65536 (default 8000)
+```
+
+- Offered and executed: only names in `allow` that the node lists as type `server`. Any other
+  name, bad arguments or a tool failure is sent back to the model as the tool result, never run.
+- Loopback chat nodes only (config error otherwise); uses the node's own key like `tools: true`.
+- A client that sends its own `tools`/`functions`, or `tool_choice: "none"`, is passed through
+  untouched (it runs its own loop). The router's classifier call never gets tools.
+- `stream: true` gets the final answer as SSE after the loop. Replies carry `X-Familia-Tool-Loop`
+  (`final`, `capped`, `no-tools`, `tools-unavailable`, `upstream-error`, `bad-reply`, `loop`),
+  `X-Familia-Tool-Iterations` and `X-Familia-Tool-Calls`.
+- If the node drops after a tool has run, the route answers 502 instead of re-running on a fallback.
+- Loop guard (`scripts/loop_guard.py`): tool rounds are capped at 8 and a tool-offering call asks
+  for at most 2048 completion tokens (the final answer keeps the client's `max_tokens`). A reply
+  that repeats a 40+ char span 3 times in its last 1500 chars (answer or `reasoning_content`), or
+  the 3rd identical tool call (same name and args) in a row, aborts the round; the call is not run.
+  The round is retried once per request with the DRY sampler (`dry_multiplier`, `dry_base`,
+  `dry_allowed_length`, `dry_penalty_last_n`); a second trip answers 502 with
+  `X-Familia-Tool-Loop: loop` and no partial text. No other sampler field is ever added by the router.
+
 ## Not available yet (SPEC in docs/config/routing-spec.md)
 - Alias policies other than ordered fallback (`competing | tandem | escalate`), CFG-SPEC-ALIAS-001.
   An ordered list (= `first-active`) works today.
