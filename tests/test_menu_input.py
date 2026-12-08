@@ -335,7 +335,7 @@ def test_legacy_numeric_menu_reaches_every_item(tmp_path):
     expect, dry, stdout_all, stderr_all = [], [], "", ""
     for gi, g in enumerate(groups, 1):
         members = [it for it in items if it["group"] == g]
-        feed = [str(gi)]
+        feed = ["m", str(gi)]  # the default top view is short; m (More) shows every group
         pages = [members[i:i + PAGE_SIZE] for i in range(0, len(members), PAGE_SIZE)]
         for pi, page in enumerate(pages):
             for n, it in enumerate(page, 1):
@@ -380,7 +380,7 @@ def test_legacy_input_is_hardened(tmp_path):
     # bracketed-paste markers are stripped: "1" pasted is choice 1
     r = subprocess.run(["bash", MENU, "--pipe"], cwd=ROOT, input="\x1b[200~1\x1b[201~\nb\nq\n",
                        capture_output=True, text=True, env=env, timeout=60)
-    assert r.returncode == 0 and "Set up:" in r.stdout and "isn't one" not in r.stdout
+    assert r.returncode == 0 and "Everyday:" in r.stdout and "isn't one" not in r.stdout
     # an overlong piped line is not read without bound: it is dropped ("line too long"), the
     # menu carries on and the following q quits
     r = subprocess.run(["bash", MENU, "--pipe"], cwd=ROOT, input="9" * 50000 + "\nq\n",
@@ -525,7 +525,7 @@ def test_front_door_without_a_terminal_keeps_list_mode(tmp_path):
     # EOF on a pipe is not a successful quit (familia-menu.sh closed_input returns 2)
     assert r.returncode == 2, r.stderr
     assert "using the legacy numeric menu" not in r.stderr
-    assert "Talk to the protomodel" in r.stdout
+    assert "1) Everyday" in r.stdout
 
 
 # ---- KeyReader stall clock (Fuzz M8 P1 on #736 @67be19c) ---------------------------

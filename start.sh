@@ -127,6 +127,8 @@ if [ "${1:-}" != "--bootstrap" ]; then
     say "start stopped before launch (exit $_rc); see the message above"
     exit "$_rc"
   fi
+  # install.sh reads this to know which self-test applies.
+  mkdir -p "$ROOT/.cache" && printf 'graph\n' > "$ROOT/.cache/start-mode" || true
   DETACH_MODE="${DETACH_MODE:-screen-attached}"
   LOG_FILE="${LOG_FILE:-$ROOT/.cache/graph.log}"
   mkdir -p "$(dirname "$LOG_FILE")"
@@ -253,13 +255,42 @@ fi
 #   key rejected (4)  -> a server is there but rejects our key: misconfiguration, stop loudly
 #   nothing there (3) -> start it
 # Reuse does not need the backend checkout. Record the listener so stop can signal it.
+# install.sh reads this to know which self-test applies.
+mkdir -p "$ROOT/.cache" && printf 'single %s\n' "${PORT:-9931}" > "$ROOT/.cache/start-mode" || true
 if [ "${FAMILIA_FORCE_BOOTSTRAP:-0}" != 1 ]; then
   probe_rc=0
   python3 "$ROOT/scripts/familia_auth.py" probe "http://127.0.0.1:${PORT:-9931}" || probe_rc=$?
   case "$probe_rc" in
     0) say "a server already answers on :${PORT:-9931} with this instance's key; reusing it (FAMILIA_FORCE_BOOTSTRAP=1 to start anyway)"; _write_listener_pid; exit 0 ;;
     4) say "ERROR: :${PORT:-9931} is running but rejects this instance's API key. Not starting another server. Check ${XDG_CONFIG_HOME:-$HOME/.config}/familia/instances/${PORT:-9931}/api-keys"; exit 4 ;;
+    3) ;;
+    *)
+      # Something holds the port but does not answer as this familia server. Starting a
+      # second server would only fail inside a detached log; stop here instead.
+      if ! PORT="${PORT:-9931}" python3 -c 'import os, socket
+s = socket.socket()
+try:
+    s.bind(("127.0.0.1", int(os.environ["PORT"])))
+except OSError:
+    raise SystemExit(1)
+finally:
+    s.close()' 2>/dev/null; then
+        say "ERROR: port ${PORT:-9931} is held by another program that does not answer as this familia server (it may still be loading). Nothing was started. Wait and retry, stop that program, or use another port: PORT=9932 sh start.sh"
+        exit 4
+      fi
+      ;;
   esac
+fi
+
+# A llama-server on PATH (Termux and distro packages) must not be a known-bad build.
+if [ -f "$ROOT/install/lib/llama-runtime.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$ROOT/install/lib/llama-runtime.sh"
+  _lr_rc=0; llama_runtime_check "${LLAMA_SERVER:-}" || _lr_rc=$?
+  if [ "$_lr_rc" != 0 ]; then
+    say "the llama-server runtime was refused (see above); nothing was started"
+    exit "$_lr_rc"
+  fi
 fi
 
 if [ ! -f "$BACKEND_START" ]; then

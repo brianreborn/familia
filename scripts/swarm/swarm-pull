@@ -3171,14 +3171,16 @@ def serving_client_fields(purpose):
 
 
 def serving_think_lead(purpose):
-    """think_lead of the purpose's serving profile; True when there is none."""
+    """think_lead of the purpose's serving profile (config/model-serving.json
+    sets it false for every purpose); False when no profile can be read, the
+    measured default since PR #918."""
     try:
         mod = _qualify_module()
         if mod is None:
-            return True
+            return False
         return bool(mod.serving_profile(purpose, mod.host_id()).get("think_lead", True))
     except Exception:
-        return True
+        return False
 
 
 def set_model_purpose(purpose):
@@ -3397,7 +3399,15 @@ def strip_think(text):
     if _unclosed_think(text):
         raise DraftRejected("unclosed-think", "draft contains unclosed <think>", text=text)
     text = re.sub(r"(?is)<think>.*?</think>", "", text or "")
+    # A lone </think> (or any leftover think tag) means the reasoning and
+    # the answer ran together; which part is the answer is unknown, so the
+    # draft is dropped rather than published with the tag or a guess.
+    if _STRAY_THINK.search(text):
+        raise DraftRejected("stray-think", "draft contains a stray think tag", text=text)
     return text.strip()
+
+
+_STRAY_THINK = re.compile(r"(?i)</?\s*think\s*/?>")
 
 
 def _model_thinking_on():

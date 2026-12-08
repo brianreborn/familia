@@ -128,3 +128,12 @@ def test_flags_come_from_the_serving_profile(tmp_path):
 def test_old_ctx_threads_env_refused(tmp_path):
     r = _run(_env(tmp_path, SWARM_MODEL_CTX="16384"), "--dry-run")
     assert r.returncode == 2 and "config/model-serving.json" in r.stderr
+
+
+def test_dry_run_uses_the_measured_profile(tmp_path):
+    # Box measurement 2026-12-08: -c 8192 -np 1 -t 3 -ngl 0 --reasoning-budget 0.
+    r = _run(_env(tmp_path), "--dry-run")
+    assert r.returncode == 0, r.stderr
+    out = r.stdout.split()
+    for flag, val in (("-c", "8192"), ("-np", "1"), ("-t", "3"), ("-ngl", "0"), ("--reasoning-budget", "0")):
+        assert out[out.index(flag) + 1] == val, flag

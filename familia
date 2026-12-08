@@ -1,6 +1,6 @@
 #!/bin/sh
 # familia: the front door.
-#   ./familia                         Talk first, then six equal items (legacy menu if no gum or no tty)
+#   ./familia                         everyday tasks first, the rest under More (legacy menu if no gum or no tty)
 #   ./familia --list-goals            print the numbered home list and exit 0
 #   ./familia --legacy-menu | menu    old familia-menu.sh catalog (fallback and CLI)
 #   FAMILIA_LEGACY_MENU=1 ./familia   same legacy catalog

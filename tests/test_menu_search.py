@@ -76,9 +76,9 @@ def test_interactive_search_n_and_N_cycle():
     r = menu("--pipe", "--dry-run", inp="/start the\nn\nn\nN\nb\nq\n")
     assert r.returncode == 0, r.stderr
     out = r.stdout
-    assert "Search: 'start the' (2 match(es)" in out
-    steps = re.findall(r"match (\d) of 2 for 'start the'", out)
-    assert steps == ["2", "1", "2"], steps  # n, n (wraps), N
+    assert "Search: 'start the' (3 match(es)" in out
+    steps = re.findall(r"match (\d) of 3 for 'start the'", out)
+    assert steps == ["2", "3", "2"], steps  # n, n, N
 
 
 def test_backward_search_and_repeat():

@@ -24,6 +24,42 @@ On Windows the same commands are run with \fBfamilia.cmd\fR; commands that only 
 .PP
 Commands marked (licenses first) run \fBscripts/licenses.py gate\fR before anything is installed, started or fetched. Nothing is accepted for you: on a terminal you are asked, without one the command stops unless \fB\-\-yes\fR is given.
 .SH COMMANDS
+.SS Everyday
+.TP
+\fBeveryday talk\fR
+Talk to the model (starts it if it is not running).
+.br
+Runs: \fBsh scripts/proto_chat.sh\fR
+.TP
+\fBeveryday start\fR
+Start the model (licenses first).
+.br
+Runs: \fBpython3 scripts/home_catalog.py models start \-\-apply\fR
+.TP
+\fBstop\fR
+Stop the model.
+.br
+Runs: \fBpython3 scripts/home_catalog.py models stop \-\-apply\fR
+.TP
+\fBeveryday status\fR
+Status: what is running.
+.br
+Runs: \fBpython3 scripts/home_catalog.py models status\fR
+.TP
+\fBselftest\fR
+Check that the model gives a real answer.
+.br
+Runs: \fBpython3 scripts/selftest.py\fR
+.TP
+\fBsize\fR
+Change model or size (memory tier).
+.br
+Runs: \fBsh install/lib/oneshot.sh\fR
+.TP
+\fBrepair\fR
+Update and repair this install (safe to repeat).
+.br
+Runs: \fBsh scripts/update_repair.sh\fR
 .SS Set up
 .TP
 \fBfirst\-time\fR
