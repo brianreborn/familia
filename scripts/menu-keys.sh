@@ -11,7 +11,7 @@
 #   legacy), stdout or stderr is not a terminal, or FAMILIA_MENU_ARROWS=0.
 # Sourcing only defines functions (no stty, no raw mode, no traps). Example:
 #   . scripts/menu-keys.sh; menu_key_read "Choose 1-3: " choice 3
-if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
+if [ -z "${MENU_KEYS_FROM_EVAL:-}" ] && [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
   sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 fi
