@@ -399,7 +399,9 @@ VK="$VK"; NGL=\${FW_NGL:-$NGL}
 # LFM3 text keeps thinking on for agent turns. The grant turns Llama Chat agent
 # mode on. Enable MCP is the llama-chat.json file beside this script.
 EXTRA="$_samp"
-exec nice -n 10 llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
+IDLE_NICE="$(case "$(uname -s)" in Linux) echo 19 ;; *) echo 20 ;; esac)"
+ION=""; command -v ionice >/dev/null 2>&1 && ION="ionice -c3"
+exec \$ION nice -n "\$IDLE_NICE" llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
   --alias $_role --api-key-file "$_kf" --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
 EOS
     chmod 700 "$_script"
@@ -431,7 +433,9 @@ cat > "$SWARM_DIR/run-loop.sh" <<EOS
 export NO_COLOR=1
 [ -f "$SWARM_DIR/swarm-pull.conf" ] && . "$SWARM_DIR/swarm-pull.conf"
 cd "$SWARM_DIR" || exit 1
-exec nice -n 10 python3 "$SWARM_DIR/swarm-pull" loop
+IDLE_NICE="$(case "$(uname -s)" in Linux) echo 19 ;; *) echo 20 ;; esac)"
+ION=""; command -v ionice >/dev/null 2>&1 && ION="ionice -c3"
+exec \$ION nice -n "\$IDLE_NICE" python3 "$SWARM_DIR/swarm-pull" loop
 EOS
 chmod 700 "$SWARM_DIR/run-loop.sh"
 fi
@@ -478,7 +482,8 @@ export SWARM_MODEL_KEY_FILE="$FW_KEY_FILE"
 export SWARM_MODEL_THREADS=$(profile_field "$DEVICE_TIER" "$(default_text_key)" threads 2>/dev/null || echo 2)
 export SWARM_MODEL_THINK=$(case "$(profile_field "$DEVICE_TIER" "$(default_text_key)" think 2>/dev/null)" in off) echo 0 ;; *) echo 1 ;; esac)
 export SWARM_RETRY_SEC=180
-export SWARM_MAX_API_CALLS=60
+# API call cap off (0): throttle only on GitHub's real rate limit.
+export SWARM_MAX_API_CALLS=0
 # Phone load average idles at 13-17 with no Termux jobs (Android system), so a load gate would block forever: none set.
 # SWARM_MAX_LOAD1 intentionally unset.
 $MEMLINE
