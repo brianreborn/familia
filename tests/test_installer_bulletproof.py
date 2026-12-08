@@ -118,3 +118,19 @@ def test_selftest_passes_a_real_answer_and_fails_an_empty_one(tmp_path):
     empty = _selftest(tmp_path / "empty", "")
     assert empty.returncode == 1, empty.stderr
     assert "gave no real answer" in empty.stderr
+
+
+def test_second_install_keeps_the_other_checkouts_command(tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "familia").write_text("#!/bin/sh\n")
+    (other / "familia").chmod(0o755)
+    bin_dir = tmp_path / ".local" / "bin"
+    bin_dir.mkdir(parents=True)
+    shim = bin_dir / "familia"
+    text = "#!/bin/sh\nexec '%s/familia' \"$@\"\n" % other
+    shim.write_text(text)
+    r = sh(os.path.join(ROOT, "scripts", "install-cli.sh"), env={"HOME": str(tmp_path)})
+    assert r.returncode == 0, r.stderr
+    assert "kept" in r.stdout + r.stderr
+    assert shim.read_text() == text
