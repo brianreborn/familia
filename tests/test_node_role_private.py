@@ -128,5 +128,5 @@ def test_private_miryam_includes_guardian():
     assert priv["nodes"]["guardian"]["role"] == "guardian"
     assert "guardian" in (priv.get("aliases") or {})
     assert priv["speculative"]["coder-ngram"]["target"] == "coder"
-    assert priv["speculative"]["coder-ngram"]["status"] == "active"
+    assert priv["speculative"]["coder-ngram"]["status"] == "planned"  # #82: ngram is opt-in (#169)
     assert priv["nodes"]["coder"]["model"] == "qwen35-2b-q4km"

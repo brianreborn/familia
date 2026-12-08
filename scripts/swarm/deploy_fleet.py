@@ -28,7 +28,7 @@ LEDGER = Path(os.environ.get("FAMILIA_DEPLOY_LEDGER", ROOT / ".cache" / "fleet-d
 
 
 def dedupe_hosts(hosts: list[str], reg: dict | None = None) -> list[tuple[str, str | None]]:
-    """Collapse names of one physical device (note9 + note9-usb, phone7 + galaxy1).
+    """Collapse the names of one physical device (a host and its aliases).
 
     Names resolve through registry/fleet-hosts.yaml (canonical host IDs); the first
     name given for a device wins and later aliases of the same host ID are dropped.
