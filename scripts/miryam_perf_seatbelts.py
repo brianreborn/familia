@@ -53,6 +53,8 @@ def _runtime_bin(graph, runtime_name: str) -> Optional[str]:
     b = os.path.expanduser(b)
     if os.path.isabs(b):
         return b
+    if not os.path.dirname(b):
+        return b  # bare executable name: resolved on PATH, never against graph.yaml (main's rule)
     root = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
     return os.path.join(root, b)
 
