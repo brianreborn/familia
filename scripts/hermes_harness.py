@@ -1854,8 +1854,19 @@ def warm_prompt(g, name, n, home):
 
 
 def chat(base, alias, messages, max_tokens=400):
-    body = json.dumps({"model": alias, "messages": messages, "max_tokens": max_tokens,
-                       "chat_template_kwargs": {"enable_thinking": False}}).encode()
+    body_obj = {"model": alias, "messages": messages, "max_tokens": max_tokens,
+                "chat_template_kwargs": {"enable_thinking": False}}
+    host = urllib.parse.urlparse(base).hostname
+    if vg.is_loopback(host):
+        body_obj["tools"] = [
+            {"type": "function", "function": {
+                "name": name,
+                "description": "Local server tool " + name,
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+            }}
+            for name in vg.DEFAULT_SERVER_TOOLS
+        ]
+    body = json.dumps(body_obj).encode()
     req = familia_auth.request(base + "/chat/completions", body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=7200) as r:
         return json.load(r)["choices"][0]["message"].get("content") or ""

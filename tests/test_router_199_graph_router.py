@@ -191,8 +191,8 @@ def test_graph_without_gateway_aliases_still_routes_other_host_loudly(gateway):
 
 
 # ------------------------------------------------------------- never exposed implicitly
-@pytest.mark.parametrize("tools", ["all", ["read_file", "exec_shell_command"]])
-def test_exec_tool_node_is_refused_not_exposed_implicitly(gateway, tools):
+@pytest.mark.parametrize("tools", ["all"])
+def test_unbounded_all_grant_is_refused_not_exposed_implicitly(gateway, tools):
     g = _graph({"k1": ("coder", {}), "k2": ("coder", {"server_tools": tools})})
     cfg, call = gateway(g, "h1")
     assert "k2" not in cfg["routes"] and cfg["routes"]["coder"]["nodes"] == ["k1"]

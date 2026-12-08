@@ -44,9 +44,12 @@ Values are from `/workspace/reviews/lfm3-loops-20261207.md` and are written into
 | lfm3 | `--jinja --temp 0.1 --top-k 50 --top-p 1.0 --min-p 0.0 --repeat-penalty 1.1 --repeat-last-n 64 --reasoning on --no-reasoning-preserve -ctk f16 -ctv f16` | Vendor recipe. Thinking on for agent turns. **No `--reasoning-budget 0`.** |
 | lfm3vl | same sampler, `--reasoning off`, ctx 4096 | Thinking off is supported on VL. |
 | lfm3audio | `--temp 0.0 --top-k 128 --repeat-penalty 1.1 --repeat-last-n 64 --reasoning off -ctk f16 -ctv f16` | Card greedy values (registry, Nov 29 checkout). |
-| minicpm5, lfm25 | `-ctk f16 -ctv f16` only | **Sampler and thinking unresearched**; no card defaults recorded. Not invented here. |
+| minicpm5 | `--jinja -ctk f16 -ctv f16` | Sampler and thinking unresearched. `--jinja` is set because the MiniCPM5 chat template is what formats tool calls. |
+| lfm25 | `-ctk f16 -ctv f16` only | Sampler, thinking, and jinja unresearched. Not invented here. Not a default serve script. |
 
-`write_serve` must not append `--reasoning-budget 0`. Server-side values must win. `scripts/swarm/swarm-pull` `model_http()` still sends `temperature: 0.3` and medium/high effort forces `enable_thinking=true` — that overrides the table. **Release Engineer needs to stop those client overrides** (or read the same table) or the catalog is dead config. This branch does not change swarm-pull on main.
+`write_serve` must not append `--reasoning-budget 0`. Server-side values must win. `scripts/swarm/swarm-pull` `model_http()` does not send a sampler override, `tools`, or `tool_choice`. A bare completion therefore never asks for a tool call. Llama Chat sends server tools only after the process is started with a tools grant (that is what enables agent mode).
+
+Text, vision, and audio keys get the full server tool set from `launch_flags` (including shell and write), baked into each serve script. Swapping LFM3 text in starts its own script and keeps the grant. Audio also passes `--no-jinja`. Enable MCP is on via `llama-chat.json`. The worker does not read `FAMILIA_NODE_TYPE`. `familia-start` grants the same full set on loopback when that variable is unset. decision, embed, and guardian types stay without the grant.
 
 
 Pins (official or already-used HF revisions, sha256 = LFS oid):

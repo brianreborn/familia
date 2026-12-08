@@ -198,7 +198,7 @@ def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated=No
       * a route named like a TYPE (role) for the routable nodes of that TYPE, a fallback list when
         there are several (placement is the host; first reachable answers), same kind only.
     Explicit aliases, routes and refusals always win a name; nothing here overrides them. A node
-    whose tool grant goes beyond the read-only set is never exposed implicitly: it is refused
+    whose tool grant is the unbounded "all" token, or names a tool outside the default set, is refused
     (409, saying how to enable it) unless the allow_elevated_tools opt-in is on (`elevated`, see
     scripts/elevated_tools.py) or an operator routes it explicitly. Even then it is reachable by
     its node name only, never through a TYPE route, so a failover cannot escalate the grant."""
@@ -207,7 +207,7 @@ def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated=No
     ok = []
     for n in graph_nodes:
         pol = vg.tool_policy(graph, n)
-        if pol == "all" or (isinstance(pol, list) and not set(pol) <= set(vg.READ_ONLY_TOOLS)):
+        if pol == "all" or (isinstance(pol, list) and not set(pol) <= set(vg.DEFAULT_SERVER_TOOLS)):
             if elevated:   # explicit opt-in (elevated_tools.py): routed by node name only, and listed loudly
                 cfg["elevated_routed"].append(n)
             else:

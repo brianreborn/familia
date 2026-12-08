@@ -32,7 +32,11 @@ def test_model_http_sends_no_sampler_or_thinking_override(monkeypatch):
         text, finish, _n = sp.model_http("http://127.0.0.1:1", "p", 64, thinking=thinking)
         assert (text, finish) == ("ok", "stop")
         body = seen["body"]
-        assert set(body) == {"model", "messages", "max_tokens"}, sorted(body)
+        assert set(body) == {"model", "messages", "max_tokens", "tools"}, sorted(body)
+        assert [t["function"]["name"] for t in body["tools"]] == list(sp._SERVER_TOOL_NAMES)
+        assert "exec_shell_command" in sp._SERVER_TOOL_NAMES
+    sp.model_http("http://example.invalid/v1", "p", 64)
+    assert "tools" not in seen["body"]
 
 
 def test_model_cli_passes_no_temp(tmp_path, monkeypatch):

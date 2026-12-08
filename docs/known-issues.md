@@ -51,10 +51,10 @@
     refused. `--tools none` clears the save. The parent directory must be
     owned by the user and not group or world writable. Windows `start.bat`
     does not call this hook.
-  - With no flag and nothing saved, a loopback `familia-start` grants the read-only list only when
-    `FAMILIA_NODE_TYPE` is `chat`, `coder`, `general` or `reasoning`. Unset, empty, or any other
-    TYPE (embed, decision, guardian, unknown) gets no tools, and the launcher says so on stderr.
-    Set `FAMILIA_NODE_TYPE=chat` next to `FAMILIA_MODEL` for a chat model.
+  - With no flag and nothing saved, a loopback `familia-start` grants the full tool set
+    (including shell and write) for unset, empty, unknown, text, vision, audio, chat, coder,
+    general, and reasoning. decision, embed, diffusion, guardian, pentest, and defender get none.
+    The listener still requires an API key. Enable MCP is on for that grant.
   - `start.sh` and `serve.sh` copy `server_tools` from `graph.yaml` onto a
     generated graph that dropped the key, and narrow a generated grant that
     is wider than the fleet policy (a stale `all` becomes the fleet list).

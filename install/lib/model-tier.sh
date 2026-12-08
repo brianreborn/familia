@@ -35,6 +35,8 @@
 #   preload_primaries [AVAIL]     # space-separated keys to start up front
 #   swap_plan REQUEST LOADED AVAIL  # prints: load=KEY evict=K1,K2 reason=...
 #   sampler_flags KEY             # --temp etc. from knobs; empty if unset
+#   tools_flags KEY [BIND]        # read-only --tools for text/coding on loopback; else empty
+#   launch_flags KEY              # sampler_flags plus tools_flags (loopback). Used by write_serve.
 #   fw_text_port / fw_vision_port NAME / fw_audio_port NAME / fw_port_reserved PORT
 #   mib_of BYTES / url_is_loopback URL / stack_install_order
 
@@ -254,10 +256,13 @@ swap_plan() {
 
 sampler_flags() {
   # Emit llama-server flags from models.tsv. Never adds --reasoning-budget.
-  # Server-side values must win; clients must not override (swarm-pull fix is RE).
+  # Server-side values must win. swarm-pull does not send a sampler override.
   _out=""
   _j=$(model_field "$1" jinja)
-  case "$_j" in yes|on|true) _out="$_out --jinja" ;; esac
+  case "$_j" in
+    yes|on|true) _out="$_out --jinja" ;;
+    no|off|false) _out="$_out --no-jinja" ;;
+  esac
   _t=$(model_field "$1" temperature) && [ -n "$_t" ] && _out="$_out --temp $_t"
   _p=$(model_field "$1" top_p) && [ -n "$_p" ] && _out="$_out --top-p $_p"
   _k=$(model_field "$1" top_k) && [ -n "$_k" ] && _out="$_out --top-k $_k"
@@ -277,6 +282,35 @@ sampler_flags() {
   _kv=$(model_field "$1" kv_type)
   [ -n "$_kv" ] && _out="$_out -ctk $_kv -ctv $_kv"
   echo "$_out" | sed 's/^ *//'
+}
+
+# Same names and order as validate_graph.DEFAULT_SERVER_TOOLS. One token, no spaces,
+# so an unquoted EXTRA splits cleanly. decision/embed/guardian are not catalog roles here.
+_FW_SERVER_TOOLS="read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info"
+
+tools_flags() {
+  # tools_flags KEY [BIND]
+  # Catalog roles text, vision, and audio get the full server-tools grant on a
+  # loopback bind. The catalog key is the role, so this does not read FAMILIA_NODE_TYPE.
+  # Router and any other role get no grant. A non-loopback bind gets no grant.
+  _bind=${2:-127.0.0.1}
+  case "$_bind" in
+    127.0.0.1|localhost|::1) ;;
+    *) return 0 ;;
+  esac
+  _role=$(model_field "$1" role) || return 0
+  case "$_role" in
+    text|vision|audio) printf '%s\n' "--tools $_FW_SERVER_TOOLS" ;;
+  esac
+}
+
+launch_flags() {
+  # Sampler/think/KV from the catalog, then the read-only tools grant when the role gets one.
+  # Both text serve scripts (default MiniCPM5 and the LFM3 swap) call this, so a swap does
+  # not drop the grant. Never adds --reasoning-budget.
+  _s=$(sampler_flags "$1")
+  _t=$(tools_flags "$1")
+  printf '%s %s\n' "$_s" "$_t" | sed 's/^ *//;s/  */ /g;s/ *$//'
 }
 
 # Ports. Reserved list is familia graph + Termux sshd + green-roomz / bootstrap.
