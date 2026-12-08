@@ -835,13 +835,32 @@ def launch_auth_argv(graph, name, env=None):
 LLAMA_CHAT_MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
 
 
+def llama_chat_ui_argv(key_path):
+    import json
+    try:
+        with open(key_path, encoding="utf-8") as f:
+            keys = [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
+    except OSError:
+        keys = []
+    if not keys:
+        return list(LLAMA_CHAT_MCP_ARGV)
+    path = os.path.join(os.path.dirname(key_path), "llama-chat.json")
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"enableMcp": True, "apiKey": keys[-1]}, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    return ["--ui-config-file", path]
+
+
 def launch_tools_argv(graph, name):
     """--tools plus, on every tool-enabled server, Enable MCP and --api-key-file (H4): llama-server
     then requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
     never the key, so it does not show in argv/ps. No-tools launches still get the key
     from server_args via launch_auth_argv."""
     ta = tools_argv(graph, name)
-    return ta + LLAMA_CHAT_MCP_ARGV + launch_auth_argv(graph, name) if ta else []
+    return ta + llama_chat_ui_argv(tool_key_path(graph["nodes"][name])) + launch_auth_argv(graph, name) if ta else []
 
 
 def quantized_v_needs_fa(n):

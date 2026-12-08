@@ -434,6 +434,14 @@ except Exception:
         set -- $SEL
         _tag=$1; ANAME=$2; AURL=$3; SHA=${4:-}
         : "$_tag"
+        _pf="$REPO_DIR/registry/llama-runtime-pins.tsv"
+        [ -f "$_pf" ] || _pf="$(dirname "$0")/../../registry/llama-runtime-pins.tsv"
+        _pin=$(awk -v n="$ANAME" '$1==n{print $2}' "$_pf" 2>/dev/null)
+        if [ -n "$_pin" ]; then
+          [ -z "$SHA" ] || [ "$SHA" = "$_pin" ] || die "sha256 for $ANAME differs from the registry pin"
+          SHA=$_pin
+        fi
+        [ -n "$SHA" ] || die "no sha256 for $ANAME (no registry pin, no release digest); refusing to run it"
         TMP=$(umask 077; mktemp -d "${TMPDIR:-/tmp}/llama-bin.XXXXXX") || die "mktemp failed"
         if curl -fL --retry 3 -o "$TMP/$ANAME" "$AURL" 2>/dev/null; then
           if [ -n "$SHA" ]; then
@@ -447,7 +455,11 @@ except Exception:
           esac
           S=$(find "$TMP/ext" -name llama-server -type f | head -n 1)
           if [ -n "$S" ]; then
-            cp "$S" "$BIN_DIR/llama-server"
+            _rt="$PREFIX/runtime/$BUILD"
+            rm -rf -- "$_rt"; mkdir -p "$_rt"
+            cp -R "$(dirname "$S")"/. "$_rt"/
+            rm -f -- "$BIN_DIR/llama-server"
+            printf '#!/bin/sh\nLD_LIBRARY_PATH="%s${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "%s/llama-server" "$@"\n' "$_rt" "$_rt" > "$BIN_DIR/llama-server"
             chmod 755 "$BIN_DIR/llama-server"
             say "llama-server binary installed to $BIN_DIR/llama-server"
           fi
@@ -694,7 +706,14 @@ case "\$H" in
       esac
     done
     if [ "\$_mcp" = 1 ]; then
-      set -- "\$@" --ui-config '{"enableMcp":true}'
+      _uk=\$(grep -v '^#' "\${FAMILIA_KF:-/nonexistent}" 2>/dev/null | tail -n 1)
+      if [ -n "\$_uk" ]; then
+        _uc="\$(dirname "\$FAMILIA_KF")/llama-chat.json"
+        ( umask 077; printf '{"enableMcp":true,"apiKey":"%s"}\n' "\$_uk" > "\$_uc" ) && chmod 600 "\$_uc"
+        set -- "\$@" --ui-config-file "\$_uc"
+      else
+        set -- "\$@" --ui-config '{"enableMcp":true}'
+      fi
     fi
     ;;
 esac
