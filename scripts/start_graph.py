@@ -326,7 +326,17 @@ def local_topology(graph, host):
                 continue
             members = []
             for node_name in graph_types.alias_nodes(alias):
-                m = _alias_member(graph, host, alias_name, alias, node_name)
+                try:
+                    m = _alias_member(graph, host, alias_name, alias, node_name)
+                except StartupError as err:
+                    # Decision-role nodes are direct-only: active and started locally, but reached
+                    # on their own port, never a gateway route (safe-build -> vulkan-igpu-decision
+                    # in graph.yaml, decision -> decision in the private type-named topology).
+                    # List the alias as omitted. Any other unroutable alias still refuses.
+                    if (graph_validator.node_type(graph, node_name) != "decision"
+                            or "targets node role 'decision'" not in str(err)):
+                        raise
+                    m = None
                 if m is None:
                     node = graph["nodes"][node_name]
                     omitted_aliases.append((alias_name, node_name, node.get("host")))

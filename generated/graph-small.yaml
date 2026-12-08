@@ -114,7 +114,7 @@ nodes:
     port: 9941
     cache_ram_mib: 256
   embed:
-    status: planned
+    status: active
     model: egemma2-q8
     role: embed
     host: local
