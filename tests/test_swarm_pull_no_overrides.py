@@ -32,9 +32,8 @@ def test_model_http_sends_no_sampler_or_thinking_override(monkeypatch):
         text, finish, _n = sp.model_http("http://127.0.0.1:1", "p", 64, thinking=thinking)
         assert (text, finish) == ("ok", "stop")
         body = seen["body"]
-        assert set(body) == {"model", "messages", "max_tokens", "tools"}, sorted(body)
-        assert [t["function"]["name"] for t in body["tools"]] == list(sp._SERVER_TOOL_NAMES)
-        assert "exec_shell_command" in sp._SERVER_TOOL_NAMES
+        # No tool specs either (#888): nothing in swarm-pull runs tool calls.
+        assert set(body) == {"model", "messages", "max_tokens"}, sorted(body)
     sp.model_http("http://example.invalid/v1", "p", 64)
     assert "tools" not in seen["body"]
 
