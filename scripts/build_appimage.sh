@@ -55,6 +55,10 @@ else
     | tar -C "$APPDIR/usr/share/familia" -xf -
 fi
 
+# The AppImage carries its own version: AppRun --version prints it, and a newer
+# AppImage refreshes the writable checkout from it (see packaging/appimage/AppRun).
+printf '%s\n' "$VERSION" > "$APPDIR/usr/share/familia/VERSION"
+
 # App store data rides in the release package (appstore/data: feed.json + media/).
 if ! python3 "$ROOT/scripts/appstore.py" checksums --verify --data "$APPDIR/usr/share/familia/appstore/data"; then
   echo "familia AppImage: appstore/data missing or SHA256SUMS mismatch" >&2
