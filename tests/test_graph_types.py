@@ -28,10 +28,13 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert previous_archs <= set(runtime["supported_archs"])
     assert int(BASE["nodes"]["coder"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
     assert int(BASE["nodes"]["embed"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    freebsd = BASE["runtimes"]["llama-b11669-freebsd"]
+    freebsd = BASE["runtimes"]["llama-b12977-freebsd"]
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
     assert previous_archs <= set(freebsd["supported_archs"])
+    assert freebsd["build"] == "b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["min_build"] == 12977
+    assert freebsd["commit"] == "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 def test_version_required():
     x = g(); x["version"] = 1; has(x, "version: expected 2")
@@ -89,6 +92,36 @@ def test_transport_rules():
 
 def test_runtime_commit_must_be_sha():
     x = g(); x["runtimes"]["llama-b11374"]["commit"] = "main"; has(x, "not a git sha")
+
+def test_llama_runtime_commit_is_provenance_and_newer_builds_meet_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.2 (build 13001, commit newer123)") is None
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.1 (build 12977, commit f1ede44)") is None
+
+def test_llama_runtime_build_label_supplies_legacy_minimum():
+    runtime = {"kind": "llama-server", "build": "b11944 legacy", "commit": "1" * 40}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: (build 11945, commit newer)") is None
+
+def test_llama_runtime_rejects_below_or_unverifiable_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert "below minimum" in validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.0.0 (build 12900, commit older123)")
+    assert "does not report a build number" in validate_graph.runtime_version_error(
+        runtime, 0, "version: unknown")
+
+def test_llama_runtime_still_requires_auth_feature():
+    runtime = {"kind": "llama-server"}
+    assert validate_graph.runtime_feature_error(runtime, 0, "--api-key-file FNAME") is None
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 0, "--host HOST")
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 1, "")
+
+def test_distro_llama_runtime_uses_package_version_pin():
+    runtime = {"kind": "llama-server", "commit": "pkg:llama-cpp=1.1.1"}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: 1.1.1 (build 0)") is None
 
 def test_alternate_runtime_requires_adapter_contract():
     x = g()
@@ -212,6 +245,19 @@ def test_server_args_spec_flags():
     for f in ("-md", "--spec-draft-n-max", "--spec-draft-n-min", "--spec-draft-p-min"): assert f in a
     assert "--draft-max" not in a  # removed upstream
     assert "--embeddings" in validate_graph.server_args(g(), "embed")
+
+
+@pytest.mark.parametrize("binary, expected", [
+    ("llama-server", "llama-server"),
+    ("./llama-server", "/tmp/familia/./llama-server"),
+    ("bin/llama-server", "/tmp/familia/bin/llama-server"),
+    ("/opt/bin/llama-server", "/opt/bin/llama-server"),
+])
+def test_server_args_runtime_binary_resolution(binary, expected):
+    x = g()
+    x["_path"] = "/tmp/familia/graph.yaml"
+    x["runtimes"][x["nodes"]["coder"]["runtime"]]["bin"] = binary
+    assert validate_graph.server_args(x, "coder")[0] == expected
 
 
 def test_server_tools_args_and_loopback():
@@ -465,11 +511,11 @@ def test_ram_safety_reserve_and_small_host_floor(monkeypatch):
     assert ram_errs == [], (ram_errs, totals)
     assert totals.get("miryam", 0) < 4000
     # Inflate reserve so coder+embed no longer fit.
-    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 4500
+    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 6000
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("reserve" in w and "exceeds ram_mib" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
     # Soft floor: tiny reserve but free-after-estimate under 2048 on a small host.
-    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4800; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
+    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4000; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("2048 MiB provisional floor" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
 
@@ -526,13 +572,52 @@ def test_smollm2_catalog_and_measured_notes():
 
 
 def test_runtime_pkg_pin_and_phone7_vulkan():
-    x = g(); assert x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] == "pkg:llama-cpp=0.6.0"
+    x = g(); assert x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] == "pkg:llama-cpp=1.1.1"
     assert x["hosts"]["phone7"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "planned"
     assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "main"; has(x, "is not a git sha")
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+
+
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
+    x = g()
+    x["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    model = x["models"][model_name]
+    assert model["fetch_pick"] == pick
+    assert model["mmproj_sha256"]
+    args = validate_graph.server_args(x, "lfm3-vision-chat-1")
+    assert args[args.index("--mmproj") + 1] == os.path.expanduser(model["mmproj"])
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    del model["mmproj"]
+    has(x, "mmproj_sha256: requires mmproj")
+
+
+def test_lfm3_vision_uses_card_reasoning_preservation_setting():
+    x = g()
+    for name in ("lfm3-vision-chat-1", "lfm3-vision-chat-2"):
+        args = validate_graph.server_args(x, name)
+        assert "--no-reasoning-preserve" in args
+
+
+def test_context_target_is_per_slot_and_reports_small_host_exceptions():
+    graph = {"nodes": {
+        "target": {"ctx": 131072, "parallel": 2},
+        "exception": {"ctx": 65536, "parallel": 2},
+        "legacy": {"ctx": 8192, "parallel": 1},
+    }}
+    warnings = validate_graph.context_target_warnings(graph)
+    assert len(warnings) == 2
+    assert any("nodes.exception" in w and "exception" in w for w in warnings)
+    assert any("nodes.legacy" in w and "below even" in w for w in warnings)
+    validate_graph.validate(g(), check_files=False)
+    assert any("nodes.cpu-smol-decision" in w and "fleet target" in w for w in validate_graph.WARNINGS)
 
 
 def test_server_env_hides_vulkan_when_cpu_only():
@@ -639,6 +724,9 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+    rt["bin"] = "~/.local/share/familia/runtime/b12977/llama-server"
+    a = validate_graph.server_args(x, "coder")
+    assert a[0] == os.path.expanduser(rt["bin"])
 
 
 def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():

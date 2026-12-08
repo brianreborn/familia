@@ -16,6 +16,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -90,6 +91,25 @@ def _pin_claims_hostname(graph, pin, hostname):
     return short in (h.get("local_names") or [])
 
 
+def select_graph_type(requested=None, environ=None, binding=None):
+    """Graph type from --graph-type, FAMILIA_GRAPH_TYPE, or the untracked local.binding.yaml; else None.
+    The OS hostname never selects a graph."""
+    env = os.environ if environ is None else environ
+    t = requested or env.get("FAMILIA_GRAPH_TYPE")
+    if not t:
+        bf = Path(binding) if binding else ROOT / "local.binding.yaml"
+        if bf.is_file():
+            try:
+                import yaml
+                t = (yaml.safe_load(bf.read_text(encoding="utf-8")) or {}).get("graph_type")
+            except Exception:
+                t = None
+    t = (str(t).strip() if t else "")
+    if t and not t.replace("-", "").replace("_", "").isalnum():
+        raise StartupError(f"invalid graph type {t!r}")
+    return t or None
+
+
 def select_host(graph, requested=None, environ=None, hostname=None):
     env = os.environ if environ is None else environ
     os_name = hostname if hostname is not None else socket.gethostname()
@@ -152,6 +172,10 @@ def _alias_member(graph, host, alias_name, alias, node_name):
     node = graph["nodes"][node_name]
     if node.get("status") != "active":
         return None
+    # guardian/pentest/defender stay off the gateway even when a security level
+    # marks them active. Operator start is with-fleet.sh, not familia start.
+    if not node.get("embeddings") and graph_validator.is_fail_closed(graph, node_name):
+        return None
     local = node.get("host") == host
     if not local:
         if alias.get("remote") is not True:
@@ -182,8 +206,6 @@ def _alias_member(graph, host, alias_name, alias, node_name):
             raise StartupError(f"alias {alias_name} marks a non-embedding model as embeddings")
         kind = "embedding"
     else:
-        if graph_validator.is_fail_closed(graph, node_name):
-            raise StartupError(f"alias {alias_name} targets fail-closed node {node_name!r}")
         role = graph_validator.node_type(graph, node_name)  # node.role > model.role
         if role not in graph_validator.PROXY_ROUTABLE_ROLES:
             raise StartupError(
@@ -281,7 +303,9 @@ def router_routes(aliases, omitted_aliases=None):
 
 def local_topology(graph, host):
     import node_state  # DUP-03 owner
-    nodes = node_state.local_active(graph, host)
+    # Fail-closed seats are operator-start only (with-fleet.sh --operator-start).
+    # familia start never launches them, including when a security level marks them active.
+    nodes = [n for n in node_state.local_active(graph, host) if not graph_validator.is_fail_closed(graph, n)]
     remote_nodes = node_state.remote_active(graph, host)
     gateways = []
     omitted_aliases = []
@@ -337,11 +361,40 @@ def port_available(host, port):
     return True
 
 
-def validate_local_nodes(graph, host, nodes, *, check_files):
+def check_phone_memory_headroom(graph, host, nodes, totals, mode):
+    """Apply the optional live-memory margin before starting phone nodes."""
+    host_info = graph["hosts"][host]
+    if mode == "off" or not nodes or not (
+        host_info.get("kind") == "phone" or str(host_info.get("os", "")).lower().startswith("android")
+    ):
+        return
+    problem = None
+    try:
+        with open("/proc/meminfo", encoding="ascii") as meminfo:
+            available = next(int(line.split()[1]) // 1024 for line in meminfo
+                             if line.startswith("MemAvailable:"))
+    except (OSError, StopIteration, ValueError, IndexError):
+        problem = "cannot determine available phone memory"
+    else:
+        estimate = totals.get(host)
+        if estimate is None:
+            problem = f"cannot estimate memory for {host}"
+        elif available < estimate + 2048:
+            problem = (f"phone memory headroom: {available} MiB available, estimated {estimate:.0f} MiB "
+                       "plus 2048 MiB reserve")
+    if problem:
+        problem += "; close apps or use --memory-usage-safety warn/off to allow OS reclaim"
+        if mode == "on":
+            raise StartupError(problem)
+        print(f"familia-graph: WARNING: {problem}", file=sys.stderr)
+
+
+def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety="warn"):
     if check_files:
-        errors, _ = graph_validator.validate(graph, check_files=True, host=host)
+        errors, totals = graph_validator.validate(graph, check_files=True, host=host)
         if errors:
             raise StartupError("graph preflight failed:\n  " + "\n  ".join(errors))
+        check_phone_memory_headroom(graph, host, nodes, totals, memory_usage_safety)
     plans = []
     for name in nodes:
         node = graph["nodes"][name]
@@ -390,6 +443,73 @@ def validate_local_nodes(graph, host, nodes, *, check_files):
     return plans
 
 
+def model_fetch_env(env):
+    """Prefix a curl wrapper that forces HTTP/1.1 and bounded resilient retries."""
+    base = dict(env)
+    if os.name == "nt":
+        return base, None
+    real_curl = shutil.which("curl", path=base.get("PATH") or os.environ.get("PATH"))
+    if not real_curl:
+        return base, None
+    wrapper_dir = tempfile.TemporaryDirectory(prefix="familia-curl-http1-")
+    wrapper = Path(wrapper_dir.name) / "curl"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        "exec " + shlex.quote(real_curl)
+        + " --http1.1 --retry 5 --retry-all-errors --retry-delay 2"
+        " --connect-timeout 20 --retry-max-time 3600 \"$@\"\n",
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o700)
+    base["PATH"] = str(wrapper_dir.name) + os.pathsep + (base.get("PATH") or os.environ.get("PATH", ""))
+    base["FAMILIA_CURL_HTTP"] = "1.1"
+    return base, wrapper_dir
+
+
+def ensure_local_models(root, graph, nodes, env):
+    """Fetch only explicitly opted-in model picks whose graph files are missing."""
+    missing_by_pick = {}
+    models_by_pick = {}
+    for node_name in nodes:
+        model = graph["models"][graph["nodes"][node_name]["model"]]
+        pick = model.get("fetch_pick")
+        if not pick:
+            continue
+        models_by_pick.setdefault(pick, []).append(model)
+        paths = [model["gguf"]]
+        if model.get("mmproj"):
+            paths.append(model["mmproj"])
+        if any(
+            not (Path(path).expanduser() if Path(path).expanduser().is_absolute()
+                 else root / Path(path).expanduser()).is_file()
+            for path in paths
+        ):
+            missing_by_pick[pick] = True
+
+    for pick in sorted(missing_by_pick):
+        fetcher = root / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+        if not fetcher.is_file():
+            raise StartupError(f"model {pick!r} is missing and pinned fetch-models.sh is unavailable")
+        fetch_env, curl_wrapper_dir = model_fetch_env(env)
+        try:
+            result = subprocess.run(["sh", str(fetcher), "--pick", pick], cwd=root, env=fetch_env)
+        finally:
+            if curl_wrapper_dir is not None:
+                curl_wrapper_dir.cleanup()
+        if result.returncode:
+            raise StartupError(f"fetch-models.sh --pick {pick} failed with status {result.returncode}")
+        for model in models_by_pick[pick]:
+            paths = [model["gguf"]]
+            if model.get("mmproj"):
+                paths.append(model["mmproj"])
+            for path in paths:
+                expanded = Path(path).expanduser()
+                if not (expanded if expanded.is_absolute() else root / expanded).is_file():
+                    raise StartupError(
+                        f"fetch-models.sh --pick {pick} succeeded but did not install {path}"
+                    )
+
+
 def graph_proxy_manifest(host, gateway, aliases):
     return {
         "schema_version": 1,
@@ -406,6 +526,20 @@ def _report_remote_topology(remote_nodes, remote_gateways, omitted_aliases):
         print(f"familia-graph: remote gateway {gateway_name} on {remote_host}; not starting or connecting")
     for alias, node_name, remote_host in omitted_aliases:
         print(f"familia-graph: route {alias} -> {node_name} omitted ({remote_host}); no remote connection")
+
+
+def occupied_ports(graph, nodes, gateways):
+    """Messages for each local node or gateway port another process already holds."""
+    busy = []
+    for name in nodes:
+        node = graph["nodes"][name]
+        bind = node.get("bind") or "127.0.0.1"
+        if node.get("port") and not port_available(bind, node["port"]):
+            busy.append(f"node {name} port {node['port']} is already occupied")
+    for gateway_name, gateway, g_aliases in gateways:
+        if gateway.get("port") and not port_available(gateway_bind(gateway, g_aliases), gateway["port"]):
+            busy.append(f"gateway {gateway_name} port {gateway['port']} is already occupied")
+    return busy
 
 
 def _check_port_available(host, port, label):
@@ -435,6 +569,12 @@ def gateway_probe_url(gateway, aliases=None):
     if ":" in host and not host.startswith("["):
         host = f"[{host}]"
     return f"http://{host}:{gateway['port']}/health"
+
+
+def node_launch_env(base, node_id, node_home, writable):
+    """Marker and scrubbed admin key for every process familia start launches."""
+    import security_tier
+    return security_tier.node_launch_env(base, node_id, node_home, writable)
 
 
 def _run_gate_and_sync(root, yes, graph_path=None):
@@ -579,16 +719,46 @@ def _stop_children(children):
                     raise
 
 
+def _apply_security_level(graph, level):
+    """Merge the security level overlay (status only; docs/security-levels.md). graph.yaml is not written."""
+    import security_levels
+    try:
+        plan = security_levels.apply(graph, level=level, quiet=False)
+    except security_levels.SecurityLevelError as exc:
+        raise StartupError("security level: %s" % exc) from exc
+    if plan["source"]:
+        on = [key for key, entry in plan["entries"].items() if entry["status"] == "active"]
+        print("familia-graph: security level %s (from %s); security entries on: %s" % (
+            plan["level"], plan["source"], ", ".join(on) or "none"), file=sys.stderr)
+    return plan
+
+
 def run(args=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graph", type=Path, default=ROOT / "graph.yaml")
     parser.add_argument("--host", help="declared graph host; defaults to an exact local hostname match")
     parser.add_argument("--dry-run", action="store_true", help="validate and show the local plan without starting services")
     parser.add_argument("--yes", action="store_true", help="accept the graph's reviewed licenses")
+    parser.add_argument("--check-ports", action="store_true",
+                        help="preflight only: exit 4 if a local node or gateway port is already held; start nothing")
+    parser.add_argument("--memory-usage-safety", choices=("off", "warn", "on"), default="warn",
+                        help="phone live-memory headroom: off, warn (default), or on (block)")
     parser.add_argument(
         "--fleet",
         action="store_true",
         help="force fleet graph.yaml (skip generated/graph-HOST.yaml private topology)",
+    )
+    parser.add_argument(
+        "--graph-type",
+        help="sample graph type (minimal, small, medium, large, full) or any generated/graph-TYPE.yaml; "
+             "also FAMILIA_GRAPH_TYPE or graph_type: in the untracked local.binding.yaml",
+    )
+    parser.add_argument(
+        "--security-level",
+        metavar="LEVEL",
+        help="security node level for this run only: off, guardian, pentest or full "
+             "(config/security-levels.yaml; default FAMILIA_SECURITY_LEVEL, then the local override, "
+             "then graph.yaml). Guardian and pentest seats are still never started here.",
     )
     options = parser.parse_args(args)
     graph_path = options.graph.expanduser().resolve()
@@ -600,7 +770,19 @@ def run(args=None):
         host = select_host(graph, options.host)
         fleet_default = (ROOT / "graph.yaml").resolve()
         import config_paths
-        priv = (Path(config_paths.generated_dir()) / f"graph-{host}.yaml").resolve()
+        _gen = Path(config_paths.generated_dir())
+        gtype = select_graph_type(options.graph_type, os.environ)
+        if gtype == "full":
+            options.fleet = True            # full = the fleet graph.yaml itself
+        # A graph file is chosen by an explicit graph type, or by an explicit operator binding of a
+        # host (--host / FAMILIA_HOST); never by the OS hostname alone.
+        stem = gtype or (options.host or os.environ.get("FAMILIA_HOST"))
+        if gtype and gtype != "full" and not (_gen / f"graph-{gtype}.yaml").is_file() \
+                and not (_gen / f"graph-{gtype}.local.yaml").is_file():
+            raise StartupError(f"unknown graph type {gtype!r}: no generated/graph-{gtype}.yaml")
+        _local = (_gen / f"graph-{stem}.local.yaml").resolve() if stem else Path("/nonexistent-local")
+        _tracked = (_gen / f"graph-{stem}.yaml").resolve() if stem else Path("/nonexistent-tracked")
+        priv = _local if _local.is_file() else _tracked
         if (
             not options.fleet
             and graph_path == fleet_default
@@ -616,6 +798,15 @@ def run(args=None):
             graph = graph_validator.load(str(graph_path))
             graph["_path"] = str(graph_path)
             _restore_server_tools(graph)
+        # Privacy findings are warnings only (#104): never block start.
+        import hosts_overlay
+        try:
+            raw = Path(graph_path).read_text(encoding="utf-8")
+        except OSError:
+            raw = None
+        for w in hosts_overlay.privacy_lint_graph(graph, path_label=str(graph_path), raw_text=raw):
+            print(f"familia-graph: WARNING: {w}", file=sys.stderr)
+        _apply_security_level(graph, options.security_level)
         # Validate first: local_topology indexes nodes by alias target, so an invalid graph
         # (unknown alias node, list alias) would otherwise crash with a raw KeyError/TypeError.
         errors, _ = graph_validator.validate(graph, check_files=False)
@@ -645,6 +836,18 @@ def run(args=None):
                 return 3
             return 0
 
+        if options.check_ports:
+            # start.sh runs this before it detaches (nohup/screen/tmux), so a held port is
+            # reported on the caller's terminal with a nonzero exit, not only in the log.
+            busy = occupied_ports(graph, nodes, gateways)
+            for msg in busy:
+                print(f"familia-graph: error: {msg}; nothing was started", file=sys.stderr)
+            if busy:
+                print("familia-graph: stop the process holding it, or give the node another port in graph.yaml",
+                      file=sys.stderr)
+                return 4
+            return 0
+
         if not nodes and not gateways:
             print(f"familia-graph: no active local topology on {host}; nothing started")
             return 0
@@ -653,6 +856,7 @@ def run(args=None):
         _fleet_banner(host)
 
         launch_env = _run_gate_and_sync(ROOT, options.yes, graph_path)
+        ensure_local_models(ROOT, graph, nodes, launch_env)
         # Harness² / Terminal-RSI: put accepted versions in place for any agent whose
         # self_improve mode is on, before model servers / llama UI come up (docs/harness2.md).
         try:
@@ -661,7 +865,8 @@ def run(args=None):
         except SystemExit as e:
             # Pentest refuse only; other sync issues warn+continue inside attach.
             raise StartupError(str(e)) from e
-        plans = validate_local_nodes(graph, host, nodes, check_files=True)
+        plans = validate_local_nodes(graph, host, nodes, check_files=True,
+                                     memory_usage_safety=options.memory_usage_safety)
         for name, _ in plans:
             node = graph["nodes"][name]
             if not port_available(node["bind"], node["port"]):
@@ -682,10 +887,12 @@ def run(args=None):
         signal.signal(signal.SIGTERM, interrupt)
         try:
             for name, _ in plans:
+                node = graph["nodes"][name]
+                node_home = str(node.get("spill_path") or (CACHE / name))
                 child = subprocess.Popen(
                     ["sh", str(SCRIPTS / "serve.sh"), name],
                     cwd=ROOT,
-                    env=dict(launch_env, FAMILIA_HOST=host),
+                    env=node_launch_env(dict(launch_env, FAMILIA_HOST=host), name, node_home, node_home),
                     start_new_session=True,  # own process group: stopping it also stops llama-server
                 )
                 label = f"node {name}"
@@ -700,7 +907,7 @@ def run(args=None):
                     gateway_command(host, gateway_name, gateway, aliases, green_roomz,
                                     omitted_aliases=omitted_aliases),
                     cwd=ROOT,
-                    env=launch_env,
+                    env=node_launch_env(launch_env, "gateway-" + gateway_name, str(CACHE), str(CACHE)),
                     start_new_session=True,
                 )
                 label = f"gateway {gateway_name}"

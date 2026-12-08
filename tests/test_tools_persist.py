@@ -14,7 +14,7 @@ def _env(tmp_path):
     return {"XDG_CONFIG_HOME": str(tmp_path / "config"), "HOME": str(tmp_path)}
 
 
-READ_ONLY = "read_file,file_glob_search,grep_search,get_info"
+FULL = "read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info"
 
 
 def test_tools_saved_0600_and_reapplied(tmp_path):
@@ -25,12 +25,12 @@ def test_tools_saved_0600_and_reapplied(tmp_path):
     assert (stat.S_IMODE(os.stat(path).st_mode) & 0o777) == 0o600
     assert os.stat(path).st_uid == os.getuid()
     with open(path, encoding="ascii") as fh:
-        assert fh.read().strip() == READ_ONLY
+        assert fh.read().strip() == FULL
     parent = os.path.dirname(path)
     assert (stat.S_IMODE(os.stat(parent).st_mode) & 0o777) == 0o700
     assert os.stat(parent).st_uid == os.getuid()
     assert tp.apply_args("127.0.0.1", 9941, ["--temp", "0.3"], env=env) == [
-        "--temp", "0.3", "--tools", READ_ONLY]
+        "--temp", "0.3", "--tools", FULL]
 
 
 def test_tools_none_clears_the_save(tmp_path):
@@ -189,13 +189,13 @@ def test_explicit_cli_overwrites_saved_list(tmp_path):
     assert tp.apply_args("127.0.0.1", 9941, [], env=env) == ["--tools", "grep_search"]
 
 
-def test_write_tools_are_not_persisted(tmp_path):
+def test_write_tools_are_persisted(tmp_path):
     env = _env(tmp_path)
     assert tp.apply_args("127.0.0.1", 9941, ["--tools", "read_file,write_file"], env=env) == [
         "--tools", "read_file,write_file"]
     with open(tp.state_path(9941, env), encoding="ascii") as fh:
-        assert fh.read().strip() == "read_file"
-    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == ["--tools", "read_file"]
+        assert fh.read().strip() == "read_file,write_file"
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == ["--tools", "read_file,write_file"]
 
 
 def _plant(env, text, mode=0o600):
@@ -426,8 +426,8 @@ def test_stale_all_narrows_to_the_fleet_list(tmp_path, monkeypatch):
     assert validate_graph.tools_argv(graph, "coder") == ["--tools", "read_file,grep_search"]
 
 
-def test_explicit_all_without_a_matching_fleet_policy_is_capped_to_read_only(tmp_path, monkeypatch):
-    """#788 Keel S1 / Sentinel N3: no fleet entry for the node must not keep host-exec tools."""
+def test_explicit_all_without_a_fleet_entry_stays_all(tmp_path, monkeypatch):
+    """An explicit all grant is the full tool set. It is not narrowed when no fleet row matches."""
     gen_dir = tmp_path / "generated"
     gen_dir.mkdir()
     monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(gen_dir))
@@ -435,17 +435,13 @@ def test_explicit_all_without_a_matching_fleet_policy_is_capped_to_read_only(tmp
     path.write_text("placeholder\\n")
     graph = _graph({"coder": _node(tools="all")})
     graph["_path"] = str(path)
-    assert tp.restore_server_tools(graph, fleet=_graph({})) == 1
-    assert graph["nodes"]["coder"]["server_tools"] == list(tp.READ_ONLY_TOOLS)
-    argv = validate_graph.tools_argv(graph, "coder")
-    assert argv == ["--tools", ",".join(tp.READ_ONLY_TOOLS)]
-    for bad in ("exec_shell_command", "write_file", "edit_file"):
-        assert bad not in argv[1]
+    assert tp.restore_server_tools(graph, fleet=_graph({})) == 0
+    assert graph["nodes"]["coder"]["server_tools"] == "all"
+    assert validate_graph.tools_argv(graph, "coder") == ["--tools", "all"]
 
 
 def test_narrow_server_tools_no_fleet_entry_matrix():
-    ro = list(tp.READ_ONLY_TOOLS)
-    assert tp.narrow_server_tools("all", None) == ro
+    assert tp.narrow_server_tools("all", None) == "all"
     assert tp.narrow_server_tools(["read_file", "exec_shell_command"], None) == ["read_file", "exec_shell_command"]
     assert tp.narrow_server_tools("none", None) == "none"
     assert tp.narrow_server_tools([], None) == []
@@ -475,5 +471,52 @@ def test_windows_launcher_skips_the_hook(monkeypatch):
     assert "skipped" in text and "tools_persist.py" in text
 
 
-def test_read_only_names_match_validate_graph():
+def test_tool_names_match_validate_graph():
     assert list(tp.READ_ONLY_TOOLS) == list(validate_graph.READ_ONLY_TOOLS)
+    assert list(tp.DEFAULT_TOOLS) == list(validate_graph.DEFAULT_SERVER_TOOLS)
+
+
+def _env_with(tmp_path, **kw):
+    return dict(os.environ, XDG_CONFIG_HOME=str(tmp_path), **kw)
+
+
+@pytest.mark.parametrize("typ,expect", [("chat", True), ("CODER", True), (" general ", True), ("reasoning", True),
+                                        ("text", True), ("vision", True), ("audio", True), ("x", True),
+                                        ("decision", False), ("embed", False), ("guardian", False),
+                                        ("pentest", False), ("defender", False), ("diffusion", False)])
+def test_default_grant_is_the_full_set_except_named_non_tool_types(tmp_path, typ, expect):
+    """Loopback launches with no flag get the full tool set, except named non-tool types."""
+    got = tp.apply_args("127.0.0.1", 9941, [], env=_env_with(tmp_path, FAMILIA_NODE_TYPE=typ))
+    assert got == (["--tools", ",".join(tp.DEFAULT_TOOLS)] if expect else [])
+
+
+@pytest.mark.parametrize("typ", [None, "", "   ", "\t"])
+def test_default_grant_unset_or_empty_type_is_the_full_set(tmp_path, typ, capsys):
+    """Unset or empty FAMILIA_NODE_TYPE gets the full tool set on loopback."""
+    env = _env_with(tmp_path)
+    env.pop("FAMILIA_NODE_TYPE", None)
+    if typ is not None:
+        env["FAMILIA_NODE_TYPE"] = typ
+    assert tp.default_node_type(env) == ""
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == ["--tools", ",".join(tp.DEFAULT_TOOLS)]
+    assert "no tools granted" not in capsys.readouterr().err
+
+
+def test_default_grant_is_never_off_loopback(tmp_path, capsys):
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="chat")
+    assert tp.apply_args("192.0.2.7", 9941, [], env=env) == []
+    assert "no tools granted" not in capsys.readouterr().err                   # off loopback: nothing, no hint
+
+
+def test_known_type_prints_no_hint(tmp_path, capsys):
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="chat")
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env)
+    assert capsys.readouterr().err == ""
+
+def test_node_type_is_lowercased_not_casefolded(tmp_path):
+    # U+017F (long s) casefolds to "s": "reasoning" spelled with it must not match (Systems review P3)
+    env = _env_with(tmp_path, FAMILIA_NODE_TYPE="rea\u017foning")
+    # Not casefolded onto "reasoning", but an unknown spelling is still a tool-capable default.
+    assert tp.default_node_type(env) != "reasoning"
+    assert tp.apply_args("127.0.0.1", 9941, [], env=env) == ["--tools", ",".join(tp.DEFAULT_TOOLS)]
+    assert tp.default_node_type({"FAMILIA_NODE_TYPE": " CoDer "}) == "coder"

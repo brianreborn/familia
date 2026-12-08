@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Local host connection overlay for familia (#104).
 
-Tracked graph.yaml must not carry RFC1918/link-local/ULA addresses, Termux
-u0_a* accounts, or fleet-specific login names. Real addr/user/port (and mesh
-bind) live in an untracked overlay merged at load time.
+Tracked graph.yaml should keep RFC1918/link-local/ULA addresses, Termux
+u0_a* accounts, and fleet-specific login names out of git. Real addr/user/port
+(and mesh bind) live in an untracked overlay merged at load time. A private
+literal in a tracked file is a warning (#104), not a load/start/lint failure.
 
 Lookup order (first existing file wins):
   1. $FAMILIA_HOSTS_OVERLAY (explicit path)
@@ -187,7 +188,7 @@ def _scan_text_for_private(text: str, path_label: str) -> list[str]:
         if bad:
             # Allow CIDR-ish only when clearly a /prefix in pentest fixtures? Still
             # private — reject in tracked graph.yaml body.
-            errs.append(f"{path_label}: private/link-local address {bad!r} must not appear in tracked config (#104)")
+            errs.append(f"{path_label}: private/link-local address {bad!r} in tracked config (#104)")
     for m in _IPV6_RE.finditer(text):
         tok = m.group(0)
         # Avoid matching bare times / git shas: require at least two colons handled by regex
@@ -195,9 +196,9 @@ def _scan_text_for_private(text: str, path_label: str) -> list[str]:
             continue
         bad = _private_ip_literal(tok)
         if bad:
-            errs.append(f"{path_label}: private/link-local address {bad!r} must not appear in tracked config (#104)")
+            errs.append(f"{path_label}: private/link-local address {bad!r} in tracked config (#104)")
     for m in _TERMUX_USER_RE.finditer(text):
-        errs.append(f"{path_label}: Termux account {m.group(0)!r} must not appear in tracked config (#104)")
+        errs.append(f"{path_label}: Termux account {m.group(0)!r} in tracked config (#104)")
     return errs
 
 
@@ -212,14 +213,14 @@ def _check_host_fields(graph: dict, path_label: str) -> list[str]:
                 # Any concrete IP in tracked hosts.addr is rejected (use overlay).
                 try:
                     ipaddress.ip_address(str(addr).strip())
-                    errs.append(f"{path_label}: hosts.{name}.addr={addr!r} must be a placeholder or omitted (#104)")
+                    errs.append(f"{path_label}: hosts.{name}.addr={addr!r} is a concrete address in tracked config (#104)")
                 except ValueError:
                     pass  # hostname-like; still discourage fleet DNS — allow non-IP for now
         user = h.get("user")
         if user is not None and not is_placeholder(user):
             if _TERMUX_USER_RE.search(str(user)) or str(user).strip() not in PLACEHOLDERS:
                 # Fleet-specific login names belong in the overlay only.
-                errs.append(f"{path_label}: hosts.{name}.user={user!r} must be a placeholder or omitted (#104)")
+                errs.append(f"{path_label}: hosts.{name}.user={user!r} is a concrete login in tracked config (#104)")
         port = h.get("port")
         # Ports alone are low sensitivity; still prefer overlay. No hard fail on
         # well-known 22/8022 — privacy focus is addr/user. (Acceptance allows omit.)
@@ -231,7 +232,7 @@ def _check_host_fields(graph: dict, path_label: str) -> list[str]:
         if bind is not None and not is_placeholder(bind):
             try:
                 ipaddress.ip_address(str(bind).strip())
-                errs.append(f"{path_label}: meshes.{name}.bind={bind!r} must be a placeholder or omitted (#104)")
+                errs.append(f"{path_label}: meshes.{name}.bind={bind!r} is a concrete address in tracked config (#104)")
             except ValueError:
                 pass
     return errs
@@ -274,7 +275,10 @@ def _is_untracked_generated_graph(path_label) -> bool:
 
 def privacy_lint_graph(graph: dict, path_label: str = "graph.yaml",
                        raw_text: str | None = None) -> list[str]:
-    """Reject private connection literals in a tracked graph (no overlay applied)."""
+    """Warn about private connection literals in a tracked graph (no overlay applied).
+
+    Findings are warnings only: they must not fail load, start, or lint (#104).
+    """
     errs = _check_host_fields(graph, path_label)
     # Generated private topologies are intentionally host-local and may carry an
     # explicit 0.0.0.0 listener; tracked fleet graphs still require overlays.
@@ -293,7 +297,7 @@ def privacy_lint_path(path, skip_overlay_files=True) -> list[str]:
     """Lint a YAML file on disk for private connection literals."""
     p = Path(path)
     name = p.name
-    if skip_overlay_files and name in ("hosts.local.yaml", "graph.local.yaml", "monitor.json"):
+    if skip_overlay_files and name in ("hosts.local.yaml", "graph.local.yaml", "security.local.yaml", "monitor.json"):
         return []
     try:
         raw = p.read_text(encoding="utf-8")
@@ -331,7 +335,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_path = sub.add_parser("path", help="print resolved overlay path (or default if missing)")
     p_path.add_argument("--graph", default="graph.yaml")
-    p_lint = sub.add_parser("lint", help="privacy-lint a tracked graph (no overlay)")
+    p_lint = sub.add_parser("lint", help="privacy-lint a tracked graph (warnings only, no overlay)")
     p_lint.add_argument("graph", nargs="?", default="graph.yaml")
     p_show = sub.add_parser("show", help="print merged hosts addr/user/port for debugging")
     p_show.add_argument("--graph", default="graph.yaml")
@@ -341,10 +345,10 @@ def main(argv=None) -> int:
         print(p if p else default_overlay_path())
         return 0 if p else 1
     if a.cmd == "lint":
-        errs = privacy_lint_path(a.graph)
-        for e in errs:
-            print(f"privacy: ERROR: {e}", file=sys.stderr)
-        return 1 if errs else 0
+        warns = privacy_lint_path(a.graph)
+        for e in warns:
+            print(f"privacy: WARNING: {e}", file=sys.stderr)
+        return 0
     if a.cmd == "show":
         g = load_graph_with_overlay(a.graph)
         for name, h in sorted((g.get("hosts") or {}).items()):

@@ -31,6 +31,16 @@ _ISOLATED = tempfile.mkdtemp(prefix="familia-home-test-")
 os.chmod(_ISOLATED, 0o700)
 for _sub in ("cache", "run", ".local"):
     os.makedirs(os.path.join(_ISOLATED, _sub), mode=0o700, exist_ok=True)
+# The gum home kicks scripts/prefetch-first-models.sh, whose add_model.py writes
+# the fetched GGUF path (under this temp HOME) into BOOTSTRAPS/config/models-preset.ini.
+# Point CODE_BOOTSTRAPS at a private copy of that config so a test run never edits the
+# shared code-bootstraps-llama.cpp checkout (a /tmp model path there broke serve.sh).
+_BOOTSTRAPS = os.path.join(_ISOLATED, "code-bootstraps-llama.cpp")
+os.makedirs(os.path.join(_BOOTSTRAPS, "config"), mode=0o700, exist_ok=True)
+for _name in ("models-manifest.json", "models-preset.ini"):
+    _src = os.path.join(ROOT, "code-bootstraps-llama.cpp", "config", _name)
+    if os.path.isfile(_src):
+        shutil.copyfile(_src, os.path.join(_BOOTSTRAPS, "config", _name))
 
 
 def base_env(**kw):
@@ -41,6 +51,7 @@ def base_env(**kw):
     env["HOME"] = _ISOLATED
     env["XDG_CACHE_HOME"] = os.path.join(_ISOLATED, "cache")
     env["XDG_RUNTIME_DIR"] = os.path.join(_ISOLATED, "run")
+    env["CODE_BOOTSTRAPS"] = _BOOTSTRAPS
     parts = [p for p in env.get("PATH", "").split(os.pathsep)
              if p and not p.endswith(os.sep + ".local" + os.sep + "bin") and not p.endswith("/.local/bin")]
     env["PATH"] = os.pathsep.join(parts) or "/usr/bin:/bin"
@@ -1590,3 +1601,13 @@ def test_unpinned_gum_version_is_refused(tmp_path):
     r = run(["sh", script, "--yes"], env=env)
     assert r.returncode != 0
     assert "pinned" in (r.stdout + r.stderr).lower()
+
+
+def test_base_env_isolates_bootstraps_preset():
+    """Tests must not write the shared models-preset.ini (e2e 2026-12-08, #889 follow-up)."""
+    env = base_env()
+    assert env["CODE_BOOTSTRAPS"] == _BOOTSTRAPS
+    assert os.path.realpath(_BOOTSTRAPS).startswith(os.path.realpath(_ISOLATED) + os.sep)
+    shared = os.path.realpath(os.path.join(ROOT, "code-bootstraps-llama.cpp"))
+    assert not os.path.realpath(_BOOTSTRAPS).startswith(shared)
+

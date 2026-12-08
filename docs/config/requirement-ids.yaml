@@ -46,6 +46,9 @@ graph:
     port:
       id: CFG-GRAPH-HOSTS-015
       status: IMPLEMENTED
+    sidecar_ram_mib:
+      id: CFG-GRAPH-HOSTS-016
+      status: IMPLEMENTED
   transports:
     kind:
       id: CFG-GRAPH-TRANSPORTS-001
@@ -167,6 +170,18 @@ graph:
     text_roles:
       id: CFG-GRAPH-MODELS-011
       status: IMPLEMENTED
+    mmproj:
+      id: CFG-GRAPH-MODELS-012
+      status: IMPLEMENTED
+    mmproj_sha256:
+      id: CFG-GRAPH-MODELS-013
+      status: IMPLEMENTED
+    fetch_pick:
+      id: CFG-GRAPH-MODELS-014
+      status: IMPLEMENTED
+    class:
+      id: CFG-GRAPH-MODELS-015
+      status: IMPLEMENTED
   nodes:
     model:
       id: CFG-GRAPH-NODES-001
@@ -218,6 +233,9 @@ graph:
       status: IMPLEMENTED
     slot_save:
       id: CFG-GRAPH-NODES-017
+      status: IMPLEMENTED
+    context_shift:
+      id: CFG-GRAPH-NODES-113
       status: IMPLEMENTED
     spill_path:
       id: CFG-GRAPH-NODES-018
@@ -354,6 +372,9 @@ graph:
       status: IMPLEMENTED
     mcp:
       id: CFG-GRAPH-AGENTS-009
+      status: IMPLEMENTED
+    server_tools_mcp:
+      id: CFG-GRAPH-AGENTS-010
       status: IMPLEMENTED
   fleets:
     repo:

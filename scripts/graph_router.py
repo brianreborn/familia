@@ -21,11 +21,13 @@ Rules (the point of this file):
 Config is a small YAML (`routes.yaml`), optionally pointing at a graph.yaml so node
 names resolve from the graph (url from bind/port and the hosts overlay addr).
 """
-import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets, socket, sys, threading, urllib.parse
+import argparse, base64, hashlib, http.client, ipaddress, json, os, re, secrets, socket, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import elevated_tools  # noqa: E402
 from loopback import is_loopback  # noqa: E402
+import tool_loop  # noqa: E402
 
 SLASH_ONLY = {"guardian", "pentest", "defender"}
 KINDS = {"chat", "embedding"}
@@ -78,19 +80,32 @@ def _node(name, spec):
             raise ConfigError(f"node {name}: context_tokens must be an integer")
         if context_tokens < 1:
             raise ConfigError(f"node {name}: context_tokens must be positive")
+    if not isinstance(spec.get("chunking", True), bool):
+        raise ConfigError(f"node {name}: chunking must be true or false")
+    kv = spec.get("kv")
+    if kv is not None and not (isinstance(kv, dict) and kv.get("slot_dir") and kv.get("model_path")):
+        raise ConfigError(f"node {name}: kv needs slot_dir and model_path (plus model_version, quant, cache_type_k/v)")
+    try:
+        agent_loop = tool_loop.parse_config(f"node {name}", spec.get("agent_loop"))
+    except ValueError as e:
+        raise ConfigError(str(e))
+    if agent_loop and (remote or kind != "chat"):
+        raise ConfigError(f"node {name}: agent_loop runs Server Tools and needs a loopback chat node")
     return {"name": name, "url": f"http://{u.netloc}", "host": u.hostname, "port": u.port, "kind": kind,
-            "remote": remote, "tools": bool(spec.get("tools")), "key_file": spec.get("key_file"),
-            "graph_host": spec.get("graph_host"), "context_tokens": context_tokens}
+            "remote": remote, "tools": bool(spec.get("tools")) or bool(agent_loop), "key_file": spec.get("key_file"),
+            "agent_loop": agent_loop,
+            "graph_host": spec.get("graph_host"), "context_tokens": context_tokens,
+            "kv": kv, "handoff_to": spec.get("handoff_to"), "chunking": spec.get("chunking", True)}
 
 
 def nodes_from_graph(graph, here=None):
     """Routable nodes of a familia graph.yaml (hosts overlay applied by familia_yaml).
     Planned and slash-only TYPEs are recorded as refusals, not dropped silently."""
     out, refused = {}, {}
+    import validate_graph as vg
     hosts = graph.get("hosts") or {}
     models = graph.get("models") or {}
     for name, n in (graph.get("nodes") or {}).items():
-        import validate_graph as vg
         if n.get("status") != "active":
             refused[name] = f"node {name} is {n.get('status') or 'not active'}; not auto-routable"; continue
         node_role = vg.normalize_role(n.get("role"))
@@ -109,7 +124,6 @@ def nodes_from_graph(graph, here=None):
                 refused[name] = f"node {name} on host {h} binds loopback ({n.get('bind')}); unreachable from {here}"; continue
         tools = False
         try:
-            import validate_graph as vg
             tools = bool(vg.tool_policy(graph, name))
         except Exception:
             pass
@@ -169,24 +183,119 @@ def _route(cfg, name, spec):
             "slash": spec.get("slash", True)}
 
 
+def _node_type(graph, name):
+    import validate_graph as vg
+    n = graph["nodes"][name]
+    return vg.normalize_role(n.get("role")) or vg.normalize_role(((graph.get("models") or {}).get(n.get("model")) or {}).get("role"))
+
+
+def _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated=None):
+    """#199: graph aliases alone leave routing a no-op in two cases. (1) A routable node no
+    alias points at (a host with active nodes but no gateway alias, or a TYPE with no alias such
+    as chat/decision) was unreachable. (2) A request for a TYPE name had no route. Only when the
+    config declares no `routes:` of its own, add in graph order:
+      * a route named like each routable node nothing else targets;
+      * a route named like a TYPE (role) for the routable nodes of that TYPE, a fallback list when
+        there are several (placement is the host; first reachable answers), same kind only.
+    Explicit aliases, routes and refusals always win a name; nothing here overrides them. A node
+    whose tool grant is the unbounded "all" token, or names a tool outside the default set, is refused
+    (409, saying how to enable it) unless the allow_elevated_tools opt-in is on (`elevated`, see
+    scripts/elevated_tools.py) or an operator routes it explicitly. Even then it is reachable by
+    its node name only, never through a TYPE route, so a failover cannot escalate the grant."""
+    import validate_graph as vg
+    covered = {cfg["raw_routes"][a] for a in imported if isinstance(cfg["raw_routes"].get(a), str)}
+    ok = []
+    for n in graph_nodes:
+        pol = vg.tool_policy(graph, n)
+        if pol == "all" or (isinstance(pol, list) and not set(pol) <= set(vg.DEFAULT_SERVER_TOOLS)):
+            if elevated:   # explicit opt-in (elevated_tools.py): routed by node name only, and listed loudly
+                cfg["elevated_routed"].append(n)
+            else:
+                why = elevated_tools.REFUSED_HOW_TO.format(node=f"node {n}")
+                cfg["refused"].setdefault(n, why); cfg["refused_routes"].setdefault(n, why)
+                continue
+        ok.append(n)
+    for n in ok:
+        if n not in covered and n not in cfg["raw_routes"] and NAME_RE.match(str(n)):
+            cfg["raw_routes"][n] = n
+    by_type = {}
+    for n in ok:
+        if n in cfg["elevated_routed"]:   # never in a TYPE route: a failover must not escalate the grant
+            continue
+        t = _node_type(graph, n)
+        if t and t not in SLASH_ONLY:
+            by_type.setdefault(t, []).append(n)
+    for t, names in by_type.items():
+        if (t in cfg["raw_routes"] or t in cfg["refused_routes"] or t in specs or t in cfg["refused"]
+                or not NAME_RE.match(t)):
+            continue
+        if len({specs[n]["kind"] if isinstance(specs[n], dict) else "chat" for n in names}) != 1:
+            continue
+        cfg["raw_routes"][t] = names if len(names) > 1 else names[0]
+
+
+def _grant_within(cand, ceiling):
+    """True when tool grant `cand` gives no more than `ceiling` ("all" or a list of tool names)."""
+    if ceiling == "all":
+        return True
+    if cand == "all":
+        return False
+    return set(cand or []) <= set(ceiling or [])
+
+
+def _alias_fallback(cfg, graph, here, graph_nodes, target):
+    """Local nodes that stand in for a graph alias whose target runs on another host (#199).
+    Host is placement only: the alias means its TYPE, so an active local node of the same TYPE and
+    kind serves it, in graph order (first reachable answers). Never a slash-only/fail-closed or
+    planned node, and never one whose tool grant exceeds the alias target's own. [] when none."""
+    import validate_graph as vg
+    gn = (graph.get("nodes") or {}).get(target)
+    if here is None or not gn or gn.get("status") != "active" or target in cfg["nodes"] or gn.get("host") == here:
+        return []
+    if vg.is_fail_closed(graph, target):
+        return []
+    typ = _node_type(graph, target)
+    if not typ or typ in SLASH_ONLY:
+        return []
+    kind = "embedding" if gn.get("embeddings") else "chat"
+    ceiling = vg.tool_policy(graph, target)
+    return [n for n in graph_nodes
+            if n in cfg["nodes"] and _node_type(graph, n) == typ and cfg["nodes"][n]["kind"] == kind
+            and not vg.is_fail_closed(graph, n) and _grant_within(vg.tool_policy(graph, n), ceiling)]
+
+
 def compile_config(doc, base_dir=".", graph=None, here=None):
     """routes.yaml dict -> {nodes, routes}. Raises ConfigError with one clear message."""
     if not isinstance(doc, dict) or doc.get("version", 1) != 1:
         raise ConfigError("routes config needs version: 1")
-    cfg = {"nodes": {}, "refused": {}, "raw_routes": dict(doc.get("routes") or {}),
+    cfg = {"nodes": {}, "refused": {}, "fallbacks": {}, "raw_routes": dict(doc.get("routes") or {}),
            "refused_routes": {k: str(v) for k, v in dict(doc.get("refused_routes") or {}).items()}}
     imported = set()
     if graph is None and doc.get("graph"):
         import familia_yaml
         graph = familia_yaml.load(os.path.join(base_dir, doc["graph"]))
     here = doc.get("host", here)
+    elevated = elevated_tools.source(doc=doc)
+    cfg["elevated_routed"] = []
+    if elevated:   # loud on every compile (startup and each reload), not just once
+        print("graph-router: " + elevated_tools.LOG_WARNING.format(source=elevated), file=sys.stderr)
     specs = {}
+    graph_nodes = []
     if graph is not None:
         specs, cfg["refused"] = nodes_from_graph(graph, here)
+        graph_nodes = list(specs)
         for alias, a in (graph.get("aliases") or {}).items():   # graph aliases are routes for free
             if isinstance(a, dict) and isinstance(a.get("node"), str):
                 if alias not in cfg["raw_routes"]:
                     cfg["raw_routes"][alias] = a["node"]; imported.add(alias)
+        if not doc.get("routes") and here is None:
+            # nodes_from_graph treats an unknown host as "everything is local" (one loopback address), so
+            # TYPE routes could span hosts and be answered by an unrelated server on a shared port.
+            print("graph-router: implicit TYPE/node routes skipped: this host is unknown "
+                  "(set `host:` in the routes config or pass --host-id); only graph aliases are routed",
+                  file=sys.stderr)
+        elif not doc.get("routes"):
+            _implicit_graph_routes(cfg, graph, graph_nodes, specs, imported, elevated)
     for n, s in (doc.get("nodes") or {}).items():
         specs[n] = s if n not in specs or not isinstance(s, dict) else {**specs[n], **s}
     for n, s in specs.items():
@@ -203,6 +312,11 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
             routes[r] = _route(cfg, r, s)
         except ConfigError as e:
             if r not in imported: raise
+            fb = _alias_fallback(cfg, graph, here, graph_nodes, cfg["raw_routes"][r]) if isinstance(cfg["raw_routes"][r], str) else []
+            if fb:   # target on another host: a local node of the same TYPE serves the alias (#199)
+                routes[r] = _route(cfg, r, fb if len(fb) > 1 else fb[0])
+                cfg["fallbacks"][r] = {"for": cfg["raw_routes"][r], "nodes": fb}
+                continue
             cfg["refused_routes"][r] = str(e)   # graph alias to a planned/slash-only node: 409, not dropped
     cfg["routes"] = routes
     _check_cycles(cfg)
@@ -265,8 +379,34 @@ def cleartext_key_warnings(cfg):
     return out
 
 
+def _tools_api(node):
+    """The node's own Server Tools (GET/POST /tools), limited to agent_loop.allow (loopback only)."""
+    import familia_auth, server_tools_mcp
+    key_file = (os.path.expanduser(node["key_file"]) if node.get("key_file")
+                else familia_auth.instance_key_file(port=node["port"]))
+    return server_tools_mcp.Bridge(node["host"], node["port"], set(node["agent_loop"]["allow"]), key_file)
+
+
 class Down(Exception):
-    """Node unreachable or not ready: the only failure a fallback may skip."""
+    """Node unreachable or not ready: a fallback may skip it."""
+
+
+class Overflow(RouteError):
+    """The request cannot fit this node's context window (our own check, or the node's
+    exceed_context_size_error 400). Same-model only: it is returned to the caller, never retried on
+    another node (a larger node needs a KV handoff, not a re-sent conversation; #319/#536)."""
+    def __init__(self, message, **extra):
+        super().__init__(400, message, code="exceed_context_size_error", **extra)
+
+
+def _is_overflow_reply(status, raw):
+    if status != 400:
+        return False
+    try:
+        e = json.loads(raw)["error"]
+        return e.get("type") == "exceed_context_size_error" or e.get("code") == "exceed_context_size_error"
+    except Exception:
+        return False
 
 
 def _key_headers(node):
@@ -344,16 +484,20 @@ def _last_user(body):
 
 
 def _prompt_tokens(body):
-    """Conservative, tokenizer-independent prompt estimate for admission control.
+    """Conservative, tokenizer-independent prompt estimate, used ONLY when the node's /tokenize is
+    unreachable: UTF-8 bytes / 2 of the request's messages, tools, tool_choice and input.
 
-    The router cannot assume the target tokenizer. Three characters per token is
-    deliberately conservative for JSON/tool output and multilingual text.
+    Why bytes/2: ordinary English is ~4 bytes/token, code and JSON ~3, but digits, base64 and hashes
+    tokenize near 1 byte/token and CJK is 3 bytes for 1-2 tokens. chars/3 under-counts the first
+    group and, counting characters, under-counts non-Latin text twice over. bytes/2 over-counts normal
+    text (trimming a little too much history is the safe side) and covers CJK; only a pure digit
+    or base64 flood can still exceed it, and then the node's own 400 is relayed as before.
     """
     material = []
     for key in ("messages", "tools", "tool_choice", "input"):
         if key in body:
             material.append(json.dumps(body[key], ensure_ascii=False, separators=(",", ":")))
-    return (sum(len(s) for s in material) + 2) // 3
+    return (sum(len(s.encode("utf-8")) for s in material) + 1) // 2
 
 
 def _truncate_text(text, limit, marker):
@@ -366,78 +510,310 @@ def _truncate_text(text, limit, marker):
     return text[:left] + marker + text[-right:]
 
 
-def _fit_context(node, body):
-    """Fit a request without silently dropping messages or changing user text.
+_TOK_CACHE_MAX = 4096
+_TOK_DOWN_S = 30.0
+_MSG_OVERHEAD = 8     # chat-template framing per message, tokens
 
-    Tool results are the only content eligible for automatic reduction. The
-    beginning and end are retained with an explicit marker. If non-tool input
-    alone is too large, return a structured client error instead.
-    """
-    limit = node.get("context_tokens")
-    if not limit:
-        return body
-    prompt = _prompt_tokens(body)
+
+def _node_tokens(node, text):
+    """Real token count of text from the node's own /tokenize, or None when it cannot answer
+    (down, no endpoint, bad reply). Cached per node by text; a failure pauses tokenizing 30 s."""
+    cache = node.setdefault("_tok_cache", {})
+    if text in cache:
+        return cache[text]
+    if time.monotonic() < node.get("_tok_down_until", 0.0):
+        return None
+    n = None
+    try:
+        conn = http.client.HTTPConnection(node["host"], node["port"], timeout=CONNECT_S)
+        try:
+            conn.request("POST", "/tokenize", body=json.dumps({"content": text, "add_special": False}).encode(),
+                         headers={"Content-Type": "application/json", **_key_headers(node)})
+            r = conn.getresponse()
+            data = json.loads(r.read())
+            if r.status == 200 and isinstance(data.get("tokens"), list):
+                n = len(data["tokens"])
+        finally:
+            conn.close()
+    except (OSError, http.client.HTTPException, ValueError, KeyError, RouteError, AttributeError):
+        n = None
+    if n is None:
+        node["_tok_down_until"] = time.monotonic() + _TOK_DOWN_S
+        return None
+    if len(cache) >= _TOK_CACHE_MAX:
+        cache.clear()
+    cache[text] = n
+    return n
+
+
+def _msg_text(m):
+    c = m.get("content") if isinstance(m, dict) else m
+    if isinstance(c, str):
+        text = c
+    else:
+        text = json.dumps(c, ensure_ascii=False, separators=(",", ":"))
+    if isinstance(m, dict) and m.get("tool_calls"):
+        text += json.dumps(m["tool_calls"], ensure_ascii=False, separators=(",", ":"))
+    return text
+
+
+def _measure(node, body):
+    """Prompt tokens: the node's real /tokenize counts when available, else the conservative bytes/2 estimate."""
+    total = 0
+    for m in body.get("messages") or []:
+        t = _node_tokens(node, _msg_text(m))
+        if t is None:
+            return _prompt_tokens(body)
+        total += t + _MSG_OVERHEAD
+    for key in ("tools", "tool_choice", "input"):
+        if key in body:
+            t = _node_tokens(node, json.dumps(body[key], ensure_ascii=False, separators=(",", ":")))
+            if t is None:
+                return _prompt_tokens(body)
+            total += t
+    return total + 8
+
+
+def _units(messages):
+    """Group messages into turns that must stay together: an assistant message with tool_calls
+    and the tool replies after it are one unit, so a pair is never split."""
+    out = []
+    for m in messages:
+        if out and isinstance(m, dict) and m.get("role") == "tool" and out[-1][0].get("tool_calls"):
+            out[-1].append(m)
+        elif isinstance(m, dict) and m.get("role") == "tool" and out and out[-1][0].get("role") == "tool":
+            out[-1].append(m)
+        else:
+            out.append([m])
+    return out
+
+
+def _window_bounds(messages):
+    """(head, last_user): messages[:head] are the leading system/developer messages and
+    messages[last_user:] the last user turn and what follows it; the history between may be windowed."""
+    head = 0
+    while head < len(messages) and isinstance(messages[head], dict) and messages[head].get("role") in ("system", "developer"):
+        head += 1
+    last_user = max((i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"),
+                    default=len(messages) - 1)
+    return head, max(last_user, head)
+
+
+def _requested_tokens(body):
+    """The request's max_tokens (default DEFAULT_COMPLETION_RESERVE); RouteError 400 unless a positive integer."""
     try:
         requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
     except (TypeError, ValueError):
         raise RouteError(400, "max_tokens must be a positive integer")
     if requested < 1:
         raise RouteError(400, "max_tokens must be a positive integer")
-    available = limit - requested
-    if prompt <= available:
+    return requested
+
+
+def _fit_context(node, body):
+    """Fit a request to the node's window instead of refusing it.
+
+    1. tool results are cut first (head and tail kept, explicit marker);
+    2. then the oldest whole turns of history are dropped (system messages, the last user turn
+       and what follows it are always kept; tool_call/tool pairs go together);
+    3. max_tokens is clamped to the room left, never rejected;
+    4. only when the system messages plus the last turn alone cannot fit is the request refused
+       (an Overflow, 400, never re-sent to another node).
+    Prompt sizes come from the node's /tokenize; the UTF-8 bytes/2 estimate is the fallback only when it is unavailable.
+    """
+    limit = node.get("context_tokens")
+    if not limit:
+        return body
+    requested = _requested_tokens(body)
+    # room kept for the reply while fitting history: all of max_tokens up to a quarter of the window
+    floor = min(requested, max(16, limit // 4))
+    available = limit - floor
+    prompt = _measure(node, body)                    # always the node's /tokenize when reachable (no estimate gate)
+    if prompt <= limit - requested:
         return body
     fitted = dict(body)
-    nonce = secrets.token_hex(32)
-    marker = f"\n\n/*{nonce}*/\n\n"
+    warnings = []
     messages = [dict(m) if isinstance(m, dict) else m for m in (body.get("messages") or [])]
-    # Reduce the largest tool messages first. Recompute after every reduction
-    # because JSON overhead and tool metadata also count toward the budget.
-    candidates = [m for m in messages if isinstance(m, dict) and m.get("role") == "tool"
-                  and isinstance(m.get("content"), str)]
-    while candidates and _prompt_tokens(dict(fitted, messages=messages)) > available:
-        target = max(candidates, key=lambda m: len(m["content"]))
-        current = target["content"]
-        excess = _prompt_tokens(dict(fitted, messages=messages)) - available
-        new_len = max(32, len(current) - max(32, excess * 3))
-        if new_len >= len(current):
-            new_len = len(current) // 2
-        target["content"] = _truncate_text(current, new_len, marker)
-        if len(target["content"]) <= len(marker):
-            candidates.remove(target)
+    if prompt > available:
+        nonce = secrets.token_hex(32)
+        marker = f"\n\n/*{nonce}*/\n\n"
+        candidates = [m for m in messages if isinstance(m, dict) and m.get("role") == "tool"
+                      and isinstance(m.get("content"), str)]
+        cut = False
+        while candidates and prompt > available:
+            target = max(candidates, key=lambda m: len(m["content"]))
+            current = target["content"]
+            new_len = max(len(marker) + 32, len(current) - max(32, (prompt - available) * 3))
+            if new_len >= len(current):
+                new_len = len(current) // 2
+            target["content"] = _truncate_text(current, new_len, marker)
+            cut = True
+            if len(target["content"]) <= len(marker):
+                candidates.remove(target)
+            prompt = _measure(node, dict(fitted, messages=messages))
+        if cut:
+            warnings.append(f"tool output truncated for node {node['name']} before context limit "
+                            f"prompt_tokens={prompt}/{limit}; nonce_prefix={nonce[:32]}")
+    if prompt > available:
+        head, last_user = _window_bounds(messages)
+        units = _units(messages[head:last_user])
+        sysmsgs, tail = messages[:head], messages[last_user:]
+        dropped = 0
+        while units and prompt > available:
+            gone = units.pop(0)
+            dropped += len(gone)
+            messages = sysmsgs + [m for u in units for m in u] + tail
+            prompt = _measure(node, dict(fitted, messages=messages))
+        if dropped:
+            warnings.append(f"history window: dropped {dropped} oldest message(s) for node {node['name']} "
+                            f"prompt_tokens={prompt}/{limit}")
+    if prompt >= limit:
+        raise Overflow(f"request exceeds node {node['name']} context window: the system messages and the last turn alone "
+                       f"need {prompt} tokens of {limit}; send less in the last message or use a larger node",
+                       node=node["name"], n_prompt_tokens=prompt, n_ctx=limit)
     fitted["messages"] = messages
-    final_prompt = _prompt_tokens(fitted)
-    if final_prompt > available:
-        raise RouteError(400, f"request exceeds node {node['name']} context window after tool-output truncation: "
-                             f"estimated prompt {final_prompt} tokens + max_tokens {requested} > context_tokens {limit}; "
-                             "reduce non-tool input or max_tokens",
-                         node=node["name"], estimated_prompt_tokens=final_prompt,
-                         max_tokens=requested, context_tokens=limit)
-    fitted["_familia_context_warning"] = (
-        f"tool output truncated for node {node['name']} before context limit "
-        f"prompt_tokens={final_prompt}/{limit}; nonce_prefix={nonce[:32]}"
-    )
+    room = limit - prompt
+    if room < requested and ("max_tokens" in body or room < DEFAULT_COMPLETION_RESERVE):
+        fitted["max_tokens"] = room
+        warnings.append(f"max_tokens clamped {requested}->{room} for node {node['name']} (prompt_tokens={prompt}/{limit})")
+    if warnings:
+        prior = body.get("_familia_context_warning")
+        fitted["_familia_context_warning"] = "; ".join(warnings + ([prior] if prior else []))
     return fitted
 
 
+def _chunk_input(node, body):
+    """Read oversized input in chunks on this node (scripts/context_chunker.py) before the
+    deterministic window in _fit_context. Refuses (Overflow 400 with a reason) only when chunking
+    is impossible; a node that goes down mid-read raises Down so a fallback route moves on."""
+    import context_chunker as cc
+    if not node.get("context_tokens") or not cc.enabled(node):
+        return body
+    def complete(messages, max_tokens):
+        st, _, raw = call_node(node, "/v1/chat/completions",
+                               {"model": node["name"], "messages": messages, "max_tokens": max_tokens,
+                                "temperature": 0, "stream": False, "cache_prompt": False})
+        if st != 200:
+            raise cc.Chunking("chunk_read_failed", f"node {node['name']} answered HTTP {st} to a chunk read")
+        return _content(raw, f"node {node['name']} chunk read")
+    def count(text):
+        t = _node_tokens(node, text)
+        return t if t is not None else (len(text.encode("utf-8")) + 1) // 2
+    try:
+        out, warnings = cc.prepare(node, body, measure=lambda b: _measure(node, b), count=count, complete=complete,
+                                   requested=_requested_tokens(body), window_bounds=_window_bounds, units=_units)
+    except cc.Chunking as e:
+        raise Overflow(f"request exceeds node {node['name']} context window and cannot be read in chunks: {e}",
+                       node=node["name"], n_ctx=node["context_tokens"], reason=e.reason)
+    if warnings:
+        out["_familia_context_warning"] = "; ".join(warnings)
+    return out
+
+
+def _needs_window(node, body):
+    """True when the request does not fit the node's window as sent (history would be cut)."""
+    limit = node.get("context_tokens")
+    if not limit:
+        return False
+    try:
+        requested = int(body.get("max_tokens", DEFAULT_COMPLETION_RESERVE))
+    except (TypeError, ValueError):
+        return False
+    return _prompt_tokens(body) > limit - requested and _measure(node, body) > limit - requested
+
+
+def kv_handoff_to(src, dst, turn):
+    """Hand src's slot KV to dst (identical model only). True only if the receiver restored it;
+    every refusal or error returns False and the caller keeps the same-node sliding window."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "c2c"))
+        import kv_handoff as kh
+        def side(n):
+            k = n["kv"]
+            ident = kh.identity(k["model_path"], k.get("model_version", ""), k.get("quant", ""),
+                                k.get("cache_type_k", "f16"), k.get("cache_type_v", "f16"),
+                                k.get("backend", "cpu"), k.get("repack", "none"))
+            return {"url": n["url"], "slot_dir": os.path.expanduser(k["slot_dir"]), "slot": k.get("slot", 0), "identity": ident}
+        res = kh.handoff(side(src), side(dst), turn, via=(src["kv"].get("via") or "local"))
+        return res.ok
+    except Exception as e:
+        print(f"familia-router: kv handoff {src['name']}->{dst['name']} failed: {e.__class__.__name__}: {e}", file=sys.stderr)
+        return False
+
+
+def _raise_if_overflow(res, ref):
+    """A node's exceed_context_size_error 400 becomes our Overflow (returned, never retried elsewhere)."""
+    if isinstance(res, tuple) and _is_overflow_reply(res[0], res[2]):
+        try:
+            up = json.loads(res[2])["error"]
+        except Exception:
+            up = {}
+        raise Overflow(f"node {ref} refused the request: {up.get('message') or 'exceeds the context window'}",
+                       node=ref, n_prompt_tokens=up.get("n_prompt_tokens"), n_ctx=up.get("n_ctx"))
+
+
 class Router:
-    def __init__(self, cfg):
+    def __init__(self, cfg, handoff=kv_handoff_to):
         self.cfg = cfg
+        self.handoff = handoff
+        self._turns = {}
 
     def node(self, n):
         return self.cfg["nodes"][n]
 
-    def run(self, ref, path, body, trail, stream_to=None):
-        """Resolve ref (route or node) and serve. Returns (status, headers, raw, node_name)."""
+    def run(self, ref, path, body, trail, stream_to=None, agentic=True):
+        """Resolve ref (route or node) and serve. Returns (status, headers, raw, node_name).
+        agentic=False (internal calls such as the router's classifier) never runs a tool loop."""
         if ref in self.cfg["routes"] and not (self.cfg["routes"][ref]["type"] == "single"
                                               and self.cfg["routes"][ref]["nodes"] == [ref] and ref in self.cfg["nodes"]):
             return self.route(ref, path, body, trail, stream_to)
         n = self.node(ref)
-        body = _fit_context(n, body)
+        if agentic and path == "/v1/chat/completions" and tool_loop.wants_loop(n.get("agent_loop"), body):
+            return self._agentic(ref, n, path, body, stream_to)
+        tgt = self.cfg["nodes"].get(n.get("handoff_to") or "")
+        if tgt and n.get("kv") and tgt.get("kv") and _needs_window(n, body):
+            self._turns[ref] = self._turns.get(ref, 0) + 1
+            if self.handoff(n, tgt, self._turns[ref]):
+                ref, n = n["handoff_to"], tgt      # receiver now holds the KV
+            # refused: same node, PR 1 sliding window below
+        body = _fit_context(n, _chunk_input(n, body))
         if stream_to is not None:
             outer = stream_to
             stream_to = lambda st, h, it: outer(st, dict(h, **{"X-Familia-Node": ref}), it)
         res = call_node(n, path, body, stream_to)
+        _raise_if_overflow(res, ref)
         return (*res, ref) if isinstance(res, tuple) else (None, None, None, ref)
+
+    def _agentic(self, ref, n, path, body, stream_to):
+        """Node configured with agent_loop: run the server-side tool loop (scripts/tool_loop.py).
+        Down before the first reply lets a fallback try the next node; after that, tools may
+        already have run, so it is a 502 for this route and never a silent re-run elsewhere."""
+        calls = [0]
+
+        def call_model(b):
+            try:
+                res = call_node(n, path, b)
+            except Down as e:
+                if calls[0] == 0:
+                    raise
+                raise RouteError(502, f"node {ref} went away mid tool loop: {e}", node=ref)
+            calls[0] += 1
+            return res
+
+        st, h, raw, info = tool_loop.run(body, n["agent_loop"], call_model, _tools_api(n),
+                                         fit=lambda b: _fit_context(n, b))
+        _raise_if_overflow((st, h, raw), ref)
+        hdr = {"X-Familia-Node": ref, "X-Familia-Tool-Loop": info["state"],
+               "X-Familia-Tool-Iterations": str(info["iterations"]), "X-Familia-Tool-Calls": str(info["tool_calls"])}
+        h = {k: v for k, v in (h or {}).items() if k.lower() not in ("content-length", "transfer-encoding")}
+        if body.get("stream") and st == 200:
+            sse = tool_loop.to_sse(raw)
+            h = dict(h, **hdr, **{"Content-Type": "text/event-stream"})
+            if stream_to is not None:
+                stream_to(st, h, iter([sse]))
+                return None, None, None, ref
+            return st, h, sse, ref
+        return st, dict(h, **hdr), raw, ref
 
     def route(self, name, path, body, trail, stream_to=None):
         rt = self.cfg["routes"][name]
@@ -490,7 +866,7 @@ class Router:
                                + ", ".join(labels) + ". No other text."}, {"role": "user", "content": msg}],
                  "temperature": 0, "max_tokens": 8, "stream": False}
             try:
-                st, _, raw, _ = self.run(rt["router"], "/v1/chat/completions", q, trail)
+                st, _, raw, _ = self.run(rt["router"], "/v1/chat/completions", q, trail, agentic=False)
             except Down as e:
                 if not rt["default"]: raise RouteError(503, f"route {name}: router node failed: {e}", route=name)
                 st, raw = None, None
@@ -595,8 +971,17 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                 self.send_header(k, v)
             self.end_headers(); self.wfile.write(b)
 
-        def _err(self, st, msg, **extra):
-            self._json(st, {"error": {"message": msg, "type": "familia_route_error", **extra}})
+        def _err(self, st, msg, stream=False, **extra):
+            err = {"error": {"message": msg, "type": "familia_route_error", **extra}}
+            if not stream:
+                return self._json(st, err)
+            # stream:true callers parse SSE: frame the error as an event and end with [DONE]
+            b = b"data: " + json.dumps(err).encode() + b"\n\ndata: [DONE]\n\n"
+            self.send_response(st)
+            for k, v in {"Content-Type": "text/event-stream", "Cache-Control": "no-cache",
+                         "Content-Length": str(len(b)), "Connection": "close"}.items():
+                self.send_header(k, v)
+            self.end_headers(); self.wfile.write(b); self.close_connection = True
 
         def _authed(self):
             if api_key is None:
@@ -643,7 +1028,8 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
             if p == "/v1/models":
                 data = [
                     {"id": r, "object": "model", "owned_by": "familia",
-                     "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready"}}
+                     "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready",
+                                 **({"fallback_for": cfg["fallbacks"][r]["for"]} if r in cfg["fallbacks"] else {})}}
                     for r, rt in cfg["routes"].items()
                 ]
                 data.extend(
@@ -725,9 +1111,9 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                     self.send_header(k, v)
                 self.end_headers(); self.wfile.write(raw)
             except RouteError as e:
-                self._err(e.status, str(e), **e.extra)
+                self._err(e.status, str(e), stream=bool(body.get("stream")), **e.extra)
             except Down as e:
-                self._err(503, f"route {name}: {e}", route=name)
+                self._err(503, f"route {name}: {e}", stream=bool(body.get("stream")), route=name)
 
     return server_class(host)((_bind_host(host), port), H)
 
@@ -752,6 +1138,11 @@ def main(argv=None):
         print(w, file=sys.stderr)
     for r, why in sorted(cfg["refused_routes"].items()):
         print(f"graph-router: route {r} refused (409): {why}", file=sys.stderr)
+    for n in cfg["elevated_routed"]:
+        print(f"graph-router: WARNING: node {n} has elevated tools (can run commands or write files) and is routed "
+              "because allow_elevated_tools is on", file=sys.stderr)
+    for r, fb in sorted(cfg["fallbacks"].items()):
+        print(f"graph-router: alias {r} targets {fb['for']} on another host; served by local {', '.join(fb['nodes'])} (same TYPE)", file=sys.stderr)
     for r, rt in sorted(cfg["routes"].items()):
         print(f"graph-router: route {r} [{rt['type']}/{rt['kind']}] -> {', '.join(_refs(rt))}", file=sys.stderr)
     if a.check: return 0

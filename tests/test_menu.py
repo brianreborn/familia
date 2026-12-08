@@ -321,7 +321,8 @@ def test_setup_panel_retired_from_menu():
     assert "setup.panel" not in keys
     assert "setup.first-time" in keys and "setup.sync-goal" in keys and "setup.remove-path" in keys
     setup = [it for it in items() if it["group"] == "Set up" and it["cmd"]]
-    assert len(setup) <= 8
+    assert len(setup) <= 9
+    assert "setup.termux-worker" in keys
     assert all("panel.py" not in it["cmd"] for it in items() if it["cmd"])
 
 

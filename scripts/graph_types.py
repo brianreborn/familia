@@ -6,6 +6,7 @@ function.  Adding a refined or new type = one TYPES entry + one checker.
 See docs/graph-types.md.
 """
 import ipaddress
+import os
 import re
 from box_archetypes import HOST_KINDS, OBSOLETE_HOST_KINDS  # noqa: E402
 
@@ -38,7 +39,7 @@ def check_field(g, sec, name, key, spec, val, errs):
     elif k == "enum":
         if sec == "hosts" and key == "kind" and val in OBSOLETE_HOST_KINDS:
             errs.append(f"{where}: {val!r} {OBSOLETE_HOST_KINDS[val]}")
-        elif val not in spec.choices:
+        elif isinstance(val, (list, dict, set)) or val not in spec.choices:
             errs.append(f"{where}: {val!r} not one of {sorted(spec.choices)}")
     elif k == "sha":
         if val != "unmeasured" and not (isinstance(val, str) and SHA_RE.match(val)):
@@ -79,6 +80,38 @@ def check_field(g, sec, name, key, spec, val, errs):
 def lookup(g, sec, key):
     """Entry `key` of section `sec`, or None (also for malformed, unhashable keys)."""
     return (g.get(sec) or {}).get(key) if isinstance(key, str) else None
+
+# Model classes (#199): primary = heavyweight work models (share the swap pool, count toward the resident
+# limit; the default, so a graph without the key behaves as before). sidecar = small router/tuner/embedder/
+# classifier models: always resident, their own small RAM budget, never counted as primaries.
+MODEL_CLASSES = ("primary", "sidecar")
+DEFAULT_MODEL_CLASS = "primary"
+DEFAULT_SIDECAR_RAM_MIB = 1024   # ~2 small Q4 models (<=1B) plus KV; override per host or by env
+SIDECAR_BUDGET_ENV = "FAMILIA_SIDECAR_BUDGET_MIB"
+
+
+def model_class(g, node):
+    """'primary' or 'sidecar' for graph node `node` (its model's `class`; absent = primary)."""
+    n = lookup(g, "nodes", node) or {}
+    m = lookup(g, "models", n.get("model")) or {}
+    c = m.get("class", DEFAULT_MODEL_CLASS)
+    return c if c in MODEL_CLASSES else DEFAULT_MODEL_CLASS
+
+
+def sidecar_budget_mib(host, env=None):
+    """Sidecar RAM budget (MiB) for a host entry: hosts.<h>.sidecar_ram_mib, else FAMILIA_SIDECAR_BUDGET_MIB,
+    else DEFAULT_SIDECAR_RAM_MIB."""
+    v = (host or {}).get("sidecar_ram_mib")
+    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+        return v
+    raw = (os.environ if env is None else env).get(SIDECAR_BUDGET_ENV)
+    try:
+        if raw not in (None, "") and int(raw) >= 0:
+            return int(raw)
+    except ValueError:
+        pass
+    return DEFAULT_SIDECAR_RAM_MIB
+
 
 HOST_FACTS = ("os", "cpu", "threads", "ram_mib", "gpus", "reserve_ram_mib")
 GPU_BACKENDS = {"cuda", "cuda-sm11-ptx", "vulkan", "sycl", "metal", "opencl", "rocm", "auto", "none"}  # auto=prefer GPU when measured; none only if truly unusable
@@ -158,9 +191,14 @@ def check_runtime(g, name, r, errs):
     kind = r.get("kind")
     if kind == "llama-server":
         c = r.get("commit")
-        # A git sha, or a distro package pin pkg:<name>=<version> (Termux llama-cpp reports no commit).
+        # A git sha records the known source baseline, not an exact-version ceiling.
         if isinstance(c, str) and not re.match(r"^([0-9a-f]{7,40}|pkg:[a-z0-9][a-z0-9.+-]*=[0-9][A-Za-z0-9.+~-]*)$", c):
             errs.append(f"runtimes.{name}: commit {c!r} is not a git sha (a branch name is not a pin)")
+        min_build = r.get("min_build")
+        if min_build is not None and (not isinstance(min_build, int) or isinstance(min_build, bool) or min_build < 1):
+            errs.append(f"runtimes.{name}.min_build: expected a positive build number")
+        if isinstance(c, str) and c.startswith("pkg:") and min_build is not None:
+            errs.append(f"runtimes.{name}: min_build is for source builds, not a package version pin")
     b = r.get("backends")
     if isinstance(b, list):
         bad = [x for x in b if x not in (GPU_BACKENDS | {"cpu"}) - {"none", "auto"}]
@@ -193,6 +231,11 @@ def windows_unsafe_name(name):
 TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 
 def check_model(g, name, m, errs):
+    if "mmproj_sha256" in m and "mmproj" not in m:
+        errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
+    pick = m.get("fetch_pick")
+    if pick is not None and (not isinstance(pick, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", pick)):
+        errs.append(f"models.{name}.fetch_pick: expected a lowercase model-pick name")
     text_roles = m.get("text_roles")
     if text_roles is None:
         return
@@ -341,7 +384,7 @@ def check_offload(name, n, h, r, errs):
     if gp.get("backend") != be: errs.append(f"{w}: backend {be!r} but GPU {mg} backend is {gp.get('backend')!r}")
     if gp.get("measured") is not True or gp.get("backend_status") != "verified":
         errs.append(f"{w}: ngl {ngl} on unmeasured/unverified GPU {mg} ({gp.get('model')}); measure it and set backend_status verified first")
-    elif gp.get("vram_mib") == 0 and gp.get("vendor") not in ("intel", "qualcomm", "arm", "apple"):
+    elif gp.get("vram_mib") == 0 and gp.get("vendor") not in ("intel", "qualcomm", "arm", "apple", "samsung"):
         errs.append(f"{w}: ngl {ngl} but GPU {mg} has vram_mib 0")
 
 ALTERNATE_ENGINE_KINDS = {
@@ -622,7 +665,14 @@ def check_kv_channel(g, name, c, errs):
     if a.get("kv_type") != b.get("kv_type"): errs.append(f"{w}: kv_type differs ({a.get('kv_type')} vs {b.get('kv_type')})")
 
 OPTION_ROLES = {"chat", "coder", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "decision", "stt", "tts"}
-GPU_CANDIDATE_HOSTS = {"qodesh"}  # 8600 GT always-on role (feat/qodesh-legacy-gpu)
+LEGACY_GPU_BACKEND_PREFIX = "cuda-sm11"  # always-on legacy GPU role (feat/qodesh-legacy-gpu): a capability, not a host name
+
+
+def has_legacy_gpu(g, host):
+    """True when graph host `host` declares a gpus entry with a cuda-sm11* backend."""
+    h = (g.get("hosts") or {}).get(host) or {}
+    return any(str((x or {}).get("backend") or "").startswith(LEGACY_GPU_BACKEND_PREFIX) for x in h.get("gpus") or [])
+
 
 def check_option(g, name, o, errs):
     """Unplaced model options: a catalog, never placed. Nothing here is read by placement."""
@@ -632,8 +682,8 @@ def check_option(g, name, o, errs):
     if o.get("gpu_candidate") is not None:
         if o.get("role") != "decision": errs.append(f"{w}: gpu_candidate is only for role decision (always-on GPU role, #24)")
         gh = o.get("gpu_host")
-        if o.get("gpu_candidate") is True and gh not in GPU_CANDIDATE_HOSTS:
-            errs.append(f"{w}: gpu_candidate true needs gpu_host in {sorted(GPU_CANDIDATE_HOSTS)}")
+        if o.get("gpu_candidate") is True and not has_legacy_gpu(g, gh):
+            errs.append(f"{w}: gpu_candidate true needs gpu_host to be a host with a {LEGACY_GPU_BACKEND_PREFIX}* gpu backend")
     for h in o.get("candidate_hosts") or []:
         if h not in (g.get("hosts") or {}): errs.append(f"{w}.candidate_hosts: no such host {h!r}")
     for n, nd in (g.get("models") or {}).items():
@@ -659,6 +709,7 @@ TYPES = {
                 "measured": req("bool"), "os": opt("str"), "cpu": opt("str"), "threads": opt("int", min=1),
                 "ram_mib": opt("int", min=1), "gpus": req("gpus", nullable=True),
                 "reserve_ram_mib": opt("int", min=0), "notes": opt("str"), "reported": opt("any"),
+                "sidecar_ram_mib": opt("int", min=0),  # RAM budget for class: sidecar models on this host (default 1024)
                 "windows": opt("any"),
                 # OS hostnames that map to this graph host (select_host / start.sh); not DNS
                 "local_names": opt("strlist"),
@@ -674,6 +725,7 @@ TYPES = {
                  "tracker": opt("str"), "bind": opt("str"), "port": opt("int", min=1), "private": opt("bool"),
                  "client": opt("str")}, doc="multi-member transport (ssh nexus / bittorrent swarm)"),
     "runtimes": T({"kind": req("enum", choices={"llama-server", "drex-dlm", "sm11-legacy", "reference"} | ALTERNATE_ENGINE_KINDS), "build": req("str"), "commit": req("str"),
+                   "min_build": opt("int", min=1),
                    "hosts": req("refs", ref="hosts"), "supported_archs": req("list"),
                    "backends": req("list"), "spec_types": req("strlist"), "bin": opt("str"),
                    "quants": opt("strlist"), "adapter": opt("str"), "protocols": opt("strlist"),
@@ -682,9 +734,11 @@ TYPES = {
     "models": T({"gguf": req("str"), "sha256": req("sha"), "arch": req("str"), "trained_ctx": req("int", min=1),
                 "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian"}),
                  "derived_from": opt("any"),
+                 "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
+                 "class": opt("enum", choices=set(MODEL_CLASSES)),  # primary (default) | sidecar: see MODEL_CLASSES
                  "text_roles": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
     "nodes": T({"model": req("ref", ref="models"), "host": req("ref", ref="hosts"), "runtime": req("ref", ref="runtimes"),
                 "ctx": req("int", min=1), "parallel": req("int", min=1),
@@ -693,6 +747,7 @@ TYPES = {
                 "cache_ram_mib": req("int", min=0), "status": req("enum", choices={"active", "planned"}),
                 "embeddings": opt("bool"), "threads": opt("int", min=1), "scale_down": opt("any"),
                 "load_mode": opt("enum", choices={"auto", "mmap", "none"}),
+                "context_shift": opt("any"),  # false | true | N: --context-shift --keep N (every non-embedding node defaults on)
                 "slot_save": opt("bool"),  # --slot-save-path (~/.cache/familia/slots/<node> or spill_path) (#85)
                 "spill_path": opt("str"),  # SSD VVRAM spill dir → --slot-save-path (docs/vvram-ssd/LAYER.md)
                 "swap_budget_mib": opt("int", min=0),  # ops gate with validate_graph --check-swap
@@ -734,7 +789,10 @@ TYPES = {
                  "plugins": opt("strlist"),
                  # MCP servers rendered into HERMES_HOME mcp_servers (docs/hermes-mcp.md); secrets only
                  # by env var name (env_from), never literal values in graph.yaml
-                 "mcp": opt("map")},
+                 "mcp": opt("map"),
+                 # opt-in bridge: the routed node's llama-server Server Tools as one stdio MCP server
+                 # (docs/hermes-mcp.md); loopback only, key read from the key file at call time
+                 "server_tools_mcp": opt("bool")},
                 check_agent, doc="agent process"),
     "fleets": T({"repo": req("str"), "agents": req("refs", ref="agents")}, doc="green-agentz agent group"),
     "agencies": T({"repo": req("str"), "labels": req("list"), "assignments": req("map")}, check_agency,

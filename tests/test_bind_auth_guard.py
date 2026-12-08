@@ -135,8 +135,11 @@ def test_serve_sh_wires_guard():
     src = open(os.path.join(ROOT, "scripts/serve.sh")).read()
     assert "bind_auth_guard.py" in src
     assert "auth_guard() {" in src
-    assert src.count('auth_guard "$args') + src.count('auth_guard "$safe_args') == 3
-    assert "--extra-start" in src
+    assert 'auth_guard "" 0' in src
+    assert 'auth_guard "$log" 0' in src
+    assert 'auth_guard "$log.cpu" 1' in src
+    helper = open(os.path.join(ROOT, "scripts/serve_argv.py")).read()
+    assert "--extra-start" in helper
     assert "unset LLAMA_API_KEY" in src
 
 
