@@ -267,3 +267,18 @@ def test_dry_run_does_not_prompt_or_write(tmp_path):
     assert "tier=small" in proc.stdout
     assert "type yes" not in proc.stdout and "type yes" not in proc.stderr
     assert not (tmp_path / ".config" / "familia").exists()
+
+
+def test_call_oneshot_without_a_terminal_skips_and_succeeds(tmp_path):
+    """--yes / a pipe with no tty must not abort the install before start.sh."""
+    import shutil as _sh
+    if not _sh.which("setsid"):
+        pytest.skip("setsid missing")
+    lib = os.path.join(os.path.dirname(SH), "call-oneshot.sh")
+    env = _child_env(tmp_path, FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="cpu")
+    proc = subprocess.run(
+        ["setsid", "-w", "sh", "-c", '. "$1"; call_oneshot 0 "$2"', "sh", lib, SH],
+        env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    assert "skipped: no terminal" in proc.stderr
+    assert not (tmp_path / ".config" / "familia" / "tier.conf").exists()
