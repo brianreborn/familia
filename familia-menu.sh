@@ -603,15 +603,17 @@ run_raw() {  # run_raw GATE CMD ARGS...
 }
 # argv exec. The trusted command text plus %q-quoted arguments is split, not
 # evaluated. Model and user tokens never go through bash -c.
+# The code goes in -c, not a stdin heredoc: execvp keeps fd 0, so a heredoc
+# would hand the command an exhausted stdin (interactive or piped input lost).
 exec_line() {
   [ -n "${1:-}" ] || return 2
-  "$PY" - "$1" <<'PY'
+  "$PY" -c '
 import os, shlex, sys
 args = shlex.split(sys.argv[1])
 if not args:
     raise SystemExit(2)
 os.execvp(args[0], args)
-PY
+' "$1"
 }
 cli_help() {  # cli_help [--man | COMMAND...]
   if [ "${1:-}" = --man ]; then

@@ -271,6 +271,31 @@ def ctx_for_model(model_id, graph=None):
     return None
 
 
+def ctx_from_server(url, timeout=3.0):
+    """Per-slot ctx the running llama-server reports at /props, else None.
+
+    llama-server names its model by GGUF path in /v1/models, which matches no
+    graph node, so ctx_for_model() cannot see the real window. The server is
+    the truth: ask it.
+    """
+    if not url:
+        return None
+    try:
+        import json
+        import familia_auth
+        with familia_auth.open_url(url.rstrip("/") + "/props", timeout=timeout) as r:
+            data = json.load(r)
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    settings = data.get("default_generation_settings")
+    n_ctx = settings.get("n_ctx") if isinstance(settings, dict) else None
+    if isinstance(n_ctx, int) and not isinstance(n_ctx, bool) and n_ctx > 0:
+        return n_ctx
+    return None
+
+
 def _greeting_text(greeting):
     if greeting is not None:
         return greeting
@@ -1010,6 +1035,7 @@ def main(argv=None):
                     help="print the versioned protograph system prompt and exit")
     ap.add_argument("--ctx", type=int, help="node ctx used to pick the full or compact prompt")
     ap.add_argument("--model", default="", help="graph node or alias whose ctx picks the prompt")
+    ap.add_argument("--url", default="", help="running server whose /props ctx picks the prompt (before --model)")
     ap.add_argument("--exec-reply", metavar="FILE", help="execute RUN directives in FILE and print the results")
     ap.add_argument("--budget-system", help="assembled system prompt, for the follow-up ctx budget")
     ap.add_argument("--budget-user", help="user turn text, for the follow-up ctx budget")
@@ -1034,6 +1060,8 @@ def main(argv=None):
         return 0
     if a.print_prompt:
         ctx = a.ctx
+        if ctx is None and a.url:
+            ctx = ctx_from_server(a.url)
         if ctx is None and a.model:
             ctx = ctx_for_model(a.model)
         if ctx is None:

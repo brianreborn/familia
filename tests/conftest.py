@@ -58,3 +58,16 @@ def block_live_forge(request, monkeypatch):
     # Tests of the health check set or unset the model env themselves.
     if not os.environ.get("SWARM_MODEL_URL") and not os.environ.get("SWARM_MODEL_GGUF"):
         monkeypatch.setenv("SWARM_MODEL_GGUF", "/nonexistent/test-model.gguf")
+
+
+@pytest.fixture(autouse=True)
+def _no_local_security_level(monkeypatch, tmp_path_factory):
+    """A machine's own security preset or tier state must not change test results."""
+    base = tmp_path_factory.getbasetemp()
+    monkeypatch.delenv("FAMILIA_SECURITY_LEVEL", raising=False)
+    monkeypatch.delenv("FAMILIA_NODE_ID", raising=False)
+    monkeypatch.delenv("FAMILIA_TIER_CALLER", raising=False)
+    monkeypatch.delenv("FAMILIA_FLEET_ADMIN_KEY_FILE", raising=False)
+    monkeypatch.setenv("FAMILIA_SECURITY_OVERRIDE", str(base / "no-security.local.yaml"))
+    monkeypatch.setenv("FAMILIA_SECURITY_AUDIT", str(base / "security-audit.log"))
+    monkeypatch.setenv("FAMILIA_NODE_TIER_STATE", str(base / "node-tiers.json"))

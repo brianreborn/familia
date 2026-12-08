@@ -272,7 +272,8 @@ _proto_load_system_prompt() {
   if [ -n "${1:-}" ]; then
     _pp_body=$("$PY" "$FAMILIA_SCRIPTS/protograph.py" --print-prompt --ctx "$1") || _pp_rc=$?
   elif [ -n "${2:-}" ]; then
-    _pp_body=$("$PY" "$FAMILIA_SCRIPTS/protograph.py" --print-prompt --model "$2") || _pp_rc=$?
+    # The server's own /props ctx wins over a graph lookup by model id.
+    _pp_body=$("$PY" "$FAMILIA_SCRIPTS/protograph.py" --print-prompt --url "${URL:-}" --model "$2") || _pp_rc=$?
   else
     _pp_body=$("$PY" "$FAMILIA_SCRIPTS/protograph.py" --print-prompt) || _pp_rc=$?
   fi
