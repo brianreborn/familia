@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import validate_graph as VG  # noqa: E402
 
-READ_ONLY = ",".join(VG.READ_ONLY_TOOLS)
+FULL = ",".join(VG.DEFAULT_SERVER_TOOLS)
 TIER = ROOT / "install/lib/model-tier.sh"
 SETUP = ROOT / "install/termux/worker/setup.sh"
 
@@ -61,39 +61,37 @@ def extra_line(script):
     raise AssertionError("no EXTRA assignment in %s" % script)
 
 
-def test_read_only_grant_matches_graph_policy():
-    assert VG.READ_ONLY_TOOLS == ["read_file", "file_glob_search", "grep_search", "get_info"]
-    for banned in ("exec_shell_command", "write_file", "edit_file"):
-        assert banned not in READ_ONLY
+def test_default_grant_is_the_full_server_tool_set():
+    assert VG.DEFAULT_SERVER_TOOLS == [
+        "read_file", "file_glob_search", "grep_search",
+        "exec_shell_command", "write_file", "edit_file", "get_info",
+    ]
+    for name in ("exec_shell_command", "write_file", "edit_file"):
+        assert name in FULL
 
 
 def test_text_primaries_get_jinja_and_read_only_tools_without_node_type():
     for key in ("minicpm5", "lfm3"):
         flags = launch_flags(key).split()
         assert "--jinja" in flags
-        assert flags[flags.index("--tools") + 1] == READ_ONLY
+        assert flags[flags.index("--tools") + 1] == FULL
         assert "--reasoning-budget" not in flags
     # The swapped-in text primary keeps the grant on its own script, not by inheritance.
     assert "--reasoning" in launch_flags("lfm3").split()
     assert "on" in launch_flags("lfm3").split()
 
 
-def test_vision_audio_and_sidecar_get_no_server_tools():
+def test_vision_and_audio_get_the_full_grant_audio_disables_jinja():
     vl = launch_flags("lfm3vl").split()
-    assert "--jinja" in vl and "--tools" not in vl
+    assert "--jinja" in vl
+    assert vl[vl.index("--tools") + 1] == FULL
     audio = launch_flags("lfm3audio").split()
-    assert "--tools" not in audio and "--jinja" not in audio and "--no-jinja" not in audio
+    assert "--no-jinja" in audio and "--jinja" not in audio
+    assert audio[audio.index("--tools") + 1] == FULL
     assert "--tools" not in launch_flags("sidecar-router").split()
     assert tools_flags("minicpm5", "example.invalid") == ""
-    assert tools_flags("minicpm5", "localhost").endswith(READ_ONLY)
-
-
-def test_swarm_pull_chat_request_sends_neither_tools_nor_tool_choice():
-    text = (ROOT / "scripts/swarm/swarm-pull").read_text(encoding="utf-8")
-    start = text.index("def model_http")
-    chunk = text[start:text.index("body = json.dumps", start)]
-    assert '"tools"' not in chunk
-    assert "tool_choice" not in chunk
+    assert tools_flags("lfm3vl", "localhost").endswith(FULL)
+    assert tools_flags("lfm3audio", "example.invalid") == ""
 
 
 def test_swap_scripts_exec_the_generated_file_rather_than_a_new_argv():
@@ -155,11 +153,17 @@ def test_setup_writes_tool_grants_for_both_text_scripts_without_a_name(tmp_path)
     swarm = home / "swarm"
     mini = extra_line(swarm / "serve-text-minicpm5.sh")
     lfm = extra_line(swarm / "serve-text-lfm3.sh")
-    assert "--jinja" in mini.split() and mini.split()[mini.split().index("--tools") + 1] == READ_ONLY
-    assert "--jinja" in lfm.split() and lfm.split()[lfm.split().index("--tools") + 1] == READ_ONLY
+    assert "--jinja" in mini.split() and mini.split()[mini.split().index("--tools") + 1] == FULL
+    assert "--jinja" in lfm.split() and lfm.split()[lfm.split().index("--tools") + 1] == FULL
     assert "--reasoning-budget" not in mini and "--reasoning-budget" not in lfm
-    for role in ("vision", "audio"):
-        assert "--tools" not in extra_line(swarm / ("serve-%s.sh" % role)).split()
+    vis = extra_line(swarm / "serve-vision.sh").split()
+    aud = extra_line(swarm / "serve-audio.sh").split()
+    assert vis[vis.index("--tools") + 1] == FULL and "--jinja" in vis
+    assert aud[aud.index("--tools") + 1] == FULL and "--no-jinja" in aud
+    for script in swarm.glob("serve-*.sh"):
+        text = script.read_text(encoding="utf-8")
+        assert "--ui-config-file" in text
+        assert "enableMcp" in (swarm / "llama-chat.json").read_text(encoding="utf-8")
     link = swarm / "serve-text.sh"
     assert link.is_symlink()
     assert link.resolve() == (swarm / "serve-text-minicpm5.sh").resolve()

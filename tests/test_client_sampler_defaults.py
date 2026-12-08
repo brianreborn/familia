@@ -63,3 +63,6 @@ def test_hermes_aux_chat_is_the_quick_role_thinking_off_and_no_sampler(monkeypat
     body = seen["body"]
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
     assert not (set(body) & (SAMPLER_KEYS - {"chat_template_kwargs"})), sorted(body)
+    assert [t["function"]["name"] for t in body["tools"]] == list(hh.vg.DEFAULT_SERVER_TOOLS)
+    hh.chat("http://example.invalid/v1", "alias", [{"role": "user", "content": "x"}])
+    assert "tools" not in seen["body"]

@@ -423,6 +423,24 @@ if [ -f "\$_tp" ]; then
       ;;
   esac
 fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$H" in
+  127.0.0.1|localhost|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-4096}" --api-key-file "\$FAMILIA_KF" "\$@" \${FAMILIA_EXTRA:-}
 EOS
   chmod +x "$LAUNCH"
@@ -462,5 +480,5 @@ if [ -f "$GUM_SH" ]; then
     XDG_BIN_HOME=$BIN_DIR sh "$GUM_SH" $GF || say "warning: gum not installed; retry: sh $GUM_SH  (legacy: ./familia --legacy-menu)"
   fi
 fi
-say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf FAMILIA_NODE_TYPE=chat familia-start (FAMILIA_NODE_TYPE=chat|coder|general|reasoning grants read-only server tools on loopback; without it no tools)"
+say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf familia-start (loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
 say "what now: run $PREFIX/repo/familia for the Charm/gum home (Talk to the protomodel). Quick start: $PREFIX/repo/QUICKSTART.md"

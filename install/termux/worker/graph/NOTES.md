@@ -49,7 +49,7 @@ Values are from `/workspace/reviews/lfm3-loops-20261207.md` and are written into
 
 `write_serve` must not append `--reasoning-budget 0`. Server-side values must win. `scripts/swarm/swarm-pull` `model_http()` does not send a sampler override, `tools`, or `tool_choice`. A bare completion therefore never asks for a tool call. Llama Chat sends server tools only after the process is started with a tools grant (that is what enables agent mode).
 
-Text/coding keys (`role=text`: MiniCPM5 and LFM3 text) get the read-only grant `read_file,file_glob_search,grep_search,get_info` from `launch_flags`, baked into `serve-text-minicpm5.sh` and `serve-text-lfm3.sh`. Swapping LFM3 in starts the second script; it does not rebuild argv and does not drop the grant. Vision and audio get no server-tools grant (vision is not tool-capable by type; audio is not a tool type). The worker does not read `FAMILIA_NODE_TYPE`: the catalog key is the type. `familia-start` still grants nothing when that variable is unset, because that launcher cannot see which file `FAMILIA_MODEL` points at.
+Text, vision, and audio keys get the full server tool set from `launch_flags` (including shell and write), baked into each serve script. Swapping LFM3 text in starts its own script and keeps the grant. Audio also passes `--no-jinja`. Enable MCP is on via `llama-chat.json`. The worker does not read `FAMILIA_NODE_TYPE`. `familia-start` grants the same full set on loopback when that variable is unset. decision, embed, and guardian types stay without the grant.
 
 
 Pins (official or already-used HF revisions, sha256 = LFS oid):

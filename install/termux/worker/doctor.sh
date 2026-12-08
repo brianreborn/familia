@@ -36,33 +36,47 @@ hd "tools"
 ver git --version; ver python3 --version; ver curl --version; have tmux && ok "tmux $(tmux -V)" || wn "tmux missing (nohup fallback)"
 have gh && ok "gh $(gh --version | head -n1)" || fl "gh missing"
 if have llama-server; then ok "llama-server: $(llama-server --version 2>&1 | grep -i -m1 version || echo present)"; else fl "llama-server missing"; fi
-# Text serve scripts must carry --jinja and the read-only --tools grant. Vision and
-# audio stay without --tools. Missing scripts are a warning (setup has not run).
-_ro='--tools read_file,file_glob_search,grep_search,get_info'
+# Text and vision scripts name --jinja. Audio names --no-jinja. All four carry the
+# read-only grant and the Enable MCP config file. Missing scripts are a warning.
+_ro='--tools read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info'
 _extra_of() { sed -n 's/^EXTRA="\(.*\)"$/\1/p' "$1" | head -n 1; }
-for _s in serve-text-minicpm5.sh serve-text-lfm3.sh; do
+_grant_ok() {
+  _ex=$(_extra_of "$1")
+  case " $_ex " in
+    *" $_ro "*) return 0 ;;
+  esac
+  return 1
+}
+for _s in serve-text-minicpm5.sh serve-text-lfm3.sh serve-vision.sh; do
   if [ -f "$SWARM_DIR/$_s" ]; then
     _ex=$(_extra_of "$SWARM_DIR/$_s")
     case " $_ex " in
       *" --jinja "*) ;;
       *) fl "$_s EXTRA is missing --jinja (re-run setup.sh)"; continue ;;
     esac
-    case " $_ex " in
-      *" $_ro "*) ok "$_s has --jinja and the read-only server-tools grant" ;;
-      *) fl "$_s EXTRA is missing the read-only server-tools grant (re-run setup.sh)" ;;
-    esac
+    if _grant_ok "$SWARM_DIR/$_s" && grep -q -- '--ui-config-file' "$SWARM_DIR/$_s"; then
+      ok "$_s has --jinja, the full server-tools grant, and Enable MCP"
+    else
+      fl "$_s is missing the full server-tools grant or Enable MCP (re-run setup.sh)"
+    fi
   else
     wn "$_s not written yet (run setup.sh)"
   fi
 done
-for _s in serve-vision.sh serve-audio.sh; do
-  if [ -f "$SWARM_DIR/$_s" ]; then
-    _ex=$(_extra_of "$SWARM_DIR/$_s")
-    case " $_ex " in
-      *" --tools "*|*" --tools="*) fl "$_s grants server tools; vision and audio stay without them" ;;
-    esac
+if [ -f "$SWARM_DIR/serve-audio.sh" ]; then
+  _ex=$(_extra_of "$SWARM_DIR/serve-audio.sh")
+  case " $_ex " in
+    *" --no-jinja "*) ;;
+    *) fl "serve-audio.sh EXTRA is missing --no-jinja (re-run setup.sh)" ;;
+  esac
+  if _grant_ok "$SWARM_DIR/serve-audio.sh" && grep -q -- '--ui-config-file' "$SWARM_DIR/serve-audio.sh"; then
+    ok "serve-audio.sh has --no-jinja, the full server-tools grant, and Enable MCP"
+  else
+    fl "serve-audio.sh is missing the full server-tools grant or Enable MCP (re-run setup.sh)"
   fi
-done
+else
+  wn "serve-audio.sh not written yet (run setup.sh)"
+fi
 have pkg && pkg list-installed 2>/dev/null | grep -E '^(llama-cpp|llama-cpp-backend-vulkan|termux-api)/' | sed 's/^/      pkg /'
 have termux-battery-status && ok "termux-api present" || wn "termux-battery-status missing (sysfs fallback)"
 

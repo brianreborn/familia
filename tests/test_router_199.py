@@ -268,14 +268,15 @@ ACTIVE_LS = sorted(k for k, n in GRAPH["nodes"].items()
 def test_graph_node_launch_tools_follow_type_policy(node):
     """Graph-launched servers get an explicit grant decided per TYPE by validate_graph.tool_policy
     (H4/CFG-SPEC-TOOLS-001): the argv --tools list when the TYPE may use tools, otherwise none
-    (llama-server ships tools off, so no flag IS the explicit decision). Never exec by default."""
+    (llama-server ships tools off, so no flag IS the explicit decision). The default for a
+    tool-capable type is the full server tool set."""
     import validate_graph as VG
     pol = VG.tool_policy(GRAPH, node)
     argv = VG.tools_argv(GRAPH, node)
     if GRAPH["nodes"][node].get("server_tools") == "all":
         assert argv == ["--tools", "all"]
         return
-    assert pol == [] or set(pol) <= set(VG.READ_ONLY_TOOLS), f"{node}: default grant beyond read-only"
+    assert pol == [] or set(pol) <= set(VG.DEFAULT_SERVER_TOOLS), f"{node}: grant outside the server tool set"
     assert argv == (["--tools", ",".join(pol)] if pol else [])
     if node_type(GRAPH, node) in ("decision", "embed", "guardian", "pentest", "defender"):
         assert argv == [], f"{node}: {node_type(GRAPH, node)} must launch without tools"
@@ -287,17 +288,18 @@ def test_graph_node_launch_tools_follow_type_policy(node):
 sys.path.insert(0, str(ROOT / "tests"))
 from test_routing_extra_args import launcher  # noqa: E402,F401  (fixture: termux + linux)
 
-READ_ONLY_ARGV = ["--tools", "read_file,file_glob_search,grep_search,get_info"]
+FULL_TOOLS = "read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info"
+MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
+FULL_ARGV = ["--tools", FULL_TOOLS] + MCP_ARGV
 
 
-@pytest.mark.parametrize("typ", ["chat", "coder", "general", "reasoning"])
-def test_installer_launchers_pass_explicit_read_only_tools(launcher, typ):
-    assert launcher(bind="127.0.0.1", node_type=typ) == READ_ONLY_ARGV
+@pytest.mark.parametrize("typ", ["chat", "coder", "general", "reasoning", "text", "vision", "audio"])
+def test_installer_launchers_pass_the_full_tool_set(launcher, typ):
+    assert launcher(bind="127.0.0.1", node_type=typ) == FULL_ARGV
 
 
-def test_installer_launchers_unset_type_gets_no_tools(launcher, monkeypatch):
-    # #199 review N1: FAMILIA_NODE_TYPE unset -> unknown TYPE -> no grant (the launcher cannot tell
-    # what model FAMILIA_MODEL points at; the operator states it).
+def test_installer_launchers_unset_type_gets_the_full_tool_set(launcher, monkeypatch):
+    # Unset FAMILIA_NODE_TYPE is tool-capable: the full set, on loopback, with Enable MCP.
     import subprocess as sp
     real = sp.run
 
@@ -305,11 +307,11 @@ def test_installer_launchers_unset_type_gets_no_tools(launcher, monkeypatch):
         kw["env"] = {k: v for k, v in kw["env"].items() if k != "FAMILIA_NODE_TYPE"}
         return real(cmd, **kw)
     monkeypatch.setattr(sp, "run", run)
-    assert launcher(bind="127.0.0.1") == []
+    assert launcher(bind="127.0.0.1") == FULL_ARGV
 
 
-@pytest.mark.parametrize("typ", ["decision", "embed", "guardian", "pentest", "defender", "vision", "nonsense"])
-def test_installer_launchers_give_no_tools_to_decision_embed_guardian_and_unknown(launcher, typ):
+@pytest.mark.parametrize("typ", ["decision", "embed", "guardian", "pentest", "defender", "diffusion"])
+def test_installer_launchers_give_no_tools_to_named_non_tool_types(launcher, typ):
     assert launcher(bind="127.0.0.1", node_type=typ) == []
 
 
@@ -318,14 +320,15 @@ def test_installer_launchers_never_default_tools_off_loopback_and_do_not_refuse(
 
 
 def test_installer_launchers_explicit_flag_and_opt_out_still_win(launcher):
-    assert launcher("--tools", "read_file", bind="127.0.0.1", node_type="chat") == ["--tools", "read_file"]
+    assert launcher("--tools", "read_file", bind="127.0.0.1", node_type="chat") == [
+        "--tools", "read_file", "--ui-config", '{"enableMcp":true}']
     assert launcher("--tools", "none", bind="127.0.0.1", node_type="chat") == []
     assert launcher(bind="127.0.0.1", node_type="chat") == []        # the opt-out is remembered
 
 
-def test_installer_launcher_default_grant_never_includes_exec_or_write():
-    for bad in ("exec_shell_command", "write_file", "edit_file"):
-        assert bad not in ",".join(READ_ONLY_ARGV)
+def test_installer_launcher_default_grant_is_the_full_set():
+    for name in ("exec_shell_command", "write_file", "edit_file", "read_file", "get_info"):
+        assert name in FULL_TOOLS
 
 
 # ------------------------------------------------- opt-in live graph.yaml

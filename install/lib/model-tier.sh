@@ -259,7 +259,10 @@ sampler_flags() {
   # Server-side values must win. swarm-pull does not send a sampler override.
   _out=""
   _j=$(model_field "$1" jinja)
-  case "$_j" in yes|on|true) _out="$_out --jinja" ;; esac
+  case "$_j" in
+    yes|on|true) _out="$_out --jinja" ;;
+    no|off|false) _out="$_out --no-jinja" ;;
+  esac
   _t=$(model_field "$1" temperature) && [ -n "$_t" ] && _out="$_out --temp $_t"
   _p=$(model_field "$1" top_p) && [ -n "$_p" ] && _out="$_out --top-p $_p"
   _k=$(model_field "$1" top_k) && [ -n "$_k" ] && _out="$_out --top-k $_k"
@@ -281,17 +284,15 @@ sampler_flags() {
   echo "$_out" | sed 's/^ *//'
 }
 
-# Same names as validate_graph.READ_ONLY_TOOLS. Shell and write tools stay off
-# unless a graph node lists them. One token, no spaces, so an unquoted EXTRA splits cleanly.
-_FW_READ_ONLY_TOOLS="read_file,file_glob_search,grep_search,get_info"
+# Same names and order as validate_graph.DEFAULT_SERVER_TOOLS. One token, no spaces,
+# so an unquoted EXTRA splits cleanly. decision/embed/guardian are not catalog roles here.
+_FW_SERVER_TOOLS="read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info"
 
 tools_flags() {
   # tools_flags KEY [BIND]
-  # Text/coding catalog rows (role=text: MiniCPM5, LFM3 text, optional lfm25) get the
-  # read-only server-tools grant on a loopback bind. The catalog key is the type, so
-  # this does not read FAMILIA_NODE_TYPE (an unset type grants nothing on familia-start,
-  # which cannot see which model it was given). Vision, audio, router, and any other
-  # role get no grant. A non-loopback bind gets no grant.
+  # Catalog roles text, vision, and audio get the full server-tools grant on a
+  # loopback bind. The catalog key is the role, so this does not read FAMILIA_NODE_TYPE.
+  # Router and any other role get no grant. A non-loopback bind gets no grant.
   _bind=${2:-127.0.0.1}
   case "$_bind" in
     127.0.0.1|localhost|::1) ;;
@@ -299,7 +300,7 @@ tools_flags() {
   esac
   _role=$(model_field "$1" role) || return 0
   case "$_role" in
-    text) printf '%s\n' "--tools $_FW_READ_ONLY_TOOLS" ;;
+    text|vision|audio) printf '%s\n' "--tools $_FW_SERVER_TOOLS" ;;
   esac
 }
 

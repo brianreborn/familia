@@ -639,8 +639,11 @@ def normalize_role(role):
     role = "".join(c for c in role if unicodedata.category(c) != "Cf").strip()
     return unicodedata.normalize("NFKC", role).casefold()
 # TYPE presumption when neither node nor model declares `tool_capable`.
+# text/vision/audio are catalog roles (phone models) and graph-facing names. They get the
+# same default as chat/coder. decision/embed/diffusion stay without that default.
 TOOL_CAPABLE_BY_TYPE = {"coder": True, "chat": True, "general": True, "reasoning": True,
-                        "embed": False, "decision": False, "vision": False, "diffusion": False}
+                        "text": True, "vision": True, "audio": True,
+                        "embed": False, "decision": False, "diffusion": False}
 
 
 def is_unknown_role(role):
@@ -648,11 +651,15 @@ def is_unknown_role(role):
     if not isinstance(role, str) or not role:
         return False
     return role not in (set(FAIL_CLOSED_TYPES) | set(TOOL_CAPABLE_BY_TYPE) | {"stt", "tts"})
-# Back-compat name: per-TYPE default expressed as a policy (derived from capability).
-# H4: the default grant is read-only. Shell/write tools (exec_shell_command, write_file, edit_file)
-# are granted only when `server_tools` explicitly lists them (or says "all").
+# The default grant for a tool-capable model is the full llama-server tool set.
+# READ_ONLY_TOOLS remains the file-only subset; it is not the default.
+# decision/embed/diffusion and guardian/pentest/defender do not get this default.
+DEFAULT_SERVER_TOOLS = [
+    "read_file", "file_glob_search", "grep_search",
+    "exec_shell_command", "write_file", "edit_file", "get_info",
+]
 READ_ONLY_TOOLS = ["read_file", "file_glob_search", "grep_search", "get_info"]
-TOOL_POLICY_BY_TYPE = {t: (list(READ_ONLY_TOOLS) if c else []) for t, c in TOOL_CAPABLE_BY_TYPE.items()}
+TOOL_POLICY_BY_TYPE = {t: (list(DEFAULT_SERVER_TOOLS) if c else []) for t, c in TOOL_CAPABLE_BY_TYPE.items()}
 TOOL_POLICY_BY_TYPE.update({t: [] for t in FAIL_CLOSED_TYPES})
 
 
@@ -699,8 +706,8 @@ def tool_policy(graph, name):
     - guardian/pentest/defender fail closed to [] regardless of override or route (TOOLS-005).
     - A present `server_tools` key is authoritative: "all"/non-empty list verbatim; [], none,
       false, "" are an explicit opt-out, also via nexus (TOOLS-006/009).
-    - Otherwise capability: directly tool-capable on a loopback bind -> READ_ONLY_TOOLS (H4;
-      TOOLS-007/008); shell/write tools need an explicit server_tools;
+    - Otherwise capability: directly tool-capable on a loopback bind -> DEFAULT_SERVER_TOOLS
+      (the full set, including shell and write). A tool server still requires --api-key-file (H4).
       tool-capable via a validated `tool_route` -> the target's tool_policy (TOOLS-009); else []."""
     n = graph["nodes"][name]
     if is_fail_closed(graph, name):
@@ -713,7 +720,7 @@ def tool_policy(graph, name):
             return st
         return []
     if tool_capable(graph, name) and _loopback(n.get("bind")):
-        return list(READ_ONLY_TOOLS)
+        return list(DEFAULT_SERVER_TOOLS)
     t = tool_route(graph, name) if n.get("tool_route") else None
     if t:
         return tool_policy(graph, t)  # routed grant = the target's own validated grant
@@ -741,13 +748,17 @@ def launch_auth_argv(graph, name, env=None):
     return ["--api-key-file", tool_key_path(graph["nodes"][name], env)]
 
 
+# Llama Chat "Enable MCP" checkbox. On whenever a launch carries a tools grant.
+LLAMA_CHAT_MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
+
+
 def launch_tools_argv(graph, name):
-    """--tools plus, on every tool-enabled server, --api-key-file (H4): llama-server then
-    requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
+    """--tools plus, on every tool-enabled server, Enable MCP and --api-key-file (H4): llama-server
+    then requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
     never the key, so it does not show in argv/ps. No-tools launches still get the key
     from server_args via launch_auth_argv."""
     ta = tools_argv(graph, name)
-    return ta + launch_auth_argv(graph, name) if ta else []
+    return ta + LLAMA_CHAT_MCP_ARGV + launch_auth_argv(graph, name) if ta else []
 
 
 def quantized_v_needs_fa(n):
