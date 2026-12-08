@@ -24,8 +24,9 @@ Every answer is scored with objective checks only:
 - no prompt echo: at most 30% of the answer's word 8-grams appear in the prompt
 - no internal sentinel (swarm-pull `internal_sentinel`)
 - length and latency inside the purpose bounds
-- pr-review: names a file from the diff, names no file outside it, cites only
-  changed lines, and names the known problem
+- pr-review: is grounded in the diff (names a changed file, cites a changed
+  line number, or quotes code from a changed line), names no file outside it,
+  cites only changed lines, and names the known problem in its own prose
 - triage: `class:` and `why:` lines in the swarm-pull format, expected class
 - chat: states the known facts
 - code: one python block, no imports or builtin escapes, passes the unit test
@@ -55,6 +56,8 @@ fail closed. It refuses when:
 - the record is from an older task suite or older than
   `FAMILIA_QUAL_MAX_AGE_DAYS` (default 30)
 - the record is a FAIL
+- any of the last runs (up to 5, same identity and suite) is a FAIL: a model
+  that passes now and then is not qualified by its luckiest run
 
 On Linux the gate reads the live server argv from /proc for the loopback port,
 so a server restarted with other flags goes stale by itself.
