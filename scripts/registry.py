@@ -213,7 +213,7 @@ def main(argv=None):
             print(f"  {h} [{host_map().get(h)}]: {len(rs)} records")
             for r in rs:
                 lo, hi = tg(r); c = " (concurrent: %s)" % r["concurrency"]["co_runner"] if r.get("concurrency") else ""
-                print(f"    {r['timestamp'][:16]} {r['device']['backend']:<14} {r['model'].get('repo','')[:38]:<38} {r['model'].get('quant',''):<7} tg {lo}-{hi}{c}")
+                print(f"    {r['timestamp'][:16]} {str((r.get('device') or {}).get('backend') or '-'):<14} {str((r.get('model') or {}).get('repo') or '')[:38]:<38} {str((r.get('model') or {}).get('quant') or ''):<7} tg {lo}-{hi}{c}")
         return 0
     if o.cmd == "suggest":
         ranked = suggest(o.host, o.role, recs)

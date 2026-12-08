@@ -103,6 +103,12 @@ fi
 [ -z "$MODE" ] && MODE=$(cfg_get mode "")
 case "$MODE" in ""|live|dry-run) ;; *) die "--mode must be live or dry-run" ;; esac
 
+# Device tier (small|medium|large from MemTotal; FW_DEVICE_TIER overrides) picks the per-tier
+# serve settings in install/lib/model-profiles.tsv and the default text key.
+if [ -z "${FW_DEVICE_TIER:-}" ]; then FW_DEVICE_TIER=$(device_tier); fi
+export FW_DEVICE_TIER
+DEVICE_TIER=$FW_DEVICE_TIER
+say "device tier: $DEVICE_TIER (MemTotal $(mem_total_mib) MiB; phone budget $(phone_budget_mib "$DEVICE_TIER") MiB); default text: $(default_text_key)"
 TIER=$(stack_label "$AVAIL")
 PRELOAD=$(preload_primaries "$AVAIL")
 MMAX=$(models_max "$AVAIL")
@@ -375,6 +381,12 @@ write_serve() {
   # --tools grant. Each role gets its own script, so swapping LFM3 in for MiniCPM5
   # starts a script that still has the grant. Does not read FAMILIA_NODE_TYPE.
   _samp=$(launch_flags "$_key")
+  # Tier profile: the tier's think value replaces --reasoning; -c -b -ub -t come from the profile.
+  _samp=$(profile_apply "$DEVICE_TIER" "$_key" "$_samp")
+  _pargs=$(profile_args "$DEVICE_TIER" "$_key")
+  _pctx=$(profile_field "$DEVICE_TIER" "$_key" ctx 2>/dev/null || echo "$_ctx")
+  _rest=$(printf '%s' "$_pargs" | sed 's/^-c [0-9]* //')
+  [ -n "$_rest" ] || _rest="-t 2"
   if [ "$DRY" = 0 ]; then
     cat > "$_script" <<EOS
 #!/bin/sh
@@ -387,7 +399,7 @@ VK="$VK"; NGL=\${FW_NGL:-$NGL}
 # LFM3 text keeps thinking on for agent turns. The grant turns Llama Chat agent
 # mode on. Enable MCP is the llama-chat.json file beside this script.
 EXTRA="$_samp"
-exec nice -n 10 llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_ctx} -np 1 -t 2 -ngl "\$NGL" \\
+exec nice -n 10 llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
   --alias $_role --api-key-file "$_kf" --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
 EOS
     chmod 700 "$_script"
@@ -408,7 +420,7 @@ write_serve audio lfm3audio "$AUD_PORT"
 say "server-side sampler flags come from models.tsv and must win. Text, vision, and audio servers get the full --tools grant and Enable MCP. swarm-pull sends that tool list and no sampler override."
 # Default text server is MiniCPM5. LFM3 text is swapped in only on an explicit ask.
 if [ "$DRY" = 0 ]; then
-  ln -sfn "$SWARM_DIR/serve-text-minicpm5.sh" "$SWARM_DIR/serve-text.sh"
+  ln -sfn "$SWARM_DIR/serve-text-$(default_text_key).sh" "$SWARM_DIR/serve-text.sh"
   ln -sfn "$SWARM_DIR/serve-text.sh" "$SWARM_DIR/serve-llama.sh"
 fi
 
@@ -463,7 +475,8 @@ export SWARM_PREFER_MILESTONE=v0.4.0
 export SWARM_MODEL_URL=http://127.0.0.1:$TEXT_PORT
 export SWARM_MODEL_NAME=text
 export SWARM_MODEL_KEY_FILE="$FW_KEY_FILE"
-export SWARM_MODEL_THREADS=2
+export SWARM_MODEL_THREADS=$(profile_field "$DEVICE_TIER" "$(default_text_key)" threads 2>/dev/null || echo 2)
+export SWARM_MODEL_THINK=$(case "$(profile_field "$DEVICE_TIER" "$(default_text_key)" think 2>/dev/null)" in off) echo 0 ;; *) echo 1 ;; esac)
 export SWARM_RETRY_SEC=180
 export SWARM_MAX_API_CALLS=60
 # Phone load average idles at 13-17 with no Termux jobs (Android system), so a load gate would block forever: none set.
@@ -494,6 +507,7 @@ esac
 # ---- 8. start + report ------------------------------------------------------------------------
 if [ "$DRY" = 0 ]; then
   printf '%s\n' "$TIER" > "$FW_STATE/tier"
+  printf '%s\n' "$DEVICE_TIER" > "$FW_STATE/device-tier"
   printf '%s\n' "$REASON" > "$FW_STATE/reason"
   printf '%s\n' "$(default_text_key)" > "$FW_STATE/text-model"
   printf '%s\n' "${AVAIL:--}" > "$FW_STATE/mem-mib"

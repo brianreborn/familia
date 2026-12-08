@@ -185,6 +185,9 @@ def test_setup_writes_tool_grants_for_both_text_scripts_without_a_name(tmp_path)
     argv = ["sh", str(SETUP), "--no-pkg", "--no-model", "--no-start", "--cpu"]
     env["FAMILIA_RAM_MIB"] = "8192"
     env["FAMILIA_BACKEND"] = "cpu"
+    # Small device tier: MiniCPM5 stays the default text link (the large tier's LFM3 default
+    # is run in tests/test_tier_models.py). Without this the box's own MemTotal picks the tier.
+    env["FW_DEVICE_TIER"] = "small"
     env.pop("XDG_CONFIG_HOME", None)
     env.pop("FAMILIA_ONESHOT_OUT", None)
     r = _answer_tier(argv, env)

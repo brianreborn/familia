@@ -278,6 +278,32 @@ def llama_args(prop, tier):
     return ["-c", str(ctx), "--jinja"]
 
 
+def promoted_picks(prop, environ=None):
+    """Promoted model per purpose (registry/promoted-models.yaml) for this host's memory.
+
+    Kind is phone on Termux, else desktop. Never a host name. Returns {purpose: key or ""}.
+    """
+    env = os.environ if environ is None else environ
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import promoted_models as pm
+    except Exception:
+        return {}
+    kind = "phone" if "com.termux" in env.get("PREFIX", "") else "desktop"
+    total = prop["memory_mib"] if prop["memory_kind"] == "total" else max(
+        prop["memory_mib"], pm.host_memory(env)[0])
+    budget = max(0, prop["budget_mib"] - HEADROOM_MIB - SIDECAR_BUDGET_MIB)
+    out = {}
+    for purpose, pick in pm.picks(budget, total, kind, pm.default_model_dirs(env)).items():
+        out[purpose] = pick["key"] if pick else ""
+        if pick:
+            out[purpose + "_file"] = pick["file"]
+            out[purpose + "_url"] = pick["url"]
+            out[purpose + "_sha256"] = pick["sha256"]
+    out["size"] = pm.device_size(kind, total)
+    return out
+
+
 def _conf_text(prop, tier, row):
     download = "ready" if row["url"] and row["sha256"] else "pending"
     ctx = row.get("ctx", CTX)
@@ -305,6 +331,9 @@ def _conf_text(prop, tier, row):
         "sidecar_budget_mib=%s" % SIDECAR_BUDGET_MIB,
         "tools_hook=install/lib/tools-hook.sh",
     ])
+    # Promoted models by purpose (registry/promoted-models.yaml via scripts/promoted_models.py).
+    for k, v in sorted(promoted_picks(prop).items()):
+        lines.append("promoted_%s=%s" % (k, v))
     return "\n".join(lines) + "\n"
 
 

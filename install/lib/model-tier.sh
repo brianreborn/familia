@@ -103,6 +103,9 @@ model_has_file() {
 
 default_text_key() {
   [ -n "${FW_TEXT_KEY:-}" ] && { echo "$FW_TEXT_KEY"; return; }
+  # An explicit device tier (setup.sh writes it) picks the tier's text key: LFM3 on
+  # medium/large (registry/promoted-models.yaml review+chat), MiniCPM5 on small.
+  case "${FW_DEVICE_TIER:-}" in medium|large) echo lfm3; return ;; small) echo minicpm5; return ;; esac
   awk -F'\t' '
     /^#/ || NF<16 {next}
     $16=="yes" && $2=="text" { print $1; found=1; exit }
@@ -369,3 +372,129 @@ stack_roles() { preload_primaries; }
 stack_text_key() { default_text_key; }
 stack_has_vision() { case " $(preload_primaries) " in *" lfm3vl "*) return 0 ;; *) return 1 ;; esac; }
 stack_has_audio() { case " $(preload_primaries) " in *" lfm3audio "*) return 0 ;; *) return 1 ;; esac; }
+
+# ---- device tiers and per-tier profiles (install/lib/model-profiles.tsv) -----------------------
+# Device tier: small|medium|large from MemTotal, thresholds shared with
+# registry/promoted-models.yaml device_sizes.phone (4096 / 6656 MiB). FW_DEVICE_TIER overrides,
+# FW_MEM_TOTAL_MIB overrides the reading (tests).
+MODEL_PROFILES=${MODEL_PROFILES:-$(dirname -- "$MODEL_CATALOG")/model-profiles.tsv}
+
+mem_total_mib() {
+  if [ -n "${FW_MEM_TOTAL_MIB:-}" ]; then echo "$FW_MEM_TOTAL_MIB"; return; fi
+  awk '/^MemTotal:/{printf "%d", $2/1024; f=1} END{if(!f) print ""}' /proc/meminfo 2>/dev/null
+}
+
+device_tier() {
+  case "${FW_DEVICE_TIER:-}" in small|medium|large) echo "$FW_DEVICE_TIER"; return ;; esac
+  _tot=${1:-$(mem_total_mib)}
+  [ -n "$_tot" ] || { echo small; return; }
+  if [ "$_tot" -lt 4096 ]; then echo small
+  elif [ "$_tot" -lt 6656 ]; then echo medium
+  else echo large; fi
+}
+
+# profile_field TIER KEY COL  (COL: ctx batch ubatch threads think kv_kib_per_token reserve_mib)
+profile_field() {
+  case "$3" in ctx) _pc=3 ;; batch) _pc=4 ;; ubatch) _pc=5 ;; threads) _pc=6 ;; think) _pc=7 ;;
+    kv_kib_per_token) _pc=8 ;; reserve_mib) _pc=9 ;; *) return 1 ;; esac
+  [ -f "$MODEL_PROFILES" ] || return 1
+  awk -F'\t' -v t="$1" -v k="$2" -v c="$_pc" '
+    /^#/ || NF<9 {next}
+    $1==t && $2==k { print $c; found=1; exit }
+    END { exit found?0:1 }' "$MODEL_PROFILES"
+}
+
+has_profile() { profile_field "$1" "$2" ctx >/dev/null 2>&1; }
+
+# Text key the worker serves by default on this tier: LFM3 (review+chat PASS on galaxy2,
+# miryam, surface1) on medium/large; MiniCPM5 on small, where LFM3 is swapped in only if it fits.
+# FW_TEXT_KEY still wins (default_text_key).
+tier_text_key() {
+  [ -n "${FW_TEXT_KEY:-}" ] && { echo "$FW_TEXT_KEY"; return; }
+  case "$(device_tier)" in medium|large) echo lfm3 ;; *) echo minicpm5 ;; esac
+}
+
+# profile_apply TIER KEY FLAGS: rewrite catalog launch flags for the tier. The tier's think
+# value replaces any --reasoning in FLAGS; nothing else in FLAGS changes. Never adds
+# --reasoning-budget (llama-server 1.1.1 on the phones has no such flag).
+profile_apply() {
+  _pt=$(profile_field "$1" "$2" think 2>/dev/null || true)
+  if [ -z "$_pt" ]; then printf '%s\n' "$3"; return; fi
+  printf '%s\n' "$3" | awk -v th="$_pt" '{
+    out=""; skip=0
+    for (i=1;i<=NF;i++) { if (skip) {skip=0; continue}
+      if ($i=="--reasoning") {skip=1; continue}
+      out=out (out==""?"":" ") $i }
+    if (th=="on"||th=="off") out=out " --reasoning " th
+    print out }'
+}
+
+# profile_args TIER KEY: -c -b -ub -t for the generated serve script ("" when no profile).
+profile_args() {
+  has_profile "$1" "$2" || return 0
+  printf -- '-c %s -b %s -ub %s -t %s\n' "$(profile_field "$1" "$2" ctx)" \
+    "$(profile_field "$1" "$2" batch)" "$(profile_field "$1" "$2" ubatch)" "$(profile_field "$1" "$2" threads)"
+}
+
+# profile_need_mib TIER KEY: weights + mmproj + f16 KV at the profile ctx + 256 overhead
+# (+256 image encode for a key with an mmproj).
+profile_need_mib() {
+  has_profile "$1" "$2" || return 1
+  _b=$(model_field "$2" bytes); _mb=$(model_field "$2" mmproj_bytes)
+  _ctx=$(profile_field "$1" "$2" ctx); _kv=$(profile_field "$1" "$2" kv_kib_per_token)
+  awk -v b="${_b:-0}" -v m="${_mb:-0}" -v c="$_ctx" -v k="$_kv" 'BEGIN{
+    n=int((b+m+1048575)/1048576) + int((c*k+1023)/1024) + 256; if (m+0>0) n+=256; printf "%d", n }'
+}
+
+# Phone budget for one tier: MemTotal minus the tier reserve (graph reserve_ram_mib) minus the
+# sidecar budget. Android reclaims cached apps (lmkd), so MemAvailable alone under-reads it;
+# the live floor below still refuses a start on a starved phone.
+phone_budget_mib() {
+  _tier=${1:-$(device_tier)}
+  _tot=${2:-$(mem_total_mib)}
+  _res=$(profile_field "$_tier" lfm3 reserve_mib 2>/dev/null || echo 5120)
+  awk -v t="${_tot:-0}" -v r="$_res" -v s="$(sidecar_budget_mib)" 'BEGIN{v=t-r-s; if(v<0)v=0; printf "%d", v}'
+}
+
+# vision_switch_check [AVAIL_MIB] [RESIDENT_KEYS]
+# Text and vision use separate ports (fw_text_port / fw_vision_port), so the switch is:
+# stop the resident text primary, start lfm3vl on the vision port. Prints one line
+#   vision-switch: ok|refuse tier=T need=N budget=B resident=R stop=K1,K2 live=L reason=...
+# and returns 1 on refuse. Refuses when: the tier has no vision profile (small); the vision
+# need does not fit the tier budget after stopping the text primaries; or MemAvailable plus
+# what the stop frees is under FW_VISION_MIN_AVAIL_MIB (default 1024).
+vision_switch_check() {
+  _av=${1:-$(mem_avail_mib)}
+  _res=$(printf '%s' "${2:-}" | tr ',;' '  ')
+  _tier=$(device_tier)
+  if ! has_profile "$_tier" lfm3vl; then
+    printf 'vision-switch: refuse tier=%s need=- budget=- resident=%s stop= live=%s reason=no-vision-profile-on-%s\n' \
+      "$_tier" "$(echo $_res | tr ' ' ',')" "${_av:--}" "$_tier"
+    return 1
+  fi
+  _need=$(profile_need_mib "$_tier" lfm3vl)
+  _bud=$(phone_budget_mib "$_tier")
+  _stop=""; _freed=0; _kept=0
+  for _k in $_res; do
+    case "$_k" in lfm3vl) continue ;; esac
+    [ "$(model_class "$_k" 2>/dev/null)" = primary ] || continue
+    _r=$(profile_need_mib "$_tier" "$_k" 2>/dev/null || model_ram_est_mib "$_k")
+    case "$(model_field "$_k" role)" in
+      text) _stop="$_stop,$_k"; _freed=$((_freed+_r)) ;;
+      *) _kept=$((_kept+_r)) ;;
+    esac
+  done
+  _stop=${_stop#,}
+  _live=$(( ${_av:-0} + _freed ))
+  _floor=${FW_VISION_MIN_AVAIL_MIB:-1024}
+  _why=fits-after-stopping-text
+  _ok=1
+  if [ $((_need + _kept)) -gt "$_bud" ]; then _ok=0; _why=over-tier-budget
+  elif [ "$_live" -lt "$_floor" ]; then _ok=0; _why=live-memory-under-floor-$_floor
+  fi
+  [ -z "$_stop" ] && [ "$_ok" = 1 ] && _why=fits
+  if [ "$_ok" = 1 ]; then _v=ok; else _v=refuse; fi
+  printf 'vision-switch: %s tier=%s need=%s budget=%s resident=%s stop=%s live=%s reason=%s\n' \
+    "$_v" "$_tier" "$_need" "$_bud" "$(echo $_res | tr ' ' ',')" "$_stop" "$_live" "$_why"
+  [ "$_ok" = 1 ]
+}
