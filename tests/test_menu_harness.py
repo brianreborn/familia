@@ -46,7 +46,7 @@ def catalog():
 def test_catalog_parse_matches_menu_items(catalog):
     items, groups, tree = catalog
     posix = [it for it in items if it["posix_visible"]]
-    assert len(groups) == 19
+    assert len(groups) == 20  # Everyday was added first (2026-12-08)
     assert len(posix) == sum(len(g["items"]) for g in tree)
     # Windows-only rows are hidden on POSIX (empty posix command).
     hidden = [it for it in items if not it["posix_visible"]]

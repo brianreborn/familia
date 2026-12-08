@@ -1194,7 +1194,7 @@ exit 0
         os.chmod(gum, 0o755)
         env["PATH"] = bin_dir + os.pathsep + env["PATH"]
         child = _spawn([SH, HOME], env, timeout=timeout)
-        child.expect("six equal items", timeout=timeout)
+        child.expect("everyday tasks first", timeout=timeout)
         child.expect("GUM-WAITING", timeout=timeout)
         time.sleep(0.3)
         child.sendintr()
