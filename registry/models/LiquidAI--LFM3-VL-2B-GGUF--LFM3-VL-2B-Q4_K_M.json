@@ -1414,11 +1414,11 @@
     ]
    },
    {
-    "class": "OPTIONAL",
+    "class": "RECOMMENDED",
     "flag": "--no-reasoning-preserve",
     "value": null,
     "source": "LiquidAI/LFM3-VL-2B README.md:L209-211",
-    "why_required": "performance / tool option in the card's command"
+    "why_required": "the card's server command disables reasoning preservation"
    },
    {
     "class": "REQUIRED",

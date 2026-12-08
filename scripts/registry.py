@@ -3,7 +3,7 @@
 
 registry/records.jsonl  append-only measured results (one JSON object per line)
 registry/hardware/*.yaml shareable hardware profiles (no hostnames/IPs/users)
-registry/hosts.yaml      our host -> profile id
+registry/hosts.local.yaml our host -> profile id (untracked, #848; FAMILIA_REGISTRY_HOSTS overrides)
 
   registry.py add FILE.json|-          validate + append one record
   registry.py query [--host H] [--model SUBSTR] [--backend B]
@@ -50,8 +50,15 @@ def profiles():
     return out
 
 def host_map():
-    p = os.path.join(REG, "hosts.yaml")
-    return yaml.safe_load(open(p)) if os.path.exists(p) else {}
+    """Operator host -> hardware profile id, from an untracked file (#848 item 5).
+
+    Tracked code carries no inventory; with no file the map is empty.
+    """
+    p = os.environ.get("FAMILIA_REGISTRY_HOSTS") or os.path.join(REG, "hosts.local.yaml")
+    if not os.path.exists(p):
+        return {}
+    with open(p, encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
 
 def tg(r):
     m = (r.get("metrics") or {}).get("tg_tps") or {}

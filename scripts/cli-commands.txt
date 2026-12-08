@@ -60,12 +60,17 @@ hermes|agents.hermes
 hermes model|agents.hermes-model
 hermes graph|agents.hermes-graph
 hermes render|agents.hermes-render
+hermes webapp|agents.hermes-webapp
+hermes desktop|agents.hermes-desktop
 hermes selftest|adv.hermes-selftest
 hermes escalate|adv.hermes-escalate
 escalate accept|adv.escalate-accept
 escalate consent|adv.escalate-consent
 fleet test|agents.fleet-test
 fleet|agents.fleet
+guardian launch-test|agents.guardian-launch-test
+guardian start|agents.guardian-start
+guardian weights|agents.guardian-weights
 harness2 status|harness2.status
 harness2 set|harness2.set
 harness2 review|harness2.review
@@ -83,6 +88,13 @@ monitor once|hosts.monitor-once
 monitor deaths|adv.monitor-deaths
 monitor|hosts.monitor
 start|hosts.start
+security status|security.status
+security list|security.list
+security level|security.level
+security tier show|security.tier-show
+security tier escalate|security.tier-escalate
+security tier de-escalate|security.tier-deescalate
+security|raw|PY scripts/security_levels.py||python scripts\security_levels.py|security presets (off, guardian, pentest, full) and per-node risk tiers (tier show, escalate, de-escalate); docs/security-levels.md
 serve|hosts.serve
 host measure|hosts.measure-write
 host power|adv.power-probe
@@ -108,7 +120,7 @@ phone agent probe|hosts.phone-agent-probe
 phone agent open|hosts.phone-agent-open
 phone agent ask|hosts.phone-agent-ask
 phone agent consent|hosts.phone-agent-consent
-home|raw|sh scripts/familia_home.sh||powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\familia-home.ps1|six equal home items; legacy menu if gum cannot be installed
+home|raw|sh scripts/familia_home.sh||powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\familia-home.ps1|Talk first, then six equal items; legacy menu if gum is missing or stdin is not a terminal
 home models install|home.models.install
 home models list|home.models.list
 home models start|home.models.start

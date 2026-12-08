@@ -53,8 +53,9 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "ctx_bias": "short",
         "parallel_bias": 1,
         "notes": (
-            "On-device assistant: tiny decision + compact chat/general. "
-            "Tight RAM floor; Vulkan when verified. Jump-host SSH typical (angel→galaxy*)."
+            "On-device assistant: compact chat/general; vision models accept image input and return text, "
+            "while image generation requires a separate runtime. Tight RAM floor; Vulkan when verified. "
+            "Jump-host SSH typical (angel→galaxy*)."
         ),
     },
     "tablet": {
@@ -101,7 +102,7 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "ctx_bias": "medium",
         "parallel_bias": 2,
         "notes": (
-            "Tower/desktop (angel, qodesh, centos-class): full assistant stack; "
+            "Tower/desktop (angel, centos-class): full assistant stack; "
             "guardian seatbelts on (launch-test, empty tools allow) until widened."
         ),
     },

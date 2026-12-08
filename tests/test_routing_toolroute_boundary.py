@@ -299,7 +299,7 @@ NOT_LOOPBACK = ["0.0.0.0", "::", "[::]", "::ffff:0.0.0.0", "", None,
 def test_loopback_binds_get_default_grant_and_forward(bind):
     assert VG._loopback(bind) is True
     g = g3(1, 2, coder={"bind": bind})
-    assert VG.tool_policy(g, "coder") == VG.READ_ONLY_TOOLS and EP.tool_target(g, "light") == "coder"
+    assert VG.tool_policy(g, "coder") == VG.DEFAULT_SERVER_TOOLS and EP.tool_target(g, "light") == "coder"
 
 
 @pytest.mark.parametrize("bind", NOT_LOOPBACK, ids=repr)

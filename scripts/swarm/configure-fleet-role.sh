@@ -8,7 +8,7 @@ num(){ printf '%s' "$1" | grep -Eq '^[0-9]+([.][0-9]+)?$'; }
 tok(){ printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._:-]+$'; }
 role_ok(){ case "$1" in none|thin-client|model-server|swarm-runner) return 0;; *) return 1;; esac; }
 mode_ok(){ case "$1" in live|triage|review|dry-run) return 0;; *) return 1;; esac; }
-CONFIG=${SWARM_CONFIG_FILE:-$HOME/swarm/swarm-pull.conf}; ROLE=none; MODE=dry-run; RUNNER=; MODEL_URL=; MODEL_KEY_FILE=; UPSTREAM_HOST=; UPSTREAM_PORT=9941; THINK=1; PASSES=3; MAX_TOKENS=700; THINK_TOKENS=800; MIN_MEM_GIB=; MAX_LOAD1=; MAX_API_CALLS=80; API_WINDOW_SEC=3600; ARM=0; DRY_RUN=0
+CONFIG=${SWARM_CONFIG_FILE:-$HOME/swarm/swarm-pull.conf}; ROLE=none; MODE=dry-run; RUNNER=; MODEL_URL=; MODEL_KEY_FILE=; UPSTREAM_HOST=; UPSTREAM_PORT=9941; THINK=1; PASSES=3; MAX_TOKENS=8192; TRIAGE_MAX_TOKENS=8192; REVIEW_MAX_TOKENS=8192; THINK_TOKENS=800; MIN_MEM_GIB=; MAX_LOAD1=; MAX_API_CALLS=80; API_WINDOW_SEC=3600; ARM=0; DRY_RUN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --config) [ $# -ge 2 ] || die '--config needs a path'; CONFIG=$2; shift 2;;
@@ -22,6 +22,8 @@ while [ $# -gt 0 ]; do
     --think) [ $# -ge 2 ] || die '--think needs 0 or 1'; THINK=$2; shift 2;;
     --passes) [ $# -ge 2 ] || die '--passes needs an integer'; PASSES=$2; shift 2;;
     --max-tokens) [ $# -ge 2 ] || die '--max-tokens needs an integer'; MAX_TOKENS=$2; shift 2;;
+    --triage-max-tokens) [ $# -ge 2 ] || die '--triage-max-tokens needs an integer'; TRIAGE_MAX_TOKENS=$2; shift 2;;
+    --review-max-tokens) [ $# -ge 2 ] || die '--review-max-tokens needs an integer'; REVIEW_MAX_TOKENS=$2; shift 2;;
     --think-tokens) [ $# -ge 2 ] || die '--think-tokens needs an integer'; THINK_TOKENS=$2; shift 2;;
     --min-mem-gib) [ $# -ge 2 ] || die '--min-mem-gib needs a number'; MIN_MEM_GIB=$2; shift 2;;
     --max-load1) [ $# -ge 2 ] || die '--max-load1 needs a number'; MAX_LOAD1=$2; shift 2;;
@@ -51,9 +53,11 @@ case "$THINK:$ARM" in 0:0|0:1|1:0|1:1) ;; *) die 'think and arm must be 0 or 1';
 case "$CONFIG" in /*) ;; *) die 'config path must be absolute';; esac
 D=$(dirname -- "$CONFIG"); mkdir -p "$D"; [ ! -L "$CONFIG" ] || die 'refusing a symlink config'
 T=$(mktemp "$D/.swarm-pull.conf.XXXXXX"); trap 'rm -f "$T"' EXIT HUP INT TERM
+BAK=""
 if [ -f "$CONFIG" ]; then
-  cp -p "$CONFIG" "$CONFIG.bak"
-  awk '!/^FAMILIA_FLEET_ROLE=|^SWARM_MODE=|^SWARM_RUNNER=|^SWARM_MODEL_URL=|^SWARM_MODEL_KEY_FILE=|^SWARM_UPSTREAM_HOST=|^SWARM_UPSTREAM_PORT=|^SWARM_MODEL_THINK=|^SWARM_MODEL_PASSES=|^SWARM_MODEL_MAX_TOKENS=|^SWARM_MODEL_THINK_TOKENS=|^SWARM_MIN_MEM_GIB=|^SWARM_MAX_LOAD1=|^SWARM_MAX_API_CALLS=|^SWARM_API_WINDOW_SEC=|^FAMILIA_FLEET_ARM=/' "$CONFIG" >"$T"
+  BAK="$CONFIG.bak.$(date +%Y%m%d%H%M%S)"
+  cp -p "$CONFIG" "$BAK"
+  awk '!/^FAMILIA_FLEET_ROLE=|^SWARM_MODE=|^SWARM_RUNNER=|^SWARM_MODEL_URL=|^SWARM_MODEL_KEY_FILE=|^SWARM_UPSTREAM_HOST=|^SWARM_UPSTREAM_PORT=|^SWARM_MODEL_THINK=|^SWARM_MODEL_PASSES=|^SWARM_MODEL_MAX_TOKENS=|^SWARM_TRIAGE_MAX_TOKENS=|^SWARM_REVIEW_MAX_TOKENS=|^SWARM_MODEL_THINK_TOKENS=|^SWARM_MIN_MEM_GIB=|^SWARM_MAX_LOAD1=|^SWARM_MAX_API_CALLS=|^SWARM_API_WINDOW_SEC=|^FAMILIA_FLEET_ARM=/' "$CONFIG" >"$T"
 fi
 {
   printf 'FAMILIA_FLEET_ROLE=%s\nSWARM_MODE=%s\n' "$ROLE" "$MODE"
@@ -61,11 +65,11 @@ fi
   [ -z "$MODEL_URL" ] || printf 'SWARM_MODEL_URL=%s\n' "$MODEL_URL"
   [ -z "$MODEL_KEY_FILE" ] || printf 'SWARM_MODEL_KEY_FILE=%s\n' "$MODEL_KEY_FILE"
   [ -z "$UPSTREAM_HOST" ] || printf 'SWARM_UPSTREAM_HOST=%s\n' "$UPSTREAM_HOST"
-  printf 'SWARM_UPSTREAM_PORT=%s\nSWARM_MODEL_THINK=%s\nSWARM_MODEL_PASSES=%s\nSWARM_MODEL_MAX_TOKENS=%s\nSWARM_MODEL_THINK_TOKENS=%s\n' "$UPSTREAM_PORT" "$THINK" "$PASSES" "$MAX_TOKENS" "$THINK_TOKENS"
+  printf 'SWARM_UPSTREAM_PORT=%s\nSWARM_MODEL_THINK=%s\nSWARM_MODEL_PASSES=%s\nSWARM_MODEL_MAX_TOKENS=%s\nSWARM_TRIAGE_MAX_TOKENS=%s\nSWARM_REVIEW_MAX_TOKENS=%s\nSWARM_MODEL_THINK_TOKENS=%s\n' "$UPSTREAM_PORT" "$THINK" "$PASSES" "$MAX_TOKENS" "$TRIAGE_MAX_TOKENS" "$REVIEW_MAX_TOKENS" "$THINK_TOKENS"
   [ -z "$MIN_MEM_GIB" ] || printf 'SWARM_MIN_MEM_GIB=%s\n' "$MIN_MEM_GIB"
   [ -z "$MAX_LOAD1" ] || printf 'SWARM_MAX_LOAD1=%s\n' "$MAX_LOAD1"
   printf 'SWARM_MAX_API_CALLS=%s\nSWARM_API_WINDOW_SEC=%s\nFAMILIA_FLEET_ARM=%s\n' "$MAX_API_CALLS" "$API_WINDOW_SEC" "$ARM"
 } >>"$T"
 chmod 600 "$T"
 if [ "$DRY_RUN" = 1 ]; then if [ -f "$CONFIG" ]; then diff -u "$CONFIG" "$T" || :; else cat "$T"; fi; exit 0; fi
-mv "$T" "$CONFIG"; trap - EXIT HUP INT TERM; printf 'wrote %s (backup %s.bak)\n' "$CONFIG" "$CONFIG"
+mv "$T" "$CONFIG"; trap - EXIT HUP INT TERM; printf 'wrote %s%s\n' "$CONFIG" "${BAK:+ (backup $BAK)}"
