@@ -120,7 +120,7 @@ def test_tool_output_is_truncated_with_warning_before_context_limit(fakes):
     with urllib.request.urlopen(req, timeout=10) as r:
         raw = r.read(); headers = dict(r.headers)
     assert headers["X-Familia-Context-Warning"].startswith("tool output truncated")
-    seen = node.seen[0][1]
+    seen = node.seen[-1][1]   # the chat call (earlier entries are /tokenize probes)
     content = seen["messages"][1]["content"]
     marker = "/*"
     assert marker in content
@@ -217,7 +217,9 @@ def test_chain_stream_earlier_step_down_is_json_error(fakes):
     b = fakes("b")
     post = serve({"nodes": {"a": dead_url(), "b": b.url}, "routes": {"pipe": {"chain": ["a", "b"]}}})
     st, _, raw = post("pipe", "q", stream=True)
-    assert st == 503 and "step 1/2 (a)" in err(raw) and not b.seen
+    # stream:true: the refusal is an SSE event (then [DONE]), not a bare JSON body
+    ev = json.loads(raw.decode().split("\n\n")[0][len("data: "):])["error"]["message"]
+    assert st == 503 and "step 1/2 (a)" in ev and raw.rstrip().endswith(b"data: [DONE]") and not b.seen
 
 
 def test_router_streams_the_chosen_target(fakes):
@@ -436,6 +438,15 @@ def test_router_caller_auth_required(fakes):
     assert a.seen[0][2] is None                               # caller key is never forwarded to a node
 
 
+def test_gateway_console_is_public_but_keeps_keys_client_side(fakes):
+    _a, base = _authed_server(fakes)
+    raw = urllib.request.urlopen(base + "/", timeout=5).read().decode("utf-8")
+    assert "Gateway API key" in raw
+    assert "session" in raw
+    assert "fetch('/v1/models'" in raw
+    assert "localStorage" not in raw and "sessionStorage" not in raw
+
+
 def test_router_main_creates_instance_key_once(tmp_path, monkeypatch):
     """CLI default: per-port instance key, created 0600 on first start, never rotated; fail closed."""
     import stat, familia_auth
@@ -469,3 +480,219 @@ def test_check_prints_cleartext_warning(tmp_path, capsys):
     p.write_text("version: 1\nnodes:\n  far: {url: http://192.0.2.7:8082, remote: true, tools: true}\n")
     assert gr.main([str(p), "--check"]) == 0
     assert "WARNING: node far" in capsys.readouterr().err
+
+
+# --- Keel R2 (#788): off-loopback router key file must pass the guard checks ---
+
+def _router_cfg(tmp_path):
+    cfgf = tmp_path / "r.yaml"; cfgf.write_text("version: 1\nnodes: {a: 'http://127.0.0.1:1'}\n")
+    return str(cfgf)
+
+
+def _fake_listen(monkeypatch):
+    started = []
+    monkeypatch.setattr(gr, "make_server", lambda cfg, h, p, api_key=None: started.append((h, api_key)) or
+                        type("S", (), {"serve_forever": lambda s: None})())
+    return started
+
+
+@pytest.mark.parametrize("name,data,mode", [
+    ("loose", b"router-key\n", 0o640),
+    ("worldr", b"router-key\n", 0o644),
+    ("bom", b"\xef\xbb\xbfrouter-key\n", 0o600),
+    ("crlf", b"router-key\r\n", 0o600),
+    ("spaces", b"router key\n", 0o600),
+])
+def test_router_offloopback_refuses_unsafe_key_file(tmp_path, monkeypatch, capsys, name, data, mode):
+    started = _fake_listen(monkeypatch)
+    kf = tmp_path / name; kf.write_bytes(data); os.chmod(kf, mode)
+    rc = gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(kf)])
+    assert rc == 2 and not started
+    assert "refusing to listen on a non-loopback address" in capsys.readouterr().err
+
+
+def test_router_offloopback_refuses_symlinked_key_file(tmp_path, monkeypatch, capsys):
+    started = _fake_listen(monkeypatch)
+    real = tmp_path / "real"; real.write_bytes(b"router-key\n"); os.chmod(real, 0o600)
+    link = tmp_path / "link"; link.symlink_to(real)
+    rc = gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(link)])
+    assert rc == 2 and not started
+    assert "symlink" in capsys.readouterr().err
+
+
+def test_router_offloopback_accepts_a_good_key_and_serves_that_key(tmp_path, monkeypatch):
+    started = _fake_listen(monkeypatch)
+    kf = tmp_path / "ok"; kf.write_bytes(b"# c\nrouter-key\n"); os.chmod(kf, 0o600)
+    assert gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(kf)]) == 0
+    assert started == [("0.0.0.0", "router-key")]
+
+
+def test_router_missing_key_file_is_created_0600_then_passes_the_guard_off_loopback(tmp_path, monkeypatch):
+    started = _fake_listen(monkeypatch)
+    kf = tmp_path / "newdir" / "keys"
+    assert gr.main([_router_cfg(tmp_path), "--host", "0.0.0.0", "--port", "19998", "--api-key-file", str(kf)]) == 0
+    assert started[0][1] and (os.stat(kf).st_mode & 0o077) == 0
+
+
+# --- Sentinel N1 (#788): no pre-auth body drain, socket timeout, Content-Length checks ---
+
+def _raw(base, head, body=b"", wait=3.0):
+    """Send raw bytes, return (status line, full response bytes, closed_by_server)."""
+    host, port = base.split("//")[1].split(":")
+    s = socket.create_connection((host, int(port)), timeout=wait)
+    s.sendall(head + body)
+    data = b""
+    closed = False
+    try:
+        while b"\r\n\r\n" not in data or not data.split(b"\r\n\r\n", 1)[1]:
+            chunk = s.recv(65536)
+            if not chunk:
+                closed = True; break
+            data += chunk
+            if b"\r\n\r\n" in data and len(data.split(b"\r\n\r\n", 1)[1]) > 0:
+                break
+        if not closed:
+            s.settimeout(1.0)
+            try: closed = s.recv(1) == b""
+            except socket.timeout: closed = False
+    finally:
+        s.close()
+    return data.split(b"\r\n", 1)[0], data, closed
+
+
+def test_unauthenticated_post_is_refused_before_any_body_is_read(fakes):
+    a, base = _authed_server(fakes)
+    big = str(gr.BODY_LIMIT).encode()           # declares a 16 MiB body and never sends it
+    t0 = time.monotonic()
+    line, data, closed = _raw(base, b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\n"
+                                    b"Content-Type: application/json\r\nContent-Length: " + big + b"\r\n\r\n")
+    assert b" 401 " in line and time.monotonic() - t0 < 2.5, line
+    assert b"Connection: close" in data and closed          # unread body: connection is not reused
+    assert not a.seen
+
+
+@pytest.mark.parametrize("cl", [b"abc", b"-5", b"+5", b"1e3", b"5 5", b"\xd9\xa5", b""])
+def test_authed_post_bad_content_length_is_400_not_a_traceback(fakes, cl):
+    a, base = _authed_server(fakes)
+    head = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer caller-key-1\r\n"
+            b"Content-Length: " + cl + b"\r\n\r\n")
+    line, _d, closed = _raw(base, head)
+    assert b" 400 " in line, line
+    assert closed and not a.seen
+
+
+def test_authed_post_duplicate_or_chunked_framing_is_400(fakes):
+    a, base = _authed_server(fakes)
+    auth = b"Authorization: Bearer caller-key-1\r\n"
+    line, _d, closed = _raw(base, b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\n" + auth +
+                                  b"Content-Length: 2\r\nContent-Length: 2\r\n\r\n{}")
+    assert b" 400 " in line and closed
+    line, _d, closed = _raw(base, b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\n" + auth +
+                                  b"Transfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
+    assert b" 400 " in line and closed
+    assert not a.seen
+
+
+def test_authed_oversize_body_is_413_and_never_read(fakes):
+    a, base = _authed_server(fakes)
+    over = str(gr.BODY_LIMIT + 1).encode()
+    t0 = time.monotonic()
+    line, _d, closed = _raw(base, b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer caller-key-1\r\n"
+                                  b"Content-Length: " + over + b"\r\n\r\n")
+    assert b" 413 " in line and closed and time.monotonic() - t0 < 2.5
+    assert not a.seen
+
+
+def test_stalled_body_times_out_instead_of_pinning_a_thread(fakes, monkeypatch):
+    monkeypatch.setattr(gr, "CLIENT_TIMEOUT_S", 0.5)
+    a, base = _authed_server(fakes)
+    t0 = time.monotonic()
+    line, _d, closed = _raw(base, b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer caller-key-1\r\n"
+                                  b"Content-Length: 100\r\n\r\n", b'{"mo', wait=5.0)
+    assert b" 400 " in line and closed and time.monotonic() - t0 < 4, line
+    assert not a.seen
+
+
+def test_handler_timeout_defaults_to_a_finite_socket_timeout(monkeypatch):
+    assert 0 < gr.CLIENT_TIMEOUT_S <= 60
+    srv = gr.make_server(gr.compile_config({"nodes": {"a": "http://127.0.0.1:1"}}), "127.0.0.1", 0)
+    try:
+        assert srv.RequestHandlerClass.timeout == gr.CLIENT_TIMEOUT_S
+    finally:
+        srv.server_close()
+
+
+def test_valid_authed_post_still_works_after_hardening(fakes):
+    a, base = _authed_server(fakes)
+    st, raw = _call(base, headers={"Authorization": "Bearer caller-key-1"})
+    assert st == 200 and content(raw) == "a: hi"
+
+
+# --- Keel S2 / Sentinel N4: console CSP, framing, sniffing -------------------------
+
+def test_console_sends_csp_nosniff_and_frame_denial(fakes):
+    import base64, hashlib, re
+    _a, base = _authed_server(fakes)
+    for path in ("/", "/console"):
+        r = urllib.request.urlopen(base + path, timeout=5)
+        body = r.read()
+        h = r.headers
+        csp = h["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in csp and "default-src 'none'" in csp
+        assert "connect-src 'self'" in csp and "'unsafe-inline'" not in csp and "base-uri 'none'" in csp
+        assert h["X-Content-Type-Options"] == "nosniff" and h["X-Frame-Options"] == "DENY"
+        assert h["Referrer-Policy"] == "no-referrer" and h["Cache-Control"] == "no-store"
+        for tag in (b"script", b"style"):
+            inner = re.search(rb"<%s[^>]*>(.*?)</%s>" % (tag, tag), body, re.S).group(1)
+            want = "'sha256-" + base64.b64encode(hashlib.sha256(inner).digest()).decode() + "'"
+            assert want in csp, (tag, csp)
+
+
+# --- Keel P1: IPv6 gateway bind ---------------------------------------------------
+
+def _has_ipv6():
+    if not socket.has_ipv6:
+        return False
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as s:
+            s.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not _has_ipv6(), reason="no IPv6 loopback on this machine")
+@pytest.mark.parametrize("host", ["::1", "[::1]"])
+def test_router_listens_on_ipv6_loopback(host):
+    srv = gr.make_server(gr.compile_config({"nodes": {"a": "http://127.0.0.1:1"}}), host, 0)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        assert srv.address_family == socket.AF_INET6
+        r = urllib.request.urlopen(f"http://[::1]:{srv.server_address[1]}/health", timeout=5)
+        assert r.status == 200
+    finally:
+        srv.shutdown(); srv.server_close()
+
+
+@pytest.mark.skipif(not _has_ipv6(), reason="no IPv6 loopback on this machine")
+def test_router_ipv6_wildcard_is_dual_stack_and_needs_a_key():
+    cfg = gr.compile_config({"nodes": {"a": "http://127.0.0.1:1"}})
+    with pytest.raises(gr.ConfigError, match="requires caller API-key auth"):
+        gr.make_server(cfg, "::", 0)
+    srv = gr.make_server(cfg, "::", 0, api_key="k")
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        port = srv.server_address[1]
+        assert srv.socket.getsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY) == 0
+        assert urllib.request.urlopen(f"http://[::1]:{port}/health", timeout=5).status == 200
+        assert urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5).status == 200
+    finally:
+        srv.shutdown(); srv.server_close()
+
+
+def test_router_ipv4_hosts_keep_the_stock_server_class():
+    assert gr.server_class("127.0.0.1") is gr.ThreadingHTTPServer
+    assert gr.server_class("0.0.0.0") is gr.ThreadingHTTPServer
+    assert gr.server_class("::1").address_family == socket.AF_INET6

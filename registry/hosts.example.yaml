@@ -1,0 +1,4 @@
+# Copy to registry/hosts.local.yaml (untracked; or set FAMILIA_REGISTRY_HOSTS) and map your
+# host names to shareable hardware profile ids in registry/hardware/. Names are examples (#848).
+worker-a: intel-kbl-i5-7200u-hd620-linux
+worker-b: samsung-a57-sm-a576u-exynos1680-android16

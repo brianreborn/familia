@@ -82,15 +82,16 @@ def test_dup04_server_args_is_single_owner():
 
 def test_dup04_every_launch_has_explicit_tools():
     """CFG-SPEC-TOOLS-001/002: the single argv owner decides --tools per TYPE on every
-    launch. coder=all; chat/general=read set; embed/decision/reasoning/guardian/pentest=none
+    launch. Tool-capable types get the full set; embed/decision/guardian/pentest get none
     (no --tools: llama.cpp is tools-disabled by default). node.server_tools overrides."""
     import familia_yaml, validate_graph as v
     g = familia_yaml.load(str(FIX))
-    assert v.tools_argv(g, "coder-a") == ["--tools", "read_file,file_glob_search,grep_search,get_info"]  # H4: read-only default
+    full = ["--tools", ",".join(v.DEFAULT_SERVER_TOOLS)]
+    assert v.tools_argv(g, "coder-a") == full
     # CFG-SPEC-TOOLS-007: capability-based, not coder-special
     for t in ("chat", "general", "reasoning"):
         g["nodes"]["coder-a"]["role"] = t
-        assert v.tools_argv(g, "coder-a") == ["--tools", "read_file,file_glob_search,grep_search,get_info"], t
+        assert v.tools_argv(g, "coder-a") == full, t
     for t in ("embed", "decision", "guardian", "pentest"):
         g["nodes"]["coder-a"]["role"] = t
         assert v.tools_argv(g, "coder-a") == [], t
@@ -155,7 +156,7 @@ def test_tools_capability_flags():
     g["nodes"]["coder-a"]["role"] = "embed"
     assert v.tools_argv(g, "coder-a") == []
     g["models"]["m1"]["tool_calls"] = True
-    assert v.tools_argv(g, "coder-a") == ["--tools", "read_file,file_glob_search,grep_search,get_info"]
+    assert v.tools_argv(g, "coder-a") == ["--tools", ",".join(v.DEFAULT_SERVER_TOOLS)]
     g["nodes"]["coder-a"]["tool_capable"] = False
     assert v.tool_policy(g, "coder-a") == []
     g = _g()
@@ -171,7 +172,7 @@ def test_tools_via_nexus_route():
     a = g["nodes"]["coder-a"]
     a["role"] = "embed"; a["tool_route"] = "coder-b"
     assert v.tool_route(g, "coder-a") == "coder-b"
-    assert v.tool_policy(g, "coder-a") == v.READ_ONLY_TOOLS
+    assert v.tool_policy(g, "coder-a") == v.DEFAULT_SERVER_TOOLS
     assert v.tools_argv(g, "coder-a") == []
     g["nodes"]["coder-b"]["server_tools"] = ["read_file"]
     assert v.tool_policy(g, "coder-a") == ["read_file"]  # inherits target grant, not "all"
@@ -271,15 +272,15 @@ def test_loopback_does_not_resolve_dns(monkeypatch):
 WRITE_TOOLS = ("exec_shell_command", "write_file", "edit_file")
 
 
-def test_h4_shell_write_tools_only_when_explicit():
-    """H4: no default grant includes shell/write tools; only an explicit server_tools does."""
+def test_default_grant_includes_shell_and_write():
+    """Tool-capable types get the full set on loopback, including shell and write."""
     import validate_graph as v
-    for t in ("coder", "chat", "general", "reasoning"):
+    for t in ("coder", "chat", "general", "reasoning", "text", "vision", "audio"):
         g = _g(); g["nodes"]["coder-a"]["role"] = t
         pol = v.tool_policy(g, "coder-a")
-        assert pol == v.READ_ONLY_TOOLS and not set(WRITE_TOOLS) & set(pol), t
+        assert pol == v.DEFAULT_SERVER_TOOLS and set(WRITE_TOOLS) <= set(pol), t
         g["nodes"]["coder-a"]["tool_route"] = "coder-b"; g["nodes"]["coder-a"]["role"] = "embed"
-        assert not set(WRITE_TOOLS) & set(v.tool_policy(g, "coder-a")), t  # routed grant too
+        assert v.tool_policy(g, "coder-a") == v.DEFAULT_SERVER_TOOLS, t
     g = _g(); g["nodes"]["coder-a"]["server_tools"] = "all"
     assert v.tools_argv(g, "coder-a") == ["--tools", "all"]
     g["nodes"]["coder-a"]["server_tools"] = ["read_file", "exec_shell_command"]

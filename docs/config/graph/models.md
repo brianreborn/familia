@@ -26,10 +26,14 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-MODELS-004 | `trained_ctx` | **req** | int | min 1 | IMPLEMENTED | `scripts/graph_types.py`, `scripts/model_db.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-MODELS-005 | `role` | **req** | enum | one of `chat`, `coder`, `decision`, `diffusion`, `embed`, `guardian`, `pentest`, `reasoning`, `vision` | IMPLEMENTED | `scripts/add_model.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/guardian_ready.py`, `scripts/hermes_modes.py`, `scripts/launch_matrix.py` +9 |
 | CFG-GRAPH-MODELS-006 | `derived_from` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/scale_down.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-MODELS-012 | `mmproj` | opt | str | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-MODELS-013 | `mmproj_sha256` | opt | sha | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-MODELS-014 | `fetch_pick` | opt | str | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/start_graph.py` |
 | CFG-GRAPH-MODELS-007 | `db` | opt | str | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/licenses.py`, `scripts/model_db.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-MODELS-008 | `notes` | opt | str | — | IMPLEMENTED | `scripts/add_model.py`, `scripts/bench_guard.py`, `scripts/graph_types.py`, `scripts/licenses.py`, `scripts/model_db.py`, `scripts/offline_secbench.py` +2 |
 | CFG-GRAPH-MODELS-010 | `tool_calls` | opt | bool | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-MODELS-009 | `quant` | opt | enum | one of `littlebit` | IMPLEMENTED | `scripts/add_model.py`, `scripts/graph_types.py`, `scripts/model_db.py`, `scripts/model_params.py`, `scripts/registry.py`, `scripts/scale_down.py` +2 |
+| CFG-GRAPH-MODELS-015 | `class` | opt | enum | one of `primary`, `sidecar` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/launch_status.py`, `scripts/model_db.py`, `scripts/model_params.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-MODELS-011 | `text_roles` | opt | strlist | chat, general, coder, reasoning | IMPLEMENTED | `scripts/graph_types.py`, `scripts/protograph.py` |
 
 <!-- END GENERATED: fields -->

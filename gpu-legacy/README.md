@@ -20,6 +20,12 @@ The POSIX Makefile enables OpenMP by default for the CPU paths. FreeBSD clang
 may require `pkg install devel/openmp`; use `make OPENMP=` to build without
 OpenMP when that runtime is unavailable.
 
+The event-polling async fence is bounded to five seconds. If completion does
+not arrive, the shim returns an error, disables its GPU path, and leaves pinned
+staging unreused rather than reporting completion or risking DMA buffer reuse.
+`SM11_SYNC=1` remains the explicit legacy synchronous mode and is not covered
+by that asynchronous fence bound.
+
 ## Results (stories15M fp32, greedy, 200 tokens, 2 threads, Athlon II X2 B24)
 | runtime | tok/s |
 |---|---|
