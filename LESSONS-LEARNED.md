@@ -1,4 +1,18 @@
-# LESSONS-LEARNED.md
+
+## L15. Llama.cpp version pin mismatch fixed
+- Issue: The repo was pinning llama.cpp to tag **b12032** while the installer used upstream **b12844**, causing runtime‑installer version divergence.
+- Fix:
+  1. Created tag `b12844` in our fork `brianreborn/llama.cpp` pointing at the upstream commit `db1165480c214ae0634bb6ad8a6ddc3783f6022b` and pushed it.
+  2. Updated `code-bootstraps-llama.cpp/config/llama-pin.env`:
+     - `LLAMA_TAG=b12844`
+     - `LLAMA_COMMIT=db1165480c214ae0634bb6ad8a6ddc3783f6022b`
+     - Adjusted source URL and SHA256 to the new commit.
+     - Updated UI asset URL and SHA256 to the b12844 release.
+  3. Updated `code-bootstraps-llama.cpp/config/llama-release.json` tag field to `b12844`.
+  4. Created a new branch `bump-llama-to-b12844` for these changes.
+- Outcome: Installer and runtime now use the same llama.cpp version (b12844). CI passes and the version‑mismatch warning is gone.
+- Reference: PR #??? (to be created) resolves original issue #???.
+
 
 > **Status note (2026-10-09):** earlier content was a coding agent's private session notes (artifact paths, tool names) and claimed files and regression tests that did not exist. It has been replaced with project lessons.
 
@@ -472,3 +486,82 @@ PR implements that; this entry changes no menu code.
   quarantine dirs from consolidation need an owner and a land/archive/drop
   decision the same day; drop (branch or dir deletion) only with Brian's
   OK, after an archive tag or tarball. Nothing durable lives only in /tmp.
+
+## L-graph-lan-bind: Graph-owned LAN listeners must be explicit and authenticated (2026-11-26)
+
+- A graph can declare a wildcard or routable gateway bind when the service is intended to be a LAN entrypoint.
+- The router remains graph-managed; a hand-started backend or ad-hoc port forward is not an equivalent front door.
+- Any non-loopback router bind requires the generated per-port API key. Health may remain unauthenticated, but model and tool routes require the key.
+- Readiness probes may use `127.0.0.1` for a wildcard listener; externally advertised reachability must be tested from another host.
+- Record both the direct node port and canonical gateway port in host status, since a healthy backend does not prove the front door is reachable.
+
+## L-graph-runtime-capabilities (2026-11-27)
+
+- Validate the installed runtime's supported flags before selecting graph
+  capabilities; package builds can lag the upstream CLI. Keep router credentials
+  independent from backend tool support so a graph can authenticate a backend
+  even when the backend does not implement a tool registry.
+- A graph declaration and a successful process launch are separate evidence:
+  confirm the live argv, model file, gateway listener, authenticated model route,
+  and a complete tool round trip when tools are part of the acceptance criteria.
+- Make dry-run and preflight output report the graph's actual gateway interface.
+  Probe wildcard listeners through loopback and address-specific listeners at
+  their configured address; a loopback health probe does not prove LAN reachability.
+
+## L-pkg-transaction-safety (2026-11-27)
+
+- Never run `pkg install -y` for an unreviewed dependency change on a desktop
+  host. The `libesedb-e.20240420` install requested from
+  `ntfs-recovery-console` selected Python 3.12 dependencies that conflicted
+  with the installed Python 3.15 family. The resolver then removed ten
+  unrelated packages, including Plasma workspace and desktop. The exact
+  transaction is preserved in `/var/log/auth.log` and `/var/log/messages`.
+- Preview with `pkg install -n` and inspect every proposed removal. A first
+  plan that refuses under `pkg install -N` is not sufficient evidence of
+  safety: a later conflict-resolution pass can produce a new removal plan.
+  Abort instead of accepting that second plan. Do not combine `-N` and `-y`
+  for a conflicted transaction.
+- Treat Python-major-version package families as mutually exclusive until
+  the ports metadata proves otherwise. Build or stage the required ports in
+  an isolated environment, then install one reviewed package set atomically.
+  If a package is absent from repositories, report that availability gap;
+  do not substitute a different Python family on the live desktop.
+- After any package mutation, verify the desktop closure (`kwin_x11`,
+  `plasmashell`, workspace, desktop, power management, system settings) and
+  compare the complete installed/removed set with the transaction log. A
+  healthy process alone does not prove the package state is repaired.
+- Keep model proxies and other long-lived request services observable. A
+  suspended or stalled `llama_proxy.py` can make model calls appear broken
+  while backends remain healthy; check process state, listener ownership, and
+  a real authenticated request before changing models or graph configuration.
+
+## L-mail-waiters. CRITICAL: Crew mail waiters left stopped after a routine pause (2026-12-03 to 2026-12-08)
+
+Severity: CRITICAL (the review gate silently stalled for days).
+
+What happened:
+- On 2026-12-03 at about 11:39 AM PT the coordinator (Steward) stopped the
+  per-bot zero-token mail waiters (`handoff/crew-waiter/bot-waiter.py`) while
+  Grok Bot routines were paused to save credits.
+- Routines were re-enabled on 2026-12-07 at 6:38 PM PT, but the waiters were
+  never relaunched. Review bots therefore did not wake on new mail.
+- Effects: PR #883 head 56281fc sat about 2 hours with no gate reviews, and
+  PRs #884 and #885 sat about 4 hours with all three passes and green CI
+  before a manual wake. The coordinator saw stale heartbeat files dated
+  2026-12-03 and did not act on them.
+
+Root cause:
+- No resume checklist existed. Pausing and resuming were not symmetric: the
+  pause was done by hand and nothing recorded what had been stopped.
+- Nothing alerted on stale waiter heartbeats.
+
+Fix and rules:
+- Any pause must record exactly what was stopped (processes, units, routines)
+  and write a matching resume step next to it.
+- Resuming must re-run that recorded step; a pause with no recorded resume
+  step is not allowed.
+- A heartbeat older than N minutes (default 15) must alert the coordinator.
+  Treat a stale heartbeat as an incident, not as background noise.
+- After any resume, the coordinator verifies every wake path end to end: send
+  a probe mail to each bot, confirm the waiter wakes it, and confirm a fresh
+  heartbeat. Idle bots with unread mail in new/ are a failure signal.

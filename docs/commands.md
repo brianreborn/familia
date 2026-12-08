@@ -2,7 +2,7 @@
 | `scripts/progress_report.py` | hourly GitHub issue/PR progress-report generator for release review; writes artifact files only under reports/progress when run locally, no git mutation | `python3 scripts/progress_report.py` | — |
 # Every familia command
 
-This page mirrors `scripts/menu-items.txt` (legacy catalog). Default `./familia` opens the home menu (`scripts/familia_home.sh`): six equal items (Models, Harnesses, Agents, MCP servers, Tool sets, App store), each with install, list, start, stop and status. It exits only on Quit. If gum is missing and cannot be installed, it falls back to this catalog instead of exiting. Use `./familia menu` / `--legacy-menu` for the catalog directly. `tests/test_menu.py` checks this page lists every item.
+This page mirrors `scripts/menu-items.txt` (legacy catalog). Default `./familia` opens the home menu (`scripts/familia_home.sh`): Talk to the protomodel is item 1, then Find more models and Search my X / Twitter posts, then six equal items (Models, Harnesses, Agents, MCP servers, Tool sets, App store), each with install, list, start, stop and status. Legacy menu is last. Arrows and digits both select. If gum is missing and cannot be installed, it falls back to this catalog. With no terminal (or `FAMILIA_NO_TTY=1`) the same catalog reads stdin; `./familia --list-goals` is the only print-and-exit. Use `./familia menu` / `--legacy-menu` for the catalog directly. `tests/test_menu.py` checks this page lists every item.
 Run any row from the legacy menu, as a command (`./familia COMMAND`, below), or with `./familia run KEY [ARG...]` (Windows: `familia.cmd run KEY`). Add `--dry-run` before a command to print it without running (CLI mode only — items themselves are real runs).
 `<NAME>` is asked for when you pick the item. "licenses first" means `scripts/licenses.py gate` runs before it ([licenses.md](licenses.md)).
 
@@ -59,10 +59,11 @@ Default front door is the six-item home (`./familia`). This catalog is the fallb
 
 | Key | Label | POSIX | Windows |
 |---|---|---|---|
-| `setup.first-time` | First-time setup on this machine (deps → licenses → install → PATH) | `sh scripts/setup_goals.sh first-time` | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal first-time` |
+| `setup.first-time` | First-time setup on this machine (one-pass install) | `sh scripts/setup_goals.sh first-time` | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal first-time` |
+| `setup.termux-worker` | Phone worker setup (same script as the Termux one-liner) | `sh install/termux/worker/setup.sh` | — |
 | `setup.update` | Update this checkout (git pull --ff-only, then sync pins) | `python3 scripts/sync_pins.py --update` | `python scripts\sync_pins.py --update` |
 | `setup.licenses` | Review / accept licenses | `python3 scripts/licenses.py review` | `python scripts\licenses.py review` |
-| `setup.settings` | Change launcher settings (terminal) | `sh scripts/configure.sh --interactive` | — |
+| `setup.settings` | Choose the model tier and write launch parameters | `sh install/lib/oneshot.sh` | `python install\lib\oneshot.py run` |
 | `setup.android-cockpit` | Android installer switches (on-device inference; gate, dry-run, key, host) | `sh scripts/android-cockpit-switches.sh` | — |
 | `setup.sync-goal` | Sync pinned parts only (asks preview vs apply) | `sh scripts/setup_goals.sh sync-pins` | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal sync-pins` |
 | `setup.safe-build` | Safe-mode / offline build help | `sh scripts/safe-build-help.sh` | `powershell -NoProfile -Command "Write-Host (Get-Content -Raw docs\safe-mode-bootstrap.md)"` |
@@ -101,7 +102,7 @@ Default front door is the six-item home (`./familia`). This catalog is the fallb
 | `models.lfm3` | LFM3 family: download an optional LFM3 model (lfm3, lfm3-qad, lfm3-vl, lfm3-omni, lfm3-audio; vision/audio served with --mmproj; `lfm3-vl`/`lfm3-omni`/`lfm3-audio` are Linux/macOS only for now, Windows TODO #190) | `sh code-bootstraps-llama.cpp/scripts/fetch-models.sh --pick <PICK>` | `powershell -File code-bootstraps-llama.cpp\scripts\fetch-models.ps1 -Pick <PICK>` |
 | `models.cards` | Fetch only a model's card, config and license (no weights) | `python3 scripts/hf_fetch.py <REPO> --damp-run` | `python scripts\hf_fetch.py <REPO> --damp-run` |
 | `models.license` | Show one model's license and what it obliges you to | `python3 scripts/model_license.py show <ID>` | `python scripts\model_license.py show <ID>` |
-| `models.pick` | Pick a model for this host: full catalog, search, Enter = host default; previews a host graph (writes generated/ only with --write) | `python3 scripts/model_pick.py menu --host <HOST> --role <ROLE>` | `python scripts\model_pick.py menu --host <HOST> --role <ROLE>` |
+| `models.pick` | Choose the model tier (memory and backend) and write parameters | `sh install/lib/oneshot.sh` | `python install\lib\oneshot.py run` |
 | `models.check` | Check graph.yaml: models, RAM budget, required launch parameters | `python3 scripts/validate_graph.py --graph graph.yaml` | `python scripts\validate_graph.py --graph graph.yaml` |
 | `models.explain` | Show the exact launch parameters for one node | `python3 scripts/validate_graph.py --graph graph.yaml --explain <NODE>` | `python scripts\validate_graph.py --graph graph.yaml --explain <NODE>` |
 | `models.licenses` | List model, skill and engine licenses (records nothing) | `python3 scripts/licenses.py list` | `python scripts\licenses.py list` |
@@ -126,11 +127,13 @@ Default front door is the six-item home (`./familia`). This catalog is the fallb
 | `agents.hermes-graph` | Hermes: full graph | `scripts/hermes.sh --graph-mode` | — |
 | `agents.hermes` | Hermes on the graph coder node (64K context) | `scripts/hermes.sh` | — |
 | `agents.hermes-render` | Write the hermes config only; start nothing | `scripts/hermes.sh --render-only` | — |
+| `agents.hermes-webapp` | Hermes webapp (desktop-in-browser via the gateway) | `scripts/hermes.sh --client webapp` | — |
+| `agents.hermes-desktop` | Hermes Desktop (native frontend) | `scripts/hermes.sh --client desktop` | — |
 | `agents.fleet-test` | Launch-test a role: validate, would-start, stop | `sh with-fleet.sh --role <ROLE> --launch-test` | — |
 | `agents.fleet` | Launch a role from graph.yaml (guardian/defender: seatbelts on by default) | `sh with-fleet.sh --role <ROLE>` | — |
 | `agents.guardian-launch-test` | Guardian/defender: launch-test (seatbelts on) | `sh with-fleet.sh --role guardian --launch-test` | — |
 | `agents.guardian-start` | Guardian/defender: operator-confirmed model start (tools empty) | `env FAMILIA_OPERATOR_CONFIRM=yes sh with-fleet.sh --role guardian --operator-start` | — |
-| `agents.guardian-weights` | Guardian: dry-run fetch/measure/activate path (Dolphin3 Q2_K; no seatbelt edits) | `python3 scripts/activate_guardian_weights.py` | — |
+| `agents.guardian-weights` | Guardian: dry-run fetch/measure/activate path (Dolphin3 Q2_K; no seatbelt edits) | `python3 scripts/activate_guardian_weights.py` | `python scripts\activate_guardian_weights.py` |
 | `agents.pentest-launch-test` | Legacy id → guardian launch-test | `sh with-fleet.sh --role guardian --launch-test` | — |
 | `agents.pentest-start` | Legacy id → guardian operator-start | `env FAMILIA_OPERATOR_CONFIRM=yes sh with-fleet.sh --role guardian --operator-start` | — |
 | `home.agents.install` | Home: install agents | `python3 scripts/home_catalog.py agents install` | `python scripts\home_catalog.py agents install` |
@@ -204,6 +207,7 @@ The virtual app store (#397): `scripts/app_catalog.py`. It lists every app famil
 |---|---|---|---|
 | `adv.args` | validate_graph: the llama-server arguments for one node | `python3 scripts/validate_graph.py --graph graph.yaml --args <NODE>` | `python scripts\validate_graph.py --graph graph.yaml --args <NODE>` |
 | `adv.routes` | graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools); see docs/graph-recipes.md | `python3 scripts/graph_router.py <ROUTES> --check` | `python scripts\graph_router.py <ROUTES> --check` |
+| `adv.router-elevated-tools` | Router: allow nodes with elevated tools (off by default; asks for confirmation) | `python3 scripts/elevated_tools.py toggle` | `python scripts\elevated_tools.py toggle` |
 | `adv.verify` | validate_graph: also verify model sha256 and runtimes (slow) | `python3 scripts/validate_graph.py --graph graph.yaml --verify-sha --check-runtimes` | `python scripts\validate_graph.py --graph graph.yaml --verify-sha --check-runtimes` |
 | `adv.graph-edit` | modify_graph: assign a models: key to a type-named node | `python3 scripts/modify_graph.py --host angel --assign-model coder=removed-large-model` | `python scripts\modify_graph.py --host angel --assign-model coder=removed-large-model` |
 | `adv.protograph` | protograph: recipe -> graph.yaml (dry run; skills/protograph/SKILL.md) | `python3 scripts/protograph.py <RECIPE>` | `python scripts\protograph.py <RECIPE>` |
@@ -322,7 +326,9 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/fleet_greeting.py` | fleet greeting helper; called by hermes.sh, proto_chat.sh and start_graph at startup |
 | `scripts/windows/familia-menu.ps1` | the Windows menu itself (started by familia.cmd) |
 | `scripts/monitor.sh` | the same console as ./familia-monitor, which the menu runs |
+| `scripts/menu_registry.py` | Checks and prints the six-category menu registry `scripts/menu-categories.txt` (epic #733); run through `python3 scripts/home_catalog.py --tree` and the tests |
 | `scripts/hermes_harness.py` | always run through scripts/hermes.sh, which the menu runs |
+| `scripts/server_tools_mcp.py` | stdio MCP bridge for llama-server Server Tools; launched by Hermes from the rendered config (docs/hermes-mcp.md) |
 | `scripts/hermes_modes.py` | the graph/single-model front end scripts/hermes.sh execs; run hermes.sh |
 | `scripts/runtime_dir.py` | helper module the launchers and admission ledger import (private runtime dir); not run directly |
 | `scripts/runtime_dir.sh` | helper sourced by the shell launchers (private runtime dir); not run directly |
@@ -339,12 +345,13 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/windows/prefetch-first-models.ps1` | Windows wrapper for prefetch-first-models |
 | `scripts/windows/launch_server.py` | Windows helper start.bat runs after the license gate; writes the llama-server pid and waits. Not a menu item |
 | `scripts/offline_improve.py` | on-host offline perf loop (docs/offline-improve.md) |
-| `scripts/activate_guardian_weights.py` | guardian weight fetch/measure/activate (Dolphin3-Cyber Q2_K); operator step run via with-fleet.sh, docs/guardian-weights.md |
+| `scripts/activate_guardian_weights.py` | menu item `agents.guardian-weights`; guardian weight fetch/measure/activate (Dolphin3-Cyber Q2_K); docs/guardian-weights.md |
 | `scripts/activate_guardian_weights.sh` | thin wrapper for scripts/activate_guardian_weights.py |
 | `scripts/config_docs.py` | developer tool: generates/checks docs/config (CFG-* ids); not an end-user action |
 | `scripts/check_pins.py` | CI-only verifier for full-SHA repository pins; invoked by the pin-integrity workflow, not a user command |
 | `scripts/familia_auth.py` | library: per-instance API key headers for proxies and probes |
 | `scripts/bind_auth_guard.py` | pre-start auth guard called by scripts/serve.sh and scripts/windows/start.bat; refuses a launch argv that would bind without a valid --api-key-file (DESIGN.md Security) |
+| `scripts/graph_samples.py` | builds the sample graph types generated/graph-TYPE.yaml from graph.yaml (#848); developer/operator helper |
 | `scripts/guardian_ready.py` | offline guardian/defender readiness check (#147); developer/CI helper |
 | `scripts/hosts_overlay.py` | library: local host connection overlay (#104) used by graph loaders |
 | `scripts/offline_improve.sh` | thin wrapper for scripts/offline_improve.py |
@@ -352,10 +359,13 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/reconnect_selfheal.py` | host probe + reconnect/self-repair loop (seatbelted); operator/daemon helper |
 | `scripts/reconnect_selfheal.sh` | thin wrapper for scripts/reconnect_selfheal.py |
 | `scripts/refuse_soname_skew.py` | pre-start guard called by scripts/serve.sh; fails closed on bin/lib skew |
+| `scripts/serve_argv.py` | internal argv builder and executor called by scripts/serve.sh; not a menu action |
 | `scripts/sec_assess.py` | operator-authorized security assessment mode (#116); deliberately not one click from the menu |
 | `scripts/swarm/a57_ssh_dispatch.py` | opt-in A57 python/compile smoke over SSH from the miryam swarm runner; not a phone Actions runner; see docs/ci/a57-ssh-dispatch.md |
 | `scripts/swarm/deploy_fleet.py` | CI deployment controller; invoked by fleet-deploy workflow, not an interactive menu action |
 | `scripts/swarm/configure-fleet-role.sh` | Validated writer used by the Android cockpit fleet-role screen |
+| `scripts/menu_keys.py` | arrow-key picker and tty layer behind scripts/menu-keys.sh; keys come from scripts/menu_input.py (epic #733 M1); not a menu item itself |
+| `scripts/menu-keys.sh` | menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run |
 | `scripts/swarm/bench.sh` | swarm /run bench entry point (#183); run by swarm workers, not people; see docs/swarm-bench.md |
 | `scripts/swarm/bench_idle.py` | opt-in run-when-idle trigger for scripts/swarm/bench.sh (per host:user, nice 19, CPU only); run by a user timer or crontab; see docs/swarm-bench.md |
 | `scripts/swarm/forge.sh` | swarm forge adapter library; sourced by swarm scripts |
@@ -372,6 +382,12 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/prompt_cache.py` | library: prefill an agent's fixed prompt prefix once, save it with llama-server slot save, restore it on later starts (#85); used by hermes.sh |
 | `scripts/system_prompt_check.py` | offline system-prompt path checks (#115); developer/CI helper, not an end-user menu action |
 | `scripts/familia_agent_reach.py` | thin wrapper / library around Agent-Reach; menu uses scripts/agent_reach.py |
+| `scripts/android-model-trials.py` | developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action |
+| `scripts/perf/ctx_overflow_smoke.py` | live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action |
+| `install/lib/host-name.sh` | sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly |
+| `install/lib/call-oneshot.sh` | sourced helper the installers use to run install/lib/oneshot.sh |
+| `install/lib/tools-hook.sh` | launcher hook for the Android tool-call fix; sourced, default adds no flags |
+| `scripts/model_pick.py` | catalog browser; the menu runs install/lib/oneshot.sh instead |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
 | `scripts/isolated/hfchat.py` | adapter that graph nodes of kind isolated_remote call; not run by hand |
 | `scripts/c2c/kv_ship.py` | step of the C2C loopback test (Advanced menu), needs two running servers |
@@ -396,6 +412,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/self_improve_attach.py` | shared Harness² / Terminal-RSI attach hook called by hermes.sh and start_graph.py; not a standalone menu action |
 | `scripts/perf/spec_bench.py` | draft/n-gram speculative decoding bench, lossless check, one host (#91) |
 | `scripts/launch_matrix.py` | dev launch matrix: every engine x local model through bench_guard, classifies launch failures vs crashes |
+| `scripts/stop_thrashing_tune.py` | operator probe for paging and a suggested step-down; `--apply` writes panel settings |
 | `scripts/launch_status.py` | library + CLI for launch status protocol v1 and fleet memory admission budget; called by launchers |
 | `scripts/measure_prompt.py` | dev measurement of fixed-prompt size for hermes / Harness2 (#89, #85) |
 | `scripts/perf/bench_capped.sh` | perf helper: one capped llama-bench run, called by sweep drivers |
@@ -405,6 +422,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/perf/validate_layer_stream.sh` | dev validation of layer streaming vs plan_placement predictions (#90) |
 | `scripts/plan_placement.py` | dev predictor ranking placements from measured links (#90); not yet user-facing |
 | `scripts/probe_links.py` | dev link probe that feeds plan_placement.py (#90); not yet user-facing |
+| `scripts/probe_tool_roundtrip.py` | protocol probe for a running graph gateway (docs/graph-recipes.md); run from the checkout with a gateway URL, not a menu action |
 | `scripts/rerun_all.sh` | operator rerun of results invalidated by the memcg cap bug (#95); one-off |
 | `scripts/tune/centos-memory.sh` | root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action |
 | `scripts/tune/linux-memory.sh` | root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action |
@@ -422,10 +440,23 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/windows/deps.ps1` | Windows deps check + winget/choco hints | — | `install\windows\deps.ps1` |
 | `scripts/build_appimage.sh` | Operator AppImage packaging (not menu) | — | — |
 | `scripts/perf/box_multi_size_smoke.py` | Perf/dev multi-size smoke (not menu) | — | — |
-| `scripts/familia_home.sh` | interactive home (six equal items); actions are legacy rows via `scripts/home_catalog.py` |
+| `scripts/perf/hvvram_sparse_gather.py` | Operator-only bounded HVVRAM sparse-gather benchmark; emits JSON metrics and an optional chart | — | — |
+| `scripts/perf/plot_recent_performance.py` | Operator-only chart generator for measured performance ledgers | — | — |
+| `scripts/familia_home.sh` | interactive home (Talk first, six equal items, Legacy menu last); actions are legacy rows via `scripts/home_catalog.py` |
 | `scripts/open_ui.sh` | open running llama web UI in default browser | — | — |
 | `scripts/ui_bridge.py` | terminal dashboard bridge inspecting running llama-ui slots and routes | — | — |
 | `scripts/windows/familia-home.ps1` | Windows mirror of familia_home.sh (started by familia.cmd) |
 | `scripts/start_graph.py` | graph dry-run helper (prints `via graph_router` = default gateway, or `via graph-proxy` with `router: false`); hosts.start-preview twin retired — use hosts.start / start.sh |
 | `scripts/hermes-escalation-config.sh` | default environment settings for escalation-ready hermes runs |
 | `scripts/watchdog_test.sh` | test helper running a command under a timeout watchdog for CI/local testing |
+| `install/lib/model-tier.sh` | sourced lib (model picker, primary/sidecar budgets); not run directly |
+| `install/termux/bootstrap.sh` | Termux phone bootstrap you download and run before familia is on disk |
+| `install/termux/boot/familia-worker.sh` | Termux:Boot hook; started by the phone at boot |
+| `install/termux/worker/doctor.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/ensure-role.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/guard.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/lib.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/start.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/stop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |

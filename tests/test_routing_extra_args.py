@@ -23,11 +23,24 @@ def _render(tmp_path, kind):
     out = tmp_path / "familia-start"
     pfx = tmp_path / "pfx"
     subprocess.run(["sh", "-c", 'cat > "$1" <<EOS\n' + m.group(1) + "\nEOS\n", "sh", str(out)], check=True,
-                   env=dict(os.environ, PREFIX_DIR=str(pfx), PREFIX=str(pfx), VKDIR=str(tmp_path / "vk")))
+                   env=dict(os.environ, PREFIX_DIR=str(pfx), PREFIX=str(pfx), VKDIR=str(tmp_path / "vk"),
+                            REPO=str(tmp_path / "repo")))
     dest = pfx / "repo" / "scripts"
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy(os.path.join(ROOT, "scripts", "tools_persist.py"), dest / "tools_persist.py")
     return out
+
+
+def test_termux_launcher_defaults_to_graph(tmp_path):
+    script = _render(tmp_path, "termux")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "start.sh").write_text('printf "%s\\n" "$@"\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("FAMILIA_", "LLAMA_"))}
+    r = subprocess.run(["sh", str(script), "--host", "galaxy1", "--dry-run"], env=env,
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.splitlines() == ["--host", "galaxy1", "--dry-run"]
 
 
 @pytest.fixture(params=["termux", "linux"])
@@ -46,11 +59,12 @@ def launcher(tmp_path, request):
         (cwd / decoy).write_bytes(b"")
     out = tmp_path / "argv.json"
 
-    def run(*args, extra=None, ok=True, bind=None):
+    def run(*args, extra=None, ok=True, bind=None, node_type="embed"):
+        # embed: a TYPE with no default tool grant, so the argv tests below see only what they pass (#199)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("FAMILIA_", "LLAMA_"))}
         env.update(PATH=f"{bindir}:{os.environ['PATH']}", HOME=str(key.parent), FAMILIA_MODEL=str(model),
                    FAMILIA_API_KEY_FILE=str(key), STUB_OUT=str(out),
-                   XDG_CONFIG_HOME=str(key.parent / ".config"))
+                   XDG_CONFIG_HOME=str(key.parent / ".config"), FAMILIA_NODE_TYPE=node_type)
         if extra is not None:
             env["FAMILIA_EXTRA"] = extra
         if bind is not None:
@@ -101,20 +115,25 @@ def test_launcher_tools_refused_on_non_loopback_bind(launcher, argv, extra):
 
 
 def test_launcher_tools_allowed_on_loopback_bind(launcher):
-    assert launcher("--tools", "all", bind="127.0.0.1") == ["--tools", "all"]
+    assert launcher("--tools", "all", bind="127.0.0.1") == [
+        "--tools", "all", "--ui-config", '{"enableMcp":true}']
 
 
 def test_launcher_tools_persist_across_restart(launcher):
     """#630: a later start with no --tools flag reapplies the saved read-only list."""
-    saved = ["--tools", "read_file,file_glob_search,grep_search,get_info"]
-    assert launcher("--tools", "all", bind="127.0.0.1") == ["--tools", "all"]
+    saved = ["--tools",
+             "read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info",
+             "--ui-config", '{"enableMcp":true}']
+    assert launcher("--tools", "all", bind="127.0.0.1") == [
+        "--tools", "all", "--ui-config", '{"enableMcp":true}']
     assert launcher(bind="127.0.0.1") == saved
     assert launcher("--tools", "none", bind="127.0.0.1") == []
     assert launcher(bind="127.0.0.1") == []
 
 
 def test_launcher_saved_tools_refused_off_loopback(launcher):
-    assert launcher("--tools", "read_file,get_info", bind="127.0.0.1") == ["--tools", "read_file,get_info"]
+    assert launcher("--tools", "read_file,get_info", bind="127.0.0.1") == [
+        "--tools", "read_file,get_info", "--ui-config", '{"enableMcp":true}']
     r = launcher(bind="192.168.4.25", ok=False)
     assert r.returncode == 2 and "--tools" in r.stderr and "loopback" in r.stderr, r.stderr
 

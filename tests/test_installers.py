@@ -102,14 +102,16 @@ def test_first_time_setup_routes_freebsd_into_source_build(tmp_path):
                         "first-time", "--dry-run"], cwd=ROOT, env=env,
                        capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert f"[dry-run] sh {ROOT}/install/deps.sh --install --profile build" in r.stdout
-    assert f"[dry-run] would run: sh {ROOT}/install/freebsd/install-familia.sh" in r.stdout
+    assert f"[dry-run] one-pass: sh {ROOT}/install/freebsd/install-familia.sh --dry-run" in r.stdout
+    assert "Skipped install" not in r.stdout
+    assert "tier confirm" in r.stdout
 
 @pytest.mark.skipif(sys.platform.startswith("freebsd"),
                     reason="install/linux/install.sh refuses FreeBSD by design (source-build only)")
 def test_linux_installer_accepts_branch_and_dry_runs_clone(tmp_path):
     env = dict(os.environ, FAMILIA_PREFIX=str(tmp_path / "prefix"),
-               FAMILIA_BIN_DIR=str(tmp_path / "bin"))
+               FAMILIA_BIN_DIR=str(tmp_path / "bin"),
+               FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="cpu")
     r = subprocess.run(["sh", os.path.join(ROOT, "install/linux/install.sh"),
                         "--dry-run", "--no-runtime", "--name", "testhost",
                         "--branch", "feat/llama.cpp-0.7.0"],

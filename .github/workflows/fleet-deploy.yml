@@ -19,17 +19,6 @@ permissions:
   pull-requests: write
 
 jobs:
-  merge-passing-pr:
-    if: github.event_name == 'pull_request_target'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Enable merge after required checks pass
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh pr merge "$PR" --repo "$GH_REPO" --auto --squash
-
   deploy:
     if: >-
       (github.event_name == 'workflow_dispatch') ||
@@ -42,15 +31,44 @@ jobs:
         with:
           ref: ${{ github.event.inputs.ref || github.event.workflow_run.head_sha || 'main' }}
           persist-credentials: false
+      - name: Prepare operator enroll file (untracked inventory, #848)
+        id: enroll
+        env:
+          ENROLL_SECRET: ${{ secrets.FAMILIA_ENROLL_YAML }}
+          ENROLL_VAR: ${{ vars.FAMILIA_ENROLL_YAML }}
+        run: |
+          set -eu
+          umask 077
+          # Repo secret FAMILIA_ENROLL_YAML first, repo variable of the same name second.
+          # The content is never printed; only the temp path goes to later steps.
+          if [ -n "$ENROLL_SECRET" ]; then src=ENROLL_SECRET
+          elif [ -n "$ENROLL_VAR" ]; then src=ENROLL_VAR
+          else
+            echo "::notice title=fleet-deploy skipped::No enroll file configured. Set repo secret (or variable) FAMILIA_ENROLL_YAML to the contents of local.enroll.yaml; see local.enroll.example.yaml."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          d=$(mktemp -d "$RUNNER_TEMP/enroll.XXXXXX")
+          printenv "$src" > "$d/local.enroll.yaml"
+          echo "FAMILIA_ENROLL_FILE=$d/local.enroll.yaml" >> "$GITHUB_ENV"
+          echo "FAMILIA_ENROLL_DIR=$d" >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Deploy enrolled fleet through graph launchers
+        if: steps.enroll.outputs.ready == 'true'
         env:
           REF: ${{ github.event.inputs.ref || github.event.workflow_run.head_sha || 'main' }}
         run: |
           set -eu
           python3 scripts/swarm/deploy_fleet.py --ref "$REF" --apply --retry \
             | tee "$RUNNER_TEMP/fleet-deploy.jsonl"
+      - name: Remove enroll file
+        if: always() && steps.enroll.outputs.ready == 'true'
+        run: |
+          set -eu
+          rm -f -- "$FAMILIA_ENROLL_DIR/local.enroll.yaml"
+          rmdir -- "$FAMILIA_ENROLL_DIR"
       - name: Publish deployment ledger
-        if: always()
+        if: always() && steps.enroll.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
