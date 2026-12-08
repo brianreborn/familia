@@ -26,7 +26,7 @@ Host capacity is specific to each host/model/context combination. Keep a node `p
 
 <!-- BEGIN GENERATED: fields (scripts/config_docs.py --write) -->
 
-Schema: `scripts/graph_types.py:629` (stable; model instance on host+runtime).
+Schema: `scripts/graph_types.py:689` (stable; model instance on host+runtime).
 Required fields have no defaults (validator: missing required → error). Consumers = static scan of scripts/ and top-level *.sh.
 
 | ID | Field | Req | Type | Allowed / ref | Status | Consumers (static scan) |
@@ -48,6 +48,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-NODES-015 | `scale_down` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/scale_down.py` |
 | CFG-GRAPH-NODES-016 | `load_mode` | opt | enum | one of `auto`, `mmap`, `none` | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-017 | `slot_save` | opt | bool | — | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-NODES-113 | `context_shift` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-018 | `spill_path` | opt | str | — | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-019 | `swap_budget_mib` | opt | int | min 0 | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-020 | `selection` | opt | enum | one of `default`, `fallback` | IMPLEMENTED | `scripts/graph_types.py` |
@@ -58,6 +59,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-NODES-025 | `sampling` | opt | map | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/model_db.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-026 | `override_reasons` | opt | map | — | IMPLEMENTED | `scripts/add_model.py`, `scripts/graph_types.py`, `scripts/model_db.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-027 | `server_tools` | opt | any | — | IMPLEMENTED | `scripts/escalation_proxy.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-NODES-031 | `allow_unauthenticated_tools` | opt | bool | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/protograph.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-029 | `tool_capable` | opt | bool | — | IMPLEMENTED | `scripts/escalation_proxy.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-030 | `tool_route` | opt | ref | ref → `nodes` | IMPLEMENTED | `scripts/escalation_proxy.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-028 | `role` | opt | enum | one of `chat`, `coder`, `decision`, `diffusion`, `embed`, `general`, `guardian`, `pentest`, `reasoning`, `vision` | IMPLEMENTED | `scripts/add_model.py`, `scripts/escalation.py`, `scripts/escalation_proxy.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/guardian_ready.py` +9 |

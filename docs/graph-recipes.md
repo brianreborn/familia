@@ -10,7 +10,7 @@ and preview what `familia start` would do with
 | Single node | `single-node.yaml` | `nodes`, one `aliases` entry, `gateways` | `scripts/graph_router.py` (alias = model name); `router: false` -> green-roomz graph-proxy | works |
 | Specialists fan-out | `fanout-specialists.yaml` | one alias per node | client picks alias; no auto-classifier | works (manual pick only) |
 | Light -> heavy chain | `escalation-chain.yaml` | `escalates_to`, `escalation.mode` | `scripts/escalation_proxy.py` (`hermes.sh --escalate`) | suggest/auto works with mock upstreams; green-roomz hookup planned (#39) |
-| Tools on a node | `explicit-tools.yaml` | `server_tools` (list or `all`), `tool_route` + `tool_capable: false` | llama-server `--tools`; nexus forward is PR #251 | works; set `server_tools` explicitly (#264 changes the implicit default to read-only) |
+| Tools on a node | `explicit-tools.yaml` | `server_tools` (list or `all`), `tool_route` + `tool_capable: false` | llama-server `--tools`; nexus forward is PR #251 | transport works; model tool calls require the probe below |
 | Two hosts | `two-host.yaml` | second host, runtime `hosts`, a non-local `transports` entry | each host's own `familia start` | per-host only; aliases to another host are omitted, never proxied |
 | Fallback when a node is down | `fallback-list.yaml` | `aliases.<a>.node: [first, backup, ...]` | `scripts/graph_router.py` (the default gateway) | works; a node is skipped only when unreachable or 502/503 |
 | Escalate light -> heavy | `escalation-chain.yaml` | `escalates_to` | escalation proxy falls back to the light node (tests/test_escalation_proxy.py) | unreachable targets are dropped; no target -> `decision: none` |
@@ -37,9 +37,37 @@ and preview what `familia start` would do with
   always includes `--api-key-file`, tools or not. Auth is not a graph.yaml field. Localhost without a
   key is only for the named exceptions in DESIGN.md; a recipe or example graph must not assume an open
   listener. New graphs (including a protograph recipe when that skill lands, #399) start from this rule.
+- The graph router sends each local node's key for every request. This is
+  independent of `server_tools`; a runtime without built-in tools can still
+  serve authenticated chat through the gateway. `server_tools` only declares
+  the server tool registry and must not be used as an authentication signal.
 - Down node: graph_router answers 503 within the 3 s connect bound (`FAMILIA_ROUTER_CONNECT_S`; a refused
   port measured 0.001 s on :9931). graph-proxy (`router: false`) retries ECONNREFUSED for 180 s before a 502
   (measured 181.4 s, green-roomz b2a8eac; fixed in its graph-proxy, not settable from the manifest).
+
+## Tool-call protocol gate
+
+`server_tools` exposes a server tool registry; it does not establish that the
+loaded model can emit a structured tool call. Check the canonical gateway route
+with a synthetic receipt tool before assigning tool-dependent work:
+
+```sh
+python3 scripts/probe_tool_roundtrip.py \
+  --base-url http://127.0.0.1:18080 --model coder
+```
+
+The probe reads the caller key from that port's local instance file by default;
+use `--api-key-file FILE` for an imported caller credential. It never prints the
+key or model output. Exit 0 means the route emitted a structured call and used
+the synthetic tool result; exit 2 means the model/protocol failed the round trip;
+exit 3 means the request or configuration failed. The probe sends the key in an
+Authorization header, so it never follows a redirect and refuses plain `http://`
+to a non-loopback host (use `https://`, or `--allow-cleartext-http` to accept
+the exposure). The probe does not execute a
+host tool. Full dogfood acceptance also requires a harness to execute an
+approved read-only tool and return its result through the same route. Keep
+unverified routes available for chat, but exclude them from tool-dependent
+swarm tasks.
 
 ## graph_router routes files (`examples/graphs/router/`)
 
@@ -83,6 +111,38 @@ Always: no/wrong caller key -> 401; unknown route -> 404 listing routes; chat vs
 mismatch -> 400; a graph alias to a planned or slash-only node -> 409 naming the node. Replies carry
 `X-Familia-Route` and `X-Familia-Node`; chains add `X-Familia-Chain`, routers `X-Familia-Route-Label`.
 Timeouts: `FAMILIA_ROUTER_CONNECT_S` (3), `FAMILIA_ROUTER_TIMEOUT_S` (600). Binds 127.0.0.1 only.
+
+### Agentic nodes: `agent_loop` (server-side tool loop)
+
+A llama-server started with `--tools` only lists and runs its Server Tools; a plain client (curl,
+Talk, the Green-Roomz gateway) gets raw `tool_calls` nobody executes. Set `agent_loop` on a node in
+the routes file and graph_router runs the loop itself (`scripts/tool_loop.py`):
+
+```yaml
+nodes:
+  coder:
+    agent_loop:
+      allow: [read_file, grep_search]   # required, explicit names; "all" is refused
+      max_iterations: 4                 # tool rounds, 1..8 (default 4); then one final call without tools
+      result_chars: 8000                # per tool result fed back, 256..65536 (default 8000)
+```
+
+- Offered and executed: only names in `allow` that the node lists as type `server`. Any other
+  name, bad arguments or a tool failure is sent back to the model as the tool result, never run.
+- Loopback chat nodes only (config error otherwise); uses the node's own key like `tools: true`.
+- A client that sends its own `tools`/`functions`, or `tool_choice: "none"`, is passed through
+  untouched (it runs its own loop). The router's classifier call never gets tools.
+- `stream: true` gets the final answer as SSE after the loop. Replies carry `X-Familia-Tool-Loop`
+  (`final`, `capped`, `no-tools`, `tools-unavailable`, `upstream-error`, `bad-reply`, `loop`),
+  `X-Familia-Tool-Iterations` and `X-Familia-Tool-Calls`.
+- If the node drops after a tool has run, the route answers 502 instead of re-running on a fallback.
+- Loop guard (`scripts/loop_guard.py`): tool rounds are capped at 8 and a tool-offering call asks
+  for at most 2048 completion tokens (the final answer keeps the client's `max_tokens`). A reply
+  that repeats a 40+ char span 3 times in its last 1500 chars (answer or `reasoning_content`), or
+  the 3rd identical tool call (same name and args) in a row, aborts the round; the call is not run.
+  The round is retried once per request with the DRY sampler (`dry_multiplier`, `dry_base`,
+  `dry_allowed_length`, `dry_penalty_last_n`); a second trip answers 502 with
+  `X-Familia-Tool-Loop: loop` and no partial text. No other sampler field is ever added by the router.
 
 ## Not available yet (SPEC in docs/config/routing-spec.md)
 - Alias policies other than ordered fallback (`competing | tandem | escalate`), CFG-SPEC-ALIAS-001.

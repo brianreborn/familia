@@ -71,12 +71,14 @@ def test_pentest_agent_is_greeted_and_gains_nothing_else(tmp_path, monkeypatch):
         monkeypatch.delenv(FG.ENV); FG._cache.clear()
 
 
-def test_single_mode_on_guardian_node_greeted(tmp_path):
+def test_single_mode_on_guardian_node_greeted(tmp_path, monkeypatch):
     import hermes_modes as hm
     g = copy.deepcopy(GRAPH)
     guard = sorted(n for n, v in g["nodes"].items() if v.get("role") == "guardian")[0]
     n = g["nodes"][guard]; n["status"] = "active"; n["ctx"] = max(n["ctx"], 65536 * n["parallel"])
-    g["hosts"].pop(__import__("socket").gethostname().split(".")[0], None)
+    # single_agent refuses another host's node; run as the node's host on any machine
+    # (a fleet machine's local_names or hostname pin would otherwise name its own host).
+    monkeypatch.setenv("FAMILIA_HOST", n["host"])
     g2, name = hm.single_agent(g, "pentest-ops", guard, enforce_min_ctx=False)
     home = render(tmp_path, name, g2)
     assert name.endswith("@" + guard) and soul(home).startswith(DOC_BYTES)

@@ -12,6 +12,26 @@ import subprocess
 import sys
 
 
+def tier_args():
+    """Tokens from the one-shot llama.args file, one per line. Missing file is empty."""
+    names = []
+    app = os.environ.get("APPDATA")
+    if app:
+        names.append(os.path.join(app, "familia", "llama.args"))
+    names.append(os.path.join(os.path.expanduser("~"), ".config", "familia", "llama.args"))
+    for path in names:
+        if not os.path.isfile(path):
+            continue
+        out = []
+        with open(path, encoding="ascii", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    out.append(line)
+        return out
+    return []
+
+
 def main(argv):
     if len(argv) < 10:
         sys.stderr.write("launch_server.py: need bin, model, host, port, ctx, threads, kv, log, keyfile\n")
@@ -23,6 +43,7 @@ def main(argv):
         "-c", ctx, "-t", threads, "-np", "1",
         "-ctk", kv, "-ctv", kv, "--api-key-file", keyfile,
         *extra,
+        *tier_args(),
     ]
     try:
         log = open(log_path, "ab")

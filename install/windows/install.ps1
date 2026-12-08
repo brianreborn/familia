@@ -298,6 +298,20 @@ if (Test-Path $graph) {
   }
 } else { Say "graph.yaml not present yet (dry-run?): would measure into $graph" }
 
+# One-shot graph step. -DryRun prints the proposal and does not prompt.
+# -Yes still means the license acknowledgement; it does not skip the tier confirm.
+if (-not $env:HERMES_ACCEPT_LICENSES) { $env:HERMES_ACCEPT_LICENSES = '1' }
+$oneshot = Join-Path $PSScriptRoot '..\lib\oneshot.py'
+if (Test-Path $oneshot) {
+  $pyOnes = Get-Command python -ErrorAction SilentlyContinue
+  if (-not $pyOnes) { throw 'one-shot graph step needs python' }
+  if ($dry) { & python $oneshot run --dry-run } else { & python $oneshot run }
+  if ($LASTEXITCODE) { throw 'one-shot graph step failed' }
+} elseif ($dry) {
+  Say '[dry-run] one-shot graph: install/lib/oneshot.py missing'
+} else {
+  throw 'one-shot graph step missing (install/lib/oneshot.py)'
+}
 # 4. optional per-user logon task (no admin) via the existing #17 script
 if ($LogonTask) {
   if (-not $Model) { throw '-LogonTask needs -Model <gguf name>' }
