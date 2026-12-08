@@ -377,6 +377,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/swarm/swarm-model-server.sh` | opt-in restart supervisor for the swarm loop's local llama-server (loopback, CPU, key file required); plain loop or the user unit packaging/systemd-user/familia-swarm-model.service; not installed by anything; see docs/swarm-model-server.md |
 | `scripts/mailwake/central_waiter.py` | fleet mail waiter run by the crew waiter service; not a menu action; see scripts/mailwake/README.md |
 | `scripts/mailwake/tests/test_central_waiter.py` | unit tests for the mail waiter; run by pytest |
+| `scripts/miryam_perf_seatbelts.py` | Race seatbelts library (CPU-pack preference, soname-skew and fingerprint checks); imported by validate_graph and start_graph, called by serve.sh; see docs/miryam-perf-race.md |
 | `scripts/swarm/forge.sh` | swarm forge adapter library; sourced by swarm scripts |
 | `scripts/swarm/forge/forgejo.sh` | Forgejo adapter stub sourced by scripts/swarm/forge.sh |
 | `scripts/swarm/forge/github.sh` | GitHub adapter sourced by scripts/swarm/forge.sh |

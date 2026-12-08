@@ -137,6 +137,38 @@ case "$bin" in */*)
     fi
   fi ;;
 esac
+# Race TOCTOU: capture Platform fingerprint after bin check; re-assert immediately before
+# exec/spawn (swap window between PolicyGate/first refuse and screen attach). Soft skip
+# when scripts/refuse_soname_skew.py is not present yet.
+_race_fp_capture=""
+_race_fp_assert() {
+  [ -n "${_race_fp_capture}" ] || return 0
+  [ -f "$here/scripts/miryam_perf_seatbelts.py" ] || return 0
+  case "$bin" in */*) ;; *) return 0 ;; esac
+  _race_out="$(printf '%s\n' "$_race_fp_capture" | python3 "$here/scripts/miryam_perf_seatbelts.py" assert-stable --bin "$bin" --capture-json -)" || {
+    say "soname_fingerprint_drift: runtime $bin changed between check and exec (Race TOCTOU); not starting $node"
+    printf '%s\n' "${_race_out:-}" >&2
+    exit 1
+  }
+  # CLI prints JSON and exits 1 on refuse; also refuse if ok:false slipped through.
+  case "$_race_out" in *"\"ok\": false"*|*"\"ok\":false"*)
+    say "soname_fingerprint_drift: runtime $bin refused late fingerprint check; not starting $node"
+    printf '%s\n' "$_race_out" >&2
+    exit 1
+    ;;
+  esac
+  unset _race_out
+}
+if [ -f "$here/scripts/miryam_perf_seatbelts.py" ]; then
+  case "$bin" in */*)
+    _race_fp_capture="$(python3 "$here/scripts/miryam_perf_seatbelts.py" capture --bin "$bin" 2>/dev/null || true)"
+    if ! python3 "$here/scripts/miryam_perf_seatbelts.py" check-skew --bin "$bin" >/dev/null; then
+      say "check_soname_skew refused runtime $bin; not starting $node"
+      exit 1
+    fi
+    ;;
+  esac
+fi
 # Pack atomicity: refuse bin/lib soname skew (docs/platform/gpu-path-layout.md).
 # FAMILIA_REFUSE_SONAME_SKEW default on (unset/1/true/yes); 0/false/off disables.
 if [ -f "$here/scripts/refuse_soname_skew.py" ]; then
@@ -248,6 +280,7 @@ if [ "$FAMILIA_MEMCAP" = 1 ] && command -v systemd-run >/dev/null 2>&1; then
     python3 "$here/scripts/launch_status.py" emit LF_OOM_CAP --engine serve --model "$model" --evidence "admission refused for node $node"
     exit 69
   fi
+  _race_fp_assert
   apply_repack_policy
   auth_guard "" 0
   exec python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
@@ -260,6 +293,7 @@ log="$logdir/serve-$node.log"
 : > "$log"
 case "$log" in /*) say "logs: $log" ;; *) say "logs: $PWD/$log" ;; esac
 rc=0
+_race_fp_assert
 auth_guard "$log" 0
 python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
   run "$here/scripts/bind_auth_guard.py" "$log" 0 &
