@@ -3095,6 +3095,143 @@ def _model_draft_once(prompt, max_tokens=700, thinking=False):
     return txt, how
 
 
+class ModelServerDown(ForgeError):
+    """The local model server failed its health check. Fail closed: no
+    lease, no model call, no comment."""
+
+
+def _health_timeout():
+    try:
+        return max(0.5, float(env("SWARM_MODEL_HEALTH_TIMEOUT", "3") or "3"))
+    except (TypeError, ValueError):
+        return 3.0
+
+
+def model_server_health():
+    """(ok, detail). GET /health, then /v1/models, with a short timeout.
+
+    A 200 from either means the server is up. A 401 or 403 on /v1/models
+    means it answered and wants a key, which is still up. A refused
+    connection, a timeout, or a 5xx (loading) is down. With no URL, a
+    one-shot GGUF has no listener to probe and counts as available; with
+    neither configured there is no model, which is down."""
+    import urllib.request
+    import urllib.error
+    url = env("SWARM_MODEL_URL")
+    if not url:
+        if env("SWARM_MODEL_GGUF"):
+            return True, "no url; one-shot gguf"
+        return False, "no model configured"
+    if not re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?/?$", url):
+        return False, "model url must be localhost"
+    base = url.rstrip("/")
+    detail = "unreachable"
+    for path in ("/health", "/v1/models"):
+        try:
+            with urllib.request.urlopen(base + path, timeout=_health_timeout()) as r:
+                code = getattr(r, "status", None) or r.getcode() or 200
+            if 200 <= int(code) < 300:
+                return True, "%s %s" % (path, code)
+            detail = "%s http %s" % (path, code)
+        except urllib.error.HTTPError as e:
+            if path == "/v1/models" and e.code in (401, 403):
+                return True, "%s %s (key required)" % (path, e.code)
+            detail = "%s http %s" % (path, e.code)
+        except (urllib.error.URLError, socket.timeout, TimeoutError,
+                ConnectionError, OSError) as e:
+            detail = "%s %s" % (path, type(e).__name__)
+    return False, detail
+
+
+def require_model_server(what="lease"):
+    ok, detail = model_server_health()
+    if not ok:
+        raise ModelServerDown("model server down (%s); no %s taken, no model call" % (
+            detail, what))
+
+
+# Per-head skip. A PR head whose drafts truncate twice is not redrafted
+# until the head moves. Persisted so a restart keeps it.
+HEAD_SKIP_AFTER = 2
+_DRAFT_HEAD = None  # (repo, number, head) while a lease-scored head is drafted
+
+
+def head_skips_path():
+    return home_dir() / "head-skips.json"
+
+
+def _head_skip_key(repo, number):
+    return "%s#%s" % ((repo or "").lower(), int(number))
+
+
+def load_head_skips():
+    obj = load_json_safe(head_skips_path(), "head-skips")
+    return obj if isinstance(obj, dict) else {}
+
+
+def _save_head_skips(obj):
+    atomic_write_json(head_skips_path(), obj)
+
+
+def head_skipped(repo, number, head):
+    """True when this exact head is marked skipped. A different head drops
+    the old entry (a new head clears the skip) and returns False."""
+    key = _head_skip_key(repo, number)
+    skips = load_head_skips()
+    ent = skips.get(key)
+    if not isinstance(ent, dict):
+        return False
+    if (ent.get("head") or "").lower() != (head or "").lower():
+        skips.pop(key, None)
+        try:
+            _save_head_skips(skips)
+        except OSError as e:
+            log("head-skips save failed: %s" % e)
+        return False
+    return bool(ent.get("skipped"))
+
+
+def note_head_truncation(repo, number, head):
+    """Count one truncation for this head. True once the head is skipped."""
+    key = _head_skip_key(repo, number)
+    skips = load_head_skips()
+    ent = skips.get(key)
+    if not isinstance(ent, dict) or (ent.get("head") or "").lower() != (head or "").lower():
+        ent = {"head": (head or "").lower(), "count": 0, "skipped": False}
+    try:
+        ent["count"] = int(ent.get("count") or 0) + 1
+    except (TypeError, ValueError):
+        ent["count"] = 1
+    if ent["count"] >= HEAD_SKIP_AFTER and not ent.get("skipped"):
+        ent["skipped"] = True
+        log("head skipped #%s %s after %s truncations; not redrafted until the head moves" % (
+            number, (head or "")[:9], ent["count"]))
+    skips[key] = ent
+    try:
+        _save_head_skips(skips)
+    except OSError as e:
+        log("head-skips save failed: %s" % e)
+    return bool(ent["skipped"])
+
+
+def clear_head_skip(repo, number):
+    key = _head_skip_key(repo, number)
+    skips = load_head_skips()
+    if key in skips:
+        skips.pop(key, None)
+        try:
+            _save_head_skips(skips)
+        except OSError as e:
+            log("head-skips save failed: %s" % e)
+
+
+def _note_current_truncation():
+    cur = _DRAFT_HEAD
+    if not cur:
+        return False
+    return note_head_truncation(*cur)
+
+
 def model_draft(prompt, max_tokens=700, thinking=False):
     """Local open model only. HTTP to a localhost endpoint (SWARM_MODEL_URL)
     or a one-shot llama-completion on SWARM_MODEL_GGUF (no listener).
@@ -3106,7 +3243,8 @@ def model_draft(prompt, max_tokens=700, thinking=False):
             return _model_draft_once(prompt, max_tokens, thinking)
         except DraftRejected as e:
             last = e
-            if attempt == 2 or e.reason not in ("truncated", "unclosed-think"):
+            skipped = e.reason == "truncated" and _note_current_truncation()
+            if skipped or attempt == 2 or e.reason not in ("truncated", "unclosed-think"):
                 raise
             log("model draft retry once after %s (same cap %s)" % (
                 e.reason, max_tokens))
@@ -4939,6 +5077,7 @@ def tighten_files(d):
 HOME_PRIVATE_FILES = (
     "state.json", "state.json.bak", "orphans.json", "orphans.json.bak",
     "draft-cooldowns.json", "draft-cooldowns.json.bak",
+    "head-skips.json", "head-skips.json.bak",
 )
 
 
@@ -5380,6 +5519,8 @@ def acquire_score_lease(repo, number, head, kind):
     this pass holds, or None."""
     if mode() not in ("triage", "review"):
         return None
+    # Fail closed: no lease comment unless the model server answers.
+    require_model_server("lease")
     _, comments = get_comments(repo, number, uncached=True)
     try:
         require_forge_clock("score lease")
@@ -5527,6 +5668,20 @@ def _trusted_triage_for_head(comments, head):
     return None
 
 
+def _scored_head(repo, number, sha, fn, *args):
+    """Run one scoring pass with the head set, so model_draft counts its
+    truncations against it. A posted result clears the head's count."""
+    global _DRAFT_HEAD
+    _DRAFT_HEAD = (repo, number, sha)
+    try:
+        out = fn(*args)
+    finally:
+        _DRAFT_HEAD = None
+    if out == "posted":
+        clear_head_skip(repo, number)
+    return out
+
+
 def triage_one(repo, pr):
     """One signed classification comment, idempotent on the head SHA.
     Does not close, merge, remove a label, or push."""
@@ -5543,11 +5698,14 @@ def triage_one(repo, pr):
     if _trusted_triage_for_head(comments, sha):
         log("triage skip #%s: already classified at %s" % (number, sha[:9]))
         return "skip"
+    if head_skipped(repo, number, sha):
+        log("triage skip #%s: head %s skipped after repeated truncation" % (number, sha[:9]))
+        return "skip"
     lease_id = acquire_score_lease(repo, number, sha, "triage")
     if not lease_id:
         return "skip"
     try:
-        return _triage_score(repo, pr, number, sha, ref)
+        return _scored_head(repo, number, sha, _triage_score, repo, pr, number, sha, ref)
     finally:
         release_score_lease(repo, lease_id)
 
@@ -5623,6 +5781,11 @@ def cmd_triage():
     repo = env("SWARM_PIN_REPO", default_repo())
     limit = _int_env("SWARM_TRIAGE_LIMIT", 8)
     want = (env("SWARM_TRIAGE_PR", "") or "").strip()
+    try:
+        require_model_server("lease")
+    except ModelServerDown as e:
+        log("triage: %s" % e)
+        return 0
     prs = rotate_work(iter_swarm_drafts(repo))
     if want:
         prs = [p for p in prs if str(p.get("number")) == want]
@@ -5636,6 +5799,9 @@ def cmd_triage():
                 posted += 1
         except ApiBudgetExhausted:
             raise
+        except ModelServerDown as e:
+            log("triage: %s" % e)
+            break
         except ForgeError as e:
             log("triage skip #%s: %s" % (pr.get("number"), e))
     log("triage done posted=%s" % posted)
@@ -5713,11 +5879,14 @@ def review_one(repo, pr):
     if not pr_same_repo(pr, repo) or not pr_branch_trusted(pr):
         log("review skip #%s: not a same-repo swarm branch" % number)
         return "skip"
+    if head_skipped(repo, number, sha):
+        log("review skip #%s: head %s skipped after repeated truncation" % (number, sha[:9]))
+        return "skip"
     lease_id = acquire_score_lease(repo, number, sha, "review")
     if not lease_id:
         return "skip"
     try:
-        return _review_score(repo, pr, number, sha, base)
+        return _scored_head(repo, number, sha, _review_score, repo, pr, number, sha, base)
     finally:
         release_score_lease(repo, lease_id)
 
@@ -5789,6 +5958,11 @@ def cmd_review():
     repo = env("SWARM_PIN_REPO", default_repo())
     limit = _int_env("SWARM_REVIEW_LIMIT", 3)
     posted = 0
+    try:
+        require_model_server("lease")
+    except ModelServerDown as e:
+        log("review: %s" % e)
+        return 0
     for pr in rotate_work(_review_targets(repo)):
         if posted >= limit:
             log("review limit %s reached" % limit)
@@ -5798,6 +5972,9 @@ def cmd_review():
                 posted += 1
         except ApiBudgetExhausted:
             raise
+        except ModelServerDown as e:
+            log("review: %s" % e)
+            break
         except ForgeError as e:
             log("review skip #%s: %s" % (pr.get("number"), e))
     log("review done posted=%s" % posted)
@@ -5847,6 +6024,7 @@ def main(argv):
             "     SWARM_TRIAGE_LIMIT (default 8) SWARM_TRIAGE_PR\n"
             "     SWARM_REVIEW_LIMIT (default 3) SWARM_REVIEW_PR\n"
             "     SWARM_MODEL_PASSES / SWARM_MODEL_THINK_TOKENS may raise effort; floors: triage medium, work/review high\n"
+            "     SWARM_MODEL_HEALTH_TIMEOUT (seconds for the /health probe before a triage or review lease, default 3)\n"
             "     SWARM_RUNNER_LOGINS=login1,login2 (required for live; claims count\n"
             "       only from these authors, any runner name)\n"
             "     token: issues:write for comments (triage hollow markers included);\n"

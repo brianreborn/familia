@@ -373,8 +373,8 @@ def test_graph_llama_server_runtimes_have_flag_tables():
         if rec is None and not commit.startswith("pkg:"):
             missing.append((name, bname, rt.get("build"), commit))
     assert missing == [], "missing registry/llama-builds tables: %r" % missing
-    # The angel FreeBSD runtime is pinned to b12359 (#632); that table must be present.
-    fb = (graph.get("runtimes") or {}).get("llama-b11669-freebsd") or {}
-    bname = lf.build_for_runtime(fb, runtime_name="llama-b11669-freebsd")
+    # The angel FreeBSD runtime is pinned to b12977 (#761); that table must be present.
+    fb = (graph.get("runtimes") or {}).get("llama-b12977-freebsd") or {}
+    bname = lf.build_for_runtime(fb, runtime_name="llama-b12977-freebsd")
     rec = lf.load(bname)
-    assert bname == "b12359" and rec and rec.get("commit") == fb.get("commit")
+    assert bname == "b12977" and rec and rec.get("commit") == fb.get("commit")

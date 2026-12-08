@@ -136,6 +136,9 @@ graph:
     health_path:
       id: CFG-GRAPH-RUNTIMES-014
       status: IMPLEMENTED
+    min_build:
+      id: CFG-GRAPH-RUNTIMES-015
+      status: IMPLEMENTED
   models:
     gguf:
       id: CFG-GRAPH-MODELS-001

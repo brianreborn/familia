@@ -53,6 +53,11 @@ def block_live_forge(request, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect_ex", _blocked_connect_ex)
     monkeypatch.setattr(os, "system", _blocked_os_system)
     monkeypatch.setattr(urllib.request, "urlopen", _blocked_urlopen)
+    # Lease paths fail closed on a model health check (#888). Tests that
+    # reach a lease get a one-shot GGUF, which has no listener to probe.
+    # Tests of the health check set or unset the model env themselves.
+    if not os.environ.get("SWARM_MODEL_URL") and not os.environ.get("SWARM_MODEL_GGUF"):
+        monkeypatch.setenv("SWARM_MODEL_GGUF", "/nonexistent/test-model.gguf")
 
 
 @pytest.fixture(autouse=True)
