@@ -49,6 +49,12 @@ graph:
     sidecar_ram_mib:
       id: CFG-GRAPH-HOSTS-016
       status: IMPLEMENTED
+    host_id:
+      id: CFG-GRAPH-HOSTS-108
+      status: IMPLEMENTED
+    alias_of:
+      id: CFG-GRAPH-HOSTS-109
+      status: IMPLEMENTED
   transports:
     kind:
       id: CFG-GRAPH-TRANSPORTS-001

@@ -119,6 +119,10 @@ scripts/progress_report.py|hourly GitHub issue/PR progress report generator for 
 scripts/check_pins.py|CI-only verifier for full-SHA repository pins; invoked by pin-integrity workflow, not a user menu command
 scripts/swarm/deploy_fleet.py|CI/deployment controller; invoked by fleet-deploy workflow, not an interactive menu action
 scripts/swarm/configure-fleet-role.sh|validated writer used by the Android cockpit fleet-role screen
+scripts/fleet/hostid.sh|fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, used by registration/dashboards, not a menu action
+scripts/fleet/hostid.py|fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, used by registration/dashboards, not a menu action
+scripts/fleet/hostid.ps1|fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, used by registration/dashboards, not a menu action
+scripts/fleet/hostid.cmd|fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, used by registration/dashboards, not a menu action
 scripts/menu_keys.py|arrow-key picker and tty layer behind scripts/menu-keys.sh; keys come from scripts/menu_input.py (epic #733 M1); not a menu item itself
 scripts/menu-keys.sh|menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run
 scripts/android-model-trials.py|developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action

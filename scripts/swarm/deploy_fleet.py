@@ -27,6 +27,31 @@ DEFAULT_REMOTE_HEALTH_PORT = 9931
 LEDGER = Path(os.environ.get("FAMILIA_DEPLOY_LEDGER", ROOT / ".cache" / "fleet-deploy.jsonl"))
 
 
+def dedupe_hosts(hosts: list[str], reg: dict | None = None) -> list[tuple[str, str | None]]:
+    """Collapse names of one physical device (note9 + note9-usb, phone7 + galaxy1).
+
+    Names resolve through registry/fleet-hosts.yaml (canonical host IDs); the first
+    name given for a device wins and later aliases of the same host ID are dropped.
+    Unknown names pass through with host_id None.
+    """
+    sys.path.insert(0, str(ROOT / "scripts" / "fleet"))
+    import hostid  # noqa: E402
+    if reg is None:
+        try:
+            reg = hostid.load_registry()
+        except (OSError, ImportError):
+            reg = {}
+    out, seen = [], set()
+    for h in hosts:
+        hid = hostid.resolve(h, reg)
+        if hid and hid in seen:
+            continue
+        if hid:
+            seen.add(hid)
+        out.append((h, hid))
+    return out
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -81,13 +106,15 @@ def main(argv: list[str] | None = None) -> int:
     except enroll.EnrollError as e:
         print(f"deploy_fleet: {e}", file=sys.stderr)
         return 2
+    hosts = dedupe_hosts(hosts)
     failures = 0
-    for host in hosts:
+    for host, host_id in hosts:
         attempt = 0
         while True:
             attempt += 1
             result = deploy(host, args.ref, apply=args.apply, timeout=args.timeout, entry=entries.get(host))
             result["attempt"] = attempt
+            result["host_id"] = host_id
             record(result)
             print(json.dumps(result, sort_keys=True))
             if result["status"] in ("healthy", "dry-run"):

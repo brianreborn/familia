@@ -370,6 +370,10 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/swarm/a57_ssh_dispatch.py` | opt-in A57 python/compile smoke over SSH from the miryam swarm runner; not a phone Actions runner; see docs/ci/a57-ssh-dispatch.md |
 | `scripts/swarm/deploy_fleet.py` | CI deployment controller; invoked by fleet-deploy workflow, not an interactive menu action |
 | `scripts/swarm/configure-fleet-role.sh` | Validated writer used by the Android cockpit fleet-role screen |
+| `scripts/fleet/hostid.sh` | Fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, not a menu action |
+| `scripts/fleet/hostid.py` | Fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, not a menu action |
+| `scripts/fleet/hostid.ps1` | Fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, not a menu action |
+| `scripts/fleet/hostid.cmd` | Fleet host ID helper (docs/fleet-host-ids.md); prints this host's canonical ID, not a menu action |
 | `scripts/menu_keys.py` | arrow-key picker and tty layer behind scripts/menu-keys.sh; keys come from scripts/menu_input.py (epic #733 M1); not a menu item itself |
 | `scripts/menu-keys.sh` | menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run |
 | `scripts/swarm/bench.sh` | swarm /run bench entry point (#183); run by swarm workers, not people; see docs/swarm-bench.md |
