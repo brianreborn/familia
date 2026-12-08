@@ -40,7 +40,10 @@ static CUresult (SM11_API *p_cuEventQuery)(CUevent_);
 static CUresult (SM11_API *p_cuEventSynchronize)(CUevent_);
 static CUevent_ g_fev; static int g_async = 0;
 static unsigned char* g_pin; static size_t g_pinsz = 0, g_pinoff = 0;
+static int g_ready;
 volatile long long g_sm11_polls = 0, g_sm11_fences = 0;
+#define SM11_FENCE_TIMEOUT_MS 5000.0
+
 static void async_init(sm11_lib_t h) {
     p_cuMemHostAlloc = (void*)sm11_dlsym(h, "cuMemHostAlloc");
     p_cuMemcpyHtoDAsync = (void*)sm11_dlsym(h, "cuMemcpyHtoDAsync_v2");
@@ -59,12 +62,29 @@ static void async_init(sm11_lib_t h) {
 /* wait for all enqueued device work without blocking in the driver */
 static int sm11_fence(void) {
     if (!g_async) return p_cuCtxSynchronize() ? -1 : 0;
-    if (p_cuEventRecord(g_fev, 0)) return -1;
-    CUresult r; g_sm11_fences++;
-    int k = 0;
-    while ((r = p_cuEventQuery(g_fev)) == 600 /*NOT_READY*/) { g_sm11_polls++; if (++k > 64 && p_cuEventSynchronize) { r = p_cuEventSynchronize(g_fev); break; } sm11_yield(); }
+    if (p_cuEventRecord(g_fev, 0)) {
+        g_ready = 0;
+        return -1;
+    }
+    CUresult r;
+    double deadline = sm11_time_ms() + SM11_FENCE_TIMEOUT_MS;
+    g_sm11_fences++;
+    while ((r = p_cuEventQuery(g_fev)) == 600 /*NOT_READY*/) {
+        g_sm11_polls++;
+        if (sm11_time_ms() >= deadline) {
+            fprintf(stderr, "sm11: event fence timed out after %.0f ms; disabling GPU path\n",
+                SM11_FENCE_TIMEOUT_MS);
+            g_ready = 0;
+            return -1;
+        }
+        sm11_yield();
+    }
+    if (r) {
+        g_ready = 0;
+        return -1;
+    }
     g_pinoff = 0;                     /* all staged copies have completed */
-    return r ? -1 : 0;
+    return 0;
 }
 static unsigned char* pin_take(size_t n) {
     n = (n + 255) & ~(size_t)255;
@@ -127,7 +147,6 @@ static CUdeviceptr g_mv_dx = 0, g_mv_dy = 0; static size_t g_mv_dxsz = 0, g_mv_d
 static CUdeviceptr g_q_dw = 0; static size_t g_q_dwsz = 0; static const void* g_q_host = 0; static int g_q_kind = 0;
 static const char* g_hbase; static size_t g_nbytes, g_resident;
 static CUdeviceptr g_dbase, g_stage; static size_t g_stage_bytes;
-static int g_ready;
 
 static Sm11Config g_cfg;
 static CUdeviceptr d_x, d_xb, d_xb2, d_hb, d_hb2, d_q, d_att, d_logits, d_kc, d_vc, d_cos, d_sin, d_scores;
