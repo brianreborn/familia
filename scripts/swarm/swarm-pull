@@ -2694,6 +2694,9 @@ def _server_tool_specs():
     return out
 
 
+_LAST_REASONING_CHARS = 0
+
+
 def model_http(url, prompt, max_tokens, thinking=False):
     import urllib.request
     import urllib.error
@@ -2722,6 +2725,12 @@ def model_http(url, prompt, max_tokens, thinking=False):
             msg = choice.get("message") or {}
             usage = obj.get("usage") or {}
             n_comp = usage.get("completion_tokens")
+            # A server that parses <think> puts the reasoning in
+            # reasoning_content and leaves content empty until the answer
+            # starts. The reasoning is never the answer: only its size is
+            # kept, to say why a draft came back empty.
+            global _LAST_REASONING_CHARS
+            _LAST_REASONING_CHARS = len(str(msg.get("reasoning_content") or ""))
             return msg.get("content") or "", choice.get("finish_reason") or "", n_comp
         except urllib.error.HTTPError as e:
             if e.code == 401 and attempt == 1:
@@ -3052,6 +3061,8 @@ def _model_draft_once(prompt, max_tokens=700, thinking=False):
     finish = ""
     n_gen = None
     used_cli = False
+    global _LAST_REASONING_CHARS
+    _LAST_REASONING_CHARS = 0
     if url:
         if not re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?/?$", url):
             raise ForgeError("SWARM_MODEL_URL must be localhost")
@@ -3088,7 +3099,16 @@ def _model_draft_once(prompt, max_tokens=700, thinking=False):
         finish = "stop" if eos else "unknown"
     elif eos and not (finish or "").strip():
         finish = "stop"
-    log("model draft done in %ss (%s chars)" % (int(time.time() - t0), len(txt)))
+    log("model draft done in %ss (%s chars, finish=%s, reasoning_chars=%s)" % (
+        int(time.time() - t0), len(txt), (finish or "?"), _LAST_REASONING_CHARS))
+    # No answer at all: the content is empty, or only closed <think> blocks.
+    # This is checked before truncation so a reasoning-only reply that hit
+    # the cap is not retried (the retry would burn the same budget again).
+    # The reasoning field is never used as the draft.
+    if not re.sub(r"(?is)<think>.*?</think>", "", txt).strip() and not _unclosed_think(txt):
+        why = "reasoning-only" if _LAST_REASONING_CHARS or "<think>" in txt else "empty"
+        raise DraftRejected(why, "model returned no answer (%s, finish=%s)" % (
+            why, (finish or "?")), text="")
     _reject_truncated(finish, n_gen, max_tokens, txt)
     if _unclosed_think(txt):
         raise DraftRejected("unclosed-think", "draft contains unclosed <think>", text=txt)
@@ -3225,11 +3245,39 @@ def clear_head_skip(repo, number):
             log("head-skips save failed: %s" % e)
 
 
+# Draft failures that count toward skipping a head: the model cut off, or
+# gave no answer (empty, or reasoning only), or the answer failed the gate.
+HEAD_FAIL_REASONS = ("truncated", "empty", "reasoning-only")
+_DRAFT_FAILS = 0          # drafts that failed so far in this process
+_DRAFT_STREAK = 0         # consecutive heads that failed in this pass
+
+
 def _note_current_truncation():
+    """Count one draft failure against the head being scored."""
+    global _DRAFT_FAILS
     cur = _DRAFT_HEAD
     if not cur:
         return False
+    _DRAFT_FAILS += 1
     return note_head_truncation(*cur)
+
+
+def draft_fail_streak_limit():
+    try:
+        return max(1, int(env("SWARM_MAX_DRAFT_FAIL_STREAK", "3") or "3"))
+    except (TypeError, ValueError):
+        return 3
+
+
+def reset_draft_streak():
+    global _DRAFT_STREAK
+    _DRAFT_STREAK = 0
+
+
+def draft_streak_tripped():
+    """True when this pass has failed that many heads in a row. The model
+    is not answering; more heads would only post and delete more leases."""
+    return _DRAFT_STREAK >= draft_fail_streak_limit()
 
 
 def model_draft(prompt, max_tokens=700, thinking=False):
@@ -3243,7 +3291,7 @@ def model_draft(prompt, max_tokens=700, thinking=False):
             return _model_draft_once(prompt, max_tokens, thinking)
         except DraftRejected as e:
             last = e
-            skipped = e.reason == "truncated" and _note_current_truncation()
+            skipped = e.reason in HEAD_FAIL_REASONS and _note_current_truncation()
             if skipped or attempt == 2 or e.reason not in ("truncated", "unclosed-think"):
                 raise
             log("model draft retry once after %s (same cap %s)" % (
@@ -5671,14 +5719,18 @@ def _trusted_triage_for_head(comments, head):
 def _scored_head(repo, number, sha, fn, *args):
     """Run one scoring pass with the head set, so model_draft counts its
     truncations against it. A posted result clears the head's count."""
-    global _DRAFT_HEAD
+    global _DRAFT_HEAD, _DRAFT_STREAK
     _DRAFT_HEAD = (repo, number, sha)
+    before = _DRAFT_FAILS
     try:
         out = fn(*args)
     finally:
         _DRAFT_HEAD = None
     if out == "posted":
         clear_head_skip(repo, number)
+        _DRAFT_STREAK = 0
+    elif _DRAFT_FAILS > before:
+        _DRAFT_STREAK += 1
     return out
 
 
@@ -5786,6 +5838,7 @@ def cmd_triage():
     except ModelServerDown as e:
         log("triage: %s" % e)
         return 0
+    reset_draft_streak()
     prs = rotate_work(iter_swarm_drafts(repo))
     if want:
         prs = [p for p in prs if str(p.get("number")) == want]
@@ -5804,6 +5857,9 @@ def cmd_triage():
             break
         except ForgeError as e:
             log("triage skip #%s: %s" % (pr.get("number"), e))
+        if draft_streak_tripped():
+            log("triage: %s heads in a row gave no usable draft; ending the pass" % _DRAFT_STREAK)
+            break
     log("triage done posted=%s" % posted)
     return 0
 
@@ -5921,6 +5977,7 @@ def _review_score(repo, pr, number, sha, base):
         guarded = guard_model_text(raw, nonce, min_len=MIN_DRAFT_LEN)
     except DraftRejected as e:
         log("review skip #%s: model text rejected (%s)" % (number, e.reason))
+        _note_current_truncation()
         return "skip"
     fresh = get_pull(repo, number)
     if _full_sha(_pr_head_ref_sha(fresh)[1]) != sha:
@@ -5963,6 +6020,7 @@ def cmd_review():
     except ModelServerDown as e:
         log("review: %s" % e)
         return 0
+    reset_draft_streak()
     for pr in rotate_work(_review_targets(repo)):
         if posted >= limit:
             log("review limit %s reached" % limit)
@@ -5977,6 +6035,9 @@ def cmd_review():
             break
         except ForgeError as e:
             log("review skip #%s: %s" % (pr.get("number"), e))
+        if draft_streak_tripped():
+            log("review: %s heads in a row gave no usable draft; ending the pass" % _DRAFT_STREAK)
+            break
     log("review done posted=%s" % posted)
     return 0
 
