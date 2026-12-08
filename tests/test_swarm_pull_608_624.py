@@ -1090,12 +1090,14 @@ class SwarmModes(unittest.TestCase):
             self.assertTrue(self.sp.head_commit_owned("brianreborn/familia", pr))
         self.assertEqual(len(seen), 1)
         self.sp.reset_api_budget()
-        self.sp._API_CALLS = self.sp.api_budget_cap() - self.sp.api_release_floor()
-        with mock.patch.object(self.sp, "fetch_commit", self._real_fetch), \
-             mock.patch.object(self.sp, "gh_api") as api:
-            with self.assertRaises(self.sp.ForgeError):
-                self.sp.fetch_commit("brianreborn/familia", SHA)
-        api.assert_not_called()
+        # The cap is off (0) by default; an explicit cap still keeps the floor.
+        with mock.patch.dict(os.environ, {"SWARM_MAX_API_CALLS": "80"}):
+            self.sp._API_CALLS = self.sp.api_budget_cap() - self.sp.api_release_floor()
+            with mock.patch.object(self.sp, "fetch_commit", self._real_fetch), \
+                 mock.patch.object(self.sp, "gh_api") as api:
+                with self.assertRaises(self.sp.ForgeError):
+                    self.sp.fetch_commit("brianreborn/familia", SHA)
+            api.assert_not_called()
         self.sp.reset_api_budget()
         calls = {"n": 0}
 

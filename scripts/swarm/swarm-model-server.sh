@@ -93,7 +93,13 @@ run_once() {
     say "port $PORT is already held by another process; not starting a second server"
     return 75
   fi
-  "$@" &
+  # Idle priority (nice 19 Linux/Termux, 20 BSD; ionice idle where present).
+  case "$(uname -s)" in Linux) _n=19 ;; *) _n=20 ;; esac
+  if command -v ionice >/dev/null 2>&1; then
+    ionice -c3 nice -n "$_n" "$@" &
+  else
+    nice -n "$_n" "$@" &
+  fi
   _child=$!
   _rc=0; wait "$_child" || _rc=$?
   _child=
