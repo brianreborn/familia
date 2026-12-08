@@ -7,6 +7,13 @@
 # New rows: python3 scripts/menu_registry.py --write, then fix the category by hand.
 
 # models
+everyday.talk|models|Talk to the model (starts it if it is not running)|item:everyday.talk
+everyday.start|models|Start the model|item:everyday.start
+everyday.stop|models|Stop the model|item:everyday.stop
+everyday.status|models|Status: what is running|item:everyday.status
+everyday.selftest|models|Check that the model gives a real answer|item:everyday.selftest
+everyday.size|models|Change model or size (memory tier)|item:everyday.size
+everyday.repair|models|Update and repair this install (safe to repeat)|item:everyday.repair
 setup.android-cockpit|models|Android installer switches (on-device inference; gate, dry-run, key, host)|item:setup.android-cockpit
 setup.logon-task|models|Windows: start the model server at logon (registers the task)|item:setup.logon-task
 models.list-all|models|List every graph model, unplaced option, and model-database entry|item:models.list-all

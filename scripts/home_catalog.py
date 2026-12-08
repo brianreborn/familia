@@ -4,14 +4,16 @@
 usage: python3 scripts/home_catalog.py AREA VERB [--apply] [ARG...]
        python3 scripts/home_catalog.py --list-home
        python3 scripts/home_catalog.py --items
+       python3 scripts/home_catalog.py --more-items
        python3 scripts/home_catalog.py --select LABEL...
        python3 scripts/home_catalog.py --titles
        python3 scripts/home_catalog.py --verbs
        python3 scripts/home_catalog.py --tree [AREA]
 
-Home order: Talk to the protomodel, Find more models, Search my X / Twitter
-posts, then the six equal areas (models, harnesses, agents, mcp, tools, apps),
-then the older home rows, with Legacy menu last.
+Home order: the everyday paths first (Talk to the model, Start, Stop, Status,
+Change model or size, Update and repair), then More. More holds Find more
+models, Search my X / Twitter posts, the six equal areas (models, harnesses,
+agents, mcp, tools, apps), the older home rows, and Legacy menu last.
 Verbs: install, list, start, stop, status.
 --tree prints every menu item and graph entry under its area, from the
 registry scripts/menu-categories.txt (scripts/menu_registry.py).
@@ -57,9 +59,16 @@ VERBS = ("install", "list", "start", "stop", "status")
 AREA_OF = dict(AREAS)
 TITLES = tuple(title for _, title in AREAS)
 VERBS_TEXT = "install, list, start, stop, status"
-# Selectable home order. The six titles stay equal to each other.
+# Home order: the everyday paths first, plain labels; everything else is behind More.
+COMMON = (
+    "Talk to the model",
+    "Start the model",
+    "Stop the model",
+    "Status",
+    "Change model or size",
+    "Update and repair",
+)
 FRONT_DOOR = (
-    "Talk to the protomodel",
     "Find more models",
     "Search my X / Twitter posts",
 )
@@ -69,9 +78,12 @@ HOME_TAIL = (
     "Configure all graphs",
     "Legacy menu",
 )
-HOME_ITEMS = FRONT_DOOR + TITLES + HOME_TAIL
+MORE = "More"
+HOME_ITEMS = COMMON + (MORE,)
+# Behind More: the six equal areas, the older front-door goals, and the legacy menu last.
+MORE_ITEMS = FRONT_DOOR + TITLES + HOME_TAIL
 LEGACY_GOALS = (
-    "Talk to the protomodel",
+    "Talk to the model",
     "Open llama-ui web cockpit",
     "Find more models",
     "List all models",
@@ -1881,21 +1893,23 @@ ACTIONS = {
 
 
 def print_home():
-    """Numbered home list. Talk is 1. Legacy menu is last. The six stay equal."""
+    """Numbered home list: the everyday paths, then More (everything else)."""
     say("familia home:")
     n = 1
-    for title in FRONT_DOOR:
+    for title in COMMON:
         say("  %d) %s" % (n, title))
         n += 1
-    for title in TITLES:
-        say("  %d) %-18s %s" % (n, title, VERBS_TEXT))
-        n += 1
-    for title in HOME_TAIL:
-        say("  %d) %s" % (n, title))
-        n += 1
+    say("  %d) %s" % (n, MORE))
     say("  q) Quit")
-    say("Legacy menu is last. It reaches every catalog item: ./familia --legacy-menu")
-    left = [goal for goal in LEGACY_GOALS if goal not in HOME_ITEMS]
+    say("More holds:")
+    for title in FRONT_DOOR:
+        say("     %s" % title)
+    for title in TITLES:
+        say("     %-18s %s" % (title, VERBS_TEXT))
+    for title in HOME_TAIL:
+        say("     %s" % title)
+    say("Legacy menu is last under More. It reaches every catalog item: ./familia --legacy-menu")
+    left = [goal for goal in LEGACY_GOALS if goal not in HOME_ITEMS + MORE_ITEMS]
     if left:
         say("Still reached from the legacy menu: %s." % "; ".join(left))
 
@@ -2017,6 +2031,10 @@ def main(argv=None):
         return 0
     if argv[0] == "--items":
         for title in HOME_ITEMS:
+            say(title)
+        return 0
+    if argv[0] == "--more-items":
+        for title in MORE_ITEMS:
             say(title)
         return 0
     if argv[0] == "--select":

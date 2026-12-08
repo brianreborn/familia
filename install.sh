@@ -63,6 +63,32 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Preflight before anything changes: tools, locale, disk, memory (install/lib/preflight.sh).
+# The downloaded single-file installer has no install/lib beside it: then the same checks
+# run from the checkout right after it is cloned or updated.
+run_preflight() {
+  # shellcheck disable=SC1091
+  . "$1/preflight.sh"
+  if ! preflight "$PREFIX"; then
+    [ "$DRY" = 1 ] && die "[dry-run] preflight failed (see above); a real run would stop here"
+    die "preflight failed (see above); stopped before starting anything"
+  fi
+  # A llama-server already on PATH must not be a known-bad build (1.0.0 hangs on the first request).
+  if [ -f "$1/llama-runtime.sh" ]; then
+    # shellcheck disable=SC1091
+    . "$1/llama-runtime.sh"
+    llama_runtime_check || die "the llama-server on PATH is refused (see above); stopped before starting anything"
+  fi
+  PREFLIGHT_DONE=1
+}
+PREFLIGHT_DONE=0
+_pf_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
+if [ -f "$_pf_lib/preflight.sh" ]; then
+  run_preflight "$_pf_lib"
+elif [ "$DRY" = 1 ] && [ -f "$PREFIX/install/lib/preflight.sh" ]; then
+  run_preflight "$PREFIX/install/lib"
+fi
+
 # Release channel: strict allowlist and a plain 1..365 integer (scripts/channel.py re-validates).
 case "${FAMILIA_CHANNEL:-bleeding}" in bleeding|stable) ;; *) die "invalid --channel (use bleeding or stable)" ;; esac
 case "${FAMILIA_STABLE_DAYS:-30}" in ''|*[!0-9]*|0*|????*) die "invalid --stable-days (an integer 1..365)" ;; esac
@@ -115,10 +141,22 @@ ack_notice() {
 }
 ack_notice
 
+# Interrupted-run recovery: a clone killed half way leaves a .git with no commit.
+# Move it aside (never delete) and clone again. A non-empty folder that is not a
+# checkout is someone's data: stop and say so.
+if [ -d "$PREFIX/.git" ] && ! git -C "$PREFIX" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+  _aside="$PREFIX.partial-$(date +%Y%m%d%H%M%S)"
+  echo "install.sh: $PREFIX holds an unfinished checkout (an earlier run was interrupted); moving it to $_aside and cloning again" >&2
+  mv -- "$PREFIX" "$_aside" || die "could not move the unfinished checkout aside; remove $PREFIX and re-run"
+fi
+if [ ! -d "$PREFIX/.git" ] && [ -d "$PREFIX" ] && [ -n "$(ls -A -- "$PREFIX" 2>/dev/null)" ]; then
+  die "$PREFIX exists, is not empty and is not a familia checkout. Move it away or pick another place: INSTALL_PREFIX=/other/path sh install.sh"
+fi
 if [ ! -d "$PREFIX/.git" ]; then
   echo "install.sh: checking out FAMILIA into $PREFIX..." >&2
-  if [ -n "$BRANCH" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$PREFIX"
-  else git clone "$REPO_URL" "$PREFIX"; fi
+  mkdir -p -- "$(dirname -- "$PREFIX")" || die "cannot create $(dirname -- "$PREFIX")"
+  if [ -n "$BRANCH" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."
+  else git clone "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."; fi
 else
   echo "install.sh: updating FAMILIA at $PREFIX..." >&2
   if [ -n "$BRANCH" ]; then
@@ -138,6 +176,10 @@ else
     git -C "$PREFIX" pull --ff-only --autostash ||
       die "could not fast-forward the current branch from its configured upstream; local changes were preserved"
   fi
+fi
+
+if [ "$PREFLIGHT_DONE" = 0 ] && [ -f "$PREFIX/install/lib/preflight.sh" ]; then
+  run_preflight "$PREFIX/install/lib"
 fi
 
 # Preliminary stock (owned here — small and trivial): OS packages + Charm gum.
@@ -225,7 +267,32 @@ else
 fi
 if [ "${INSTALL_NO_START:-0}" = "1" ]; then
   echo "install.sh: installation complete (not starting; you asked for --no-start)." >&2
-else
-  echo "install.sh: starting FAMILIA..." >&2
-  exec sh "$PREFIX/start.sh"
+  exit 0
 fi
+echo "install.sh: starting FAMILIA..." >&2
+# The installer starts the server in the background and then proves it answers.
+# DETACH_MODE set by the caller wins (screen-attached keeps the old attached session).
+if [ -z "${DETACH_MODE:-}" ]; then DETACH_MODE=nohup; export DETACH_MODE; fi
+rm -f "$PREFIX/.cache/start-mode" 2>/dev/null || true
+_start_rc=0; sh "$PREFIX/start.sh" || _start_rc=$?
+[ "$_start_rc" = 0 ] || die "start.sh failed (exit $_start_rc; see the message above). Fix it, then re-run: sh $PREFIX/start.sh"
+if [ "${INSTALL_SELFTEST:-1}" = 0 ]; then
+  echo "install.sh: self-test skipped (INSTALL_SELFTEST=0). Run it later: python3 $PREFIX/scripts/selftest.py" >&2
+  exit 0
+fi
+_mode=$(cat "$PREFIX/.cache/start-mode" 2>/dev/null || true)
+case "$_mode" in
+  single*)
+    _sport=${_mode#single }
+    echo "install.sh: self-test: asking the model one question (first start can take minutes while the model downloads)..." >&2
+    PORT=$_sport python3 "$PREFIX/scripts/selftest.py" >/dev/null ||
+      die "self-test failed: the model did not give a real answer (see above). Log: $PREFIX/.cache/server.log"
+    echo "install.sh: done. The model answers. Talk to it: cd $PREFIX && ./familia   (stop: ./familia then Stop the model)" >&2
+    ;;
+  graph*)
+    echo "install.sh: done. This host started its graph nodes (log $PREFIX/.cache/graph.log). Check: cd $PREFIX && ./familia" >&2
+    ;;
+  *)
+    echo "install.sh: done (start.sh ran; it did not record what it started). Check: cd $PREFIX && ./familia" >&2
+    ;;
+esac

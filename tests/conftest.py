@@ -11,6 +11,12 @@ import urllib.request
 
 import pytest
 
+# The legacy menu's top level shows the everyday groups plus More (2026-12-08).
+# Suites that walk the full catalog by number start in the full view; the short
+# view has its own test (test_menu.py::test_guided_paths_are_visible...), which
+# clears this variable.
+os.environ.setdefault("FAMILIA_MENU_ALL", "1")
+
 
 class LiveForgeBlocked(AssertionError):
     """A swarm-pull test tried to leave the process."""

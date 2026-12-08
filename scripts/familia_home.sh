@@ -1,8 +1,10 @@
 #!/bin/sh
-# familia_home.sh: Talk to the protomodel is item 1. Find more models and
-# Search my X / Twitter posts follow. The six areas stay equal to each other
-# (Models, Harnesses, Agents, MCP servers, Tool sets, App store). Legacy menu
-# is last. The legacy menu is also the fallback and the CLI for every action.
+# familia_home.sh: the everyday paths first, with plain labels: Talk to the
+# model, Start the model, Stop the model, Status, Change model or size, Update
+# and repair. Everything else is under More: Find more models, Search my X /
+# Twitter posts, the six equal areas (Models, Harnesses, Agents, MCP servers,
+# Tool sets, App store), and the Legacy menu last. The legacy menu is also the
+# fallback and the CLI for every action.
 # Usage:
 #   sh scripts/familia_home.sh                 interactive numbered menu
 #   sh scripts/familia_home.sh --list-goals    print the numbered list and exit 0
@@ -53,10 +55,10 @@ while [ $# -gt 0 ]; do
       cat <<'USAGE'
 Usage: sh scripts/familia_home.sh [--list-goals]
 
-Talk to the protomodel is 1. Then Find more models and Search my X / Twitter
-posts. Then six equal items: Models, Harnesses, Agents, MCP servers, Tool sets,
-App store. Each of those has install, list, start, stop and status.
-Legacy menu is last. --list-goals prints the list and exits 0.
+1-6: Talk to the model, Start the model, Stop the model, Status, Change model
+or size, Update and repair. 7 More: Find more models, Search my X / Twitter
+posts, the six areas (Models, Harnesses, Agents, MCP servers, Tool sets, App
+store; each has install, list, start, stop and status), Legacy menu last. --list-goals prints the list and exits 0.
 With no terminal, the legacy numeric menu reads stdin.
 If gum is missing you are asked before any download (default no). No opens
 the legacy menu:
@@ -167,7 +169,7 @@ home_note() {
 # 7-bit banner. Box drawing is not required; pipes and logs stay ASCII.
 banner() {
   printf '%s\n' '  +------------------------------------------------------------------+'
-  printf '%s\n' '  | familia   Talk first   six equal items   Legacy menu last        |'
+  printf '%s\n' '  | familia   everyday tasks first; everything else is under More    |'
   printf '%s\n' '  +------------------------------------------------------------------+'
 }
 
@@ -396,7 +398,7 @@ legacy_goal() {
     "$PY" "$ROOT/scripts/catalog.py" graphs || true
     return 0
     ;;
-  "Talk to the protomodel")
+  "Talk to the model")
     sh "$ROOT/scripts/proto_chat.sh" || true
     return 0
     ;;
@@ -414,7 +416,75 @@ legacy_goal() {
   esac
 }
 
-home_note "Talk to the protomodel" || true
+# run_step LABEL CMD...: run one action; a failure is said out loud, the menu stays.
+run_step() {
+  _lbl=$1
+  shift
+  set +e
+  "$@"
+  _rc=$?
+  set -e
+  note_interrupt
+  if [ "$_rc" != 0 ]; then
+    printf 'familia-home: %s failed (exit %s); see the message above. Staying in the menu.\n' "$_lbl" "$_rc" >&2
+  fi
+  return 0
+}
+
+# The everyday paths. Each one is a single plain choice.
+common_action() {
+  case "$1" in
+    "Talk to the model") run_step "Talk to the model" sh "$ROOT/scripts/proto_chat.sh" ;;
+    "Start the model") run_step "Start the model" "$PY" "$ROOT/scripts/home_catalog.py" models start --apply ;;
+    "Stop the model") run_step "Stop the model" "$PY" "$ROOT/scripts/home_catalog.py" models stop --apply ;;
+    "Status") run_step "Status" "$PY" "$ROOT/scripts/home_catalog.py" models status ;;
+    "Change model or size") run_step "Change model or size" sh "$ROOT/install/lib/oneshot.sh" ;;
+    "Update and repair") run_step "Update and repair" env INSTALL_PREFIX="$ROOT" sh "$ROOT/install.sh" --no-start ;;
+    *) return 1 ;;
+  esac
+  return 0
+}
+
+# More: everything that is not an everyday path. Back returns home.
+more_menu() {
+  while true; do
+    note_interrupt
+    set --
+    while IFS= read -r _item || [ -n "$_item" ]; do
+      [ -n "$_item" ] || continue
+      set -- "$@" "$_item"
+    done <<MOREITEMS
+$("$PY" "$ROOT/scripts/home_catalog.py" --more-items)
+MOREITEMS
+    _ok=0
+    pick "More: type a number or use arrows. Back returns home. q quits." "$@" Back Quit || _ok=$?
+    if [ "$_ok" != 0 ]; then
+      case "$_ok" in
+        3|4|130) _interrupted=0; return 0 ;;
+        2) fallback_legacy "the numbered menu could not read the terminal" ;;
+      esac
+      printf 'familia-home: staying in More. Choose Back or Quit.\n' >&2
+      continue
+    fi
+    _sel=$PICKED
+    case "$_sel" in
+      Quit) exit 0 ;;
+      Back) return 0 ;;
+      "Legacy menu")
+        run_step "Legacy menu" bash "$ROOT/familia-menu.sh" ;;
+      "Find more models"|"Search my X / Twitter posts"|"Open llama-ui web cockpit"|"List all models"|"Configure all graphs")
+        legacy_goal "$_sel" || printf 'familia-home: staying in the menu.\n' >&2 ;;
+      *)
+        if _area=$(area_of "$_sel"); then
+          submenu "$_area" "$_sel"
+        else
+          printf 'familia-home: unknown choice %s. Staying in the menu.\n' "$_sel" >&2
+        fi ;;
+    esac
+  done
+}
+
+home_note "Talk to the model" || true
 while true; do
   note_interrupt || true
   banner || true
@@ -437,25 +507,9 @@ while true; do
   sel=$PICKED
   case "$sel" in
     Quit) exit 0 ;;
-    "Talk to the protomodel"|"Find more models"|"Search my X / Twitter posts"|"Open llama-ui web cockpit"|"List all models"|"Configure all graphs")
-      legacy_goal "$sel" || printf 'familia-home: staying in the menu.\n' >&2
-      ;;
-    "Legacy menu")
-      set +e
-      bash "$ROOT/familia-menu.sh"
-      _rc=$?
-      set -e
-      note_interrupt
-      if [ "$_rc" != 0 ]; then
-        printf 'familia-home: legacy menu exited %s. Staying in the menu.\n' "$_rc" >&2
-      fi
-      ;;
+    More) more_menu ;;
     *)
-      if ! area=$(area_of "$sel"); then
-        printf 'familia-home: unknown choice %s. Staying in the menu.\n' "$sel" >&2
-        continue
-      fi
-      submenu "$area" "$sel"
+      common_action "$sel" || printf 'familia-home: unknown choice %s. Staying in the menu.\n' "$sel" >&2
       ;;
   esac
 done
