@@ -37,10 +37,38 @@ valid_name() {
   printf '%s' "$1" | grep -Eq '^[a-z0-9][a-z0-9_-]{0,31}$'
 }
 
+# Prefer a checkout that contains install/lib. A stale nested git directory
+# without that tree is not used. Logs the choice on stderr. Returns 1, and
+# prints the reason, when every existing checkout lacks install/lib.
 repo_dir() {
-  if [ -d "$FAMILIA_ROOT/repo/.git" ]; then echo "$FAMILIA_ROOT/repo"
-  elif [ -d "$FAMILIA_ROOT/.git" ]; then echo "$FAMILIA_ROOT"
-  else echo "$FAMILIA_ROOT/repo"; fi
+  _pick=""
+  for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$OVERLAY_CACHE"; do
+    [ -n "$_c" ] || continue
+    if [ -f "$_c/install/lib/model-tier.sh" ]; then
+      _pick="$_c"
+      break
+    fi
+  done
+  if [ -n "$_pick" ]; then
+    say "repo: $_pick"
+    printf '%s\n' "$_pick"
+    return 0
+  fi
+  _stale=0
+  for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$OVERLAY_CACHE"; do
+    if [ -n "$_c" ] && [ -d "$_c/.git" ]; then
+      _stale=1
+      break
+    fi
+  done
+  if [ "$_stale" = 1 ]; then
+    printf 'fw: ERROR no familia checkout has install/lib (checked %s/repo, %s, %s)\n' \
+      "$FAMILIA_ROOT" "$FAMILIA_ROOT" "$OVERLAY_CACHE" >&2
+    return 1
+  fi
+  say "repo: $FAMILIA_ROOT/repo (not cloned yet)"
+  printf '%s\n' "$FAMILIA_ROOT/repo"
+  return 0
 }
 worker_name() {
   # Saved pin / --name override / device-model default. Never prompts.
@@ -68,10 +96,13 @@ pid_rss_mib() {
 
 # Source install/lib/model-tier.sh from the checkout, this tree, or a deployed copy.
 source_tier() {
+  _rd=$(repo_dir) || _rd=""
+  _from_repo=""
+  [ -n "$_rd" ] && _from_repo="$_rd/install/lib/model-tier.sh"
   _sh=""
   for _c in \
       "${FW_TIER_LIB:-}" \
-      "$(repo_dir 2>/dev/null)/install/lib/model-tier.sh" \
+      "$_from_repo" \
       "$HERE/../../lib/model-tier.sh" \
       "$HERE/../../../lib/model-tier.sh" \
       "$HERE/lib/model-tier.sh" \
@@ -91,8 +122,18 @@ source_tier() {
 
 # Source install/lib/host-name.sh from the same directory as the picker.
 source_host() {
+  _rd=$(repo_dir) || _rd=""
+  _from_repo=""
+  [ -n "$_rd" ] && _from_repo="$_rd/install/lib/host-name.sh"
   _sh=""
-  for _c in       "${FW_HOST_LIB:-}"       "${MODEL_TIER_DIR:-}/host-name.sh"       "$(repo_dir 2>/dev/null)/install/lib/host-name.sh"       "$HERE/../../lib/host-name.sh"       "$HERE/../../../lib/host-name.sh"       "$HERE/lib/host-name.sh"       "$FW_DIR/lib/host-name.sh"
+  for _c in \
+      "${FW_HOST_LIB:-}" \
+      "${MODEL_TIER_DIR:-}/host-name.sh" \
+      "$_from_repo" \
+      "$HERE/../../lib/host-name.sh" \
+      "$HERE/../../../lib/host-name.sh" \
+      "$HERE/lib/host-name.sh" \
+      "$FW_DIR/lib/host-name.sh"
   do
     [ -n "$_c" ] && [ -f "$_c" ] && _sh=$_c && break
   done
