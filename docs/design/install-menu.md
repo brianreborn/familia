@@ -70,9 +70,9 @@ only starts those same scripts.
 5. Write three files under the config directory (`tier.conf`, `llama.args`,
    `graph-node.yaml`). `llama.args` is one token per line. The main model is
    `class=primary`. A sidecar router keeps a separate reserved budget and is
-   not part of the primary swap pool. GPU backends also get `-cmoe q8_0`,
-   `--moe-cache-mib` (at least 256, at most 2048, otherwise one eighth of
-   the memory reading), and `-lm none`.
+   not part of the primary swap pool. `llama.args` does not include
+   `-cmoe`, `--moe-cache-mib`, or `-lm`. Those flags are written once, by
+   `validate_graph.moe_cache_argv`, when a graph node is launched.
 6. When the chosen tier has an https URL and a sha256, download to a partial
    file, check the sha256, then rename. Nothing is piped into a shell.
 
@@ -152,8 +152,8 @@ defaults to `1` when unset.
    `start.bat`. Unknown arguments still fail.
 4. Tests cover the compatibility table (help text, unknown flags, prefix
    lines, menu commands) and a one-pass run: a terminal answers `yes`, the
-   three files appear, a GPU backend adds the MoE flags, and `no` writes
-   nothing.
+   three files appear, a GPU backend does not repeat the MoE flags, and
+   `no` writes nothing.
 
 Re-running an installer is still safe. The one-shot overwrites its three
 files and does not delete models. A download with a bad sha256 deletes the
@@ -161,22 +161,22 @@ partial file and leaves the tier files in place so the error is visible.
 
 ## Open questions
 
-* Headless installs. #849 asked for `--yes` to skip every confirm. The
-  binding decision is one real terminal prompt and no hidden bypass. Those
-  disagree for a machine with no terminal.
+Answered:
+
+* `--yes` does not skip the tier confirm. Installs answer the real prompt
+  on a terminal. There is no hidden bypass flag.
+* MoE flags have one writer, `validate_graph.moe_cache_argv`. The one-shot
+  tier file does not emit `-cmoe`, `--moe-cache-mib`, or `-lm`.
+
+Follow-ups:
+
 * Official small-tier sha256. It is not in the registry (the catalog row is
   an unofficial fork). Small is selected and written, and not downloaded,
   until an official row exists.
 * Large tier bytes are not in the registry, so large cannot be proposed
   without inventing a size.
-* The cockpit RAM floor is still a separate formula from the one-shot tier.
-  It only decides whether the on-phone row is greyed out.
 * The phone worker still asks its own questions after the tier confirm
-  (packages, model files). Whether those should collapse into the single
-  confirm is open.
-* MoE flag spelling (`-cmoe q8_0`, cache size, `-lm none`) needs a check
-  against the pinned llama.cpp build before it is treated as measured.
+  (packages, model files).
 * Menu install on desktop still goes through `setup.first-time` into
   `install/unix/install.sh` on non-FreeBSD. The Linux one-click script keeps
-  its own prefix when invoked directly. Whether the menu should call the
-  Linux script instead is open.
+  its own prefix when invoked directly.

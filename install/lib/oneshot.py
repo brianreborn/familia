@@ -34,9 +34,9 @@ KV_ALLOWANCE_MIB = {"small": 1024, "medium": 2048, "large": 4096}
 SIDECAR_BUDGET_MIB = 256
 HEADROOM_MIB = 512
 CTX = 65536
-MOE_CACHE_FLOOR_MIB = 256
-MOE_CACHE_CAP_MIB = 2048
 GPU_BACKENDS = ("cuda", "vulkan", "metal", "rocm")
+# MoE cache flags are written only by scripts/validate_graph.py moe_cache_argv.
+MOE_CACHE_ARGV = "validate_graph.moe_cache_argv"
 FORBIDDEN_GPU = "cuda-sm11-ptx"
 PROMPT = "oneshot: type yes to accept, or small, medium, or large: "
 
@@ -239,20 +239,15 @@ def format_proposal(prop):
     return "\n".join(lines) + "\n"
 
 
-def moe_cache_mib(memory_mib):
-    return max(MOE_CACHE_FLOOR_MIB, min(MOE_CACHE_CAP_MIB, int(memory_mib) // 8))
-
-
 def llama_args(prop, tier):
-    """Argv tokens. GPU backends gain the MoE cache flags. CPU does not."""
-    args = ["-c", str(CTX), "--jinja"]
-    if prop["backend"] in GPU_BACKENDS:
-        args.extend([
-            "-cmoe", "q8_0",
-            "--moe-cache-mib", str(moe_cache_mib(prop["memory_mib"])),
-            "-lm", "none",
-        ])
-    return args
+    """Context and the jinja switch. Not the MoE cache flags.
+
+    -cmoe, --moe-cache-mib, and -lm are emitted once, by
+    validate_graph.moe_cache_argv, when a graph node is launched. Writing
+    them here as well would put the same flags on the command twice.
+    """
+    del prop, tier
+    return ["-c", str(CTX), "--jinja"]
 
 
 def _conf_text(prop, tier, row):

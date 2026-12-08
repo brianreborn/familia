@@ -77,14 +77,15 @@ def test_forbidden_gpu_stays_on_cpu_parameters():
     assert "-cmoe" not in args and "--moe-cache-mib" not in args and "-lm" not in args
 
 
-def test_gpu_backend_writes_moe_cache_flags(tmp_path):
+def test_gpu_backend_does_not_repeat_moe_cache_flags(tmp_path):
     prop = _prop(8192, "cuda")
     assert prop["backend"] == "cuda"
     oneshot.write_tier(prop, "small", str(tmp_path))
     tokens = (tmp_path / "llama.args").read_text(encoding="ascii").split()
-    assert tokens[:3] == ["-c", "65536", "--jinja"]
-    assert tokens[3:7] == ["-cmoe", "q8_0", "--moe-cache-mib", str(oneshot.moe_cache_mib(8192))]
-    assert tokens[7:] == ["-lm", "none"]
+    assert tokens == ["-c", "65536", "--jinja"]
+    for flag in ("-cmoe", "--cpu-moe", "--moe-cache-mib", "-lm", "--load-mode"):
+        assert flag not in tokens
+    assert oneshot.MOE_CACHE_ARGV == "validate_graph.moe_cache_argv"
     conf = (tmp_path / "tier.conf").read_text(encoding="ascii")
     assert "class=primary" in conf
     assert "sidecar_class=sidecar" in conf
@@ -199,14 +200,14 @@ def test_one_pass_confirm_writes_the_tier(tmp_path):
     assert conf.read_text(encoding="ascii") == text
 
 
-def test_one_pass_gpu_appends_moe_flags(tmp_path):
+def test_one_pass_gpu_leaves_moe_flags_to_the_graph(tmp_path):
     env = _child_env(tmp_path, FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="vulkan")
     code, out, sent = _pty(["sh", SH], env, "yes\n")
     assert sent and code == 0, out
     args = (tmp_path / ".config" / "familia" / "llama.args").read_text(encoding="ascii")
-    assert "-cmoe\nq8_0\n" in args
-    assert "--moe-cache-mib\n" in args
-    assert "-lm\nnone\n" in args
+    assert "-c\n65536\n" in args
+    for flag in ("-cmoe", "--moe-cache-mib", "-lm"):
+        assert flag not in args
 
 
 def test_declined_confirm_writes_nothing(tmp_path):

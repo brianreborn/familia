@@ -1,8 +1,10 @@
 #!/bin/sh
 # familia_android_tools_hook BIND
-# Generated launchers source this after the existing --tools persistence.
-# The default adds no flags. The Android "no tool calls" fix belongs here,
-# not in a second launcher.
+# Generated launchers source this after scripts/tools_persist.py decide.
+# That module already grants the full tool set on a loopback bind for every
+# type except decision, embed, diffusion, guardian, pentest, and defender.
+# This hook must not append --tools again. The Android tool-call fix can
+# land in this function without adding a second grant.
 familia_android_tools_hook() {
   return 0
 }
