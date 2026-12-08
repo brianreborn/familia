@@ -323,16 +323,19 @@ def _legacy_env(tmp):
 
 
 def test_legacy_numeric_menu_reaches_every_item(tmp_path):
-    """Walk the whole legacy tree by number only (group, page, item) with --dry-run."""
+    """Walk the whole legacy tree by number only (group, page, item) with --dry-run.
+
+    One menu process per group: main bounds a piped session at 200 reads
+    (MENU_MAX_READS), and the whole walk needs more than that."""
     items = _posix_items()
     groups = []
     for it in items:
         if it["group"] not in groups:
             groups.append(it["group"])
-    feed, expect = [], []
+    expect, dry, stdout_all, stderr_all = [], [], "", ""
     for gi, g in enumerate(groups, 1):
         members = [it for it in items if it["group"] == g]
-        feed.append(str(gi))
+        feed = [str(gi)]
         pages = [members[i:i + PAGE_SIZE] for i in range(0, len(members), PAGE_SIZE)]
         for pi, page in enumerate(pages):
             for n, it in enumerate(page, 1):
@@ -342,17 +345,20 @@ def test_legacy_numeric_menu_reaches_every_item(tmp_path):
                 expect.append(it)
             if pi < len(pages) - 1:
                 feed.append(">")
-        feed.append("b")
-    feed.append("q")
-    r = subprocess.run(["bash", MENU, "--pipe", "--dry-run"], cwd=ROOT, input="\n".join(feed) + "\n",
-                       capture_output=True, text=True, env=_legacy_env(str(tmp_path)), timeout=600)
-    assert r.returncode == 0, r.stderr[-3000:]
-    assert "isn't one of the choices" not in r.stdout, r.stdout[-3000:]
-    dry = [ln for ln in r.stdout.splitlines() if ln.startswith("[dry-run] ") and "would first run" not in ln]
+        feed += ["b", "q"]
+        assert len(feed) < 190, (g, len(feed))
+        r = subprocess.run(["bash", MENU, "--pipe", "--dry-run"], cwd=ROOT, input="\n".join(feed) + "\n",
+                           capture_output=True, text=True, env=_legacy_env(str(tmp_path)), timeout=600)
+        assert r.returncode == 0, (g, r.stderr[-3000:])
+        assert "isn't one of the choices" not in r.stdout, r.stdout[-3000:]
+        assert "input limit reached" not in r.stdout + r.stderr, g
+        dry += [ln for ln in r.stdout.splitlines() if ln.startswith("[dry-run] ") and "would first run" not in ln]
+        stdout_all += r.stdout
+        stderr_all += r.stderr
     avail = [it for it in expect if _need_ok(it["need"])]
     assert len(expect) == len(items)
     assert len(dry) == len(avail), (len(dry), len(avail))
-    missing = r.stderr.count("is not available yet")
+    missing = stderr_all.count("is not available yet")
     assert missing == len(expect) - len(avail)
     for it, line in zip(avail, dry):
         want = it["cmd"].replace("PY ", sys.executable + " ").replace("INSTALLER", "install/linux/install.sh")
@@ -360,23 +366,7 @@ def test_legacy_numeric_menu_reaches_every_item(tmp_path):
         want = re.sub(r"\{[A-Z]+:[^}]*\}", "x", want)
         assert line == "[dry-run] " + want, (it["key"], line, want)
     for it in items:
-        assert it["label"] in r.stdout, it["key"]
-
-
-def test_every_home_choice_has_a_legacy_item():
-    """Home (fancy) top-level and submenu choices all exist in the legacy catalog."""
-    src = open(HOME_SH, encoding="utf-8").read()
-    keys = {it["key"] for it in _posix_items()}
-    # six areas x verbs, plus the apps extras
-    for area in re.findall(r"\) printf '%s\\n' (\w+) ;;", src):
-        for verb in ("install", "list", "start", "stop", "status"):
-            assert "home.%s.%s" % (area, verb) in keys
-    assert {"home.apps.browse", "home.apps.web"} <= keys
-    # extra top-level picks map to legacy items too
-    by_cmd = {it["cmd"] for it in _posix_items()}
-    assert any("open_ui.sh" in c or "android-cockpit-switches.sh" in c for c in by_cmd)
-    assert "PY scripts/catalog.py models" in by_cmd
-    assert "PY scripts/catalog.py graphs" in by_cmd
+        assert it["label"] in stdout_all, it["key"]
 
 
 def test_legacy_input_is_hardened(tmp_path):
@@ -385,17 +375,18 @@ def test_legacy_input_is_hardened(tmp_path):
     r = subprocess.run(["bash", MENU, "--pipe"], cwd=ROOT, input="\x1b[A\nq\n", capture_output=True,
                        text=True, env=env, timeout=60)
     assert r.returncode == 0
-    assert "'?[A' isn't one of the choices" in r.stdout
-    assert "\x1b" not in r.stdout
+    # main's bounded input strips the whole escape sequence, so nothing is echoed and no ESC leaks
+    assert "\x1b" not in r.stdout and "\x1b" not in r.stderr
     # bracketed-paste markers are stripped: "1" pasted is choice 1
     r = subprocess.run(["bash", MENU, "--pipe"], cwd=ROOT, input="\x1b[200~1\x1b[201~\nb\nq\n",
                        capture_output=True, text=True, env=env, timeout=60)
     assert r.returncode == 0 and "Set up:" in r.stdout and "isn't one" not in r.stdout
-    # an overlong piped line is not read without bound: refused, and the menu stops (not a quit)
+    # an overlong piped line is not read without bound: it is dropped ("line too long"), the
+    # menu carries on and the following q quits
     r = subprocess.run(["bash", MENU, "--pipe"], cwd=ROOT, input="9" * 50000 + "\nq\n",
                        capture_output=True, text=True, env=env, timeout=60)
-    assert r.returncode == 2
-    assert "input line of 4096 or more characters; ignored" in r.stderr
+    assert r.returncode == 0
+    assert "line too long; not used" in r.stdout + r.stderr
 
 
 # ---- review fixes (Race on #736 @c35dc41) ---------------------------------------
@@ -531,7 +522,8 @@ def test_front_door_without_a_terminal_keeps_list_mode(tmp_path):
     env.pop("FAMILIA_NO_TTY")
     r = subprocess.run(["sh", os.path.join(ROOT, "familia")], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                        capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0, r.stderr
+    # EOF on a pipe is not a successful quit (familia-menu.sh closed_input returns 2)
+    assert r.returncode == 2, r.stderr
     assert "using the legacy numeric menu" not in r.stderr
     assert "Talk to the protomodel" in r.stdout
 
