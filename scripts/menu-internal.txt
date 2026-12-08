@@ -147,3 +147,4 @@ scripts/mailwake/central_waiter.py|fleet mail waiter run by the crew waiter serv
 scripts/mailwake/tests/test_central_waiter.py|unit tests for the mail waiter; run by pytest, not people
 scripts/miryam_perf_seatbelts.py|Race seatbelts library (CPU-pack preference, soname-skew and fingerprint checks); imported by validate_graph/start_graph and called by serve.sh, not a menu action
 scripts/promoted_models.py|promoted-models registry reader; imported by install/lib/oneshot.py and the installers, not a menu action
+scripts/models/qualify.py|model qualification harness and gate (docs/model-qualification.md); run by hand or by swarm-pull's gate, one model at a time, not a menu item
