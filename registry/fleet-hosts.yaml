@@ -8,13 +8,15 @@
 #   with no readable hardware serial: galaxy1, galaxy2); fp8 = its first 8 hex.
 # The anchor is read on the device itself and is the same over every transport,
 # so USB, Wi-Fi and ethernet logins of one device resolve to one entry. Raw
-# serials / machine-ids are never stored here, only the salted 8-hex hash.
+# serials / machine-ids are never stored here, only the 8-hex hash
+# (public domain-separation tag; IDs are identifiers, not secrets - docs/fleet-host-ids.md).
 # Labels and aliases (ssh aliases, legacy graph keys) are display/lookup names.
 # Addresses and Termux accounts stay in the untracked hosts.local.yaml overlay (#104).
 #
 # anchor_type hostname = weak ID (no readable hardware anchor yet). anchor_status
 # says why; when the anchor becomes readable, the entry moves to the new ID and
-# the old one goes under previous_ids.
+# the old one goes under previous_ids. previous_ids are history only: they are not
+# live aliases and resolve only with historical=True.
 #
 # Get a host's ID:   sh scripts/fleet/hostid.sh   (or hostid.py / hostid.ps1)
 # Resolve a name:    python3 scripts/fleet/hostid.py resolve note9-usb
@@ -88,7 +90,7 @@ hosts:
     anchor_status: >-
       Random v4 UUID pinned here 2026-11-23 (owner approved): Android 16 Termux exposes
       no serial/android_id/soc serial and the Wi-Fi MAC is randomized. Written to the
-      phone 2026-11-23 22:14 PT with `hostid.py --init --init-value <host_uuid>`
+      phone 2026-11-23 22:14 PT with `hostid.py --init --init-value` (flag since removed)
       (~/.local/state/familia/host-uuid, mode 600); the phone now reports this ID.
     transports:
       - {kind: wifi, ssh_alias: galaxy1}

@@ -186,7 +186,10 @@ def test_registry_has_unique_uuid_per_host_and_galaxies_are_pinned():
         assert e["anchor_type"] == "state-uuid" and hid.endswith(e["host_uuid"][:8])
         # the phone still reports its weak ID until --init is run on it
         weak = hostid.make_id(name, None, None)["host_id"]
-        assert weak in e["previous_ids"] and hostid.resolve(weak, REG) == hid
+        assert weak in e["previous_ids"]
+        # weak previous IDs are history, not live aliases (Boundary M2)
+        assert hostid.resolve(weak, REG) is None
+        assert hostid.resolve(weak, REG, historical=True) == hid
     assert hostid.resolve("phone7", REG) == hostid.resolve("galaxy1", REG)
 
 
@@ -201,17 +204,6 @@ def test_check_flags_bad_and_duplicate_uuids():
     assert any("prefix" in e for e in hostid.check(reg))
 
 
-def test_init_with_registry_value_matches_registry(tmp_path, monkeypatch):
-    env = {"XDG_STATE_HOME": str(tmp_path)}
-    monkeypatch.setattr(hostid, "local_anchor", lambda environ=None: (None, None))
-    hid = hostid.resolve("galaxy1", REG)
-    p = hostid.init_state_uuid(env, value=REG[hid]["host_uuid"])
-    if os.name == "posix":
-        assert (p.stat().st_mode & 0o777) == 0o600
-    r = hostid.make_id("galaxy1", "state-uuid", p.read_text())
-    assert r["host_id"] == hid
-
-
 def test_sh_state_uuid_matches_python(tmp_path):
     v = "1b4e28ba-2fa1-41d2-883f-0016d3cca427"
     (tmp_path / "familia").mkdir()
@@ -224,3 +216,162 @@ def test_sh_state_uuid_matches_python(tmp_path):
     assert hostid.UUID_RE.match(s["host_uuid"]) and s["host_id"] == "x-" + s["host_uuid"][:8]
     if s["anchor_type"] == "state-uuid":
         assert s["host_uuid"] == v
+
+
+# ---------------------------------------------------------------- Boundary #758 review
+import stat as _stat
+
+needs_posix = pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
+
+
+def _no_anchor(monkeypatch):
+    def fake(environ=None):
+        v = hostid.read_private(hostid.state_dir(environ) / "host-uuid")
+        return ("state-uuid", v) if v else (None, None)
+    monkeypatch.setattr(hostid, "local_anchor", fake)
+
+
+@needs_posix
+def test_m1_init_creates_0600_atomically_even_with_open_umask(tmp_path, monkeypatch):
+    _no_anchor(monkeypatch)
+    old = os.umask(0)
+    try:
+        p = hostid.init_state_uuid({"XDG_STATE_HOME": str(tmp_path)})
+    finally:
+        os.umask(old)
+    assert _stat.S_IMODE(p.stat().st_mode) == 0o600
+    assert _stat.S_IMODE(p.parent.stat().st_mode) == 0o700
+    assert hostid.UUID_RE.match(p.read_text().strip())
+
+
+@needs_posix
+def test_m1_init_refuses_symlink_and_dangling_symlink(tmp_path, monkeypatch):
+    _no_anchor(monkeypatch)
+    d = tmp_path / "familia"
+    d.mkdir(mode=0o700)
+    target = tmp_path / "elsewhere"
+    (d / "host-uuid").symlink_to(target)          # dangling
+    with pytest.raises(hostid.HostIdError):
+        hostid.init_state_uuid({"XDG_STATE_HOME": str(tmp_path)})
+    assert not target.exists()
+    target.write_text("1b4e28ba-2fa1-41d2-883f-0016d3cca427\n")
+    with pytest.raises(hostid.HostIdError):        # a live symlink is not followed either
+        hostid.init_state_uuid({"XDG_STATE_HOME": str(tmp_path)})
+
+
+def test_m1_init_does_not_take_registry_value():
+    import inspect
+    assert "value" not in inspect.signature(hostid.init_state_uuid).parameters
+    with pytest.raises(SystemExit):
+        hostid.main(["--init", "--init-value", "845f9d5a-27b0-4cfe-a894-e9e93a5f4363"])
+
+
+@needs_posix
+def test_m1_main_init_fails_loudly(tmp_path, monkeypatch, capsys):
+    _no_anchor(monkeypatch)
+    d = tmp_path / "familia"
+    d.mkdir()
+    os.chmod(d, 0o777)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    assert hostid.main(["--init"]) == 1
+    assert "world-writable" in capsys.readouterr().err
+    assert not (d / "host-uuid").exists()
+
+
+@needs_posix
+def test_m1_read_private_rejects_unsafe_files(tmp_path, capsys):
+    v = "1b4e28ba-2fa1-41d2-883f-0016d3cca427"
+    ok = tmp_path / "ok"; ok.write_text(v + "\n"); os.chmod(ok, 0o600)
+    assert hostid.read_private(ok) == v
+    ww = tmp_path / "ww"; ww.write_text(v); os.chmod(ww, 0o666)
+    assert hostid.read_private(ww) == ""
+    gw = tmp_path / "gw"; gw.write_text(v); os.chmod(gw, 0o620)
+    assert hostid.read_private(gw) == ""
+    ln = tmp_path / "ln"; ln.symlink_to(ok)
+    assert hostid.read_private(ln) == ""
+    dd = tmp_path / "dir"; dd.mkdir()
+    assert hostid.read_private(dd) == ""
+    assert hostid.read_private(tmp_path / "missing") == ""
+    assert "ignoring" in capsys.readouterr().err
+
+
+@needs_posix
+def test_m1_existing_unsafe_file_is_not_trusted_or_touched(tmp_path, monkeypatch):
+    _no_anchor(monkeypatch)
+    d = tmp_path / "familia"; d.mkdir(mode=0o700)
+    f = d / "host-uuid"; f.write_text("1b4e28ba-2fa1-41d2-883f-0016d3cca427\n"); os.chmod(f, 0o666)
+    with pytest.raises(hostid.HostIdError):
+        hostid.init_state_uuid({"XDG_STATE_HOME": str(tmp_path)})
+    assert _stat.S_IMODE(f.stat().st_mode) == 0o666
+
+
+@needs_posix
+def test_m1_sh_ignores_unsafe_state_uuid(tmp_path):
+    # Run the sh helper's state-uuid block in isolation (no machine-id/getprop branch).
+    src = (ROOT / "scripts" / "fleet" / "hostid.sh").read_text()
+    block = src[src.index('# state-uuid file must be'):src.index('if [ -z "$AT" ] && [ -d /sys/class/net ]')]
+    prog = 'AT=""; AV=""\ntry() { AT=$1; AV=$2; }\nSD="$1"\n' + block + 'echo "AT=$AT"\n'
+    d = tmp_path / "familia"; d.mkdir()
+    f = d / "host-uuid"; f.write_text("1b4e28ba-2fa1-41d2-883f-0016d3cca427\n")
+    os.chmod(f, 0o600)
+    run = lambda: subprocess.run(["sh", "-c", prog, "x", str(d)], capture_output=True, text=True)
+    assert run().stdout.strip() == "AT=state-uuid"
+    os.chmod(f, 0o666)
+    r = run()
+    assert r.stdout.strip() == "AT=" and "group/world-writable" in r.stderr
+    os.chmod(f, 0o600)
+    f.rename(d / "real"); (d / "host-uuid").symlink_to(d / "real")
+    assert run().stdout.strip() == "AT="
+
+
+def _bound_reg():
+    u = "1b4e28ba-2fa1-41d2-883f-0016d3cca427"
+    return u, {"galaxy1-1b4e28ba": {"label": "galaxy1", "fingerprint": "1b4e28ba", "host_uuid": u,
+                                    "anchor_type": "state-uuid", "aliases": ["phone7"],
+                                    "previous_ids": ["galaxy1-" + hostid.fingerprint("hostname", "galaxy1")],
+                                    "transports": [{"kind": "wifi", "ssh_alias": "galaxy1"}]}}
+
+
+def test_m2_state_uuid_claim_only_over_registered_transport():
+    u, reg = _bound_reg()
+    claim = hostid.make_id("galaxy1", "state-uuid", u)
+    good = hostid.merge_observations([dict(claim, alias="galaxy1", transport="wifi")], reg)
+    assert list(good) == ["galaxy1-1b4e28ba"] and "unverified" not in good["galaxy1-1b4e28ba"]
+    bad = hostid.merge_observations([dict(claim, alias="stranger", transport="wifi")], reg)
+    assert "galaxy1-1b4e28ba" not in bad
+    (k, e), = bad.items()
+    assert k.startswith("unverified-") and "unverified claim" in e["unverified"]
+    both = hostid.merge_observations([dict(claim, alias="galaxy1"), dict(claim, alias="stranger")], reg)
+    assert both["galaxy1-1b4e28ba"]["aliases"] == ["galaxy1"] and len(both) == 2
+
+
+def test_m2_weak_previous_id_is_not_a_live_alias():
+    _, reg = _bound_reg()
+    weak = hostid.make_id("galaxy1", None, None)
+    assert hostid.resolve(weak["host_id"], reg) is None
+    out = hostid.merge_observations([dict(weak, alias="somebox", transport="wifi")], reg)
+    assert "galaxy1-1b4e28ba" not in out
+    # label drift is not accepted for a bound (state-uuid) entry ...
+    assert hostid.resolve("renamed-1b4e28ba", reg) is None
+    # ... but still is for a hardware anchor
+    assert hostid.resolve("renamed-7140b66c", REG) == "note9-7140b66c"
+
+
+def test_s3_fp8_collision_with_different_uuid_is_not_merged():
+    u, reg = _bound_reg()
+    other = "1b4e28ba-0000-4000-8000-000000000001"
+    obs = [{"host_id": "galaxy1-1b4e28ba", "host_uuid": other, "anchor_type": "state-uuid",
+            "alias": "galaxy1", "transport": "wifi"}]
+    out = hostid.merge_observations(obs, reg)
+    assert "galaxy1-1b4e28ba" not in out and any("collision" in e.get("unverified", "") for e in out.values())
+    a = {"host_id": "x-11111111", "host_uuid": "11111111-0000-4000-8000-000000000001", "alias": "a"}
+    b = {"host_id": "x-11111111", "host_uuid": "11111111-0000-4000-8000-000000000002", "alias": "b"}
+    assert len(hostid.merge_observations([a, b])) == 2
+
+
+def test_s1_docs_call_it_an_identifier_not_a_secret():
+    doc = (ROOT / "docs" / "fleet-host-ids.md").read_text(encoding="ascii")
+    assert "not secrets or" in doc and "authenticators" in doc and "salted" not in doc
+    for rel in ("scripts/fleet/hostid.py", "scripts/fleet/hostid.sh", "registry/fleet-hosts.yaml"):
+        assert "salted" not in (ROOT / rel).read_text()
+    assert "n^2 / 2^33" in doc

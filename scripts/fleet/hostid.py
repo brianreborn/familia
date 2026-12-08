@@ -2,7 +2,8 @@
 """Familia fleet host IDs (canonical host key; hostname is a display label only).
 
 ID format:  <label-slug>-<fp8>      host UUID: 128-bit RFC 4122 string
-  d = sha256("familia-hostid-v1|<anchor_type>|<anchor>").hexdigest()
+  d = sha256("familia-hostid-v1|<anchor_type>|<anchor>").hexdigest()   (public tag;
+      an identifier, not a secret or an authenticator)
   host_uuid = d[:32] shaped as a version-4 UUID (version nibble 4, variant 10xx)
   fp8 = d[:8] = first 8 hex of host_uuid
   anchor_type state-uuid: the stored random v4 UUID is the host UUID itself and
@@ -12,7 +13,7 @@ ID format:  <label-slug>-<fp8>      host UUID: 128-bit RFC 4122 string
 The anchor is a stable identifier that is the same over every transport (USB,
 Wi-Fi, ethernet), so one physical device always resolves to one ID. IP
 addresses and (on phones) MACs are never primary anchors. Raw anchors never
-leave this module: only the salted 8-hex fingerprint is printed or stored.
+leave this module: only the 8-hex fingerprint (a plain SHA-256 prefix under a public tag) is printed or stored.
 The fingerprint is the dedupe key; the label prefix is cosmetic, so a rename
 (phone7 -> galaxy1) still matches the same registry entry.
 
@@ -23,7 +24,7 @@ Anchor order (same as scripts/fleet/hostid.sh):
 CLI:
   hostid.py [--label NAME] [--json]        print this host's ID (read-only)
   hostid.py --uuid                         print this host's 128-bit host UUID
-  hostid.py --init [--init-value UUID]     create $XDG_STATE_HOME/familia/host-uuid if
+  hostid.py --init                         create $XDG_STATE_HOME/familia/host-uuid if
                                            no hardware anchor exists (opt-in write)
   hostid.py resolve NAME [--registry F]    map a label/alias/ssh alias/ID to its host ID
   hostid.py check [--registry F] [--graph G]  validate registry + graph host_id links
@@ -36,11 +37,15 @@ import json
 import os
 import re
 import socket
+import stat
 import subprocess
 import sys
 import uuid
 from pathlib import Path
 
+# Public domain-separation tag, NOT a secret: host IDs/UUIDs are identifiers, not
+# authenticators. Trust in "this is galaxy1" comes from the registered transport
+# (ssh alias + pinned host key), see merge_observations().
 SALT = "familia-hostid-v1"
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "registry" / "fleet-hosts.yaml"
@@ -48,6 +53,13 @@ GRAPH = ROOT / "graph.yaml"
 ANCHOR_TYPES = ("android-serial", "soc-serial", "android-id", "machine-id", "hostuuid",
                 "platform-uuid", "machine-guid", "state-uuid", "mac", "hostname")
 WEAK = ("mac", "hostname")
+# Anchors whose claim is only accepted over the host's registered transport: a weak
+# anchor, or a state-uuid whose value is published verbatim in the registry.
+BOUND = ("state-uuid", "mac", "hostname")
+
+
+class HostIdError(Exception):
+    pass
 BAD = {"", "unknown", "0", "00000000", "0123456789abcdef", "null",
        "00000000-0000-0000-0000-000000000000"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}-[0-9a-f]{8}$")
@@ -120,6 +132,38 @@ def _cmd(args: list[str]) -> str:
         return ""
 
 
+def read_private(path: Path | str) -> str:
+    """Read a small private file: no symlink, regular file, ours, not group/world-writable.
+
+    Returns "" (and warns on stderr) when the file is missing or fails a check."""
+    p = str(path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        if not hasattr(os, "O_NOFOLLOW") and os.path.islink(p):
+            raise HostIdError("symlink")
+        fd = os.open(p, flags)
+    except FileNotFoundError:
+        return ""
+    except (OSError, HostIdError) as e:
+        print("hostid: ignoring %s (%s)" % (p, getattr(e, "strerror", None) or e), file=sys.stderr)
+        return ""
+    try:
+        st = os.fstat(fd)
+        bad = None
+        if not stat.S_ISREG(st.st_mode):
+            bad = "not a regular file"
+        elif hasattr(os, "geteuid") and st.st_uid != os.geteuid():
+            bad = "not owned by this user"
+        elif os.name == "posix" and st.st_mode & 0o022:
+            bad = "group/world-writable"
+        if bad:
+            print("hostid: ignoring %s (%s)" % (p, bad), file=sys.stderr)
+            return ""
+        return os.read(fd, 128).decode("ascii", "ignore").strip()
+    finally:
+        os.close(fd)
+
+
 def state_dir(environ=None) -> Path:
     env = os.environ if environ is None else environ
     if sys.platform == "win32":
@@ -142,7 +186,7 @@ def local_anchor(environ=None) -> tuple[str | None, str | None]:
               ("hostuuid", lambda: _read("/etc/hostid")),
               ("platform-uuid", _mac_platform_uuid),
               ("machine-guid", _windows_guid),
-              ("state-uuid", lambda: _read(str(state_dir(environ) / "host-uuid"))),
+              ("state-uuid", lambda: read_private(state_dir(environ) / "host-uuid")),
               ("mac", _nic_mac)]
     for t, fn in cands:
         v = "".join((fn() or "").split()).lower()
@@ -200,23 +244,50 @@ def local_id(label: str | None = None) -> dict:
     return make_id(local_label(label), t, a)
 
 
-def init_state_uuid(environ=None, value: str | None = None) -> Path | None:
-    """Create a persistent random anchor only when no hardware anchor exists.
+def ensure_state_dir(environ=None) -> Path:
+    """Create $XDG_STATE_HOME/familia at 0700 and refuse an unsafe existing one."""
+    d = state_dir(environ)
+    d.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.mkdir(str(d), 0o700)
+    except FileExistsError:
+        pass
+    st = os.lstat(str(d))
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise HostIdError("%s is not a real directory" % d)
+    if hasattr(os, "geteuid") and st.st_uid != os.geteuid():
+        raise HostIdError("%s is not owned by this user" % d)
+    if os.name == "posix" and st.st_mode & 0o022:
+        raise HostIdError("%s is group/world-writable; chmod 700 it first" % d)
+    return d
 
-    value: the host_uuid already pinned in registry/fleet-hosts.yaml, so the device
-    then reports the same ID the registry uses (galaxy1/galaxy2)."""
+
+def init_state_uuid(environ=None) -> Path | None:
+    """Create a fresh random state-uuid anchor, only when no hardware anchor exists.
+
+    The value is generated here, never taken from the (public) registry. The file is
+    created atomically at 0600 (O_CREAT|O_EXCL|O_NOFOLLOW) and fsynced; an existing
+    file is kept only if it passes read_private(). Errors raise HostIdError."""
     t, _ = local_anchor(environ)
-    if t not in (None, "mac"):
+    if t not in (None, "mac", "state-uuid"):
         return None
-    p = state_dir(environ) / "host-uuid"
-    if not p.exists():
-        p.parent.mkdir(parents=True, exist_ok=True)
-        u = host_uuid("state-uuid", value) if value else str(uuid.uuid4())
-        p.write_text(u + "\n", encoding="ascii")
-        try:
-            os.chmod(p, 0o600)
-        except OSError:
-            pass
+    p = ensure_state_dir(environ) / "host-uuid"
+    flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_BINARY", 0))
+    try:
+        fd = os.open(str(p), flags, 0o600)
+    except FileExistsError:
+        v = read_private(p)
+        if not UUID_RE.match(v.lower()):
+            raise HostIdError("%s exists but is not a private v4 UUID file; not touching it" % p)
+        return p
+    except OSError as e:
+        raise HostIdError("cannot create %s: %s" % (p, e.strerror or e))
+    try:
+        os.write(fd, (str(uuid.uuid4()) + "\n").encode("ascii"))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
     return p
 
 
@@ -231,52 +302,80 @@ def load_registry(path: Path | str = REGISTRY) -> dict:
     return (load_yaml(Path(path)).get("hosts") or {})
 
 
-def names_of(hid: str, e: dict) -> list[str]:
-    out = [hid, e.get("label") or ""] + list(e.get("aliases") or []) + list(e.get("previous_ids") or [])
+def names_of(hid: str, e: dict, historical: bool = False) -> list[str]:
+    """Live names of an entry. previous_ids are historical: only with historical=True."""
+    out = [hid, e.get("label") or ""] + list(e.get("aliases") or [])
+    if historical:
+        out += list(e.get("previous_ids") or [])
     out += [t.get("ssh_alias") for t in (e.get("transports") or []) if t.get("ssh_alias")]
     if e.get("graph_host"):
         out.append(e["graph_host"])
     return [n for n in out if n]
 
 
-def resolve(name: str, reg: dict) -> str | None:
-    """Label, alias, ssh alias, graph key, current or previous ID -> canonical host ID."""
+def resolve(name: str, reg: dict, historical: bool = False) -> str | None:
+    """Label, alias, ssh alias, graph key or current ID -> canonical host ID.
+
+    previous_ids (e.g. the weak galaxy1-db07b41d) resolve only with historical=True.
+    Label drift (same fingerprint, new label) is accepted only for hardware anchors."""
     if name in reg:
         return name
     for hid, e in reg.items():
-        if name in names_of(hid, e):
+        if name in names_of(hid, e, historical):
             return hid
-    if ID_RE.match(name):  # same device under another label (label drift)
+    if ID_RE.match(name):
         for hid, e in reg.items():
-            if fp_of(name) in [fp_of(hid)] + [fp_of(x) for x in (e.get("previous_ids") or [])]:
+            if e.get("anchor_type") not in BOUND and fp_of(name) == fp_of(hid):
                 return hid
     return None
 
 
 def merge_observations(obs: list[dict], reg: dict | None = None) -> dict:
-    """Dedupe probe observations by fingerprint.
+    """Dedupe probe observations into one entry per device.
 
-    obs items: {"host_id", "anchor_type", "alias", "transport"} as reported by the
-    device itself over one transport. Returns {host_id: entry} with every transport
-    kept as a list under one entry. A known registry entry keeps its ID and label.
+    obs items: {"host_id", "host_uuid"?, "anchor_type", "alias", "transport"} as reported
+    by the device over one transport. The key is the full host_uuid when known (else
+    the fingerprint), so a 32-bit fp8 collision never merges two devices. A claim on a
+    registry entry whose anchor is in BOUND (state-uuid, mac, hostname) is accepted only
+    over one of that entry's own names/ssh aliases; otherwise it stays a separate
+    entry marked "unverified". Every transport is kept under its entry.
     """
     reg = reg or {}
     out: dict[str, dict] = {}
-    by_fp: dict[str, str] = {}
+    by_key: dict[str, str] = {}
+    key_of: dict[str, str] = {}
     for o in obs:
         fp = fp_of(o["host_id"])
-        known = resolve(o["host_id"], reg)
-        hid = by_fp.get(fp) or known or o["host_id"]
-        by_fp[fp] = hid
-        e = out.setdefault(hid, {"label": (reg.get(hid) or {}).get("label") or hid.rsplit("-", 1)[0],
-                                 "fingerprint": fp, "anchor_type": o.get("anchor_type"),
-                                 "aliases": [], "transports": []})
         a = o.get("alias")
-        if a and a not in e["aliases"]:
-            e["aliases"].append(a)
+        key = o.get("host_uuid") or fp
+        known = resolve(o["host_id"], reg)
+        note = None
+        if known:
+            e = reg[known]
+            if o.get("host_uuid") and e.get("host_uuid") and o["host_uuid"] != e["host_uuid"]:
+                known, note = None, "fingerprint collision with %s" % known
+            elif e.get("anchor_type") in BOUND and a not in names_of(known, e):
+                known, note = None, "unverified claim of %s over %s" % (known, a)
+            else:
+                key = e.get("host_uuid") or key
+        if note:
+            key = "unverified:%s:%s" % (a, key)
+        hid = by_key.get(key) or known or (o["host_id"] if not note else "unverified-%s" % (a or o["host_id"]))
+        if hid in key_of and key_of[hid] != key:  # same 8-hex ID, different full UUID
+            note = note or "fingerprint collision with %s" % hid
+            hid = "unverified-%s" % (a or key)
+        by_key[key] = hid
+        key_of.setdefault(hid, key)
+        ent = out.setdefault(hid, {"label": (reg.get(hid) or {}).get("label") or hid.rsplit("-", 1)[0],
+                                   "fingerprint": fp, "anchor_type": o.get("anchor_type"),
+                                   "aliases": [], "transports": []})
+        if note:
+            ent["unverified"] = note
+        if a and a not in ent["aliases"]:
+            ent["aliases"].append(a)
         t = {"kind": o.get("transport") or "unknown", "ssh_alias": a}
-        if t not in e["transports"]:
-            e["transports"].append(t)
+        if t not in ent["transports"]:
+            ent["transports"].append(t)
     return out
 
 
@@ -316,7 +415,7 @@ def check(reg: dict, graph: dict | None = None) -> list[str]:
         if fp_of(hid) in seen_fp:
             errs.append("%s: duplicate device (same fingerprint as %s)" % (hid, seen_fp[fp_of(hid)]))
         seen_fp[fp_of(hid)] = hid
-        for n in set(names_of(hid, e)):
+        for n in set(names_of(hid, e, historical=True)):
             if n in seen_name and seen_name[n] != hid:
                 errs.append("name %r maps to both %s and %s" % (n, seen_name[n], hid))
             seen_name[n] = hid
@@ -349,7 +448,6 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--init", action="store_true")
     ap.add_argument("--uuid", action="store_true", help="print the host UUID instead of the ID")
-    ap.add_argument("--init-value", help="with --init: the registry host_uuid to store")
     ap.add_argument("--registry", default=str(REGISTRY))
     ap.add_argument("--graph", default=str(GRAPH))
     a = ap.parse_args(argv)
@@ -367,7 +465,11 @@ def main(argv=None) -> int:
         print("ok" if not errs else "%d error(s)" % len(errs))
         return 1 if errs else 0
     if a.init:
-        p = init_state_uuid(value=a.init_value)
+        try:
+            p = init_state_uuid()
+        except HostIdError as e:
+            print("hostid: %s" % e, file=sys.stderr)
+            return 1
         print("created/kept %s" % p if p else "hardware anchor present; nothing written")
     r = local_id(a.label)
     print(json.dumps(r) if a.json else r["host_uuid"] if a.uuid else r["host_id"])

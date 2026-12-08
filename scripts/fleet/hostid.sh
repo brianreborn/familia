@@ -4,12 +4,12 @@
 #   hostid.sh [--label NAME] [--json] [--uuid] [--anchor-type]
 #
 # Prints the canonical fleet host ID:  <label-slug>-<fp8>   (--uuid: the host UUID)
-#   d = sha256("familia-hostid-v1|<anchor_type>|<anchor>")
+#   d = sha256("familia-hostid-v1|<anchor_type>|<anchor>")  (public tag; an identifier, not a secret)
 #   host_uuid = d[:32] as an RFC 4122 version-4 UUID; fp8 = first 8 hex of host_uuid
 #   (state-uuid: the stored random v4 UUID is the host UUID; fp8 = its first 8 hex)
 # The anchor is a stable hardware/OS identifier that is the same over every
 # transport (USB, Wi-Fi, ethernet). The raw anchor is NEVER printed; only the
-# salted hash prefix leaves this script. Read-only: writes nothing.
+# hash prefix (public tag; an identifier, not a secret) leaves this script. Read-only: writes nothing.
 #
 # Anchor order (first non-empty wins); keep in sync with scripts/fleet/hostid.py:
 #   android-serial  getprop ro.serialno / ro.boot.serialno (== adb serial)
@@ -19,7 +19,8 @@
 #   hostuuid        FreeBSD sysctl kern.hostuuid, /etc/hostid
 #   platform-uuid   macOS IOPlatformUUID
 #   machine-guid    Windows MachineGuid (Git-Bash/MSYS via reg.exe)
-#   state-uuid      $XDG_STATE_HOME/familia/host-uuid (created only by hostid.py --init)
+#   state-uuid      $XDG_STATE_HOME/familia/host-uuid (created only by hostid.py --init;
+#                   ignored if a symlink, not ours, or group/world-writable)
 #   mac             first physical NIC MAC (fallback only; differs per transport on phones)
 #   hostname        no anchor found: weak ID from the label (flagged in --json)
 LABEL=""; JSON=0; ATYPE_ONLY=0; UUID_ONLY=0
@@ -63,7 +64,14 @@ if [ -z "$AT" ] && command -v reg >/dev/null 2>&1; then
   try machine-guid "$(reg query 'HKLM\SOFTWARE\Microsoft\Cryptography' //v MachineGuid 2>/dev/null | sed -n 's/.*MachineGuid[^0-9A-Fa-f]*\([0-9A-Fa-f-]*\).*/\1/p')"
 fi
 SD=${XDG_STATE_HOME:-$HOME/.local/state}/familia
-[ -z "$AT" ] && [ -r "$SD/host-uuid" ] && try state-uuid "$(head -c 64 "$SD/host-uuid")"
+# state-uuid file must be a regular file we own, not a symlink, not group/world-writable
+F="$SD/host-uuid"
+if [ -z "$AT" ] && [ -f "$F" ] && [ ! -L "$F" ] && [ -O "$F" ] && [ -r "$F" ]; then
+  case $(ls -ln "$F" 2>/dev/null | cut -c6,9) in
+    *w*) echo "hostid.sh: ignoring $F (group/world-writable)" >&2 ;;
+    *) try state-uuid "$(head -c 64 "$F")" ;;
+  esac
+fi
 if [ -z "$AT" ] && [ -d /sys/class/net ]; then
   for n in $(ls /sys/class/net 2>/dev/null | sort); do
     case "$n" in lo|docker*|veth*|br*|virbr*|tun*|tap*|wg*|rndis*|usb*|vnet*|dummy*|bond*|tailscale*|zt*) continue ;; esac

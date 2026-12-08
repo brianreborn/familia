@@ -21,7 +21,7 @@ key is only a display label or lookup name.
   aliases of a host (ssh aliases, legacy graph keys) resolve to that one entry and UUID.
 * The **fingerprint** (`fp8`) is the dedupe key. The label prefix is cosmetic, so
   a rename (phone7 -> galaxy1) still matches the same device.
-* The raw anchor never leaves the machine and is never committed; only the salted
+* The raw anchor never leaves the machine and is never committed; only the
   8-hex hash is printed or stored.
 
 ## Anchors
@@ -43,11 +43,17 @@ are a last resort only (phones randomize them and USB tethering adds new ones).
 | 9 | mac            | first physical NIC (weak) |
 | 10 | hostname      | nothing readable: weak ID from the label (weak) |
 
-Android 16 Termux (the A57s) exposes none of 1-3, so galaxy1 and galaxy2 have a
-random v4 UUID pinned in the registry (anchor_type `state-uuid`). Their old weak
-hostname IDs are listed under `previous_ids` so older probes still resolve. To make a phone report the
-pinned ID itself, run `python3 scripts/fleet/hostid.py --init --init-value <host_uuid>`
-on it (writes `$XDG_STATE_HOME/familia/host-uuid`; needs the owner's OK).
+Android 16 Termux (the A57s) exposes none of 1-3, so galaxy1 and galaxy2 use a
+random v4 UUID stored on the phone (anchor_type `state-uuid`) and pinned in the
+registry. Their old weak hostname IDs are kept under `previous_ids` as history only:
+`resolve()` ignores them unless asked with `historical=True`.
+
+`hostid.py --init` generates a fresh random UUID on the device itself; it never takes
+a value from the (public) registry. It creates the state dir at 0700 (refusing a
+symlinked, foreign-owned or group/world-writable one) and the file atomically with
+`O_CREAT|O_EXCL|O_NOFOLLOW` at 0600, then fsyncs; any failure is an error, not a
+warning. Readers (`hostid.py`, `hostid.sh`, `hostid.ps1`) ignore a `host-uuid` that is
+a symlink, not owned by the user, or group/world-writable.
 
 Standard path of the device ID file (one line, the v4 UUID, mode 600):
 
@@ -57,7 +63,8 @@ Standard path of the device ID file (one line, the v4 UUID, mode 600):
 | Termux (Android) | `/data/data/com.termux/files/home/.local/state/familia/host-uuid` |
 | Windows | `%LOCALAPPDATA%\familia\host-uuid` |
 
-galaxy1 and galaxy2 got this file on 2026-11-23 (owner approved), so they now report
+galaxy1 and galaxy2 got this file on 2026-11-23 (owner approved; written with a
+since-removed `--init-value` flag that copied the registry value), so they report
 galaxy1-845f9d5a and galaxy2-bd0351ec themselves.
 When an anchor changes, move the entry to the new ID and list the old one under
 `previous_ids`. The Grok Bot box gets a new machine-id when it is replaced.
@@ -98,3 +105,28 @@ The machine-local hostname pin (`$XDG_STATE_HOME/familia/hostname`, one line rea
 line. The per-host UUID lines live in the registry. `tests/test_installers.py` used to
 run `host_measure.py --name shalom --force` against the real state dir, which is how
 miryam, angel and the box ended up pinned to `shalom`; it now uses a throwaway dir.
+
+## Trust model (identifier, not secret)
+
+* The `familia-hostid-v1` tag is public domain separation, and the hash is plain
+  SHA-256, not an HMAC. Host IDs and UUIDs are **identifiers**, not secrets or
+  authenticators. Low-entropy anchors (hostname, MAC, 64-bit android-id) can be
+  brute-forced from the public prefix, and a `state-uuid` is published verbatim.
+* Any host can *claim* any ID. Claims are bound to the registry entry instead:
+  `merge_observations()` accepts a claim on an entry anchored by `state-uuid`, `mac`
+  or `hostname` only when it arrives over one of that entry's own names / ssh aliases
+  (whose host keys are pinned). Otherwise the claim stays a separate entry marked
+  `unverified`. Hardware-anchored entries may also be matched across a label change.
+* Keying the hash with a local secret was not done: it would change every existing
+  ID and needs a migration. If that is wanted later, add a `familia-hostid-v2` tag
+  and move old IDs to `previous_ids`.
+
+## Collisions (fp8 is 32 bits)
+
+`fp8` is 32 bits. For n hosts the chance of any collision is about n^2 / 2^33:
+about 5e-8 for 20 hosts and 1e-4 for 1000. To keep that from mattering,
+`hostid.py check` fails on a duplicate fp8 or a duplicate full `host_uuid` in the
+registry (including `previous_ids`), and `merge_observations()` keys on the full
+128-bit `host_uuid` when the probe reports it, so a fp8 collision never merges two
+devices. A colliding host is given a new anchor (`--init` on anchorless hosts) and
+its old ID is recorded.

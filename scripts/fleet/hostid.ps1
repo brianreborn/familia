@@ -11,7 +11,9 @@ $type = ""; $val = ""
 $g = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Cryptography" -Name MachineGuid).MachineGuid
 if ($g) { $type = "machine-guid"; $val = $g }
 $sd = Join-Path $env:LOCALAPPDATA "familia"
-if (-not $type -and (Test-Path (Join-Path $sd "host-uuid"))) { $type = "state-uuid"; $val = (Get-Content (Join-Path $sd "host-uuid") -TotalCount 1) }
+$hu = Get-Item -LiteralPath (Join-Path $sd "host-uuid") -Force
+if ($hu -and ($hu.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $hu = $null }  # no symlinks/junctions
+if (-not $type -and $hu) { $type = "state-uuid"; $val = (Get-Content (Join-Path $sd "host-uuid") -TotalCount 1) }
 if (-not $Label) { $Label = $env:FAMILIA_HOST_LABEL }
 if (-not $Label -and (Test-Path (Join-Path $sd "hostname"))) { $Label = (Get-Content (Join-Path $sd "hostname") -TotalCount 1) }
 if (-not $Label) { $Label = $env:COMPUTERNAME }
