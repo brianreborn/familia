@@ -245,6 +245,13 @@ def _alive(pid):
         return True
     except OSError:
         return False
+    # An exited child that nobody reaped yet (a zombie) is not running.
+    try:
+        with open("/proc/%d/stat" % int(pid), encoding="ascii", errors="replace") as fh:
+            if fh.read().rsplit(")", 1)[1].split()[0] == "Z":
+                return False
+    except (OSError, IndexError):
+        pass
     return True
 
 
@@ -691,6 +698,34 @@ def _end_process(pid, expect_token=None):
     return True
 
 
+def _descendants(pid):
+    """(pid, starttime) of every live descendant of pid, read from /proc (empty elsewhere)."""
+    parent = {}
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return []
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % name, encoding="ascii", errors="replace") as fh:
+                rest = fh.read().rsplit(")", 1)[1].split()
+            parent[int(name)] = int(rest[1])
+        except (OSError, IndexError, ValueError):
+            continue
+    out, todo = [], [pid]
+    while todo:
+        cur = todo.pop()
+        for child, ppid in parent.items():
+            if ppid == cur and child != pid:
+                todo.append(child)
+                token, _cmd = process_identity(child)
+                if token:
+                    out.append((child, token))
+    return out
+
+
 def stop_recorded(kind):
     """Signal the recorded pid after a fresh identity check.
 
@@ -724,9 +759,18 @@ def stop_recorded(kind):
         say("pid %s is not a server and is not listening; nothing signaled" % pid)
         return 0
     extras = _extra_stop_targets(pid, port, started)
+    kids = _descendants(pid)
     if not _end_process(pid, expect_token=started):
         return 1
     _signal_group(pid)
+    # A router's model instances run as children in their own sessions; end them too.
+    for kid, kid_token in kids:
+        now, _cmd = process_identity(kid)
+        if now and now == kid_token:
+            try:
+                os.kill(kid, signal.SIGTERM)
+            except OSError:
+                pass
     for extra, extra_token in extras:
         if extra == pid:
             continue
@@ -744,10 +788,13 @@ def stop_recorded(kind):
         say("still listening (pid %s)" % owner)
         return 1
     import time
-    time.sleep(0.2)
+    deadline = time.time() + 15
+    while time.time() < deadline and _alive(pid) and same_process(rec):
+        time.sleep(0.2)
     if _alive(pid) and same_process(rec):
-        say("pid %s still running; record kept" % pid)
-        return 0
+        say("pid %s is still running 15s after the stop signal; record kept. Try Stop again, "
+            "or end it by hand: kill %s" % (pid, pid))
+        return 1
     try:
         os.remove(_state_path(kind))
     except OSError:
