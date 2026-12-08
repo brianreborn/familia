@@ -61,8 +61,10 @@ def test_gpu_candidate_by_capability_not_host_name():
     x = with_retired(g())  # the sm11 GPU host qodesh is retired 2026-11-23: fixture
     h = copy.deepcopy(x["hosts"]["qodesh"]); x["hosts"]["generic-gpu-box"] = h
     x["options"]["k2-type-0.9b"]["gpu_host"] = "generic-gpu-box"
+    x["options"]["k2-type-0.9b"]["gpu_candidate"] = True  # live graph: false since qodesh retired
     assert not any("gpu_candidate" in m for m in validate_types(x))
     x["hosts"]["generic-gpu-box"]["gpus"] = []
     has(x, "gpu_candidate true needs gpu_host")
-    y = g(); y["hosts"]["qodesh"]["gpus"] = []                      # the old name alone no longer suffices
+    y = with_retired(g()); y["hosts"]["qodesh"]["gpus"] = []      # the old name alone no longer suffices (qodesh from fixture)
+    y["options"]["k2-type-0.9b"]["gpu_candidate"] = True
     has(y, "gpu_candidate true needs gpu_host")
