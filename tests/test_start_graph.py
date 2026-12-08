@@ -179,6 +179,14 @@ def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(
 
     def fake_run(argv, *, cwd, env):
         calls.append((argv, cwd, env))
+        wrapper_dir = env["PATH"].split(os.pathsep)[0]
+        wrapper = os.path.join(wrapper_dir, "curl")
+        assert env["FAMILIA_CURL_HTTP"] == "1.1"
+        assert os.access(wrapper, os.X_OK)
+        wrapper_text = open(wrapper, encoding="utf-8").read()
+        assert "--http1.1" in wrapper_text
+        assert "--retry-all-errors" in wrapper_text
+        assert "--retry-max-time 3600" in wrapper_text
         weights.write_bytes(b"existing model")
         projector.write_bytes(b"downloaded projector")
         return type("Result", (), {"returncode": 0})()

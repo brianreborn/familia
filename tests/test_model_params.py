@@ -164,6 +164,16 @@ def test_template_hash_check():
     assert r["template"]["same"] is True and not r["problems"] and r["template"]["use"] == "gguf"
 
 
+def test_card_server_reasoning_preserve_is_recommended():
+    inp = _inp("{{ a }}", "{{ a }}", {})
+    inp["docs"] = {"o/m-GGUF": {"README.md": "```bash\nllama serve -m model.gguf --no-reasoning-preserve\n```\n"}}
+    inp["doc_meta"] = [{"label": "o/m-GGUF", "file": "README.md", "kind": "card"}]
+    inp["build"] = None
+    result = mp.analyze(inp)
+    items = result["required_params"]["items"]
+    assert any(i["flag"] == "--no-reasoning-preserve" and i["class"] == "RECOMMENDED" for i in items)
+
+
 def test_curated_quotes_are_verified():
     docs = {"o/m": {"README.md": "a\nThe recommended serving context is 16,384 tokens.\n"}}
     assert mp.verify_quote("o/m README.md:L2", "serving context is 16,384", docs)[0]
@@ -231,7 +241,7 @@ def _serve_env(tmp_path, args, server_body):
     (d / "scripts").mkdir(parents=True)
     shutil.copy(os.path.join(ROOT, "scripts", "serve.sh"), d / "scripts" / "serve.sh")
     shutil.copytree(os.path.join(ROOT, "lib"), d / "lib")
-    for _n in ("bind_auth_guard.py", "familia_auth.py"):
+    for _n in ("bind_auth_guard.py", "familia_auth.py", "serve_argv.py"):
         shutil.copy(os.path.join(ROOT, "scripts", _n), d / "scripts" / _n)
     (d / "graph.yaml").write_text("{}\n")
     srv = tmp_path / "fake-server"
@@ -272,6 +282,42 @@ exit 0
     assert r.returncode == 0 and len(c) == 2, (r.stderr, c)
     assert "-ngl 99" in c[0] and c[0].startswith("vk=unset|")
     assert "-ngl 0" in c[1] and c[1].startswith("vk=|")             # Vulkan hidden (set, empty), not unset
+
+
+def test_serve_retry_disables_extra_gpu_override(tmp_path):
+    body = LOGGER + """n=$(wc -l < "$CALLS")
+if [ "$n" -eq 1 ]; then echo "ggml_vulkan: Error: device lost" > "$log"; exit 1; fi
+exit 0
+"""
+    d, env = _serve_env(tmp_path, "-ngl 99", body)
+    r = subprocess.run(["sh", str(d / "scripts" / "serve.sh"), "coder", "--gpu-layers", "5"],
+                       env=env, capture_output=True, text=True)
+    calls = _calls(tmp_path)
+    assert r.returncode == 0 and len(calls) == 2, (r.stderr, calls)
+    assert "--gpu-layers 5" in calls[0]
+    assert "-ngl 0" in calls[1] and "--gpu-layers 0" in calls[1]
+
+
+def test_serve_retry_disables_equals_gpu_override(tmp_path):
+    body = LOGGER + """n=$(wc -l < "$CALLS")
+if [ "$n" -eq 1 ]; then echo "ggml_vulkan: Error: device lost" > "$log"; exit 1; fi
+exit 0
+"""
+    d, env = _serve_env(tmp_path, "-ngl 99", body)
+    r = subprocess.run(["sh", str(d / "scripts" / "serve.sh"), "coder", "--gpu-layers=5"],
+                       env=env, capture_output=True, text=True)
+    calls = _calls(tmp_path)
+    assert r.returncode == 0 and len(calls) == 2, (r.stderr, calls)
+    assert "--gpu-layers=5" in calls[0]
+    assert "-ngl 0" in calls[1] and "--gpu-layers=0" in calls[1]
+
+
+def test_serve_fails_when_bench_guard_refuses(tmp_path):
+    d, env = _serve_env(tmp_path, "-ngl 0", LOGGER + "exit 0\n")
+    (d / "scripts" / "bench_guard.py").write_text("raise SystemExit(4)\n")
+    r = subprocess.run(["sh", str(d / "scripts" / "serve.sh"), "coder"],
+                       env=env, capture_output=True, text=True)
+    assert r.returncode == 4 and not _calls(tmp_path)
 
 
 def test_serve_other_failure_is_not_retried(tmp_path):

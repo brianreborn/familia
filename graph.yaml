@@ -312,6 +312,7 @@ runtimes:
   llama-b11374:
     kind: llama-server
     build: b11374
+    min_build: 11374
     commit: b92761a515ea31e852e7fbc1fad5f874b46f3718
     bin: code-bootstraps-llama.cpp/bin/llama-b11374-linux-x64-vulkan/llama-server
     hosts: [miryam]
@@ -323,6 +324,7 @@ runtimes:
   llama-b11539:
     kind: llama-server
     build: b11539
+    min_build: 11539
     # Official ggml-org release llama-b11539-bin-ubuntu-vulkan-x64.tar.gz
     # (sha256 c94e4cf093d38054e4b3384491b0948a659474a207149e65a12b9e5993498182);
     # includes ggml-org/llama.cpp#30054 (gemma-embedding2).
@@ -335,7 +337,8 @@ runtimes:
 
   llama-b11944:
     kind: llama-server
-    build: b11944 (legacy tested release; exact upstream tag commit retained)
+    build: b11944 (legacy tested release; commit is provenance)
+    min_build: 11944
     commit: 1b4554eff124a8f0033bc09b3f708a5e51cbda15
     bin: code-bootstraps-llama.cpp/bin/llama-b11944-linux-x64-cpu/llama-server
     hosts: [miryam]
@@ -346,6 +349,7 @@ runtimes:
   llama-b11669:
     kind: llama-server
     build: b11669 (llama.cpp 0.7.0)
+    min_build: 11669
     commit: 620d2225cc436ab0b001e3200e590e3b286ef9ab
     bin: code-bootstraps-llama.cpp/bin/llama-b11669-linux-x64-cpu/llama-server
     hosts: [miryam]
@@ -356,7 +360,8 @@ runtimes:
 
   llama-b12977-freebsd:
     kind: llama-server
-    build: b12977 (llama.cpp 1.1.1, FreeBSD x86_64 CPU build)
+    build: b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)
+    min_build: 12977
     commit: f1ede44c26dfe03518d9e5502d28daa03653bf61
     bin: ~/.local/share/familia/runtime/b12977/llama-server
     hosts: [angel]
@@ -388,6 +393,7 @@ runtimes:
   llama-b11541-linux-vulkan:
     kind: llama-server
     build: b11541 ubuntu-vulkan-x64 (prebuilt)
+    min_build: 11541
     commit: f2918cabb
     bin: ~/repositories/llama-vulkan-b11541/llama-b11541/llama-server
     hosts: [miryam]
@@ -398,6 +404,7 @@ runtimes:
   llama-b11540-win-cpu:
     kind: llama-server
     build: b11540 win-cpu-x64
+    min_build: 11540
     commit: 1e6f04a75
     hosts: [qodesh]
     supported_archs: [llama, qwen2, gemma2, gemma3, qwen35]  # qwen35 verified by llama-bench 2026-10-10
@@ -422,6 +429,7 @@ runtimes:
   llama-b11374-linux-cpu:
     kind: llama-server
     build: b11374 linux-x64-cpu (prebuilt; dogfood box)
+    min_build: 11374
     commit: b92761a515ea31e852e7fbc1fad5f874b46f3718
     bin: /workspace/code-bootstraps-llama.cpp/bin/llama-b11374-linux-x64-cpu/llama-server
     hosts: [box]
@@ -673,9 +681,9 @@ nodes:
     model: lfm3-vl-2b-q4km
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 2048
+    ctx: 128000
     override_reasons:
-      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+      ctx: "native 128K model context; Galaxy1 full native-context workload remains unmeasured."
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -690,9 +698,9 @@ nodes:
     model: lfm3-vl-2b-q4km
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 2048
+    ctx: 128000
     override_reasons:
-      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+      ctx: "native 128K model context; llama.cpp caps 131072 to 128000 and Galaxy2 answered with 7832 prompt tokens at 91.5 pp tok/s."
     parallel: 1
     kv_type: f16
     flash_attn: true
