@@ -58,8 +58,12 @@ STUBS = {
     "freebsd-version": "echo 15.1-RELEASE\n",
     "camcontrol": "exit 0\n",
     "smartctl": "exit 0\n",
-    "fstyp": '[ -f "$D/fstyp_out" ] && cat "$D/fstyp_out" && exit 0\nexit 1\n',
-    "zdb": '[ -f "$D/zdb_label" ] && exit 0\nexit 1\n',
+    "fstyp": ('if [ -f "$D/fstyp_mode" ]; then cat "$D/fstyp_out" 2>/dev/null; exit "$(cat "$D/fstyp_mode")"; fi\n'
+              '[ -f "$D/fstyp_out" ] && cat "$D/fstyp_out" && exit 0\n'
+              'echo "fstyp: /dev/x: filesystem type not recognized" >&2; exit 1\n'),
+    "zdb": ('if [ -f "$D/zdb_mode" ]; then cat "$D/zdb_out" 2>/dev/null; exit "$(cat "$D/zdb_mode")"; fi\n'
+            '[ -f "$D/zdb_label" ] && exit 0\n'
+            'echo "failed to unpack label 0" >&2; exit 1\n'),
 }
 for _name in ("swapon", "swapoff", "geli", "kldload", "dd", "cp", "fio", "sudo"):
     STUBS[_name] = BAD
@@ -739,7 +743,7 @@ def test_s5_filesystem_content_refused(env):
 def test_s5_zfs_label_content_refused(env):
     write(env, "zdb_label", "")
     p, _ = run(env)
-    assert p.returncode == 1 and "zdb-label=present" in p.stderr
+    assert p.returncode == 1 and ("zdb -l read a ZFS label" in p.stderr or "zdb-label=present" in p.stderr)
 
 
 def test_s5_missing_tool_refused(env):
@@ -768,3 +772,127 @@ def test_s6_cache_log_dedup_vdevs_refused(env):
         p, _ = run(env, "--rollback")
         assert p.returncode == 1, (extra, p.stdout + p.stderr)
         assert "expected exactly one" in p.stderr
+
+
+# --- Proof S5b, Sentinel S7, Keel nits (commit after e5fd8f1) ----------------------------------
+
+def _assert_refused_content(p, calls, msg):
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert msg in p.stderr, p.stderr
+    assert "no filesystem or ZFS label found" not in p.stdout
+    assert "DESTRUCTIVE" not in calls
+
+
+def test_s5b_fstyp_exit2_io_error_refused(env):
+    write(env, "fstyp_mode", "2\n")
+    write(env, "fstyp_out", "fstyp: /dev/ada1: Input/output error\n")
+    p, calls = run(env)
+    _assert_refused_content(p, calls, "fstyp failed on ada1 (exit 2)")
+
+
+def test_s5b_zdb_exit2_permission_error_refused(env):
+    write(env, "zdb_mode", "2\n")
+    write(env, "zdb_out", "zdb: cannot open '/dev/ada1': Permission denied\n")
+    p, calls = run(env)
+    _assert_refused_content(p, calls, "zdb -l failed on ada1 (exit 2)")
+
+
+def test_s5b_fstyp_missing_refused(env):
+    # Proof asked for a missing-fstyp test. fstyp is removed from the shim dir, and the pinned
+    # PATH (/sbin:/bin:/usr/sbin:/usr/bin) has no fstyp on this Linux box.
+    (env["stubs"] / "fstyp").unlink()
+    assert shutil.which("fstyp", path="/sbin:/bin:/usr/sbin:/usr/bin") is None
+    p, calls = run(env)
+    _assert_refused_content(p, calls, "fstyp not found")
+    assert "+ gpart create" not in p.stdout
+
+
+def test_s5b_fstyp_nonzero_silent_refused(env):
+    write(env, "fstyp_mode", "1\n")
+    p, calls = run(env)
+    _assert_refused_content(p, calls, "fstyp failed on ada1 (exit 1)")
+
+
+def test_s5b_clean_messages_accepted(env):
+    p, _ = run(env)
+    assert p.returncode == 3, p.stdout + p.stderr
+    assert "content check (before prompt): no filesystem or ZFS label found on /dev/ada1" in p.stdout
+
+
+def _fail_tool_at_call(env, tool, call, out):
+    """Make `tool` fail (exit 2, with `out`) from call number `call` on."""
+    p = env["stubs"] / tool
+    p.write_text(STUB_HEAD + (
+        'n=$(( $(cat "$D/%s_n" 2>/dev/null || echo 0) + 1 )); echo $n > "$D/%s_n"\n'
+        'if [ "$n" -ge %d ]; then echo "%s" >&2; exit 2; fi\n'
+        'echo "%s" >&2; exit 1\n') % (tool, tool, call, out,
+                                       "fstyp: /dev/x: filesystem type not recognized" if tool == "fstyp"
+                                       else "failed to unpack label 0"))
+    p.chmod(0o700)
+
+
+def test_keel_content_check_rerun_after_prompt(env):
+    # dry run has no WIPE prompt; the re-run after the identity re-check must still happen
+    _fail_tool_at_call(env, "fstyp", 2, "fstyp: /dev/ada1: Input/output error")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "content check (before prompt): no filesystem or ZFS label found" in p.stdout
+    assert "fstyp failed on ada1 (exit 2)" in p.stderr
+
+
+def _swapinfo_adds_target_partition_at_call(env, call):
+    p = env["stubs"] / "swapinfo"
+    p.write_text(STUB_HEAD + (
+        'n=$(( $(cat "$D/si_n" 2>/dev/null || echo 0) + 1 )); echo $n > "$D/si_n"\n'
+        'cat "$D/swapinfo"\n'
+        'if [ "$n" -ge %d ]; then echo "/dev/ada1p2 100 1 99 1%%"; fi\n'
+        'exit 0\n') % call)
+    p.chmod(0o700)
+
+
+def test_keel_other_swap_check_rerun_after_prompt(env):
+    # S4 is re-run after the (dry-run: skipped) prompt. Dry-run swapinfo calls:
+    # 1 archive, 2 bridge check, 3 S4 before the prompt, 4 bridge re-check after it,
+    # 5 S4 after the prompt. Other swap on the target appears only from call 5 on.
+    _swapinfo_adds_target_partition_at_call(env, 5)
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "swap on ada1 other than the whole-disk entry: /dev/ada1p2" in p.stderr
+    assert "+ swapoff /dev/ada0s1b" not in p.stdout
+    assert "+ geli onetime" not in p.stdout
+
+
+def test_s7_raw_bridge_swapoff_planned_before_geli(env):
+    p, _ = run(env)
+    assert p.returncode == 3, p.stdout + p.stderr
+    out = p.stdout
+    i_so = out.index("+ swapoff /dev/ada0s1b (raw bridge swap off before geli)")
+    i_geli = out.index("+ geli onetime -e AES-XTS -l 256 -d ada0s1b")
+    i_again = out.index("identity check (after confirmation)")
+    assert i_again < i_so < i_geli, out
+
+
+def test_s7_apply_swaps_off_raw_bridge_before_geli_onetime():
+    # Sentinel S7: in the --apply build, the exact raw /dev/$BRIDGE is swapped off (only if
+    # swapinfo lists it) before geli onetime. The build --apply path cannot run on this Linux
+    # box (no /dev/ada0s1b node), so this checks the source order of that branch.
+    src = SCRIPT.read_text()
+    a = src.index('if [ ! -c "/dev/$BRIDGE.eli" ]; then')
+    b = src.index('geli onetime -e AES-XTS -l 256 -d "$BRIDGE"', a)
+    block = src[a:b]
+    assert 'swapinfo | awk' in block and 'grep -qx "/dev/$BRIDGE"' in block, block
+    assert 'swapoff "/dev/$BRIDGE"' in block, block
+
+
+def test_keel_build_fstab_edit_is_staged_not_in_place():
+    # Keel nit: the build fstab edit is staged like restore_fstab (mktemp in the same dir,
+    # owner/group/mode copied, fsync, mv).
+    src = SCRIPT.read_text()
+    assert "sed -i" not in src
+    a = src.index('echo "+ edit $FSTAB: comment out /dev/$DEV swap')
+    b = src.index('verify_target "before gpart create"', a)
+    block = src[a:b]
+    for needle in ('_tmp=$(mktemp "$_dir/fstab.XXXXXX")', 'fstab_meta "$FSTAB"',
+                   'chown "$_uid:$_gid" "$_tmp"', 'chmod "$_mode" "$_tmp"',
+                   'sync_file "$_tmp"', 'mv -f "$_tmp" "$FSTAB"'):
+        assert needle in block, needle

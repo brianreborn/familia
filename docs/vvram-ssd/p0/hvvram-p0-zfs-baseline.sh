@@ -381,25 +381,47 @@ bridge_is_swap || die "bridge $BRIDGE is not active swap (not listed by swapinfo
 
 # S4 (Sentinel): swap on anything backed by $DEV other than the exact whole-disk entry is
 # refused. The exact /dev/$DEV entry is the expected raw swap that is turned off on purpose.
+check_other_swap(){
 other_swap=$(swapinfo | awk 'NR > 1 { print $1 }' | while read -r t; do
   [ "$t" = "/dev/$DEV" ] && continue
   if echo "$t" | on_dev; then echo "$t"; fi
 done)
 [ -z "$other_swap" ] || die "swap on $DEV other than the whole-disk entry: $other_swap; refusing"
+}
+
+check_other_swap "before prompt"
 
 # S5 (Sentinel): content check before the wipe. Read-only fstyp and zdb -l on the target.
-# Refuse if a filesystem or ZFS label is found, or if the tools are missing or fail.
-CONTENT=""
-command -v fstyp >/dev/null 2>&1 || die "fstyp not found; cannot check the content of $DEV; refusing"
-fst=$(fstyp "/dev/$DEV" 2>/dev/null) || fst=""
-[ -z "$fst" ] || CONTENT="fstyp=$fst"
-if command -v zdb >/dev/null 2>&1; then
-  if zdb -l "/dev/$DEV" >/dev/null 2>&1; then CONTENT="$CONTENT zdb-label=present"; fi
-else
-  die "zdb not found; cannot check for ZFS labels on $DEV; refusing"
-fi
-[ -z "$CONTENT" ] || die "content found on $DEV ($CONTENT); refusing to wipe it"
-echo "content check: no filesystem or ZFS label found on /dev/$DEV"
+# A nonzero exit from either tool can mean "nothing recognized" OR "could not read", so the
+# disk counts as clean only when the tool's own output says nothing was recognized:
+#   fstyp: a message containing "not recognized"
+#   zdb -l: a message containing "failed to unpack" (label)
+# Anything else (a filesystem name, a label, an I/O or permission error, a crash, a missing
+# tool) is refused. The exact FreeBSD message text is unverified; see the report.
+content_check(){
+  _when=$1
+  command -v fstyp >/dev/null 2>&1 || die "fstyp not found; cannot check the content of $DEV; refusing"
+  command -v zdb >/dev/null 2>&1 || die "zdb not found; cannot check for ZFS labels on $DEV; refusing"
+  _frc=0; _fo=$(fstyp "/dev/$DEV" 2>&1) || _frc=$?
+  if [ "$_frc" -eq 0 ]; then
+    die "content found on $DEV (fstyp=${_fo:-unknown}); refusing to wipe it"
+  fi
+  case $_fo in
+    *"not recognized"*) ;;
+    *) die "fstyp failed on $DEV (exit $_frc) without saying the type is not recognized; refusing" ;;
+  esac
+  _zrc=0; _zo=$(zdb -l "/dev/$DEV" 2>&1) || _zrc=$?
+  if [ "$_zrc" -eq 0 ]; then
+    die "content found on $DEV (zdb -l read a ZFS label); refusing to wipe it"
+  fi
+  case $_zo in
+    *"failed to unpack"*) ;;
+    *) die "zdb -l failed on $DEV (exit $_zrc) without saying the label could not be unpacked; refusing" ;;
+  esac
+  echo "content check ($_when): no filesystem or ZFS label found on /dev/$DEV"
+}
+
+content_check "before prompt"
 
 # --- typed confirmation ---
 if [ "$APPLY" -eq 1 ]; then
@@ -409,9 +431,15 @@ fi
 # identity re-check 1 of 2: right after the typed confirmation (a human wait), before any change
 verify_target "after confirmation"
 bridge_is_swap || die "bridge $BRIDGE is no longer active swap after the prompt; refusing"
+check_other_swap "after prompt"
+content_check "after prompt"
 
 if [ "$APPLY" -eq 1 ]; then
   if [ ! -c "/dev/$BRIDGE.eli" ]; then
+    # S7 (Sentinel): the raw bridge swap must be off before geli onetime touches the partition
+    if swapinfo | awk '{ print $1 }' | grep -qx "/dev/$BRIDGE"; then
+      swapoff "/dev/$BRIDGE" || die "cannot swapoff raw bridge /dev/$BRIDGE; $DEV untouched"
+    fi
     geli onetime -e AES-XTS -l 256 -d "$BRIDGE" || die "geli onetime failed; $DEV untouched"
   fi
   if ! swapinfo | grep -q "/dev/$BRIDGE.eli"; then
@@ -419,6 +447,7 @@ if [ "$APPLY" -eq 1 ]; then
   fi
   swapinfo | grep -q "/dev/$BRIDGE.eli" || die "bridge swap not active; $DEV untouched"
 else
+  echo "+ swapoff /dev/$BRIDGE (raw bridge swap off before geli)"
   echo "+ geli onetime -e AES-XTS -l 256 -d $BRIDGE && swapon /dev/$BRIDGE.eli"
 fi
 
@@ -439,8 +468,21 @@ fi
 if [ "$APPLY" -eq 1 ]; then backup_copy "$FSTAB" "$FSTAB_BK"; fi
 echo "+ edit $FSTAB: comment out /dev/$DEV swap, set /dev/$BRIDGE.eli swap"
 if [ "$APPLY" -eq 1 ]; then
-  sed -i '' -e "s|^/dev/${DEV}[[:space:]].*swap.*|#&  # disabled by hvvram-p0|" -e "/^#*\/dev\/${BRIDGE}[[:space:]].*swap/d" "$FSTAB"
-  grep -q "^/dev/$BRIDGE.eli" "$FSTAB" || echo "/dev/$BRIDGE.eli none swap sw 0 0" >> "$FSTAB"
+  # staged like restore_fstab: mktemp in the same dir, edit the temp file, copy
+  # owner/group/mode of fstab, fsync, then mv over fstab (never an in-place edit)
+  _dir=$(dirname "$FSTAB")
+  _meta=$(fstab_meta "$FSTAB") || die "cannot stat $FSTAB"
+  _uid=${_meta%% *}; _rest=${_meta#* }; _gid=${_rest%% *}; _mode=${_rest#* }
+  _tmp=$(mktemp "$_dir/fstab.XXXXXX") || die "cannot create temp file in $_dir"
+  sed -e "s|^/dev/${DEV}[[:space:]].*swap.*|#&  # disabled by hvvram-p0|" -e "/^#*\/dev\/${BRIDGE}[[:space:]].*swap/d" "$FSTAB" > "$_tmp" \
+    || { rm -f "$_tmp"; die "cannot edit fstab copy"; }
+  grep -q "^/dev/$BRIDGE.eli" "$_tmp" || echo "/dev/$BRIDGE.eli none swap sw 0 0" >> "$_tmp"
+  chown "$_uid:$_gid" "$_tmp" 2>/dev/null || {
+    [ "$(id -u)" = "$_uid" ] || { rm -f "$_tmp"; die "cannot set owner of $_tmp"; }
+  }
+  chmod "$_mode" "$_tmp" || { rm -f "$_tmp"; die "cannot set mode of $_tmp"; }
+  sync_file "$_tmp" || { rm -f "$_tmp"; die "cannot fsync $_tmp"; }
+  mv -f "$_tmp" "$FSTAB" || { rm -f "$_tmp"; die "cannot mv $_tmp to $FSTAB"; }
 fi
 
 verify_target "before gpart create"
