@@ -3,7 +3,8 @@
 fleet-wide memory admission budget every launcher uses before it starts a model.
 
   emit:   launch_status.py emit STATUS CODE --engine E --model M [--rc N] [--evidence TXT] [--params JSON]
-  admit:  launch_status.py admit --mib N --pid PID [--tag T]   (exit 0 admitted, 69 LF_OOM_CAP)
+  admit:  launch_status.py admit --mib N --pid PID [--tag T] [--class primary|sidecar]
+                                                              (exit 0 admitted, 69 LF_OOM_CAP)
   release: launch_status.py release --pid PID
   budget: launch_status.py budget                              (prints the ledger)
 Stdlib only."""
@@ -37,6 +38,11 @@ def _default_ledger():
 
 LEDGER = os.environ.get("FAMILIA_ADMISSION") or _default_ledger()
 RESERVE_MIB = int(os.environ.get("FAMILIA_RESERVE_MIB", "1536"))
+# Model classes (#199; graph_types.MODEL_CLASSES): sidecar reservations (small router/tuner/embedder models)
+# have their own budget, are not primaries, and are subtracted from the pool the primaries share. Same default and env name as
+# graph_types.DEFAULT_SIDECAR_RAM_MIB / SIDECAR_BUDGET_ENV (a test keeps them equal; stdlib-only here).
+CLASSES = ("primary", "sidecar")
+SIDECAR_BUDGET_MIB = int(os.environ.get("FAMILIA_SIDECAR_BUDGET_MIB", "1024"))
 
 
 def record(code, engine, model, params=None, rc=None, sig=None, evidence="", t_ready_s=None, phase=None):
@@ -133,20 +139,41 @@ def _total():
     return 0
 
 
-def admit(mib, pid, tag="", avail=None, total=None):
+def _klass(led_entry):
+    return led_entry.get("class", "primary")
+
+
+def admit(mib, pid, tag="", avail=None, total=None, klass="primary", sidecar_budget=None):
     """Reserve mib (the launch's estimated peak; it is also its hard cap) for pid.
-    Admitted only if sum(live reservations) + mib <= MemTotal - reserve AND mib fits in
-    MemAvailable - reserve - other launches' outstanding growth. Else LF_OOM_CAP. (ok, detail)."""
+    primary: admitted only if sum(live primary reservations) + live sidecar reservations + mib <= MemTotal -
+    reserve (sidecar RAM is subtracted before the primary pool) AND mib fits in MemAvailable - reserve -
+    other launches' outstanding growth. Else LF_OOM_CAP. (ok, detail).
+    sidecar (#199): its own budget (sidecar_budget, default SIDECAR_BUDGET_MIB) over live sidecar
+    reservations, the same MemAvailable check, and all reservations together within MemTotal - reserve.
+    Sidecars are not primaries: they never count toward the primaries' own sum and a primary launch
+    never evicts or displaces one; they only reduce the RAM left for the primary pool."""
+    if klass not in CLASSES:
+        return False, "unknown model class %r (primary|sidecar)" % (klass,)
+
     def f(led):
         tot = (total if total is not None else _total()) - RESERVE_MIB
-        used = sum(r["mib"] for r in led.values())
+        used = sum(r["mib"] for r in led.values() if _klass(r) == "primary")
+        sused = sum(r["mib"] for r in led.values() if _klass(r) == "sidecar")
         free = (avail if avail is not None else _avail()) - RESERVE_MIB - outstanding(led)
-        if used + mib > tot:
-            return False, "need %d MiB, reserved %d of %d (MemTotal-%d reserve), %d live launches" % (mib, used, tot, RESERVE_MIB, len(led))
+        if klass == "sidecar":
+            budget = SIDECAR_BUDGET_MIB if sidecar_budget is None else sidecar_budget
+            if sused + mib > budget:
+                return False, "sidecar needs %d MiB, sidecars reserved %d of %d MiB sidecar budget" % (mib, sused, budget)
+            if used + sused + mib > tot:
+                return False, "sidecar needs %d MiB, reserved %d of %d (MemTotal-%d reserve)" % (mib, used + sused, tot, RESERVE_MIB)
+        elif used + sused + mib > tot:
+            return False, "need %d MiB, reserved %d of %d (MemTotal-%d reserve; %d of it sidecars), %d live launches" % (mib, used + sused, tot, RESERVE_MIB, sused, len(led))
         if mib > free:
             return False, "need %d MiB, MemAvailable budget %d MiB (reserve %d, outstanding %d)" % (mib, free, RESERVE_MIB, outstanding(led))
-        led[str(pid)] = {"mib": int(mib), "tag": tag, "t": time.time()}
-        return True, "admitted %d MiB (reserved %d/%d)" % (mib, used + mib, tot)
+        led[str(pid)] = {"mib": int(mib), "tag": tag, "t": time.time(), "class": klass}
+        if klass == "sidecar":
+            return True, "admitted %d MiB as sidecar (sidecars %d/%d MiB budget)" % (mib, sused + mib, budget)
+        return True, "admitted %d MiB as primary (reserved %d/%d)" % (mib, used + sused + mib, tot)
     return _locked(f)
 
 
@@ -168,7 +195,8 @@ def main(argv):
                      int(g("--rc")) if g("--rc") else None, None, g("--evidence", ""))
         emit(rec); return exit_code(code)
     if cmd == "admit":
-        ok, why = admit(int(g("--mib")), int(g("--pid", os.getppid())), g("--tag", ""))
+        ok, why = admit(int(g("--mib")), int(g("--pid", os.getppid())), g("--tag", ""),
+                        klass=g("--class", os.environ.get("FAMILIA_MODEL_CLASS") or "primary"))
         print(("familia-admission: " + why), file=sys.stderr)
         return 0 if ok else exit_code("LF_OOM_CAP")
     if cmd == "release":

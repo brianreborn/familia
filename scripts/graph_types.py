@@ -6,6 +6,7 @@ function.  Adding a refined or new type = one TYPES entry + one checker.
 See docs/graph-types.md.
 """
 import ipaddress
+import os
 import re
 from box_archetypes import HOST_KINDS, OBSOLETE_HOST_KINDS  # noqa: E402
 
@@ -38,7 +39,7 @@ def check_field(g, sec, name, key, spec, val, errs):
     elif k == "enum":
         if sec == "hosts" and key == "kind" and val in OBSOLETE_HOST_KINDS:
             errs.append(f"{where}: {val!r} {OBSOLETE_HOST_KINDS[val]}")
-        elif val not in spec.choices:
+        elif isinstance(val, (list, dict, set)) or val not in spec.choices:
             errs.append(f"{where}: {val!r} not one of {sorted(spec.choices)}")
     elif k == "sha":
         if val != "unmeasured" and not (isinstance(val, str) and SHA_RE.match(val)):
@@ -79,6 +80,38 @@ def check_field(g, sec, name, key, spec, val, errs):
 def lookup(g, sec, key):
     """Entry `key` of section `sec`, or None (also for malformed, unhashable keys)."""
     return (g.get(sec) or {}).get(key) if isinstance(key, str) else None
+
+# Model classes (#199): primary = heavyweight work models (share the swap pool, count toward the resident
+# limit; the default, so a graph without the key behaves as before). sidecar = small router/tuner/embedder/
+# classifier models: always resident, their own small RAM budget, never counted as primaries.
+MODEL_CLASSES = ("primary", "sidecar")
+DEFAULT_MODEL_CLASS = "primary"
+DEFAULT_SIDECAR_RAM_MIB = 1024   # ~2 small Q4 models (<=1B) plus KV; override per host or by env
+SIDECAR_BUDGET_ENV = "FAMILIA_SIDECAR_BUDGET_MIB"
+
+
+def model_class(g, node):
+    """'primary' or 'sidecar' for graph node `node` (its model's `class`; absent = primary)."""
+    n = lookup(g, "nodes", node) or {}
+    m = lookup(g, "models", n.get("model")) or {}
+    c = m.get("class", DEFAULT_MODEL_CLASS)
+    return c if c in MODEL_CLASSES else DEFAULT_MODEL_CLASS
+
+
+def sidecar_budget_mib(host, env=None):
+    """Sidecar RAM budget (MiB) for a host entry: hosts.<h>.sidecar_ram_mib, else FAMILIA_SIDECAR_BUDGET_MIB,
+    else DEFAULT_SIDECAR_RAM_MIB."""
+    v = (host or {}).get("sidecar_ram_mib")
+    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+        return v
+    raw = (os.environ if env is None else env).get(SIDECAR_BUDGET_ENV)
+    try:
+        if raw not in (None, "") and int(raw) >= 0:
+            return int(raw)
+    except ValueError:
+        pass
+    return DEFAULT_SIDECAR_RAM_MIB
+
 
 HOST_FACTS = ("os", "cpu", "threads", "ram_mib", "gpus", "reserve_ram_mib")
 GPU_BACKENDS = {"cuda", "cuda-sm11-ptx", "vulkan", "sycl", "metal", "opencl", "rocm", "auto", "none"}  # auto=prefer GPU when measured; none only if truly unusable
@@ -671,6 +704,7 @@ TYPES = {
                 "measured": req("bool"), "os": opt("str"), "cpu": opt("str"), "threads": opt("int", min=1),
                 "ram_mib": opt("int", min=1), "gpus": req("gpus", nullable=True),
                 "reserve_ram_mib": opt("int", min=0), "notes": opt("str"), "reported": opt("any"),
+                "sidecar_ram_mib": opt("int", min=0),  # RAM budget for class: sidecar models on this host (default 1024)
                 "windows": opt("any"),
                 # OS hostnames that map to this graph host (select_host / start.sh); not DNS
                 "local_names": opt("strlist"),
@@ -698,6 +732,7 @@ TYPES = {
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
+                 "class": opt("enum", choices=set(MODEL_CLASSES)),  # primary (default) | sidecar: see MODEL_CLASSES
                  "text_roles": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
     "nodes": T({"model": req("ref", ref="models"), "host": req("ref", ref="hosts"), "runtime": req("ref", ref="runtimes"),
                 "ctx": req("int", min=1), "parallel": req("int", min=1),
