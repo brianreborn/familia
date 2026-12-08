@@ -238,6 +238,11 @@ read_line() {  # read_line PROMPT VAR ; returns 1 on EOF
   fi
   printf -v "$2" '%s' "$__v"
 }
+visible() {  # visible TEXT -> TEXT safe to print back: no control bytes, at most 60 chars
+  local v=${1//[^[:print:]]/?}
+  [ "${#v}" -le 60 ] || v="${v:0:60}..."
+  printf '%s' "$v"
+}
 # Menus leave only on q/quit/exit. EOF on a terminal asks again.
 # EOF on a pipe is not a successful quit (return 2).
 closed_input() {
@@ -562,9 +567,9 @@ EOF2
       if ! [[ $choice =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt "$n" ]; then
         note_invalid
         if [ "$pages" -gt 1 ]; then
-          say "'$choice' isn't one of the choices. Type a number from 1 to $n, </> page, /word to search, or b."
+          say "'$(visible "$choice")' isn't one of the choices. Type a number from 1 to $n, </> page, /word to search, or b."
         else
-          say "'$choice' isn't one of the choices. Type a number from 1 to $n, /word to search, or b."
+          say "'$(visible "$choice")' isn't one of the choices. Type a number from 1 to $n, /word to search, or b."
         fi
         continue
       fi

@@ -466,3 +466,4 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/termux/worker/stop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `scripts/menu_input.py` | key input layer (#733 M2) the arrow-key menu imports; probe/decode subcommands are for the menu and tests |
