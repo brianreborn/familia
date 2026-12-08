@@ -37,7 +37,10 @@ def _env(tmp_path, help_text=HELP_OK, with_llama=True,
     env = {**os.environ, "PATH": f"{shim}:{os.environ['PATH']}", "HOME": str(home),
            "FAMILIA_REPO_URL": str(src), "FAMILIA_ALLOW_NON_FREEBSD": "yes",
            "FAMILIA_REF_OVERRIDE": sha, "FAMILIA_TEST_MODE": "1",
+           "FAMILIA_RAM_MIB": "8192", "FAMILIA_BACKEND": "cpu",
            "PYTHONUSERBASE": os.environ.get("PYTHONUSERBASE", os.path.expanduser("~/.local"))}
+    env.pop("XDG_CONFIG_HOME", None)
+    env.pop("FAMILIA_ONESHOT_OUT", None)
     for v in ("LANG", "LC_ALL", "LC_CTYPE"):
         env.pop(v, None)
     return log, env

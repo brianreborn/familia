@@ -78,6 +78,8 @@ def test_existing_bootstrap_install_tracks_and_updates_selected_branch(tmp_path)
     env = dict(os.environ, INSTALL_PREFIX=str(prefix), FAMILIA_REPO_URL=str(remote),
                INSTALL_ACK="yes", INSTALL_NO_START="1", INSTALL_NO_PATH="1",
                HOME=str(home), FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="cpu")
+    env.pop("XDG_CONFIG_HOME", None)
+    env.pop("FAMILIA_ONESHOT_OUT", None)
     first = _run_installer(["sh", INSTALLER, "--branch", "feature"], env)
     assert first.returncode == 0, first.stdout + first.stderr
     assert "tier=small" in (home / ".config" / "familia" / "tier.conf").read_text(encoding="ascii")
