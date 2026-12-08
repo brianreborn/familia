@@ -2657,15 +2657,6 @@ def model_key():
     return ""
 
 
-# Full llama-server tool set. Same names and order as validate_graph.DEFAULT_SERVER_TOOLS.
-# Sent only to a loopback model URL. The server still executes them only when it was
-# started with --tools on a loopback bind and an API key.
-_SERVER_TOOL_NAMES = (
-    "read_file", "file_glob_search", "grep_search",
-    "exec_shell_command", "write_file", "edit_file", "get_info",
-)
-
-
 def _loopback_http_url(url):
     import urllib.parse
     host = (urllib.parse.urlparse(url).hostname or "").strip().lower()
@@ -2680,20 +2671,6 @@ def _loopback_http_url(url):
     return False
 
 
-def _server_tool_specs():
-    out = []
-    for name in _SERVER_TOOL_NAMES:
-        out.append({
-            "type": "function",
-            "function": {
-                "name": name,
-                "description": "Local server tool " + name,
-                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
-            },
-        })
-    return out
-
-
 _LAST_REASONING_CHARS = 0
 
 
@@ -2705,14 +2682,17 @@ def model_http(url, prompt, max_tokens, thinking=False):
         "messages": [{"role": "user", "content": prompt}],
         "max_tokens": max_tokens,
     }
-    if _loopback_http_url(url):
-        payload["tools"] = _server_tool_specs()
+    # No "tools" in the request. Nothing here runs tool calls, so offering
+    # them only invites a tool-call reply that has no text (#888).
     # No client sampler or thinking override: the server flags, the GGUF's
     # embedded sampling keys and the chat template decide (a client temperature
     # or enable_thinking beats them and made LFM3 loop). `thinking` only sizes
     # the token budget and the prompt lead; it is not sent on the wire.
     body = json.dumps(payload).encode("utf-8")
-    key = ""
+    # A configured key goes on the first request, to a loopback URL only,
+    # so a keyed server is not asked once without it. A non-loopback URL
+    # still gets the key only after it answers 401.
+    key = model_key() if _loopback_http_url(url) else ""
     for attempt in (1, 2):
         req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=body,
                                      headers={"Content-Type": "application/json"})
@@ -2731,9 +2711,10 @@ def model_http(url, prompt, max_tokens, thinking=False):
             # kept, to say why a draft came back empty.
             global _LAST_REASONING_CHARS
             _LAST_REASONING_CHARS = len(str(msg.get("reasoning_content") or ""))
+            # tool_calls are never read: their arguments are not text to use.
             return msg.get("content") or "", choice.get("finish_reason") or "", n_comp
         except urllib.error.HTTPError as e:
-            if e.code == 401 and attempt == 1:
+            if e.code == 401 and attempt == 1 and not key:
                 key = model_key()
                 if key:
                     log("model endpoint 401; retrying with key from env/0600 file")
@@ -3101,6 +3082,11 @@ def _model_draft_once(prompt, max_tokens=700, thinking=False):
         finish = "stop"
     log("model draft done in %ss (%s chars, finish=%s, reasoning_chars=%s)" % (
         int(time.time() - t0), len(txt), (finish or "?"), _LAST_REASONING_CHARS))
+    # A tool-call reply is not an answer. No tools are offered, so this is
+    # a model fault: fail closed. Whatever text came with it is dropped.
+    if (finish or "").strip().lower() == "tool_calls":
+        raise DraftRejected(
+            "tool-calls", "model replied with tool calls, not an answer", text="")
     # No answer at all: the content is empty, or only closed <think> blocks.
     # This is checked before truncation so a reasoning-only reply that hit
     # the cap is not retried (the retry would burn the same budget again).
@@ -3247,7 +3233,7 @@ def clear_head_skip(repo, number):
 
 # Draft failures that count toward skipping a head: the model cut off, or
 # gave no answer (empty, or reasoning only), or the answer failed the gate.
-HEAD_FAIL_REASONS = ("truncated", "empty", "reasoning-only")
+HEAD_FAIL_REASONS = ("truncated", "empty", "reasoning-only", "tool-calls")
 _DRAFT_FAILS = 0          # drafts that failed so far in this process
 _DRAFT_STREAK = 0         # consecutive heads that failed in this pass
 
