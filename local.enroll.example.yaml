@@ -1,0 +1,10 @@
+# Copy to local.enroll.yaml (untracked; or point FAMILIA_ENROLL_FILE at it) and list the
+# hosts this operator deploys to and probes. Names here are examples, not a fleet (#848).
+# Read by scripts/swarm/deploy_fleet.py and the reconnect/offline-improve peer fallback.
+hosts:
+  worker-a:
+    target: local          # this checkout; anything else is an ssh alias (default: the name)
+    health_port: 18080     # default 18080 for local, 9931 for remote
+  worker-b:
+    root: ~/familia        # remote checkout path (default ~/familia)
+    health_port: 9931

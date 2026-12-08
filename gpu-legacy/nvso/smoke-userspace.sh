@@ -1,7 +1,8 @@
 #!/bin/sh
 # Userspace nvso smoke. Builds tools/nvsoctl and checks the ABI dump plus
-# client exit codes. Does not load a kernel module, open /dev/nvso0, create a
-# kernel domain, or touch disks, firmware, or a deployed host.
+# client exit codes, and runs the Stage 2/3 simulator tools/nvso_stage2_sim.
+# Does not load a kernel module, open /dev/nvso0, create a kernel domain, or
+# touch disks, firmware, or a deployed host.
 set -eu
 cd "$(dirname -- "$0")" || exit 1
 
@@ -26,6 +27,10 @@ trap 'rm -rf "$work"' EXIT
 "$MAKE" clean
 "$MAKE" CFLAGS='-O2 -Wall -Wextra -Werror -Wmissing-prototypes' tools
 [ -x tools/nvsoctl ] || die "tools/nvsoctl missing after build"
+[ -x tools/nvso_stage2_sim ] || die "tools/nvso_stage2_sim missing after build"
+run_sim_out=$(./tools/nvso_stage2_sim) || die "nvso_stage2_sim failed"
+[ "$run_sim_out" = "nvso-stage2-sim: ok (lba_window=64*512B posted=2 bytes=8192)" ] ||
+  die "nvso_stage2_sim printed: $run_sim_out"
 if [ -e nvso.ko ]; then
   die "userspace build produced nvso.ko"
 fi

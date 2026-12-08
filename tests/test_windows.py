@@ -157,6 +157,9 @@ def test_unquoted_familia_extra_splits_and_host_is_refused(tmp_path):
 
 def test_start_bat_refuses_argv_overrides():
     bat = open(os.path.join(ROOT, "scripts/windows/start.bat"), newline="").read()
-    assert 'if not "%~1"=="" (' in bat
     assert "start.bat refuses argv overrides" in bat
     assert "exit /b 2" in bat
+    assert 'if /i "%~1"=="--host" goto :take_host' in bat
+    assert 'if /i "%~1"=="--port" goto :take_port' in bat
+    assert 'if /i "%~1"=="--api-key" goto :take_key' in bat
+    assert 'if /i "%~1"=="--api-key-file" goto :take_key_file' in bat

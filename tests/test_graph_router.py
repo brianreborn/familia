@@ -120,7 +120,7 @@ def test_tool_output_is_truncated_with_warning_before_context_limit(fakes):
     with urllib.request.urlopen(req, timeout=10) as r:
         raw = r.read(); headers = dict(r.headers)
     assert headers["X-Familia-Context-Warning"].startswith("tool output truncated")
-    seen = node.seen[0][1]
+    seen = node.seen[-1][1]   # the chat call (earlier entries are /tokenize probes)
     content = seen["messages"][1]["content"]
     marker = "/*"
     assert marker in content
@@ -217,7 +217,9 @@ def test_chain_stream_earlier_step_down_is_json_error(fakes):
     b = fakes("b")
     post = serve({"nodes": {"a": dead_url(), "b": b.url}, "routes": {"pipe": {"chain": ["a", "b"]}}})
     st, _, raw = post("pipe", "q", stream=True)
-    assert st == 503 and "step 1/2 (a)" in err(raw) and not b.seen
+    # stream:true: the refusal is an SSE event (then [DONE]), not a bare JSON body
+    ev = json.loads(raw.decode().split("\n\n")[0][len("data: "):])["error"]["message"]
+    assert st == 503 and "step 1/2 (a)" in ev and raw.rstrip().endswith(b"data: [DONE]") and not b.seen
 
 
 def test_router_streams_the_chosen_target(fakes):
@@ -448,7 +450,9 @@ def test_gateway_console_is_public_but_keeps_keys_client_side(fakes):
 def test_router_main_creates_instance_key_once(tmp_path, monkeypatch):
     """CLI default: per-port instance key, created 0600 on first start, never rotated; fail closed."""
     import stat, familia_auth
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path)); monkeypatch.delenv("API_KEY_FILE", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("API_KEY_FILE", raising=False)
+    monkeypatch.delenv("FAMILIA_API_KEY_FILE", raising=False)
     cfgf = tmp_path / "r.yaml"; cfgf.write_text("version: 1\nnodes: {a: 'http://127.0.0.1:1'}\n")
     started = []
     monkeypatch.setattr(gr, "make_server", lambda cfg, h, p, api_key=None: started.append(api_key) or

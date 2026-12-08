@@ -2,8 +2,8 @@
 """Node role / private-topology helpers.
 
 Design law (2026-10-27, Brian): node TYPE implies capability. Placement is
-hosts via the host: field. Fleet graph.yaml keys are capability names
-(removed-large-coder, cuda-sm11-decision, fleet-guardian), not hostnames.
+hosts via the host: field. Fleet graph.yaml keys are role/capability names
+(freebsd-coder, cuda-sm11-decision, fleet-guardian), never machine names (#848).
 Private per-host graphs (generated/graph-HOST.yaml) collapse those to the
 type name only (coder, chat, guardian). Host-prefixed ids are legacy.
 """
@@ -16,18 +16,15 @@ NODE_ROLES = frozenset(
     {"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "general"}
 )
 
-# Hostnames / aliases that appear as prefixes in transitional fleet keys.
-_DEFAULT_HOST_PREFIXES = (
-    "angel", "gabriel", "miryam", "box", "galaxy1", "galaxy2",
-    "phone7", "phone8", "godslove", "centos10",
-)
-
 
 def host_prefixes(graph: dict) -> Tuple[str, ...]:
-    hosts = list((graph.get("hosts") or {}).keys())
-    extra = [h for h in _DEFAULT_HOST_PREFIXES if h not in hosts]
-    # Longest first so phone7 beats phone
-    return tuple(sorted(hosts + extra, key=len, reverse=True))
+    """Host keys declared by this graph, longest first (a longer key wins a shared prefix).
+
+    #848 item 4: there is no built-in table of machine names. Only the hosts the
+    graph itself declares can prefix a legacy node id.
+    """
+    hosts = [str(h) for h in (graph.get("hosts") or {}).keys()]
+    return tuple(sorted(hosts, key=len, reverse=True))
 
 
 def prefer_public_role(role: str) -> str:
@@ -134,7 +131,7 @@ def private_topology(graph: dict, host: str) -> dict:
             )
         node = dict(node)
         node["role"] = role
-        # Spill paths stay as declared (angel-coder / angel-chat). Renaming the
+        # Spill paths stay as declared (existing spill dir names). Renaming the
         # node must not empty the slot cache the next launch restores.
         new_nodes[role] = node
         rename[old_name] = role

@@ -48,6 +48,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-NODES-015 | `scale_down` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/scale_down.py` |
 | CFG-GRAPH-NODES-016 | `load_mode` | opt | enum | one of `auto`, `mmap`, `none` | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-017 | `slot_save` | opt | bool | — | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-NODES-113 | `context_shift` | opt | any | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-018 | `spill_path` | opt | str | — | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-019 | `swap_budget_mib` | opt | int | min 0 | IMPLEMENTED | `scripts/ctx_vvram.py`, `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-NODES-020 | `selection` | opt | enum | one of `default`, `fallback` | IMPLEMENTED | `scripts/graph_types.py` |

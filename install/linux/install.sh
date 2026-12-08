@@ -7,7 +7,7 @@
 # No sudo. Everything goes under ~/.local (override with FAMILIA_PREFIX).
 # Flags: --dry-run  print every action, change nothing
 #        --uninstall remove what this script installed (models dir kept unless --purge)
-#        --name NAME host name for graph.yaml (default: short hostname, lowercased)
+#        --name NAME optional host-name override (default: the saved name, else a fresh <model-or-hostname>-<6hex>; never required)
 #                     interactive installs prompt with this hostname as the default
 #        --build bNNNN llama.cpp release tag (default b11539, familia's verified build;
 #                     'latest' = newest bNNNN release that has this platform's asset)
@@ -159,17 +159,32 @@ case "$OS/$ARCH" in
   FreeBSD/amd64) die "FreeBSD is source-build-only; install no packages. Run ./familia sync --branch $BRANCH, then build from code-bootstraps-llama.cpp with BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh" ;;
   *) die "unsupported platform $OS/$ARCH (Termux: use install/termux/install.sh)" ;;
 esac
-[ -n "$NAME" ] || {
-  NAME=$(hostname 2>/dev/null | cut -d. -f1 | tr '[:upper:]' '[:lower:]')
-  if [ -n "$NAME" ] && [ -t 0 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = installed repo dir
+  _hnl=""
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
+  done
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
+    return 0
   fi
+  # shellcheck source=SCRIPTDIR/../lib/host-name.sh
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
 }
-[ -n "$NAME" ] || die "could not determine host name; pass --name"
 
-say "prefix $PREFIX, host $NAME, platform $OS/$ARCH"
+say "prefix $PREFIX, platform $OS/$ARCH"
 run mkdir -p "$PREFIX/models" "$PREFIX/runtime" "$BIN_DIR"
 
 # 1. repo (idempotent: clone once, then fast-forward only)
@@ -274,10 +289,12 @@ fi
 # 3. measured host entry (never guessed) + graph validation
 REPO="$PREFIX/repo"
 if [ "$DRY" = 1 ] && [ ! -d "$REPO" ]; then
-  say "[dry-run] measure host into $REPO/graph.yaml"
+  resolve_host_name "$REPO"
+  say "[dry-run] measure host $NAME into $REPO/graph.yaml"
 else
   MFLAGS=""; [ "$DRY" = 1 ] && MFLAGS=--dry-run
   KIND=laptop; [ -d /sys/class/power_supply/BAT0 ] || KIND=desktop
+  resolve_host_name "$REPO"
   python3 "$REPO/scripts/host_measure.py" --name "$NAME" --kind "$KIND" --graph "$REPO/graph.yaml" $MFLAGS $FORCE_HOST
   if [ "$DRY" != 1 ]; then
     python3 "$REPO/scripts/hostname_pin.py" set "$NAME" || say "warning: could not write hostname pin"
@@ -293,6 +310,9 @@ else
     python3 "$REPO/scripts/validate_graph.py" --no-files --graph "$REPO/graph.yaml" || say "warning: graph validation reported problems (see above)"
   fi
 fi
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/../lib/call-oneshot.sh"
+call_oneshot "$DRY" "$SCRIPT_DIR/../lib/oneshot.sh" "$REPO/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 # 4. launcher + optional systemd --user unit (not enabled until a model is set)
 # F-10: an API key is required on every bind, loopback included (other local users/processes
@@ -332,8 +352,40 @@ familia_extra_check() {
   done
 }
 # BEGIN familia-linux-key (extracted by tests/test_linux_launcher_key.py)
-familia_key_args() { # F-10: key on every bind, loopback included
-  KF="\${FAMILIA_API_KEY_FILE:-\$HOME/.config/familia/api.key}"; FAMILIA_KF=""
+# Canonical store is instances/<port>/api-keys (#419). ~/.config/familia/api.key and
+# ~/code-bootstraps-llama.cpp/.secrets/api-keys are copied in on first start only.
+_familia_publish_instance() { # token dest source
+  _tok=\$1; _dest=\$2; _src=\$3
+  [ -L "\$_dest" ] && { echo "familia-start: \$_dest is a symlink; refusing" >&2; exit 2; }
+  _dir=\$(dirname "\$_dest")
+  ( umask 077; mkdir -p "\$_dir" ) || { echo "familia-start: cannot create \$_dir; refusing" >&2; exit 2; }
+  _tmp="\$_dir/.api-keys.\$\$"
+  rm -f "\$_tmp"
+  ( umask 077; set -C; printf '%s\n' "# llama-server API key(s), one per line" "\$_tok" > "\$_tmp" ) || {
+    echo "familia-start: cannot write \$_tmp; refusing" >&2; exit 2; }
+  chmod 600 "\$_tmp" || { rm -f "\$_tmp"; echo "familia-start: cannot chmod \$_tmp; refusing" >&2; exit 2; }
+  _published=0
+  if [ -e "\$_dest" ] || [ -L "\$_dest" ]; then
+    rm -f "\$_tmp"
+  elif ln "\$_tmp" "\$_dest" 2>/dev/null; then
+    rm -f "\$_tmp"; _published=1
+  elif [ -e "\$_dest" ] || [ -L "\$_dest" ]; then
+    rm -f "\$_tmp"
+  elif mv "\$_tmp" "\$_dest" 2>/dev/null; then
+    chmod 600 "\$_dest" || { echo "familia-start: cannot chmod \$_dest; refusing" >&2; exit 2; }
+    _published=1
+  else
+    rm -f "\$_tmp"
+    echo "familia-start: cannot publish \$_dest; refusing" >&2
+    exit 2
+  fi
+  [ -L "\$_dest" ] && { echo "familia-start: \$_dest is a symlink; refusing" >&2; exit 2; }
+  if [ "\$_published" -eq 1 ]; then
+    echo "familia-start: migrated API key from \$_src into \$_dest (#419). \$_src is a migration source only and is not used for lookup." >&2
+  fi
+}
+_familia_strict_key() { # one-token file (no CR/LF/whitespace). sets FAMILIA_KF
+  KF=\$1; FAMILIA_KF=""
   [ -e "\$KF" ] || [ -L "\$KF" ] || { echo "familia-start: API key file \$KF missing; a key is required on every bind (loopback included); re-run install or set FAMILIA_API_KEY_FILE to a 0600 key file" >&2; exit 2; }
   [ -L "\$KF" ] && { echo "familia-start: \$KF is a symlink; refusing" >&2; exit 2; }
   _r=\$(realpath -e -- "\$KF" 2>/dev/null) || { echo "familia-start: \$KF does not resolve; refusing" >&2; exit 2; }
@@ -345,6 +397,85 @@ familia_key_args() { # F-10: key on every bind, loopback included
   [ "\$_tok" -gt 0 ] || { echo "familia-start: \$KF is empty; refusing" >&2; exit 2; }
   [ "\$_all" -eq "\$_tok" ] || { echo "familia-start: \$KF contains CR/LF/whitespace (write it with printf '%s'); refusing" >&2; exit 2; }
   FAMILIA_KF="\$KF"
+}
+_familia_instance_key() { # canonical file: '#' comments and LF are allowed; a key line is not
+  KF=\$1; FAMILIA_KF=""
+  [ -e "\$KF" ] || [ -L "\$KF" ] || { echo "familia-start: API key file \$KF missing; a key is required on every bind (loopback included); re-run install or set FAMILIA_API_KEY_FILE to a 0600 key file" >&2; exit 2; }
+  [ -L "\$KF" ] && { echo "familia-start: \$KF is a symlink; refusing" >&2; exit 2; }
+  _r=\$(realpath -e -- "\$KF" 2>/dev/null) || { echo "familia-start: \$KF does not resolve; refusing" >&2; exit 2; }
+  KF="\$_r"
+  [ -f "\$KF" ] || { echo "familia-start: \$KF is not a regular file" >&2; exit 2; }
+  case "\$(stat -c %a "\$KF" 2>/dev/null)" in 600|400) ;; *) echo "familia-start: \$KF must be mode 0600" >&2; exit 2 ;; esac
+  [ "\$(stat -c %u "\$KF" 2>/dev/null)" = "\$(id -u)" ] || { echo "familia-start: \$KF is not owned by you" >&2; exit 2; }
+  _all=\$(wc -c < "\$KF"); _nocr=\$(tr -d "\$(printf '\r')" < "\$KF" | wc -c)
+  [ "\$_all" -eq "\$_nocr" ] || { echo "familia-start: \$KF contains CR/LF/whitespace (write it with printf '%s'); refusing" >&2; exit 2; }
+  _ok=0; _tok=""
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in
+      ''|'#'*) continue ;;
+      *[[:space:]]*|*,*) echo "familia-start: \$KF contains CR/LF/whitespace (write it with printf '%s'); refusing" >&2; exit 2 ;;
+    esac
+    _ok=1; _tok=\$_line
+  done < "\$KF"
+  [ "\$_ok" -eq 1 ] || { echo "familia-start: \$KF is empty; refusing" >&2; exit 2; }
+  FAMILIA_KF="\$KF"
+}
+familia_key_args() { # F-10: key on every bind, loopback included. The server gets the instance file.
+  _port="\${FAMILIA_PORT:-9941}"
+  case "\$_port" in
+    *[!0-9]*) echo "familia-start: FAMILIA_PORT must be a number; refusing" >&2; exit 2 ;;
+  esac
+  if [ "\$_port" -lt 1 ] || [ "\$_port" -gt 65535 ]; then
+    echo "familia-start: FAMILIA_PORT must be 1-65535; refusing" >&2; exit 2
+  fi
+  _base="\${XDG_CONFIG_HOME:-\$HOME/.config}"
+  _inst="\$_base/familia/instances/\$_port/api-keys"
+  _legacy="\$HOME/.config/familia/api.key"
+  FAMILIA_KF=""
+  if [ -n "\${FAMILIA_API_KEY_FILE:-}" ]; then
+    _familia_strict_key "\$FAMILIA_API_KEY_FILE"
+    if [ -n "\${XDG_CONFIG_HOME:-\${HOME:-}}" ] && [ ! -e "\$_inst" ] && [ ! -L "\$_inst" ]; then
+      _tok=\$(tr -d '[:space:]' < "\$FAMILIA_KF")
+      _familia_publish_instance "\$_tok" "\$_inst" "\$FAMILIA_KF"
+    fi
+    return 0
+  fi
+  if [ -e "\$_inst" ] || [ -L "\$_inst" ]; then
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  if [ -e "\$_legacy" ] || [ -L "\$_legacy" ]; then
+    _familia_strict_key "\$_legacy"
+    _src=\$FAMILIA_KF
+    _tok=\$(tr -d '[:space:]' < "\$_src")
+    _familia_publish_instance "\$_tok" "\$_inst" "\$_src"
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  _xdgleg="\$_base/familia/api.key"
+  if [ "\$_xdgleg" != "\$_legacy" ] && { [ -e "\$_xdgleg" ] || [ -L "\$_xdgleg" ]; }; then
+    _familia_strict_key "\$_xdgleg"
+    _src=\$FAMILIA_KF
+    _tok=\$(tr -d '[:space:]' < "\$_src")
+    _familia_publish_instance "\$_tok" "\$_inst" "\$_src"
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  _sec="\${HOME:-}/code-bootstraps-llama.cpp/.secrets/api-keys"
+  if [ -n "\${HOME:-}" ] && { [ -e "\$_sec" ] || [ -L "\$_sec" ]; }; then
+    _familia_instance_key "\$_sec"
+    _src=\$FAMILIA_KF
+    _tok=""
+    while IFS= read -r _line || [ -n "\$_line" ]; do
+      case "\$_line" in ''|'#'*) continue ;; esac
+      _tok=\$_line; break
+    done < "\$_src"
+    _familia_publish_instance "\$_tok" "\$_inst" "\$_src"
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  echo "familia-start: API key file \$_legacy missing; a key is required on every bind (loopback included); re-run install or set FAMILIA_API_KEY_FILE to a 0600 key file" >&2
+  exit 2
 }
 # llama-server also reads LLAMA_API_KEY, LLAMA_ARG_API_KEY_FILE and every LLAMA_ARG_*.
 familia_env_scrub() {
@@ -406,6 +537,38 @@ if [ -f "\$_tp" ]; then
       ;;
   esac
 fi
+# One-shot tier args (context and sampler). MoE flags are not stored here.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$H" in
+  127.0.0.1|localhost|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
+_th="$PREFIX/repo/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
+fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-4096}" --api-key-file "\$FAMILIA_KF" "\$@" \${FAMILIA_EXTRA:-}
 EOS
   chmod +x "$LAUNCH"
@@ -445,5 +608,5 @@ if [ -f "$GUM_SH" ]; then
     XDG_BIN_HOME=$BIN_DIR sh "$GUM_SH" $GF || say "warning: gum not installed; retry: sh $GUM_SH  (legacy: ./familia --legacy-menu)"
   fi
 fi
-say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf familia-start"
+say "done. Models go in $PREFIX/models; start with: FAMILIA_MODEL=x.gguf familia-start (loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
 say "what now: run $PREFIX/repo/familia for the Charm/gum home (Talk to the protomodel). Quick start: $PREFIX/repo/QUICKSTART.md"

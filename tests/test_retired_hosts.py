@@ -39,5 +39,8 @@ def test_graph_has_no_retired_hosts(path):
 
 
 def test_registry_hosts_has_no_retired_hosts():
+    # registry/hosts.yaml is untracked since 83063ae (#848 item 5); check it only when present.
+    if not os.path.exists(os.path.join(ROOT, "registry", "hosts.yaml")):
+        pytest.skip("registry/hosts.yaml is untracked")
     with open(os.path.join(ROOT, "registry", "hosts.yaml"), encoding="utf-8") as f:
         assert not set(yaml.safe_load(f) or {}) & RETIRED
