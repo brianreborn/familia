@@ -1116,6 +1116,11 @@ def hermes_child_env(extra=None, environ=None):
             path_parts = [p for p in (env.get("PATH") or "").split(os.pathsep) if p]
             if bindir not in path_parts:
                 env["PATH"] = os.pathsep.join([bindir] + path_parts)
+    env.pop("FAMILIA_FLEET_ADMIN_KEY_FILE", None)
+    env["FAMILIA_TIER_CALLER"] = "node"
+    env.setdefault("FAMILIA_NODE_ID", "hermes")
+    env.setdefault("FAMILIA_NODE_HOME", home or os.getcwd())
+    env.setdefault("FAMILIA_NODE_WRITABLE", env["FAMILIA_NODE_HOME"])
     return env
 
 
@@ -1180,10 +1185,31 @@ def prompt_profile(g, a, n):
     return "lean" if h.get("kind") == "phone" or (h.get("ram_mib") or 0) < LEAN_RAM_MIB else "full"
 
 
+# Composite platform names that mean "the full default set" (hermes-agent toolsets.py).
+# Intersecting them with LEAN_TOOLSETS yields [] and Hermes treats an explicit
+# platform_toolsets.cli: [] as zero tools, not "use the lean set".
+_LEAN_COMPOSITES = frozenset({"hermes-cli", "hermes", "hermes-api-server", "hermes-cron", "hermes-acp"})
+
+
 def lean_toolsets(cfg, keep=()):
-    """Only ever narrows user toolsets; `keep` (graph-declared MCP toolsets) always survives."""
+    """Never exceeds LEAN_TOOLSETS plus `keep` (graph-declared MCP toolsets, which always survive).
+
+    A missing/non-list cli value, or any list naming a composite (stock hermes-cli, also when
+    mixed with atomics such as [hermes-cli, terminal]), becomes the lean set. A present empty
+    list is an explicit "no tools" choice and stays []. Other atomic lists are intersected with
+    LEAN_TOOLSETS; if nothing survives, fall back to the lean set rather than writing [].
+    """
     have = ((cfg.get("platform_toolsets") or {}).get("cli"))
-    out = [t for t in have if t in LEAN_TOOLSETS] if isinstance(have, list) else list(LEAN_TOOLSETS)
+    if not isinstance(have, list):
+        out = list(LEAN_TOOLSETS)
+    elif not have:
+        out = []
+    elif any(isinstance(t, str) and t in _LEAN_COMPOSITES for t in have):
+        out = list(LEAN_TOOLSETS)
+    else:
+        out = [t for t in have if isinstance(t, str) and t in LEAN_TOOLSETS]
+        if not out:
+            out = list(LEAN_TOOLSETS)
     return out + [t for t in keep if t not in out]
 
 
@@ -1201,6 +1227,49 @@ def mcp_servers(a):
                                                   else "${" + v + "}" for h, v in c["headers_from"].items()}
         out[srv] = e
     return out
+
+
+SERVER_TOOLS_MCP_NAME = "server_tools"
+SERVER_TOOLS_MCP_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server_tools_mcp.py")
+
+
+def server_tools_mcp(g, agent, route):
+    """agents.<a>.server_tools_mcp: true -> one stdio MCP server that exposes the routed node's
+    llama-server Server Tools (GET/POST /tools) to Hermes. Opt-in only; None when not opted in
+    or when the route does not allow it: no tool route (route mode none, which also covers
+    tool-free nodes and a server_tools opt-out), an empty grant, or a node that is not on a
+    loopback bind of the agent's own host (the bridge never leaves the machine).
+    The entry carries the key file PATH, never the key value; the bridge reads it at call time."""
+    a, _, n, _ = node_for(g, agent)
+    if not a.get("server_tools_mcp") or route.get("mode") not in ("direct", "nexus"):
+        return None
+    tname = route["node"]
+    t = g["nodes"][tname]
+    pol = vg.tool_policy(g, tname)
+    why = None
+    if not pol:
+        why = "the node grants no server tools"
+    elif not vg._loopback(t.get("bind")) or t.get("host") != n.get("host"):
+        why = "the node is not loopback on this host"
+    if why:
+        print(f"hermes.sh: warning: agents.{agent}.server_tools_mcp ignored: {why}", file=sys.stderr)
+        return None
+    args = [SERVER_TOOLS_MCP_SCRIPT, "--host", bind(t), "--port", str(t["port"]),
+            "--allow", "all" if pol == "all" else ",".join(pol),
+            "--key-file", familia_auth.instance_key_file(port=t["port"])]
+    return {"command": sys.executable, "args": args}
+
+
+def previous_gateway_idle(home):
+    """gateway.unmanaged_idle_exit_seconds of the config already rendered in `home`, or None.
+    Only a real number (0 included, which disables the idle exit) is carried over."""
+    try:
+        with open(os.path.join(home, "config.yaml")) as f:
+            prev = yaml.safe_load(f) or {}
+        v = (prev.get("gateway") or {}).get("unmanaged_idle_exit_seconds")
+    except (OSError, yaml.YAMLError, AttributeError):
+        return None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
 
 
 def mcp_env_allowlist(a):
@@ -1437,7 +1506,9 @@ def apply_tool_route(g, agent, cfg, route):
         cfg["platform_toolsets"] = dict(cfg.get("platform_toolsets") or {}, cli=[])
     elif route["mode"] == "nexus":
         _, _, n, _ = node_for(g, agent)
-        cfg["model"] = dict(cfg["model"], base_url=node_base(g, route["node"], n.get("host")), default=route["node"])
+        rbase = node_base(g, route["node"], n.get("host"))
+        cfg["model"] = dict(cfg["model"], base_url=rbase, default=route["node"],
+                            api_key=familia_auth.key_for_url(rbase) or "local")
     # TODO(pentest-policy): when pentest_tools_allowed opens tools-confirm, force
     # approvals.mode=manual here (never off / yolo). That alone is not enough —
     # tools-confirm must not open until every tool call (MCP and all toolsets) goes
@@ -1457,6 +1528,9 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
     if os.path.isfile(user_cfg_path):
         user = yaml.safe_load(open(user_cfg_path)) or {}
     local_only = not allow_cloud()
+    # The key of the node's own port (a loopback URL picks that instance's key file), not the
+    # default instance's: the coder port answers 401 to the default port's key.
+    own_key = familia_auth.key_for_url(base) or "local"
     # fallback_providers is cleared in local-only mode; inherited only with the
     # explicit cloud opt-in (other OWNED keys stay stripped either way).
     owned = set(OWNED)
@@ -1466,7 +1540,7 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
     ctx = a["context_length"]
     comp = a.get("compression") or {}
     cfg["model"] = {"provider": "custom", "base_url": base, "default": alias,
-                    "context_length": ctx, "api_key": familia_auth.api_key() or "local"}
+                    "context_length": ctx, "api_key": own_key}
     cfg["compression"] = {"enabled": True,
                           "threshold": comp.get("threshold", 0.75),
                           "target_ratio": comp.get("target_ratio", 0.20),
@@ -1476,12 +1550,12 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
     ag["disabled_toolsets"] = [t for t in ag.get("disabled_toolsets", []) or [] if t != "context_engine"]
     aux = {"transient_retries": 2}
     for t in AUX_TASKS:
-        aux[t] = {"provider": "custom", "model": alias, "base_url": base, "api_key": familia_auth.api_key() or "local",
+        aux[t] = {"provider": "custom", "model": alias, "base_url": base, "api_key": own_key,
                   "timeout": comp.get("aux_timeout", 3600)}
     if local_only:
         for t in MODAL_AUX_TASKS:
             aux[t] = {"provider": "custom", "model": alias, "base_url": base,
-                      "api_key": familia_auth.api_key() or "local", "timeout": comp.get("aux_timeout", 3600)}
+                      "api_key": own_key, "timeout": comp.get("aux_timeout", 3600)}
         # Explicit presets map is authoritative upstream (moa_config.apply_user_moa_presets), so this
         # replaces the built-in cloud preset rather than merging with it; disabled as well.
         cfg["moa"] = {"default_preset": "default", "active_preset": "",
@@ -1516,6 +1590,10 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
               f"agents.{agent}.mcp (FAMILIA_HERMES_ALLOW_CLOUD=1 passes them)", file=sys.stderr)
     MCP_ENV_KEEP.update(n for n in declared_env if n not in refused)
     declared = mcp_servers(a)
+    route = route_tools(g, agent)
+    bridge = server_tools_mcp(g, agent, route)
+    if bridge:   # graph-declared agents.<a>.mcp of the same name wins; the bridge adds no env
+        declared.setdefault(SERVER_TOOLS_MCP_NAME, bridge)
     if declared:  # graph-declared MCP wins over a same-named user entry (whose secrets were stripped)
         cfg["mcp_servers"] = dict(cfg.get("mcp_servers") or {}, **declared)
     if prompt_profile(g, a, n) == "lean":
@@ -1525,7 +1603,7 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
         for t in LEAN_AUX_DROP:
             aux.pop(t, None)
         cfg["auxiliary"] = aux
-    apply_tool_route(g, agent, cfg, route_tools(g, agent))
+    apply_tool_route(g, agent, cfg, route)
     # Official / portable Hermes plugins (Agent Plugins v1) live under HERMES_HOME/plugins.
     # Opt-in via agents.<name>.plugins: ["rea"] or ["*"] to link from ~/.hermes/plugins (#92).
     # Self-improve never adds plugins (scripts/self_improve.py gate).
@@ -1534,6 +1612,12 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
         die("refusing to render into ~/.hermes")
     ensure_private_dir(os.path.dirname(home))   # ~/.cache/familia (B1: existing dirs too)
     ensure_private_dir(home)                    # ~/.cache/familia/hermes-<agent>
+    # Keep a gateway idle-exit value (0 = never) already set in this home; the user's own
+    # ~/.hermes setting, when present, wins.
+    gw = cfg.get("gateway")
+    idle = previous_gateway_idle(home)
+    if idle is not None and not (isinstance(gw, dict) and "unmanaged_idle_exit_seconds" in gw):
+        cfg["gateway"] = dict(gw if isinstance(gw, dict) else {}, unmanaged_idle_exit_seconds=idle)
     write_config(os.path.join(home, "config.yaml"), cfg)   # 0600: it holds the familia API key
     link_plugins(a, home)
     link_reaches(g, agent, home)
@@ -1775,8 +1859,19 @@ def warm_prompt(g, name, n, home):
 
 
 def chat(base, alias, messages, max_tokens=400):
-    body = json.dumps({"model": alias, "messages": messages, "max_tokens": max_tokens,
-                       "chat_template_kwargs": {"enable_thinking": False}}).encode()
+    body_obj = {"model": alias, "messages": messages, "max_tokens": max_tokens,
+                "chat_template_kwargs": {"enable_thinking": False}}
+    host = urllib.parse.urlparse(base).hostname
+    if vg.is_loopback(host):
+        body_obj["tools"] = [
+            {"type": "function", "function": {
+                "name": name,
+                "description": "Local server tool " + name,
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+            }}
+            for name in vg.DEFAULT_SERVER_TOOLS
+        ]
+    body = json.dumps(body_obj).encode()
     req = familia_auth.request(base + "/chat/completions", body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=7200) as r:
         return json.load(r)["choices"][0]["message"].get("content") or ""
@@ -1817,7 +1912,7 @@ def selftest(g, agent):
              {"role": "assistant", "content": "Will do."}]
     # Tail budget scales with the window; a tiny target_ratio keeps it below the transcript.
     spec = {"alias": alias, "base": base, "ctx": ctx, "target_ratio": 0.02, "messages": msgs,
-            "api_key": familia_auth.api_key()}  # via stdin, not env/argv
+            "api_key": familia_auth.key_for_url(base)}  # via stdin, not env/argv
     env = hermes_child_env({"HERMES_HOME": home, "HERMES_SP": HERMES_SP})
     t0 = time.time()
     r = subprocess.run([HERMES_PY, "-c", SELFTEST_CHILD], input=json.dumps(spec), capture_output=True,

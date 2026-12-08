@@ -43,5 +43,6 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-HOSTS-013 | `addr` | opt | str | — | IMPLEMENTED | `scripts/android_target.py`, `scripts/escalation_proxy.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/hosts_overlay.py`, `scripts/monitor.py` +2 |
 | CFG-GRAPH-HOSTS-014 | `user` | opt | str | — | IMPLEMENTED | `scripts/android_target.py`, `scripts/escalation.py`, `scripts/escalation_proxy.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py` +3 |
 | CFG-GRAPH-HOSTS-015 | `port` | opt | int | min 1 | IMPLEMENTED | `scripts/android_target.py`, `scripts/dogfood/dispatch.py`, `scripts/escalation_proxy.py`, `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py` +7 |
+| CFG-GRAPH-HOSTS-016 | `sidecar_ram_mib` | opt | int | min 0 | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 
 <!-- END GENERATED: fields -->

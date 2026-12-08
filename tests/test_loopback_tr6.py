@@ -83,8 +83,8 @@ def test_router_real_loopback_is_local(url):
 
 
 @pytest.mark.parametrize("host", ["127.example", "127.0.0.1.evil", "0.0.0.0", "::"])
-def test_router_listen_refuses_non_loopback(host):
-    with pytest.raises(graph_router.ConfigError, match="loopback only"):
+def test_router_listen_requires_api_key_off_loopback(host):
+    with pytest.raises(graph_router.ConfigError, match="requires caller API-key auth"):
         graph_router.make_server({"routes": {}, "nodes": {}}, host=host, port=0)
 
 

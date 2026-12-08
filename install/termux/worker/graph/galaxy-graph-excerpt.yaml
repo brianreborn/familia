@@ -1,0 +1,288 @@
+# Android/Termux excerpt of the intended worker stack (familia main graph.yaml @ 268818a plus this branch).
+# Reference only; the live graph is the checkout's graph.yaml. Release Engineer should port these
+# model and node entries into graph.yaml when folding install/lib into the installers, and should
+# add optional class: primary|sidecar (and selection: default|fallback) to graph_types.py if missing.
+# Sections: hosts (galaxy1, galaxy2, note9), runtime, models, nodes (primary text/vision/audio + reserved sidecar).
+hosts:
+  galaxy1:
+    kind: phone
+    measured: true
+    os: android-17
+    cpu: Samsung Exynos s5e8865 (SM-A576U)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus:
+      - vendor: samsung
+        model: Samsung Xclipse 550
+        vram_mib: 0
+        backend: vulkan
+        backend_status: verified
+        compute_capability: null
+        driver: Samsung Proprietary SPAL
+        measured: true
+        notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware profile.
+    notes: >-
+      Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636 kB;
+      Termux llama-cpp 1.1.1 and Vulkan backend installed.
+      Legacy measured key: phone7. Prefer galaxy1 in new docs/scope allowlists.
+  galaxy2:
+    kind: phone
+    measured: true
+    os: android-17
+    cpu: Samsung Exynos s5e8865 (SM-A576U)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus:
+      - vendor: samsung
+        model: Samsung Xclipse 550
+        vram_mib: 0
+        backend: vulkan
+        backend_status: verified
+        compute_capability: null
+        driver: Samsung Proprietary SPAL
+        measured: true
+        notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware profile.
+    notes: >-
+      Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636 kB;
+      Termux llama-cpp 1.1.1 and Vulkan backend installed.
+      Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.
+
+  note9:
+    kind: phone
+    measured: false
+    os: android
+    cpu: Qualcomm Snapdragon 845 (SM-N960U / SM-N960F)
+    ram_mib: 6144
+    notes: >-
+      Same install/termux tree as the A57s (no device fork). Fresh name is note9
+      (install/lib/host-name.sh). Higher MemAvailable can keep more primaries
+      resident. Profile: docs/hardware/note9-profile.md. Do not steal Polyglos ports.
+
+runtimes:
+  termux-llama-cpp-1.1.1:
+    kind: llama-server           # native Android binary from the Termux package
+    build: Termux llama-cpp 1.1.1 + llama-cpp-backend-vulkan (pkg)
+    commit: pkg:llama-cpp=1.1.1  # Termux package version is the reproducible runtime pin
+    bin: llama-server            # on PATH in Termux; familia-start sets LD_LIBRARY_PATH for system libvulkan
+    hosts: [phone7, phone8, galaxy1, galaxy2]
+    supported_archs: [llama, qwen2, lfm3]
+    backends: [cpu, vulkan]
+    spec_types: []
+
+models:
+  minicpm5-1b-q4km:
+    gguf: ~/.local/share/gguf/models/general/MiniCPM5-1B-Q4_K_M.gguf
+    sha256: 81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa   # openbmb/MiniCPM5-1B-GGUF@195bf3e; LFS oid
+    arch: llama
+    trained_ctx: 131072
+    role: chat
+    db: openbmb--MiniCPM5-1B-GGUF--MiniCPM5-1B-Q4_K_M
+    class: primary
+    notes: >-
+      Default text/coding worker (text_default=yes) on every phone, including the Note9;
+      LFM3 tends to loop. Official GGUF, architecture llama. Angel llama-bench 2026-11-22
+      7:14 PM PT only; not measured on the phones; no coder evaluation.
+  lfm3-17b-uncensored-q4km:
+    gguf: ~/.local/share/gguf/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
+    sha256: b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d   # AtomicChat/LFM3-1.7B-Uncensored-GGUF@8851ef2; measured on the box 2026-10-28
+    arch: lfm3
+    trained_ctx: 262144
+    role: chat
+    text_roles: [general, coder]
+    db: AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M
+    class: primary
+    notes: >-
+      Primary text, swapped in only on an explicit LFM3 ask (not the default; it tends to loop).
+      Text-role mapping in code-bootstraps is a config mapping, not a phone coder eval.
+      llama-bench b11944 box x86_64 CPU 8t: pp512 184, tg128 22 t/s (#183).
+  lfm3-vl-2b-q4km:
+    gguf: ~/.local/share/gguf/models-optional/lfm3-vl/LFM3-VL-2B-Q4_K_M.gguf
+    sha256: 56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb   # LiquidAI/LFM3-VL-2B-GGUF@017b19d
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-vl/mmproj-LFM3-VL-2B-Q8_0.gguf
+    mmproj_sha256: c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab
+    fetch_pick: lfm3-vl
+    arch: lfm3
+    trained_ctx: 128000
+    role: chat
+    class: primary
+    notes: "Primary vision companion; preloaded or swapped in on demand. mmproj-LFM3-VL-2B-Q8_0.gguf. Tested b11944: image prompt answered. (#851)"
+    db: LiquidAI--LFM3-VL-2B-GGUF--LFM3-VL-2B-Q4_K_M
+  lfm3-audio-2b-q4km:
+    gguf: ~/.local/share/gguf/models-optional/lfm3-audio/LFM3-Audio-2B-Q4_K_M.gguf
+    sha256: 9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2   # LiquidAI/LFM3-Audio-2B-GGUF@642697a
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-audio/mmproj-LFM3-Audio-2B-Q8_0.gguf
+    mmproj_sha256: 26601e904245a85bd8f3cf320a629e897cfc01c1d09369e8b4fd951f13024d3e
+    fetch_pick: lfm3-audio
+    arch: lfm3
+    trained_ctx: 128000
+    role: chat
+    class: primary
+    notes: "Primary audio companion; preloaded or swapped in on demand. #851 evidence only: PARTIAL TESTED, loads, audio reply untested."
+    db: LiquidAI--LFM3-Audio-2B-GGUF--LFM3-Audio-2B-Q4_K_M
+
+  sidecar-router:
+    # Reserved catalog key. No GGUF ships on the phones yet; ram_est 256 MiB is still
+    # subtracted as sidecar budget before the primary swap pool is computed.
+    class: sidecar
+    role: router
+    status: reserved
+    notes: "Always-resident sidecar slot. Never evicted by a primary swap. Weights TBD."
+
+nodes:
+  # Text, vision and audio are separate loopback llama servers (class: primary).
+  # start.sh preloads what the primary budget allows (MiniCPM5 default text first);
+  # ensure-role.sh swaps other primaries with llama.cpp --models-max / LRU semantics.
+  # status: planned in the live graph until Release Engineer ports these; the worker starts them itself.
+  # selection: default = MiniCPM5 text; fallback = LFM3 text (explicit ask).
+  lfm3-text-1:
+    class: primary
+    selection: fallback
+    model: lfm3-17b-uncensored-q4km
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 16384
+    override_reasons:
+      ctx: "A57 memory budget; the card's 262k context is not viable on this phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+  lfm3-text-2:
+    class: primary
+    selection: fallback
+    model: lfm3-17b-uncensored-q4km
+    host: galaxy2
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 16384
+    override_reasons:
+      ctx: "A57 memory budget; the card's 262k context is not viable on this phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+  minicpm5-text-1:
+    class: primary
+    selection: default
+    model: minicpm5-1b-q4km
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 16384
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+    notes: "Same port as lfm3-text-1; only one text server runs. Default text/coding model on every phone."
+  minicpm5-text-2:
+    class: primary
+    selection: default
+    model: minicpm5-1b-q4km
+    host: galaxy2
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 16384
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+    notes: "Same port as lfm3-text-2; only one text server runs. Default text/coding model on every phone."
+  lfm3-vision-chat-1:
+    class: primary
+    model: lfm3-vl-2b-q4km
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 4096
+    override_reasons:
+      ctx: "4096 so thinking-off VL answers are less likely to truncate; the card 128k context is not viable on this phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18110
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+  lfm3-vision-chat-2:
+    class: primary
+    model: lfm3-vl-2b-q4km
+    host: galaxy2
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 4096
+    override_reasons:
+      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18112
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+  lfm3-audio-1:
+    class: primary
+    model: lfm3-audio-2b-q4km
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 2048
+    override_reasons:
+      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18116
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+    notes: "#851 evidence: loads; audio reply untested."
+  lfm3-audio-2:
+    class: primary
+    model: lfm3-audio-2b-q4km
+    host: galaxy2
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 2048
+    override_reasons:
+      ctx: "A57 memory budget; the model card's 128k context is not viable on this phone."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18118
+    cache_ram_mib: 256
+    threads: 2
+    status: planned
+    notes: "#851 evidence: loads; audio reply untested."
+
+  # Reserved sidecar node (no process started until weights ship).
+  sidecar-router-phone:
+    class: sidecar
+    model: sidecar-router
+    selection: default
+    status: reserved
+    notes: >-
+      Always resident on the sidecar budget (256 MiB reserved today). Never
+      evicted by a primary swap. No bind/port until a router GGUF is pinned.

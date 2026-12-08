@@ -5,10 +5,11 @@ set -eu
 case "${1:-}" in -h|--help) cat <<'USAGE'
 start.sh: Start the active local topology declared in graph.yaml.
 Usage:
-  sh start.sh [--host NAME] [--dry-run] [--yes]
+  sh start.sh [--host NAME] [--dry-run] [--yes] [--memory-usage-safety off|warn|on]
     --host NAME  select a declared graph host (default: exact local hostname match)
     --dry-run    print the local graph plan; start nothing
     --yes        accept the license review without a prompt (summary still printed)
+    --memory-usage-safety off|warn|on  phone memory headroom (default: warn)
   sh start.sh --bootstrap [backend args...]
     Explicitly start the legacy standalone code-bootstraps-llama.cpp UI/router.
     DETACH_MODE=screen-attached|screen|tmux|nohup|foreground picks how it runs.
@@ -117,6 +118,13 @@ if [ "${1:-}" != "--bootstrap" ]; then
     esac
   fi
   if [ "$_enter_bootstrap" = 0 ]; then
+  # Preflight before detaching: a port another process holds must fail here, on the
+  # caller's terminal and exit code, not silently inside a detached log.
+  _rc=0; python3 "$GRAPH_START" --check-ports "$@" || _rc=$?
+  if [ "$_rc" != 0 ]; then
+    say "start stopped before launch (exit $_rc); see the message above"
+    exit "$_rc"
+  fi
   DETACH_MODE="${DETACH_MODE:-screen-attached}"
   LOG_FILE="${LOG_FILE:-$ROOT/.cache/graph.log}"
   mkdir -p "$(dirname "$LOG_FILE")"
