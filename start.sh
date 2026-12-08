@@ -5,10 +5,11 @@ set -eu
 case "${1:-}" in -h|--help) cat <<'USAGE'
 start.sh: Start the active local topology declared in graph.yaml.
 Usage:
-  sh start.sh [--host NAME] [--dry-run] [--yes]
+  sh start.sh [--host NAME] [--dry-run] [--yes] [--memory-usage-safety off|warn|on]
     --host NAME  select a declared graph host (default: exact local hostname match)
     --dry-run    print the local graph plan; start nothing
     --yes        accept the license review without a prompt (summary still printed)
+    --memory-usage-safety off|warn|on  phone memory headroom (default: warn)
   sh start.sh --bootstrap [backend args...]
     Explicitly start the legacy standalone code-bootstraps-llama.cpp UI/router.
     DETACH_MODE=screen-attached|screen|tmux|nohup|foreground picks how it runs.
@@ -117,6 +118,13 @@ if [ "${1:-}" != "--bootstrap" ]; then
     esac
   fi
   if [ "$_enter_bootstrap" = 0 ]; then
+  # Preflight before detaching: a port another process holds must fail here, on the
+  # caller's terminal and exit code, not silently inside a detached log.
+  _rc=0; python3 "$GRAPH_START" --check-ports "$@" || _rc=$?
+  if [ "$_rc" != 0 ]; then
+    say "start stopped before launch (exit $_rc); see the message above"
+    exit "$_rc"
+  fi
   DETACH_MODE="${DETACH_MODE:-screen-attached}"
   LOG_FILE="${LOG_FILE:-$ROOT/.cache/graph.log}"
   mkdir -p "$(dirname "$LOG_FILE")"
@@ -137,7 +145,7 @@ if [ "${1:-}" != "--bootstrap" ]; then
     tmux)
       if command -v tmux >/dev/null 2>&1; then
         say "launching graph topology in tmux session familia-server (log $LOG_FILE)"
-        exec tmux new-session -d -s familia-server "python3 '$GRAPH_START' $*"
+        exec tmux new-session -d -s familia-server "python3 '$GRAPH_START' $* 2>&1 | tee -a '$LOG_FILE'"
       fi
       say "tmux requested but not found; falling back to nohup"
       _run_graph_detached "$@"
@@ -145,7 +153,7 @@ if [ "${1:-}" != "--bootstrap" ]; then
     screen)
       if command -v screen >/dev/null 2>&1; then
         say "launching graph topology in screen session familia-server (10000 lines of scrollback; log $LOG_FILE)"
-        exec screen -h 10000 -dmS familia-server python3 "$GRAPH_START" "$@"
+        exec screen -h 10000 -dmS familia-server -L -Logfile "$LOG_FILE" python3 "$GRAPH_START" "$@"
       fi
       say "screen requested but not found; falling back to nohup"
       _run_graph_detached "$@"
@@ -153,7 +161,16 @@ if [ "${1:-}" != "--bootstrap" ]; then
     screen-attached)
       if command -v screen >/dev/null 2>&1; then
         say "launching attached graph topology in screen session familia-server (10000 lines of scrollback; detach with Ctrl-A then D; reattach with screen -r familia-server)"
-        exec screen -h 10000 -S familia-server python3 "$GRAPH_START" "$@"
+        # -L -Logfile: the supervisor's output lands in LOG_FILE, so a failure is not lost
+        # when the session ends. screen exits 0 either way: detached (session still
+        # listed) is success; a session that is gone means the supervisor exited.
+        screen -h 10000 -S familia-server -L -Logfile "$LOG_FILE" python3 "$GRAPH_START" "$@" || true
+        if screen -ls 2>/dev/null | grep -q '[.]familia-server[[:space:]]'; then
+          exit 0
+        fi
+        say "graph supervisor in screen session familia-server exited; last lines of $(abs_path "$LOG_FILE"):"
+        tail -n 20 "$LOG_FILE" >&2 2>/dev/null || true
+        exit 1
       fi
       say "screen-attached default but screen is not installed; falling back to foreground (install screen for reattachable sessions)"
       exec python3 "$GRAPH_START" "$@"

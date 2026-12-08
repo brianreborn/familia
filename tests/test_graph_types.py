@@ -28,10 +28,13 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert previous_archs <= set(runtime["supported_archs"])
     assert int(BASE["nodes"]["coder"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
     assert int(BASE["nodes"]["embed"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    freebsd = BASE["runtimes"]["llama-b11669-freebsd"]
+    freebsd = BASE["runtimes"]["llama-b12977-freebsd"]
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
     assert previous_archs <= set(freebsd["supported_archs"])
+    assert freebsd["build"] == "b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["min_build"] == 12977
+    assert freebsd["commit"] == "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 def test_version_required():
     x = g(); x["version"] = 1; has(x, "version: expected 2")
@@ -89,6 +92,55 @@ def test_transport_rules():
 
 def test_runtime_commit_must_be_sha():
     x = g(); x["runtimes"]["llama-b11374"]["commit"] = "main"; has(x, "not a git sha")
+
+def test_llama_runtime_commit_is_provenance_and_newer_builds_meet_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.2 (build 13001, commit newer123)") is None
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.1 (build 12977, commit f1ede44)") is None
+
+def test_llama_runtime_build_label_supplies_legacy_minimum():
+    runtime = {"kind": "llama-server", "build": "b11944 legacy", "commit": "1" * 40}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: (build 11945, commit newer)") is None
+
+def test_llama_runtime_rejects_below_or_unverifiable_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert "below minimum" in validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.0.0 (build 12900, commit older123)")
+    assert "does not report a build number" in validate_graph.runtime_version_error(
+        runtime, 0, "version: unknown")
+
+def test_llama_runtime_still_requires_auth_feature():
+    runtime = {"kind": "llama-server"}
+    assert validate_graph.runtime_feature_error(runtime, 0, "--api-key-file FNAME") is None
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 0, "--host HOST")
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 1, "")
+
+def test_distro_llama_runtime_uses_package_version_pin():
+    runtime = {"kind": "llama-server", "commit": "pkg:llama-cpp=1.1.1"}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: 1.1.1 (build 0)") is None
+
+def test_alternate_runtime_requires_adapter_contract():
+    x = g()
+    x["runtimes"]["mlc-a57"] = {
+        "kind": "mlc-llm", "build": "mlc-llm Android", "commit": "0123456789abcdef",
+        "hosts": ["galaxy1"], "supported_archs": ["llama"], "backends": ["cpu", "vulkan"],
+        "spec_types": [], "adapter": "green-roomz-mlc", "protocols": ["openai-http"],
+        "model_formats": ["mlc"], "modalities": ["text"], "health_path": "/health",
+    }
+    assert errs(x) == []
+
+def test_alternate_runtime_without_adapter_is_rejected():
+    x = g()
+    x["runtimes"]["mlc-a57"] = {
+        "kind": "mlc-llm", "build": "mlc-llm Android", "commit": "0123456789abcdef",
+        "hosts": ["galaxy1"], "supported_archs": ["llama"], "backends": ["cpu", "vulkan"],
+        "spec_types": [],
+    }
+    has(x, "requires a non-empty adapter")
 
 def test_arch_not_supported_catches_gemma_embedding2():
     x = g()
@@ -195,8 +247,21 @@ def test_server_args_spec_flags():
     assert "--embeddings" in validate_graph.server_args(g(), "embed")
 
 
+@pytest.mark.parametrize("binary, expected", [
+    ("llama-server", "llama-server"),
+    ("./llama-server", "/tmp/familia/./llama-server"),
+    ("bin/llama-server", "/tmp/familia/bin/llama-server"),
+    ("/opt/bin/llama-server", "/opt/bin/llama-server"),
+])
+def test_server_args_runtime_binary_resolution(binary, expected):
+    x = g()
+    x["_path"] = "/tmp/familia/graph.yaml"
+    x["runtimes"][x["nodes"]["coder"]["runtime"]]["bin"] = binary
+    assert validate_graph.server_args(x, "coder")[0] == expected
+
+
 def test_server_tools_args_and_loopback():
-    """removed-large-coder-style server_tools emits --tools; non-loopback bind is rejected."""
+    """removed-large-coder-style server_tools emits --tools; non-loopback bind needs the opt-out."""
     import graph_types
     x = g()
     x["nodes"]["coder"]["server_tools"] = "all"
@@ -210,14 +275,17 @@ def test_server_tools_args_and_loopback():
     assert a[a.index("--tools") + 1] == "read_file,get_info"
     x["nodes"]["coder"]["server_tools"] = "all"
     x["nodes"]["coder"]["bind"] = "0.0.0.0"
-    has(x, "only allowed when bind is loopback")
+    has(x, "requires allow_unauthenticated_tools: true")
     for bind in ("127.0.0.2", "::ffff:127.0.0.1", "[::1]", "LOCALHOST"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
         st = [e for e in errs(x) if "server_tools" in e and "loopback" in e]
         assert st == [], (bind, st)
     for bind in ("127.evil.example", "lan.example", "::", "0.0.0.0"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
-        has(x, "only allowed when bind is loopback")
+        has(x, "requires allow_unauthenticated_tools: true")
+        x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+        st = [e for e in errs(x) if "allow_unauthenticated_tools" in e]
+        assert st == [], (bind, st)
     x = g(); x["nodes"]["coder"]["server_tools"] = ["nope"]; has(x, "unknown tool")
 
 
@@ -229,7 +297,10 @@ def test_fail_closed_roles_are_normalized_in_graph_types():
     for role in ("Guardian", "GUARDIAN", "ｇｕａｒｄｉａｎ"):
         x = g(); x["nodes"]["coder"]["role"] = role; x["nodes"]["coder"]["server_tools"] = "all"
         has(x, "not allowed for")
-        x = g(); x["nodes"]["removed-large-chat"]["tool_route"] = "coder"; x["nodes"]["coder"]["role"] = role
+        x = g()
+        x["nodes"]["chat"] = dict(x["nodes"]["coder"], role="chat", port=19999)
+        x["nodes"]["chat"]["tool_route"] = "coder"
+        x["nodes"]["coder"]["role"] = role
         has(x, "fail-closed")
 
 
@@ -422,6 +493,7 @@ def test_model_role_pentest_allowed():
     for _n, nd in (x.get("nodes") or {}).items():
         if isinstance(nd, dict) and nd.get("model") == "qwen35-2b-q4km":
             nd["role"] = "pentest"
+            nd.pop("server_tools", None)
     assert errs(x) == []
 
 
@@ -439,11 +511,11 @@ def test_ram_safety_reserve_and_small_host_floor(monkeypatch):
     assert ram_errs == [], (ram_errs, totals)
     assert totals.get("miryam", 0) < 4000
     # Inflate reserve so coder+embed no longer fit.
-    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 4500
+    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 6000
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("reserve" in w and "exceeds ram_mib" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
     # Soft floor: tiny reserve but free-after-estimate under 2048 on a small host.
-    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4800; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
+    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4000; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("2048 MiB provisional floor" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
 
@@ -500,13 +572,52 @@ def test_smollm2_catalog_and_measured_notes():
 
 
 def test_runtime_pkg_pin_and_phone7_vulkan():
-    x = g(); assert x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] == "pkg:llama-cpp=0.6.0"
+    x = g(); assert x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] == "pkg:llama-cpp=1.1.1"
     assert x["hosts"]["phone7"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "planned"
     assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "main"; has(x, "is not a git sha")
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+
+
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
+    x = g()
+    x["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    model = x["models"][model_name]
+    assert model["fetch_pick"] == pick
+    assert model["mmproj_sha256"]
+    args = validate_graph.server_args(x, "lfm3-vision-chat-1")
+    assert args[args.index("--mmproj") + 1] == os.path.expanduser(model["mmproj"])
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    del model["mmproj"]
+    has(x, "mmproj_sha256: requires mmproj")
+
+
+def test_lfm3_vision_uses_card_reasoning_preservation_setting():
+    x = g()
+    for name in ("lfm3-vision-chat-1", "lfm3-vision-chat-2"):
+        args = validate_graph.server_args(x, name)
+        assert "--no-reasoning-preserve" in args
+
+
+def test_context_target_is_per_slot_and_reports_small_host_exceptions():
+    graph = {"nodes": {
+        "target": {"ctx": 131072, "parallel": 2},
+        "exception": {"ctx": 65536, "parallel": 2},
+        "legacy": {"ctx": 8192, "parallel": 1},
+    }}
+    warnings = validate_graph.context_target_warnings(graph)
+    assert len(warnings) == 2
+    assert any("nodes.exception" in w and "exception" in w for w in warnings)
+    assert any("nodes.legacy" in w and "below even" in w for w in warnings)
+    validate_graph.validate(g(), check_files=False)
+    assert any("nodes.cpu-smol-decision" in w and "fleet target" in w for w in validate_graph.WARNINGS)
 
 
 def test_server_env_hides_vulkan_when_cpu_only():
@@ -613,3 +724,50 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+    rt["bin"] = "~/.local/share/familia/runtime/b12977/llama-server"
+    a = validate_graph.server_args(x, "coder")
+    assert a[0] == os.path.expanduser(rt["bin"])
+
+
+def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():
+    """Keel R1 (#788): the opt-in is a graph field only. llama-server's own
+    --allow-unauthenticated-tools would turn an empty key file at open time from
+    fail-closed into fail-open, so it is never emitted; the key file always is."""
+    x = g()
+    x["nodes"]["coder"]["server_tools"] = "all"
+    x["nodes"]["coder"]["bind"] = "0.0.0.0"
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+    assert not [e for e in errs(x) if "server_tools" in e]
+    a = validate_graph.server_args(x, "coder")
+    assert not [t for t in a if "unauthenticated" in str(t)], a
+    assert "--api-key-file" in a and "--tools" in a
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = False
+    assert not [t for t in validate_graph.server_args(x, "coder") if "unauthenticated" in str(t)]
+
+
+# --- Keel P2 (#788): gateways.bind is a literal address, not free text ---------------
+
+def _gw_bind_errs(bind):
+    x = g()
+    gw = next(iter(x["gateways"]))
+    x["gateways"][gw]["bind"] = bind
+    return [e for e in errs(x) if "gateways." in e and ".bind" in e]
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "::", "127.0.0.1", "::1", "10.1.2.3", "fe80::1%eth0", "localhost"])
+def test_gateway_bind_literal_addresses_pass(bind):
+    assert _gw_bind_errs(bind) == []
+
+
+@pytest.mark.parametrize("bind", ["gw.example", "localhost.", "LOCALHOST", "[::1]", "0.0.0.0:8080",
+                                  "1.2.3.4 ", " ::1", "", "a b", "999.1.1.1", "127.1", "1.2.3"])
+def test_gateway_bind_free_text_is_refused(bind):
+    e = _gw_bind_errs(bind)
+    assert e and "bind" in e[0], (bind, e)
+
+
+def test_gateway_without_bind_is_unchanged():
+    x = g()
+    for gw in x["gateways"].values():
+        gw.pop("bind", None)
+    assert not [e for e in errs(x) if ".bind" in e and "gateways." in e]

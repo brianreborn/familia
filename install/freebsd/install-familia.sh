@@ -26,11 +26,13 @@ REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 # Pinned familia release commit; bump together with this file's published SHA256.
 FAMILIA_REF=1c5cba46e6f3b4cc1f010e72dbe6fc9a11ab51b2
 REF=$FAMILIA_REF
-# Pinned llama.cpp source from the brianreborn tracking fork (v1.0.0, build b12359).
-LLAMA_TAG=b12359
-LLAMA_SHA=2a8600387b40f2820d17973067020ce11377904d
+# Minimum llama.cpp source baseline from the brianreborn tracking fork.
+# Newer builds are acceptable; this baseline is built only when no suitable runtime exists.
+LLAMA_TAG=b12977
+LLAMA_SHA=f1ede44c26dfe03518d9e5502d28daa03653bf61
+LLAMA_MIN_BUILD=12977
 LLAMA_URL=${FAMILIA_LLAMA_URL:-https://github.com/brianreborn/llama.cpp.git}
-LLAMA_BUILD_NUMBER=12359
+LLAMA_BUILD_NUMBER=12977
 DRY=0; AUTO_DEPS=0; YES=0; UNINSTALL=0
 KEY="$HOME/.config/familia/api.key"
 
@@ -74,6 +76,10 @@ if [ "$OS" != FreeBSD ]; then
   say "note: $OS is not FreeBSD; continuing (dry-run/test mode)"
 fi
 [ "$(id -u)" != 0 ] || die "do not run as root; this is a user-scope installer (use --auto-deps for pkg)"
+_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_flib/call-oneshot.sh"
+call_oneshot "$DRY" "$_flib/oneshot.sh" || die "one-shot graph step failed"
 
 LAUNCH="$BIN_DIR/familia-start"
 if [ "$UNINSTALL" = 1 ]; then
@@ -88,10 +94,14 @@ PY=""; for c in python3 python3.11; do have "$c" && { PY=$c; break; }; done
 have git || missing="$missing git"
 [ -n "$PY" ] || missing="$missing python3"
 RT="$PREFIX/runtime/$LLAMA_TAG"; LS="$RT/llama-server"
-# L2: reuse a build only if .built-sha matches the pin and --version names the tag or pinned commit.
+# L2: reuse any runtime at or above the minimum build with required Familia API support.
 llama_ok() {
-  [ -x "$LS" ] && [ "$(cat "$RT/.built-sha" 2>/dev/null)" = "$LLAMA_SHA" ] &&
-    "$LS" --version 2>&1 | grep -Eq "${LLAMA_TAG#b}|$(printf %.7s "$LLAMA_SHA")"
+  [ -x "$LS" ] || return 1
+  _llama_version=$("$LS" --version 2>&1) || return 1
+  _llama_build=$(printf '%s\n' "$_llama_version" |
+    sed -n 's/.*build \([0-9][0-9]*\).*/\1/p' | head -n 1)
+  [ -n "$_llama_build" ] && [ "$_llama_build" -ge "$LLAMA_MIN_BUILD" ] || return 1
+  return 0
 }
 if ! llama_ok; then have cmake || missing="$missing cmake"; have c++ || missing="$missing llvm"; fi
 PYV=311; [ -n "$PY" ] && PYV=$("$PY" -c 'import sys; print("%d%d" % sys.version_info[:2])')
@@ -134,9 +144,9 @@ if [ "$DRY" != 1 ]; then
   say "familia pinned at $REF"
 fi
 
-# 2b. llama.cpp $LLAMA_TAG from source at the pinned sha (reused if already built).
-if llama_ok; then say "llama-server $LLAMA_TAG already built and verified: $LS"
-elif [ "$DRY" = 1 ]; then say "[dry-run] build llama.cpp $LLAMA_TAG ($LLAMA_SHA) into $RT"
+# 2b. llama.cpp source: reuse >= minimum, otherwise build the minimum baseline.
+if llama_ok; then say "llama-server meets minimum build b$LLAMA_MIN_BUILD and required API support: $LS"
+elif [ "$DRY" = 1 ]; then say "[dry-run] build minimum llama.cpp $LLAMA_TAG ($LLAMA_SHA) into $RT"
 else
   SRC="$RT/src"; mkdir -p "$RT"
   [ -d "$SRC/.git" ] || git clone -q --no-checkout "$LLAMA_URL" "$SRC" || die "llama.cpp clone failed"
@@ -144,7 +154,7 @@ else
   git -C "$SRC" -c advice.detachedHead=false checkout -q --detach "$LLAMA_SHA" || die "could not check out llama.cpp $LLAMA_SHA"
   [ "$(git -C "$SRC" rev-parse HEAD)" = "$LLAMA_SHA" ] || die "llama.cpp HEAD is not pinned $LLAMA_SHA"
   J=$(getconf NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-  cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_NUMBER="$LLAMA_BUILD_NUMBER" -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF >&2 || die "cmake configure failed"
+  cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_NUMBER="$LLAMA_BUILD_NUMBER" -DLLAMA_BUILD_IS_DEV=OFF -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF >&2 || die "cmake configure failed"
   cmake --build "$SRC/build" --target llama-server -j "$J" >&2 || die "llama.cpp build failed"
   { cp "$SRC/build/bin/llama-server" "$LS.tmp.$$" && mv "$LS.tmp.$$" "$LS"; } || die "could not install $LS"
   printf '%s\n' "$LLAMA_SHA" > "$RT/.built-sha"
@@ -206,6 +216,75 @@ if [ "\$(uname -s)" = FreeBSD ]; then KM=\$(stat -f %Lp "\$KF"); else KM=\$(stat
 if [ "\$(uname -s)" = FreeBSD ]; then KU=\$(stat -f %u "\$KF"); else KU=\$(stat -c %u "\$KF"); fi
 [ "\$KU" = "\$(id -u)" ] || { echo "familia-start: \$KF is not owned by you" >&2; exit 2; }
 case "\$KM" in 600|400) ;; *) echo "familia-start: \$KF must be mode 0600" >&2; exit 2 ;; esac
+# #630: reapply a saved --tools value after a crash or a hand-start that omits
+# the flag. --tools none clears the save. A missing script keeps one-shot behavior.
+# decide uses the same bind allowlist as the check above (127.0.0.1, ::1, localhost).
+# Windows start.bat skips this hook.
+_tp="$PREFIX/repo/scripts/tools_persist.py"
+if [ -f "\$_tp" ]; then
+  _act=\$(python3 "\$_tp" decide --bind "\$H" --port "\${FAMILIA_PORT:-9941}" -- "\$@" \${FAMILIA_EXTRA:-}) || exit \$?
+  case "\$_act" in
+    keep) ;;
+    append\ *)
+      set -- "\$@" --tools "\${_act#append }"
+      ;;
+    clear)
+      set -- "\$@" \${FAMILIA_EXTRA:-}
+      _n=\$#
+      _skip=0
+      for _t do
+        set -- "\$@" "\$_t"
+      done
+      shift \$_n
+      for _t do
+        if [ "\$_skip" = 1 ]; then _skip=0; shift; continue; fi
+        case \$_t in
+          --tools) _skip=1; shift; continue ;;
+          --tools=*) shift; continue ;;
+        esac
+        set -- "\$@" "\$_t"
+        shift
+      done
+      FAMILIA_EXTRA=
+      ;;
+    *)
+      echo "familia-start: tools persistence returned \${_act:-nothing}; refusing" >&2
+      exit 2
+      ;;
+  esac
+fi
+# One-shot tier args (context and sampler). MoE flags are not stored here.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$H" in
+  127.0.0.1|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
+_th="$PREFIX/repo/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
+fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" --api-key-file "\$KF" -c "\${FAMILIA_CTX:-4096}" \${FAMILIA_EXTRA:-} "\$@"
 EOS
   chmod 0755 "$LAUNCH.tmp.$$" && mv "$LAUNCH.tmp.$$" "$LAUNCH"

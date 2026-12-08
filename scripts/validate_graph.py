@@ -19,12 +19,47 @@ Exit 0 when valid, 1 with one line per problem otherwise (2 for a usage error).
                  host swap total MiB is below the budget (SSD/VVRAM ops gate; docs/vvram-ssd/LAYER.md).
 Never guesses or inflates. Schema: scripts/graph_types.py, docs/graph-types.md.
 """
-import hashlib, json, os, struct, sys, unicodedata
+import hashlib, json, os, re, struct, sys, unicodedata
 import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from graph_types import validate_types, TYPES  # noqa: E402
+from graph_types import validate_types, TYPES, model_class, sidecar_budget_mib  # noqa: E402
+from loopback import is_loopback  # noqa: E402,F401
 
 KV_BYTES = {"f16": 2.0, "bf16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625, "f32": 4.0}
+
+
+def runtime_version_error(runtime, returncode, output):
+    """Check a runtime's declared minimum; llama.cpp commit is provenance, not an upper pin."""
+    if returncode:
+        return f"version command exited {returncode}"
+    if runtime.get("kind") == "llama-server":
+        if str(runtime.get("commit", "")).startswith("pkg:"):
+            return None
+        minimum = runtime.get("min_build")
+        if minimum is None:
+            baseline = re.search(r"\bb(\d{4,6})\b", str(runtime.get("build", "")), re.I)
+            minimum = int(baseline.group(1)) if baseline else None
+        if minimum is None:
+            return "runtime has no min_build; cannot validate a llama.cpp minimum"
+        match = re.search(r"\bbuild\s+(\d+)\b", output, re.I)
+        if not match:
+            return f"version output does not report a build number (minimum b{minimum})"
+        actual = int(match.group(1))
+        if actual < minimum:
+            return f"reports build b{actual}, below minimum b{minimum}"
+        return None
+    commit = str(runtime.get("commit", ""))
+    if commit and commit[:9] not in output:
+        return f"does not report commit {commit}"
+    return None
+
+
+def runtime_feature_error(runtime, returncode, output):
+    if runtime.get("kind") == "llama-server":
+        if returncode or "--api-key-file" not in output:
+            return "does not provide required --api-key-file support"
+    return None
+
 
 def gguf_meta(path):
     """Minimal GGUF v2/v3 metadata reader (stdlib only)."""
@@ -44,7 +79,11 @@ def gguf_meta(path):
             if t == 9:
                 et, n = struct.unpack("<IQ", f.read(12))
                 if et in fmt and et != 8:
-                    f.seek(struct.calcsize(fmt[et]) * n, 1); return ("array", n, None)
+                    size = struct.calcsize(fmt[et])
+                    if n <= 256:
+                        values = tuple(struct.unpack(fmt[et], f.read(size))[0] for _ in range(n))
+                        return ("array", n, None, values)
+                    f.seek(size * n, 1); return ("array", n, None)
                 h = hashlib.sha256() if et == 8 else None
                 for _ in range(n):
                     v = rval(et)
@@ -64,7 +103,30 @@ def vocab(meta):
 def kv_mib(meta, arch, ctx, kv_type):
     g = lambda k: meta.get(f"{arch}.{k}")
     layers, heads_kv, emb, heads = g("block_count"), g("attention.head_count_kv"), g("embedding_length"), g("attention.head_count")
-    if not all(isinstance(x, int) and x for x in (layers, heads_kv, emb, heads)):
+    if not all(isinstance(x, int) and x for x in (layers, emb, heads)):
+        return None
+    if isinstance(heads_kv, tuple) and len(heads_kv) == 4 and heads_kv[0] == "array":
+        counts = heads_kv[3]
+        if len(counts) != layers or not all(isinstance(x, int) and x >= 0 for x in counts):
+            return None
+        pattern = g("attention.sliding_window_pattern")
+        if pattern is None:
+            windows = (False,) * layers
+        elif isinstance(pattern, tuple) and len(pattern) == 4 and pattern[0] == "array" and len(pattern[3]) == layers:
+            windows = pattern[3]
+        else:
+            return None
+        window = g("attention.sliding_window")
+        if any(windows) and (not isinstance(window, int) or window <= 0):
+            return None
+        key_dim = g("attention.key_length") or emb // heads
+        value_dim = g("attention.value_length") or key_dim
+        if not all(isinstance(x, int) and x > 0 for x in (key_dim, value_dim)):
+            return None
+        tokens = sum(count * (min(ctx, window) if sliding else ctx)
+                     for count, sliding in zip(counts, windows))
+        return tokens * (key_dim + value_dim) * KV_BYTES[kv_type] / 2**20
+    if not isinstance(heads_kv, int) or heads_kv <= 0:
         return None
     head_dim = g("attention.key_length") or emb // heads
     # Hybrid models (e.g. qwen35) keep KV only on every Nth full-attention
@@ -94,6 +156,20 @@ def load(path):
 
 WARNINGS = []  # margin-only RAM guidance from the last validate() call
 
+def sidecar_budget_errors(graph, sidecar_totals, env=None):
+    """#199: class: sidecar models have their own small RAM budget per host (hosts.<h>.sidecar_ram_mib,
+    else FAMILIA_SIDECAR_BUDGET_MIB, else 1024 MiB). Over budget is refused, never silently absorbed by
+    the primaries' RAM or by evicting them."""
+    out = []
+    for h, used in sorted(sidecar_totals.items()):
+        budget = sidecar_budget_mib((graph.get("hosts") or {}).get(h), env)
+        if used > budget:
+            out.append(f"hosts.{h}: sidecar models need ~{used:.0f} MiB > sidecar budget {budget} MiB "
+                       f"(raise hosts.{h}.sidecar_ram_mib or FAMILIA_SIDECAR_BUDGET_MIB, or drop `class: sidecar` "
+                       f"from a model that is really a work model)")
+    return out
+
+
 def validate(graph, check_files=True, host=None):
     del WARNINGS[:]
     """Typed schema check, then GGUF/RAM checks. Returns (errors, {host: est MiB})."""
@@ -112,6 +188,7 @@ def validate(graph, check_files=True, host=None):
     errs = list(dict.fromkeys(errs))
     if not errs:
         WARNINGS.extend(routing_warnings(graph))
+        WARNINGS.extend(context_target_warnings(graph))
     if errs or not check_files:
         return errs, {}
     # Host scope (same rule as check_swap_budgets): file-existence and RAM totals are only
@@ -131,6 +208,12 @@ def validate(graph, check_files=True, host=None):
     if host is None:
         host = local
     hosts, models, totals = graph["hosts"], graph["models"], {}
+    sidecar_totals = {}   # class: sidecar RAM per host (#199); also part of `totals` (physical RAM)
+
+    def _charge(host_name, node_name, mib):
+        totals[host_name] = totals.get(host_name, 0.0) + mib
+        if model_class(graph, node_name) == "sidecar":
+            sidecar_totals[host_name] = sidecar_totals.get(host_name, 0.0) + mib
     base = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
     for rn, r in graph["runtimes"].items():
         if "bin" in r and "--check-runtimes" in sys.argv and (host is None or host in r.get("hosts", [])):
@@ -138,7 +221,12 @@ def validate(graph, check_files=True, host=None):
             if not os.access(b, os.X_OK): errs.append(f"runtimes.{rn}: binary not executable: {b}"); continue
             import subprocess
             v = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30)
-            if str(r["commit"])[:9] not in v.stdout + v.stderr: errs.append(f"runtimes.{rn}: {b} does not report commit {r['commit']}")
+            problem = runtime_version_error(r, v.returncode, v.stdout + v.stderr)
+            if not problem and r.get("kind") == "llama-server":
+                h = subprocess.run([b, "--help"], capture_output=True, text=True, timeout=30)
+                problem = runtime_feature_error(r, h.returncode, h.stdout + h.stderr)
+            if problem:
+                errs.append(f"runtimes.{rn}: {b} {problem}")
     metas = {}
     for name, n in graph["nodes"].items():
         if n["status"] == "planned": continue
@@ -149,11 +237,24 @@ def validate(graph, check_files=True, host=None):
         if rt.get("kind") == "sm11-legacy" or str(m.get("gguf", "")).endswith(".bin"):
             path = os.path.expanduser(m["gguf"])
             if os.path.isfile(path):
-                totals[n["host"]] = totals.get(n["host"], 0.0) + os.path.getsize(path) / 2**20 + n.get("cache_ram_mib", 0)
+                _charge(n["host"], name, os.path.getsize(path) / 2**20 + n.get("cache_ram_mib", 0))
             continue
         path = os.path.expanduser(m["gguf"])
         if not os.path.isfile(path):
             errs.append(f"nodes.{name}: model file not found: {path}"); continue
+        mmproj_path = os.path.expanduser(m["mmproj"]) if m.get("mmproj") else None
+        mmproj_mib = 0.0
+        if mmproj_path:
+            if not os.path.isfile(mmproj_path):
+                errs.append(f"nodes.{name}: mmproj file not found: {mmproj_path}")
+            else:
+                mmproj_mib = os.path.getsize(mmproj_path) / 2**20
+                if m.get("mmproj_sha256") and "--verify-sha" in sys.argv:
+                    h = hashlib.sha256()
+                    with open(mmproj_path, "rb") as f:
+                        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+                    if h.hexdigest() != m["mmproj_sha256"]:
+                        errs.append(f"models.{n['model']}: mmproj sha256 mismatch ({h.hexdigest()})")
         try: meta = gguf_meta(path)
         except Exception as e: errs.append(f"nodes.{name}: cannot read GGUF: {e}"); continue
         arch = meta.get("general.architecture")
@@ -196,8 +297,8 @@ def validate(graph, check_files=True, host=None):
                 continue
             gp = gpus[gpu_index]
             frac = min(ngl, layers + 1) / (layers + 1)
-            need = frac * (os.path.getsize(path) / 2**20 + (kv or 0)) + n["offload"].get("vram_reserve_mib", 0)
-            if isinstance(gp.get("vram_mib"), int) and need > gp["vram_mib"]:
+            need = frac * (os.path.getsize(path) / 2**20 + mmproj_mib + (kv or 0)) + n["offload"].get("vram_reserve_mib", 0)
+            if isinstance(gp.get("vram_mib"), int) and gp["vram_mib"] > 0 and need > gp["vram_mib"]:
                 errs.append(f"nodes.{name}: offload ngl {ngl} needs ~{need:.0f} MiB VRAM > GPU {n['offload']['main_gpu']} vram_mib {gp['vram_mib']}")
         # Prompt-cache state for one full slot is roughly that slot's KV; if
         # --cache-ram is smaller, llama.cpp skips caching on every request.
@@ -216,7 +317,7 @@ def validate(graph, check_files=True, host=None):
                 errs.append(msg)
             else:
                 WARNINGS.append(msg + " (non-Android: advisory; raise cache_ram_mib when you want prompt cache)")
-        weight_mib = os.path.getsize(path) / 2**20
+        weight_mib = os.path.getsize(path) / 2**20 + mmproj_mib
         # Software VVRAM (docs/vvram-ssd/LAYER.md): mmap + swap_budget means weights are
         # file/swap-backed; counting the full GGUF as RAM hard-fails named large model on 24 GiB hosts.
         # Still charge KV + cache_ram + overhead; warn so operators keep swap measured.
@@ -225,7 +326,7 @@ def validate(graph, check_files=True, host=None):
                 f"nodes.{name}: mmap+swap_budget — GGUF {weight_mib:.0f} MiB not charged to hard RAM total"
             )
             weight_mib = 0.0
-        totals[n["host"]] = totals.get(n["host"], 0.0) + weight_mib + (kv or 0) + 256 + n["cache_ram_mib"]
+        _charge(n["host"], name, weight_mib + (kv or 0) + 256 + n["cache_ram_mib"])
     for sn, sp in (graph.get("speculative") or {}).items():
         t = graph["nodes"][sp["target"]]
         if "planned" in (t["status"], sp.get("status")) or sp["mode"] != "draft" or sp["target"] not in metas: continue  # planned speculation loads nothing
@@ -261,6 +362,7 @@ def validate(graph, check_files=True, host=None):
             return True
         return False
 
+    errs.extend(sidecar_budget_errors(graph, sidecar_totals))
     for h, total in totals.items():
         # RAM safety (docs/ram-safety.md). Android phones stay hard-fail on overcommit.
         # Swap-rich desktops/laptops/servers (angel-class): overcommit and tight margins are
@@ -367,6 +469,22 @@ def merge_args(base, extra):
 
 # Model roles the green-roomz graph-proxy manifest can carry (start_graph.local_topology).
 PROXY_ROUTABLE_ROLES = ("chat", "coder", "general", "reasoning")
+
+
+def context_target_warnings(graph):
+    """Report legacy placements below the fleet's per-slot context target."""
+    out = []
+    for name, node in sorted((graph.get("nodes") or {}).items()):
+        ctx, parallel = node.get("ctx"), node.get("parallel")
+        if not isinstance(ctx, int) or not isinstance(parallel, int) or parallel <= 0:
+            continue
+        per_slot = ctx // parallel
+        if per_slot < 65536:
+            detail = ("below even the 32768 exceptionally-small-host exception"
+                      if per_slot < 32768 else "requires a documented, measured exceptionally-small-host exception")
+            out.append(f"nodes.{name}: {per_slot} context tokens per slot below the 65536 fleet target; {detail} "
+                       "(REQUIREMENTS.md); do not exceed the model's supported context")
+    return out
 
 
 def routing_warnings(graph):
@@ -602,8 +720,11 @@ def normalize_role(role):
     role = "".join(c for c in role if unicodedata.category(c) != "Cf").strip()
     return unicodedata.normalize("NFKC", role).casefold()
 # TYPE presumption when neither node nor model declares `tool_capable`.
+# text/vision/audio are catalog roles (phone models) and graph-facing names. They get the
+# same default as chat/coder. decision/embed/diffusion stay without that default.
 TOOL_CAPABLE_BY_TYPE = {"coder": True, "chat": True, "general": True, "reasoning": True,
-                        "embed": False, "decision": False, "vision": False, "diffusion": False}
+                        "text": True, "vision": True, "audio": True,
+                        "embed": False, "decision": False, "diffusion": False}
 
 
 def is_unknown_role(role):
@@ -611,11 +732,15 @@ def is_unknown_role(role):
     if not isinstance(role, str) or not role:
         return False
     return role not in (set(FAIL_CLOSED_TYPES) | set(TOOL_CAPABLE_BY_TYPE) | {"stt", "tts"})
-# Back-compat name: per-TYPE default expressed as a policy (derived from capability).
-# H4: the default grant is read-only. Shell/write tools (exec_shell_command, write_file, edit_file)
-# are granted only when `server_tools` explicitly lists them (or says "all").
+# The default grant for a tool-capable model is the full llama-server tool set.
+# READ_ONLY_TOOLS remains the file-only subset; it is not the default.
+# decision/embed/diffusion and guardian/pentest/defender do not get this default.
+DEFAULT_SERVER_TOOLS = [
+    "read_file", "file_glob_search", "grep_search",
+    "exec_shell_command", "write_file", "edit_file", "get_info",
+]
 READ_ONLY_TOOLS = ["read_file", "file_glob_search", "grep_search", "get_info"]
-TOOL_POLICY_BY_TYPE = {t: (list(READ_ONLY_TOOLS) if c else []) for t, c in TOOL_CAPABLE_BY_TYPE.items()}
+TOOL_POLICY_BY_TYPE = {t: (list(DEFAULT_SERVER_TOOLS) if c else []) for t, c in TOOL_CAPABLE_BY_TYPE.items()}
 TOOL_POLICY_BY_TYPE.update({t: [] for t in FAIL_CLOSED_TYPES})
 
 
@@ -627,23 +752,8 @@ def node_type(graph, name):
     return normalize_role(m.get("role"))
 
 
-def _loopback(bind):
-    """True only for a loopback bind: localhost (any case, no DNS), 127.0.0.0/8
-    (e.g. 127.0.0.2), ::1, [::1], and IPv4-mapped ::ffff:127.x / [::ffff:127.x].
-    ::, 0.0.0.0, other DNS names, and anything unparseable are NOT loopback
-    (fail-safe). Uses ipaddress only — never resolves names."""
-    import ipaddress
-    b = str(bind or "").strip()
-    if b.lower() == "localhost":
-        return True
-    if b.startswith("[") and b.endswith("]"):
-        b = b[1:-1]
-    try:
-        ip = ipaddress.ip_address(b)
-    except ValueError:
-        return False
-    mapped = getattr(ip, "ipv4_mapped", None)
-    return (mapped or ip).is_loopback
+# TR-6: one shared loopback check (scripts/loopback.py); _loopback kept for callers/tests.
+_loopback = is_loopback
 
 
 def tool_capable(graph, name):
@@ -677,8 +787,8 @@ def tool_policy(graph, name):
     - guardian/pentest/defender fail closed to [] regardless of override or route (TOOLS-005).
     - A present `server_tools` key is authoritative: "all"/non-empty list verbatim; [], none,
       false, "" are an explicit opt-out, also via nexus (TOOLS-006/009).
-    - Otherwise capability: directly tool-capable on a loopback bind -> READ_ONLY_TOOLS (H4;
-      TOOLS-007/008); shell/write tools need an explicit server_tools;
+    - Otherwise capability: directly tool-capable on a loopback bind -> DEFAULT_SERVER_TOOLS
+      (the full set, including shell and write). A tool server still requires --api-key-file (H4).
       tool-capable via a validated `tool_route` -> the target's tool_policy (TOOLS-009); else []."""
     n = graph["nodes"][name]
     if is_fail_closed(graph, name):
@@ -691,7 +801,7 @@ def tool_policy(graph, name):
             return st
         return []
     if tool_capable(graph, name) and _loopback(n.get("bind")):
-        return list(READ_ONLY_TOOLS)
+        return list(DEFAULT_SERVER_TOOLS)
     t = tool_route(graph, name) if n.get("tool_route") else None
     if t:
         return tool_policy(graph, t)  # routed grant = the target's own validated grant
@@ -719,19 +829,185 @@ def launch_auth_argv(graph, name, env=None):
     return ["--api-key-file", tool_key_path(graph["nodes"][name], env)]
 
 
+# Llama Chat "Enable MCP" checkbox. On whenever a launch carries a tools grant.
+LLAMA_CHAT_MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
+
+
 def launch_tools_argv(graph, name):
-    """--tools plus, on every tool-enabled server, --api-key-file (H4): llama-server then
-    requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
+    """--tools plus, on every tool-enabled server, Enable MCP and --api-key-file (H4): llama-server
+    then requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
     never the key, so it does not show in argv/ps. No-tools launches still get the key
     from server_args via launch_auth_argv."""
     ta = tools_argv(graph, name)
-    return ta + launch_auth_argv(graph, name) if ta else []
+    return ta + LLAMA_CHAT_MCP_ARGV + launch_auth_argv(graph, name) if ta else []
 
 
 def quantized_v_needs_fa(n):
     """llama-server refuses a quantized V cache without flash attention ('quantized V cache requires
     flash_attn'): kv_type q8_0/q4_0 with flash_attn: false is launched with -fa on (and warned)."""
     return n.get("kv_type") in ("q8_0", "q4_0") and not n.get("flash_attn")
+
+
+# Architectures whose KV cache is partly recurrent/SSM or sliding-window. llama.cpp (b11374 verified on a
+# throwaway qwen35 server, b12844 source: common_init_ and server load_model) ACCEPTS the shift flags there
+# but disables them with a warning, so generation still ends with finish_reason "length" at n_ctx. The flags
+# are therefore still passed (harmless, and they take effect if a build learns to shift); for these archs the
+# router's sliding window and max_tokens clamp (graph_router._fit_context) are the working fallback, and a
+# warning is logged when the argv is built.
+NON_SHIFTABLE_ARCH = {"qwen35", "qwen35moe", "qwen3next", "mamba", "mamba2", "rwkv6", "rwkv7", "jamba",
+                      "falcon-h1", "lfm2", "lfm3", "gemma3n", "granitehybrid", "nemotron_h"}
+DEFAULT_KEEP = 512
+
+
+def agent_nodes(graph):
+    """Nodes that serve an agent (agents.<a>.aliases.<role> -> alias or node -> node)."""
+    import graph_types as _gt
+    out = set()
+    for ag in (graph.get("agents") or {}).values():
+        for ref in (ag.get("aliases") or {}).values():
+            al = (graph.get("aliases") or {}).get(ref)
+            tgt = _gt.alias_primary(al) if al is not None else ref
+            if tgt in (graph.get("nodes") or {}):
+                out.add(tgt)
+    return out
+
+
+def context_shift_argv(graph, name):
+    """`--context-shift --keep N --cache-reuse 256` for EVERY non-embedding node by default so a long
+    loop keeps generating (and re-uses its prefix) instead of stopping with finish_reason "length".
+    node.context_shift: false = off, true = default keep, N = keep N tokens.
+    Archs whose KV cannot shift (recurrent/hybrid) still get the flags; llama.cpp disables them with
+    its own warning, so we log ours and rely on the router's sliding window for that arch only."""
+    n = graph["nodes"][name]
+    want = n.get("context_shift")
+    if want is False or n.get("embeddings"):
+        return []
+    arch = str((graph["models"].get(n.get("model")) or {}).get("arch") or "").casefold()
+    if want is None:
+        want = True
+    keep = DEFAULT_KEEP if want is True else int(want)
+    if keep < 0:
+        raise SystemExit(f"graph: ERROR: nodes.{name}: context_shift keep must be >= 0")
+    if arch in NON_SHIFTABLE_ARCH:
+        print(f"graph: WARNING: nodes.{name}: arch {arch!r} cannot shift its KV cache; llama.cpp will disable "
+              "--context-shift for it. The router's sliding window and max_tokens clamp apply instead.",
+              file=sys.stderr)
+    return ["--context-shift", "--keep", str(keep), "--cache-reuse", "256"]
+
+
+_MIB = 1024 * 1024
+# A cache under this is left off: llama.cpp stops if the cache cannot hold the
+# experts one batch selects. A large MoE (10% of experts at or above 512 MiB)
+# keeps that floor; a small MoE may use a cache down to 128 MiB.
+_MOE_CACHE_FLOOR_LARGE = 512
+_MOE_CACHE_FLOOR_SMALL = 128
+# MoE architectures whose name does not contain "moe".
+_MOE_ARCHS = {"gpt-oss"}
+
+
+def is_moe_arch(arch):
+    """True for a Mixture-of-Experts architecture (name contains moe, or a known exception)."""
+    a = str(arch or "").casefold()
+    return "moe" in a or a in _MOE_ARCHS
+
+
+def moe_weight_mib(model, entry=None):
+    """(file MiB or None, expert MiB or None).
+
+    Expert bytes default to 90% of the file: on an A3B-class MoE the experts are
+    most of the GGUF. model.expert_mib overrides that when the record has a count.
+    """
+    raw = None
+    if isinstance(entry, dict) and entry.get("bytes"):
+        raw = int(entry["bytes"])
+    elif isinstance(model, dict) and model.get("bytes"):
+        raw = int(model["bytes"])
+    if isinstance(model, dict) and model.get("expert_mib") is not None:
+        expert = int(model["expert_mib"])
+    elif raw:
+        expert = (raw * 9 // 10) // _MIB
+    else:
+        expert = None
+    return (raw // _MIB) if raw else None, expert
+
+
+def _offload_gpu(graph, node):
+    """(gpu in use, vram_mib). vram_mib is 0 on shared memory and None when unmeasured."""
+    off = node.get("offload") or {}
+    try:
+        ngl = int(off.get("ngl") or 0)
+    except (TypeError, ValueError):
+        ngl = 0
+    if ngl <= 0:
+        return False, None
+    host = (graph.get("hosts") or {}).get(node.get("host")) or {}
+    gpus = host.get("gpus") or []
+    idx = off.get("main_gpu") if isinstance(off.get("main_gpu"), int) else 0
+    vram = None
+    if isinstance(gpus, list) and 0 <= idx < len(gpus) and isinstance(gpus[idx], dict) and "vram_mib" in gpus[idx]:
+        vram = gpus[idx].get("vram_mib")
+    return True, vram
+
+
+def moe_cache_mib(expert_mib, vram_mib, ram_mib, reserve_mib):
+    """VRAM cache size: about 10% of the experts, capped by the memory that holds it.
+
+    Discrete VRAM caps the cache at a quarter of that GPU. Shared or unmeasured
+    VRAM caps it at a tenth of host RAM after the reserve. 0 leaves the cache off
+    (llama.cpp's own default) when there is no size to trust or the cap is too
+    small to hold one batch of experts.
+    """
+    if not expert_mib or expert_mib <= 0:
+        return 0
+    natural = int(expert_mib) // 10
+    floor = _MOE_CACHE_FLOOR_SMALL if natural < _MOE_CACHE_FLOOR_LARGE else _MOE_CACHE_FLOOR_LARGE
+    want = natural
+    if isinstance(vram_mib, int) and vram_mib > 0:
+        want = min(want, vram_mib * 25 // 100)
+    elif isinstance(ram_mib, int) and ram_mib > 0:
+        free = int(ram_mib) - int(reserve_mib or 0)
+        want = min(want, max(0, free) // 10)
+    else:
+        return 0
+    return want if want >= floor else 0
+
+
+def moe_cache_argv(graph, name, build, entry=None):
+    """llama-server MoE-cache flags for one node, or [] when they must stay off.
+
+    Applied only when the model is MoE, the node offloads to a GPU (ngl > 0), and
+    the pinned build actually has the flag. Experts that fit in discrete VRAM stay
+    on the GPU. Otherwise -cmoe keeps them on the host and --moe-cache-mib sizes
+    the hot cache. -lm mlock pins the file when it fits in host RAM after the
+    reserve and the node did not already choose a load mode. --moe-cache-cpu-share
+    and the direct-I/O switch are not emitted: no registered build lists them, and
+    llama.cpp already turns direct I/O on when mapped experts exceed about 1.2x
+    the memory available.
+    """
+    import llama_flags
+    n = graph["nodes"][name]
+    m = (graph.get("models") or {})[n["model"]]
+    if not is_moe_arch(m.get("arch")):
+        return []
+    gpu, vram = _offload_gpu(graph, n)
+    if not gpu:
+        return []
+    file_mib, expert = moe_weight_mib(m, entry)
+    if isinstance(vram, int) and vram > 0 and expert and expert < (vram * 70 // 100):
+        return []
+    host = (graph.get("hosts") or {}).get(n.get("host")) or {}
+    out = []
+    if llama_flags.supports(build, "-cmoe") is True:
+        out += ["-cmoe"]
+    size = moe_cache_mib(expert, vram, host.get("ram_mib"), host.get("reserve_ram_mib"))
+    if size and llama_flags.supports(build, "--moe-cache-mib") is True:
+        out += ["--moe-cache-mib", str(size)]
+    ram = host.get("ram_mib")
+    reserve = int(host.get("reserve_ram_mib") or 0)
+    if (not n.get("load_mode") and file_mib and isinstance(ram, int) and file_mib <= int(ram) - reserve
+            and llama_flags.supports(build, "-lm") is True):
+        out += ["-lm", "mlock"]
+    return out
 
 
 def server_args(graph, name):
@@ -743,6 +1019,8 @@ def server_args(graph, name):
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
          "-c", str(n["ctx"]), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
+    if m.get("mmproj"):
+        a += ["--mmproj", os.path.expanduser(m["mmproj"])]
     if n["offload"]["ngl"]: a += ["-sm", n["offload"]["split"], "-mg", str(n["offload"]["main_gpu"])]
     if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")
@@ -755,10 +1033,16 @@ def server_args(graph, name):
     names = sorted(al for al, x in graph["aliases"].items() if _gt.alias_primary(x) == name)
     if names: a += ["--alias", names[0]]
     a += ["--cache-ram", str(n["cache_ram_mib"])]
+    a += context_shift_argv(graph, name)
     # llama-ui Server Tools: /tools is feature_disabled (403) unless --tools is set at launch.
     # DUP-04/CFG-SPEC-TOOLS: explicit per-TYPE decision on every launch (override via server_tools).
     # CFG-GRAPH-NODES-112: every llama-server launch also gets --api-key-file, tools or not.
     a += launch_tools_argv(graph, name) or launch_auth_argv(graph, name)
+    # allow_unauthenticated_tools is only the operator's opt-in for a non-loopback tools grant
+    # (graph_types / protograph). It is never forwarded as llama-server's
+    # --allow-unauthenticated-tools: that flag only switches off llama-server's own refusal to
+    # serve tools without a loaded API key, i.e. it would turn a key file that is empty at open
+    # time from fail-closed into fail-open. Keep llama-server's check as the second layer.
     # Model parameters (#51): REQUIRED + RECOMMENDED from the model database (cards, configs,
     # GGUF), node.sampling / override_reasons applied. A REQUIRED one that cannot be met is fatal.
     import model_db
@@ -798,6 +1082,9 @@ def server_args(graph, name):
             if "draft_kv_type" in sp: a += ["-ctkd", sp["draft_kv_type"], "-ctvd", sp["draft_kv_type"]]
         else:
             a += ["--spec-type", sp["spec_type"]]
+    # MoE cache (VRAM hot experts, the rest on the host). No-op for a dense model,
+    # a CPU node, or a build that does not have the flags.
+    a += moe_cache_argv(graph, name, build, e)
     # #83 Race: prefer CPU pack for ngl==0; if stuck on Vulkan prebuilt, --no-op-offload.
     import miryam_perf_seatbelts as mps
     bin_path, _rt_used, _notes = mps.prefer_cpu_runtime_bin(graph, name)
@@ -861,12 +1148,24 @@ def main(argv):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import hosts_overlay
     # Privacy lint runs on the tracked file *before* overlay merge (#104).
-    privacy_errs = hosts_overlay.privacy_lint_graph(graph, path_label=path, raw_text=raw_text)
+    # Findings are warnings only: they must not fail load, start, or lint.
+    privacy_warns = hosts_overlay.privacy_lint_graph(graph, path_label=path, raw_text=raw_text)
     hosts_overlay.merge_connection_overlay(graph, graph_path=path)
+    import security_levels  # local security level overlay: status only (docs/security-levels.md)
+    try:
+        security_levels.apply(graph, quiet=False)
+    except security_levels.SecurityLevelError as exc:
+        print("graph: ERROR: security level: %s" % exc, file=sys.stderr)
+        return 1
     if o["host"] and o["host"] not in graph.get("hosts", {}):
         print(f"graph: ERROR: no host {o['host']!r}", file=sys.stderr); return 1
+    # #630: a stale generated/graph-HOST.yaml that dropped server_tools still
+    # launches with the fleet graph.yaml value. An explicit key wins.
+    import tools_persist
+    tools_persist.restore_server_tools(graph)
     errs, totals = validate(graph, check_files=not o["no_files"], host=o["host"])
-    errs = list(privacy_errs) + list(errs)
+    for w in privacy_warns:
+        print(f"graph: WARNING: {w}", file=sys.stderr)
     from transport_graph import validate_transports
     errs += validate_transports(graph)  # meshes: (ssh nexus / bittorrent), #22
     if o["check_swap"]:
@@ -881,7 +1180,7 @@ def main(argv):
         print(f"graph: ERROR: node {o['args']!r} is on host {graph['nodes'][o['args']]['host']!r}, not {o['host']!r}", file=sys.stderr)
         return 1
     if o["args"]:
-        import shlex   # POSIX-sh quoted; plain args print unchanged; serve.sh evals it into "$@"
+        import shlex   # POSIX-sh quoted for display and parsing by serve_argv.py
         print(shlex.join(server_args(graph, o["args"]))); return 0
     if o["explain"]:
         print("\n".join(explain(graph, o["explain"]))); return 0
