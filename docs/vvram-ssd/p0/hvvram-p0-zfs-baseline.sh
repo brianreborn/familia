@@ -63,6 +63,22 @@ if [ "$APPLY" -eq 1 ]; then
 fi
 case "$ALLOW_SERIAL$BRIDGE_SERIAL" in *__*) die "serial placeholder present; use the private copy";; esac
 
+# The fstab paths can be changed for a dry run only (tests); a real run always uses /etc.
+if [ "$APPLY" -eq 0 ] && [ -n "${HVVRAM_P0_FSTAB:-}" ]; then
+  FSTAB=$HVVRAM_P0_FSTAB; FSTAB_ORIG=$FSTAB.hvvram-p0.orig
+fi
+# The original-fstab backup must be a plain, non-empty file and never a symlink. Checked
+# first, before any state is read or changed: a rollback that cannot restore fstab must
+# not destroy the pool, the partition table or the swap setup, and must not report success.
+if [ -L "$FSTAB_ORIG" ]; then
+  die "$FSTAB_ORIG is a symlink; refusing to use it. Nothing was changed."
+fi
+if [ "$MODE" = rollback ]; then
+  if [ ! -f "$FSTAB_ORIG" ] || [ ! -s "$FSTAB_ORIG" ]; then
+    die "rollback needs the original backup $FSTAB_ORIG (a non-empty regular file); it is missing or empty. Nothing was changed."
+  fi
+fi
+
 # Output dir: fresh and private (mktemp -d, mode 0700). A dry run removes it on exit;
 # a real run keeps it for the record. The base can be changed for a dry run only.
 OUTBASE=/var/tmp
@@ -146,7 +162,7 @@ done)
 HASTABLE=0
 if gpart show "$DEV" >/dev/null 2>&1; then HASTABLE=1; fi
 if [ "$MODE" = build ] && [ "$HASTABLE" -eq 1 ]; then
-  die "$DEV has a partition table; if a previous run left it, run --rollback first"
+  die "$DEV has a partition table; if a previous run left it, run --rollback first; an empty table left by hand must be removed first (gpart destroy), this script never does that in build mode"
 fi
 if [ "$MODE" = rollback ] && [ "$HASTABLE" -eq 1 ]; then
   bad=$(gpart show -l -p "$DEV" | awk '$1 != "=>" && NF >= 4 && $3 != "-" && $4 != "hvv0" { print $3 "(" $4 ")" }')
@@ -162,8 +178,7 @@ if [ "$MODE" = rollback ]; then
   if swapinfo | grep -q "zvol/$POOL/swap"; then run swapoff "/dev/zvol/$POOL/swap"; fi
   if [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then run zpool destroy "$POOL"; fi
   if [ "$HASTABLE" -eq 1 ]; then run gpart destroy -F "$DEV"; fi
-  if [ -f "$FSTAB_ORIG" ]; then run cp -p "$FSTAB_ORIG" "$FSTAB"
-  else echo "no $FSTAB_ORIG: $FSTAB left as is"; fi
+  run cp -p "$FSTAB_ORIG" "$FSTAB"
   run sysctl vfs.zfs.arc.max=0 vfs.zfs.arc.min=0     # 0 = back to auto
   if swapinfo | grep -q "/dev/$BRIDGE.eli"; then run swapoff "/dev/$BRIDGE.eli"; fi
   run swapon "/dev/$DEV"

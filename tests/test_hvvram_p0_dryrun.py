@@ -93,7 +93,10 @@ def env():
         }
         for k, v in files.items():
             (data / k).write_text(v)
-        yield {"work": work, "stubs": stubs, "data": data, "out": out, "script": script}
+        fsdir = work / "fs"
+        fsdir.mkdir(mode=0o700)
+        (fsdir / "fstab").write_text("/dev/ada1 none swap sw 0 0\n")
+        yield {"work": work, "stubs": stubs, "data": data, "out": out, "script": script, "fs": fsdir}
     finally:
         shutil.rmtree(work)
 
@@ -103,6 +106,7 @@ def run(env, *args, script=None):
         "PATH": "%s:/usr/bin:/bin" % env["stubs"],
         "STUB_DATA": str(env["data"]),
         "HVVRAM_P0_OUTBASE": str(env["out"]),
+        "HVVRAM_P0_FSTAB": str(env["fs"] / "fstab"),
         "LC_ALL": "C",
     }
     p = subprocess.run(
@@ -129,7 +133,7 @@ def test_dry_run_plans_without_changing_anything(env):
     assert "target: /dev/ada1 (OCZ-VERTEX2 %s)" % SERIAL in out
     for planned in (
         "+ swapoff /dev/ada1",
-        "+ cp -p /etc/fstab /etc/fstab.hvvram-p0.orig",
+        "+ cp -p %s/fstab %s/fstab.hvvram-p0.orig" % (env["fs"], env["fs"]),
         "+ gpart create -s gpt ada1",
         "+ zpool create -o ashift=12",
         "zvol swap skipped (default)",
@@ -231,15 +235,84 @@ def test_rollback_dry_run_own_pool_only(env):
     write(env, "zstatus_hvv", "config:\n\thvv\tONLINE\n\t  /dev/ada1p1\tONLINE\n")
     write(env, "gpart_ada1", "=> 40 100 ada1 GPT (149G)\n 40 100 ada1p1 hvv0 (149G)\n")
     write(env, "glabel", "gpt/hvv0 N/A ada1p1\n")
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
     p, _ = run(env, "--rollback")
     assert p.returncode == 0, p.stderr
+    assert "+ cp -p %s/fstab.hvvram-p0.orig %s/fstab" % (env["fs"], env["fs"]) in p.stdout
     assert "+ zpool destroy hvv" in p.stdout
     assert "+ gpart destroy -F ada1" in p.stdout
     assert "+ swapon /dev/ada1" in p.stdout
 
 
+def _own_pool_scene(env):
+    write(env, "zfs_loaded", "")
+    write(env, "zpools", "hvv\n")
+    write(env, "zstatus_hvv", "config:\n\thvv\tONLINE\n\t  /dev/ada1p1\tONLINE\n")
+    write(env, "gpart_ada1", "=> 40 100 ada1 GPT (149G)\n 40 100 ada1p1 hvv0 (149G)\n")
+    write(env, "glabel", "gpt/hvv0 N/A ada1p1\n")
+
+
+def test_rollback_refuses_when_orig_backup_missing(env):
+    # Proof R1: used to destroy the pool and the table, then exit 0 with fstab unrestored
+    _own_pool_scene(env)
+    assert not (env["fs"] / "fstab.hvvram-p0.orig").exists()
+    p, calls = run(env, "--rollback")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "needs the original backup" in p.stderr and "Nothing was changed" in p.stderr
+    assert "zpool destroy" not in p.stdout and "gpart destroy" not in p.stdout
+    assert "swapon" not in p.stdout and "swapoff" not in p.stdout
+    assert "zpool destroy" not in calls and "gpart destroy" not in calls
+
+
+def test_rollback_refuses_empty_orig_backup(env):
+    _own_pool_scene(env)
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("")
+    p, _ = run(env, "--rollback")
+    assert p.returncode == 1 and "needs the original backup" in p.stderr
+    assert "zpool destroy" not in p.stdout
+
+
+def test_rollback_refuses_symlinked_orig_backup(env):
+    # Proof R2: a symlink would be copied over fstab
+    _own_pool_scene(env)
+    target = env["fs"] / "elsewhere"
+    target.write_text("evil\n")
+    os.symlink(target, env["fs"] / "fstab.hvvram-p0.orig")
+    p, calls = run(env, "--rollback")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "is a symlink" in p.stderr and "Nothing was changed" in p.stderr
+    assert "zpool destroy" not in p.stdout and "gpart destroy" not in p.stdout
+    assert "cp -p" not in p.stdout and "cp -p" not in calls
+
+
+def test_build_refuses_symlinked_orig_backup(env):
+    os.symlink(env["fs"] / "fstab", env["fs"] / "fstab.hvvram-p0.orig")
+    p, _ = run(env)
+    assert p.returncode == 1 and "is a symlink" in p.stderr
+
+
+def test_rollback_apply_refuses_when_orig_missing_without_touching_anything(env):
+    # the real --apply path (FreeBSD and root stubs): /etc is used, so the real backup must be absent
+    if os.path.lexists("/etc/fstab.hvvram-p0.orig"):
+        pytest.skip("host has a real /etc/fstab.hvvram-p0.orig")
+    _own_pool_scene(env)
+    for name, body in (("id", "echo 0\n"), ("uname", "echo FreeBSD\n")):
+        (env["stubs"] / name).write_text(STUB_HEAD + body)
+    e = {"PATH": "%s:/usr/bin:/bin" % env["stubs"], "STUB_DATA": str(env["data"]),
+         "HVVRAM_P0_OUTBASE": str(env["out"]), "LC_ALL": "C"}
+    p = subprocess.run(["sh", str(env["script"]), "--rollback", "--apply"], env=e, text=True,
+                       capture_output=True, timeout=60, input="")
+    calls = (env["data"] / "calls.log").read_text() if (env["data"] / "calls.log").exists() else ""
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "needs the original backup" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+    assert "zpool destroy" not in calls and "gpart destroy" not in calls and "swapon" not in calls
+    assert "swapoff" not in calls and "kldload" not in calls
+
+
 def test_rollback_refuses_foreign_partition(env):
     write(env, "gpart_ada1", "=> 40 100 ada1 GPT (149G)\n 40 50 ada1p1 hvv0 (1G)\n 90 50 ada1p2 other (1G)\n")
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
     p, _ = run(env, "--rollback")
     assert p.returncode == 1 and "ada1p2(other)" in p.stderr
 
@@ -252,4 +325,5 @@ def test_script_source_fixes():
     assert "ls -t" not in src  # rollback restores the one original backup
     assert 'FSTAB_ORIG=/etc/fstab.hvvram-p0.orig' in src
     assert "grep -qw" not in src
+    assert "left as is" not in src  # a rollback without the backup must refuse, not continue
     assert all(ord(c) < 128 for c in src)
