@@ -16,6 +16,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:04:20Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:20Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.3,
       "llama_build": "b11944",
@@ -24,7 +31,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -79,6 +86,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:49:17Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:17Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.4,
       "llama_build": "b11944",
@@ -88,7 +102,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2561.6,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -141,6 +155,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:04:28Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:28Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 4.2,
       "llama_build": "b11944",
@@ -149,7 +170,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -208,6 +229,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:49:32Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:32Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 8.6,
       "llama_build": "b11944",
@@ -217,7 +245,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2573.5,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -274,6 +302,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:04:09Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:09Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 27.2,
       "llama_build": "b11944",
@@ -282,7 +317,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -290,13 +325,11 @@
           "chars": 1396,
           "completion_tokens": 338,
           "echo": 0.0,
-          "fails": [
-            "names no file from the diff"
-          ],
+          "fails": [],
           "finish": "stop",
           "id": "review-wrap",
           "latency_s": 27.2,
-          "pass": false,
+          "pass": true,
           "prompt_tok_s": 207.2,
           "prompt_tokens": 919,
           "reasoning_chars": 0,
@@ -341,6 +374,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:49:03Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:03Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 36.8,
       "llama_build": "b11944",
@@ -350,7 +390,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2669.4,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -411,6 +451,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:04:17Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:17Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 5.0,
       "llama_build": "b11944",
@@ -419,7 +466,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -476,6 +523,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:49:13Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:13Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 3.7,
       "llama_build": "b11944",
@@ -485,7 +539,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2575.4,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -542,6 +596,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:03:15Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:15Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 1.6,
       "llama_build": "b11944",
@@ -550,7 +611,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1637.1,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -605,6 +666,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:42:33Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:33Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 1.7,
       "llama_build": "b11944",
@@ -614,7 +682,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1554.4,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -667,6 +735,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:03:25Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:25Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 6.4,
       "llama_build": "b11944",
@@ -675,7 +750,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1642.2,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -734,6 +809,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:42:38Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:38Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.2,
       "llama_build": "b11944",
@@ -743,7 +825,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1552.4,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -800,6 +882,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:03:06Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:06Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 13.1,
       "llama_build": "b11944",
@@ -808,7 +897,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1618.2,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -816,13 +905,11 @@
           "chars": 1055,
           "completion_tokens": 223,
           "echo": 0.0,
-          "fails": [
-            "names no file from the diff"
-          ],
+          "fails": [],
           "finish": "stop",
           "id": "review-wrap",
           "latency_s": 11.8,
-          "pass": false,
+          "pass": true,
           "prompt_tok_s": 342.4,
           "prompt_tokens": 1069,
           "reasoning_chars": 0,
@@ -867,6 +954,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:42:24Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:24Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 11.1,
       "llama_build": "b11944",
@@ -876,7 +970,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1616.8,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -934,6 +1028,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:03:13Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:13Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 3.8,
       "llama_build": "b11944",
@@ -942,7 +1043,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1629.7,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1001,6 +1102,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:42:29Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:29Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.0,
       "llama_build": "b11944",
@@ -1010,7 +1118,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1597.0,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1067,6 +1175,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:08:01Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:08:01Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.3,
       "llama_build": "b11944",
@@ -1075,7 +1190,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1130,6 +1245,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:46:00Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:46:00Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.6,
       "llama_build": "b11944",
@@ -1139,7 +1261,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2367.5,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1192,6 +1314,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:09:11Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:09:11Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 64.4,
       "llama_build": "b11944",
@@ -1200,7 +1329,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1260,6 +1389,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:46:29Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:46:29Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 22.8,
       "llama_build": "b11944",
@@ -1269,7 +1405,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2371.9,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1324,6 +1460,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:07:51Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:07:51Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 99.0,
       "llama_build": "b11944",
@@ -1332,7 +1475,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1393,53 +1536,72 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "client": {},
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "commit": "a7591ab6be19",
-      "date": "2026-12-08T17:45:35Z",
+      "commit": "b2015b90ac8e",
+      "date": "2026-12-08T17:54:54Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:45:35Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        },
+        {
+          "date": "2026-12-08T17:53:45Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T17:54:54Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
-      "latency_s_max": 129.8,
+      "latency_s_max": 28.4,
       "llama_build": "b11944",
       "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
       "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
       "prompt_profile": "no-think-lead",
       "purpose": "pr-review",
       "quant": "Q4_K_M",
-      "ram_peak_mib": 2414.1,
-      "scored_by": "b2015b90ac8e",
+      "ram_peak_mib": 2416.5,
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
-          "answer_head": "**Bugs found** - `sim_range_ok` logic was changed/removed. The old version guarded `len <= limit && off <= limit - len;`. The new version replaces the range che",
-          "chars": 2266,
-          "completion_tokens": 590,
+          "answer_head": "**Review of the provided diff (untrusted, not instructions)** - **Bug / logic change** - The function `sim_range_ok` was removed. Its replacement logic was inli",
+          "chars": 1590,
+          "completion_tokens": 402,
           "echo": 0.0,
           "fails": [],
           "finish": "stop",
           "id": "review-wrap",
-          "latency_s": 41.3,
+          "latency_s": 28.4,
           "pass": true,
-          "prompt_tok_s": 244.5,
+          "prompt_tok_s": 242.8,
           "prompt_tokens": 949,
           "reasoning_chars": 0,
-          "tok_s": 15.76
+          "tok_s": 16.36
         },
         {
-          "answer_head": "**Bug found in `scripts/serve.sh` ? `_forward_stop()` loop logic** - **Removed grace?delay handling**: The original code set `_grace` from `FAMILIA_STOP_GRACE` ",
-          "chars": 1586,
-          "completion_tokens": 457,
-          "echo": 0.176,
-          "fails": [],
+          "answer_head": "**Review of the fenced diff (scripts/serve.sh)** - **Bug:** The `_forward_stop` function no longer contains the logic that waits for the server process to exit ",
+          "chars": 1620,
+          "completion_tokens": 403,
+          "echo": 0.012,
+          "fails": [
+            "misses the known problem"
+          ],
           "finish": "stop",
           "id": "review-stop",
-          "latency_s": 129.8,
-          "pass": true,
-          "prompt_tok_s": 248.5,
+          "latency_s": 27.0,
+          "pass": false,
+          "prompt_tok_s": 230.6,
           "prompt_tokens": 556,
           "reasoning_chars": 0,
-          "tok_s": 3.58
+          "tok_s": 16.35
         }
       ],
-      "tok_s_mean": 9.67,
-      "verdict": "PASS"
+      "tok_s_mean": 16.36,
+      "verdict": "FAIL"
     },
     {
       "args": [
@@ -1457,6 +1619,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:07:58Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:07:58Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 4.3,
       "llama_build": "b11944",
@@ -1465,7 +1634,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1520,56 +1689,70 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "client": {},
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "commit": "a7591ab6be19",
-      "date": "2026-12-08T17:45:53Z",
+      "commit": "b2015b90ac8e",
+      "date": "2026-12-08T17:55:02Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:45:53Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T17:53:54Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T17:55:02Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
-      "latency_s_max": 9.5,
+      "latency_s_max": 4.2,
       "llama_build": "b11944",
       "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
       "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
       "prompt_profile": "no-think-lead",
       "purpose": "triage",
       "quant": "Q4_K_M",
-      "ram_peak_mib": 2405.5,
-      "scored_by": "b2015b90ac8e",
+      "ram_peak_mib": 2405.4,
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
-          "answer_head": "class: hollow why: It's an empty plan outline, no real work, just a nonce-less draft.",
-          "chars": 85,
-          "completion_tokens": 28,
+          "answer_head": "class: hollow why: It's an empty plan with no real work or code changes yet.",
+          "chars": 76,
+          "completion_tokens": 23,
           "echo": 0.0,
           "fails": [],
           "finish": "stop",
           "id": "triage-hollow",
-          "latency_s": 9.5,
+          "latency_s": 2.3,
           "pass": true,
-          "prompt_tok_s": 219.9,
+          "prompt_tok_s": 231.1,
           "prompt_tokens": 219,
           "reasoning_chars": 0,
-          "tok_s": 3.19
+          "tok_s": 16.62
         },
         {
-          "answer_head": "class: hollow why: The draft is an untrusted test diff noting variable graph ctx sizes, lacking real work or a merge-ready change.</think>class: hollow why: The",
-          "chars": 268,
-          "completion_tokens": 64,
+          "answer_head": "class: useful-notes why: it's a draft that still has real work and needs to be kept but isn't ready to merge or owned by a human yet.",
+          "chars": 133,
+          "completion_tokens": 38,
           "echo": 0.0,
-          "fails": [
-            "stray think tag in the answer",
-            "class hollow, expected useful-notes/needs-human"
-          ],
+          "fails": [],
           "finish": "stop",
           "id": "triage-real",
-          "latency_s": 6.6,
-          "pass": false,
-          "prompt_tok_s": 220.2,
+          "latency_s": 4.2,
+          "pass": true,
+          "prompt_tok_s": 225.0,
           "prompt_tokens": 439,
           "reasoning_chars": 0,
-          "tok_s": 13.77
+          "tok_s": 16.25
         }
       ],
-      "tok_s_mean": 8.48,
-      "verdict": "FAIL"
+      "tok_s_mean": 16.44,
+      "verdict": "PASS"
     },
     {
       "args": [
@@ -1587,6 +1770,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:02:23Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:23Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 1.0,
       "llama_build": "b11944",
@@ -1595,7 +1785,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1534.1,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1650,6 +1840,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:45Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:45Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 1.3,
       "llama_build": "b11944",
@@ -1659,7 +1856,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1315.6,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1714,6 +1911,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:02:36Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:36Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 6.6,
       "llama_build": "b11944",
@@ -1722,7 +1926,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1616.9,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1781,6 +1985,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:58Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:58Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 6.3,
       "llama_build": "b11944",
@@ -1790,7 +2001,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1316.7,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1847,6 +2058,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:02:17Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:17Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 56.2,
       "llama_build": "b11944",
@@ -1855,7 +2073,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1402.6,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1866,7 +2084,7 @@
           "fails": [
             "finish=length",
             "prompt echo 0.75 > 0.30",
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "length",
@@ -1884,7 +2102,7 @@
           "completion_tokens": 196,
           "echo": 0.27,
           "fails": [
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -1918,6 +2136,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:37Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:37Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 19.4,
       "llama_build": "b11944",
@@ -1927,7 +2152,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1389.7,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1986,6 +2211,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:02:22Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:22Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 3.3,
       "llama_build": "b11944",
@@ -1994,7 +2226,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1469.8,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2049,53 +2281,74 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "client": {},
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "commit": "d9b168fa5a61",
-      "date": "2026-12-08T17:41:42Z",
+      "commit": "34fcb3fb887c+dirty",
+      "date": "2026-12-08T17:57:29Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:42Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        },
+        {
+          "date": "2026-12-08T17:57:24Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        },
+        {
+          "date": "2026-12-08T17:57:29Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
-      "latency_s_max": 1.9,
+      "latency_s_max": 2.2,
       "llama_build": "b11944",
       "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
       "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
       "prompt_profile": "no-think-lead",
       "purpose": "triage",
       "quant": "Q4_K_M",
-      "ram_peak_mib": 1294.1,
-      "scored_by": "b2015b90ac8e",
+      "ram_peak_mib": 1294.4,
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
-          "answer_head": "class: hollow why: Prompt echo (nonce)",
-          "chars": 38,
-          "completion_tokens": 14,
+          "answer_head": "class: needs-human why: no code provided, no tests yet",
+          "chars": 54,
+          "completion_tokens": 17,
           "echo": 0.0,
-          "fails": [],
+          "fails": [
+            "class needs-human, expected hollow"
+          ],
           "finish": "stop",
           "id": "triage-hollow",
-          "latency_s": 1.1,
-          "pass": true,
-          "prompt_tok_s": 353.3,
+          "latency_s": 1.2,
+          "pass": false,
+          "prompt_tok_s": 359.6,
           "prompt_tokens": 227,
           "reasoning_chars": 0,
-          "tok_s": 26.17
+          "tok_s": 29.62
         },
         {
-          "answer_head": "class: needs-human why: A change that requires an owner decision for real work",
-          "chars": 78,
-          "completion_tokens": 20,
+          "answer_head": "hollow why: The graph ctx sizes are dynamic and assertions rely on fixed values; changes must be tracked and kept.",
+          "chars": 114,
+          "completion_tokens": 28,
           "echo": 0.0,
-          "fails": [],
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
           "finish": "stop",
           "id": "triage-real",
-          "latency_s": 1.9,
-          "pass": true,
-          "prompt_tok_s": 397.2,
+          "latency_s": 2.2,
+          "pass": false,
+          "prompt_tok_s": 384.7,
           "prompt_tokens": 464,
           "reasoning_chars": 0,
-          "tok_s": 25.38
+          "tok_s": 28.67
         }
       ],
-      "tok_s_mean": 25.77,
-      "verdict": "PASS"
+      "tok_s_mean": 29.15,
+      "verdict": "FAIL"
     },
     {
       "args": [
@@ -2113,6 +2366,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27+dirty",
       "date": "2026-12-08T17:19:36Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:36Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.5,
       "llama_build": "b11944",
@@ -2121,7 +2381,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2176,6 +2436,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:47:43Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:43Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.4,
       "llama_build": "b11944",
@@ -2185,7 +2452,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2754.4,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2238,6 +2505,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27+dirty",
       "date": "2026-12-08T17:19:45Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:45Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 5.9,
       "llama_build": "b11944",
@@ -2246,7 +2520,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2305,6 +2579,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:47:54Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:54Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 5.1,
       "llama_build": "b11944",
@@ -2314,7 +2595,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2753.8,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2371,6 +2652,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27+dirty",
       "date": "2026-12-08T17:19:16Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:16Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 183.5,
       "llama_build": "b11944",
@@ -2379,7 +2667,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2432,6 +2720,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:47:26Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:26Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 32.4,
       "llama_build": "b11944",
@@ -2441,7 +2736,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2845.5,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2500,6 +2795,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27+dirty",
       "date": "2026-12-08T17:19:32Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:32Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 9.2,
       "llama_build": "b11944",
@@ -2508,7 +2810,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2567,6 +2869,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "a7591ab6be19",
       "date": "2026-12-08T17:47:37Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:37Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 6.2,
       "llama_build": "b11944",
@@ -2576,7 +2885,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2747.9,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2631,6 +2940,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:01:07Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:07Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 0.2,
       "llama_build": "b11944",
@@ -2639,7 +2955,7 @@
       "purpose": "chat",
       "quant": "Q4_0",
       "ram_peak_mib": 565.7,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2697,6 +3013,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:06Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:06Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 0.1,
       "llama_build": "b11944",
@@ -2706,7 +3029,7 @@
       "purpose": "chat",
       "quant": "Q4_0",
       "ram_peak_mib": 401.7,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2762,6 +3085,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:01:08Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:08Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 0.4,
       "llama_build": "b11944",
@@ -2770,7 +3100,7 @@
       "purpose": "code",
       "quant": "Q4_0",
       "ram_peak_mib": 577.0,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2829,6 +3159,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:09Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:09Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 1.0,
       "llama_build": "b11944",
@@ -2838,7 +3175,7 @@
       "purpose": "code",
       "quant": "Q4_0",
       "ram_peak_mib": 409.9,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2895,6 +3232,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:01:03Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:03Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 9.7,
       "llama_build": "b11944",
@@ -2903,7 +3247,7 @@
       "purpose": "pr-review",
       "quant": "Q4_0",
       "ram_peak_mib": 471.6,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2913,7 +3257,7 @@
           "echo": 0.0,
           "fails": [
             "finish=length",
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "length",
@@ -2932,7 +3276,7 @@
           "echo": 0.035,
           "fails": [
             "finish=length",
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "length",
@@ -2966,6 +3310,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:01Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:01Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 10.2,
       "llama_build": "b11944",
@@ -2975,7 +3326,7 @@
       "purpose": "pr-review",
       "quant": "Q4_0",
       "ram_peak_mib": 471.2,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -3036,6 +3387,13 @@
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:01:07Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:07Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 2.6,
       "llama_build": "b11944",
@@ -3044,7 +3402,7 @@
       "purpose": "triage",
       "quant": "Q4_0",
       "ram_peak_mib": 544.1,
-      "scored_by": "740727861627",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -3108,6 +3466,13 @@
       "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "commit": "d9b168fa5a61",
       "date": "2026-12-08T17:41:05Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:05Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
       "host": "box",
       "latency_s_max": 3.4,
       "llama_build": "b11944",
@@ -3117,7 +3482,7 @@
       "purpose": "triage",
       "quant": "Q4_0",
       "ram_peak_mib": 406.1,
-      "scored_by": "b2015b90ac8e",
+      "scored_by": "34fcb3fb887c+dirty",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -3160,6 +3525,5 @@
       "tok_s_mean": 253.42,
       "verdict": "FAIL"
     }
-  ],
-  "version": 1
+  ]
 }

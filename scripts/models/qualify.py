@@ -389,7 +389,25 @@ def _rkey(r):
             r.get("client_sha256", client_sha256(None)), _rec_prompt(r))
 
 
+HISTORY_KEEP = 5
+
+
 def upsert(reg, record):
+    """One record per identity; it keeps the verdicts of the last runs of
+    the same suite so a model that passes only now and then is not
+    qualified by its luckiest run. A rescore of a run (same date) replaces
+    that run's entry."""
+    prev = [r for r in reg["records"] if _rkey(r) == _rkey(record)]
+    hist = []
+    for r in prev:
+        hist.extend(r.get("history") or [{"date": r.get("date"), "verdict": r.get("verdict"),
+                                         "suite_version": r.get("suite_version")}])
+    hist = [h for h in hist if h.get("suite_version") == record.get("suite_version")
+            and h.get("date") != record.get("date")]
+    hist.append({"date": record.get("date"), "verdict": record.get("verdict"),
+                 "suite_version": record.get("suite_version")})
+    hist.sort(key=lambda h: h.get("date") or "")
+    record["history"] = hist[-HISTORY_KEEP:]
     reg["records"] = [r for r in reg["records"] if _rkey(r) != _rkey(record)]
     reg["records"].append(record)
     return reg
@@ -439,6 +457,11 @@ def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_d
         return False, "qualification older than %d days" % max_age_days
     if r.get("verdict") != "PASS":
         return False, "%s FAILED %s on %s (%s)" % (r.get("model"), purpose, host, r.get("date"))
+    hist = [h for h in (r.get("history") or []) if h.get("suite_version") == suite]
+    bad = [h for h in hist if h.get("verdict") != "PASS"]
+    if bad:
+        return False, "%s passed %s on %s only %d of its last %d runs" % (
+            r.get("model"), purpose, host, len(hist) - len(bad), len(hist))
     return True, "%s PASS %s on %s (%s)" % (r.get("model"), purpose, host, r.get("date"))
 
 

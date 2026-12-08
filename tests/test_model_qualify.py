@@ -388,3 +388,22 @@ def test_rescore_uses_saved_answers(model):
     out = q.rescore([rec])[0]
     assert out["verdict"] == "FAIL" and out["commit"] == "m1" and out["scored_by"]
     assert out["tasks"][0]["fails"] and out["tasks"][1]["fails"] == []
+
+
+def test_flaky_pass_is_not_qualified():
+    import copy
+    base = {"host": "h", "purpose": "triage", "model": "m.gguf", "model_sha256": "a" * 64,
+            "args_sha256": "b" * 64, "client_sha256": q.client_sha256(None), "prompt_profile": "no-think-lead",
+            "suite_version": "s1"}
+    reg = {"records": []}
+    for date, verdict in (("2026-12-08T10:00:00Z", "FAIL"), ("2026-12-08T11:00:00Z", "PASS")):
+        r = copy.deepcopy(base); r.update(date=date, verdict=verdict); q.upsert(reg, r)
+    assert len(reg["records"]) == 1 and len(reg["records"][0]["history"]) == 2
+    now = q.datetime(2026, 12, 9, tzinfo=q.timezone.utc)
+    ok, why = q.check_qualified(reg, "h", "triage", "a" * 64, "b" * 64, now=now, suite="s1", think_lead=False)
+    assert not ok and "only 1 of its last 2" in why
+    # rescoring the same run replaces its entry; a new suite starts over
+    r = copy.deepcopy(base); r.update(date="2026-12-08T12:00:00Z", verdict="PASS", suite_version="s2")
+    q.upsert(reg, r)
+    ok, why = q.check_qualified(reg, "h", "triage", "a" * 64, "b" * 64, now=now, suite="s2", think_lead=False)
+    assert ok, why
