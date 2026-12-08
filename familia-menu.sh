@@ -5,7 +5,7 @@
 # and the Windows menu (familia.cmd).
 #
 # Usage:
-#   ./familia-menu.sh                 interactive menu (needs a terminal)
+#   ./familia-menu.sh                 interactive menu (needs a terminal; arrow keys or numbers)
 #   ./familia-menu.sh --list          print every item with its key and command
 #   ./familia-menu.sh --run KEY [ARG...]   run one item without the menu
 #   ./familia-menu.sh --dry-run ...   show the command instead of running it
@@ -21,6 +21,9 @@
 #   ./familia-menu.sh --run skills.menu
 #   ./familia-menu.sh --search hermes
 # With no terminal (and no --list/--run/--search/--pipe) it prints the items and exits 2.
+# With --pipe, or when FAMILIA_NO_TTY=1, choices come from stdin. Those reads are
+# bounded (line length, number of reads, invalid attempts) and then exit 2.
+# Control and CSI bytes are stripped before a choice is printed.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -136,10 +139,103 @@ $(groups)
 EOF2
 }
 
+# Non-tty input (pipe, or FAMILIA_NO_TTY=1) is bounded and never echoed raw.
+MENU_READS=0
+MENU_INVALID=0
+MENU_MAX_LINE=256
+MENU_MAX_READS=200
+MENU_MAX_INVALID=32
+
+bounded_input() {
+  if [ "${FAMILIA_NO_TTY:-}" = 1 ]; then
+    return 0
+  fi
+  if [ -t 0 ]; then
+    return 1
+  fi
+  return 0
+}
+
+menu_give_up() {
+  say "familia: input limit reached; exiting."
+  exit 2
+}
+
+note_invalid() {
+  if ! bounded_input; then
+    return 0
+  fi
+  MENU_INVALID=$((MENU_INVALID + 1))
+  if [ "$MENU_INVALID" -ge "$MENU_MAX_INVALID" ]; then
+    menu_give_up
+  fi
+}
+
+# Drop CSI and other controls, then keep a short ASCII snippet.
+sanitize_echo() {
+  # argv is: -c, --, text. The text is last so a leading dash is not an option.
+  "$PY" -c 'import re,sys
+s=sys.argv[-1] if len(sys.argv)>2 else ""
+s=re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", s)
+s=re.sub(r"[\x00-\x1f\x7f]", "", s)
+sys.stdout.write(s[:60])' -- "$1"
+}
+
+read_bounded_line() {  # read_bounded_line VAR ; return 1 on EOF
+  local __dest=$1 __n=0 __ch="" __line=""
+  while [ "$__n" -lt "$MENU_MAX_LINE" ]; do
+    LC_ALL=C IFS= read -r -n 1 __ch || {
+      if [ "$__n" -eq 0 ]; then
+        return 1
+      fi
+      break
+    }
+    if [ -z "$__ch" ]; then
+      break
+    fi
+    __line="${__line}${__ch}"
+    __n=$((__n + 1))
+  done
+  if [ "$__n" -ge "$MENU_MAX_LINE" ]; then
+    local __d=0
+    while [ "$__d" -lt 100000 ]; do
+      LC_ALL=C IFS= read -r -n 1 __ch || break
+      if [ -z "$__ch" ]; then
+        break
+      fi
+      __d=$((__d + 1))
+    done
+    say "familia: line too long; not used."
+    note_invalid
+    printf -v "$__dest" '%s' ""
+    return 0
+  fi
+  printf -v "$__dest" '%s' "$(sanitize_echo "$__line")"
+}
+
 read_line() {  # read_line PROMPT VAR ; returns 1 on EOF
-  local __p=$1 __v
+  local __p=$1 __v=""
   printf '%s' "$__p" >&2
-  IFS= read -r __v || { [ -n "$__v" ] || return 1; }
+  if bounded_input; then
+    MENU_READS=$((MENU_READS + 1))
+    if [ "$MENU_READS" -gt "$MENU_MAX_READS" ]; then
+      menu_give_up
+    fi
+    if [ ! -t 0 ]; then
+      read_bounded_line __v || return 1
+    else
+      IFS= read -r __v || { [ -n "$__v" ] || return 1; }
+      if [ "${#__v}" -gt "$MENU_MAX_LINE" ]; then
+        say "familia: line too long; not used."
+        note_invalid
+        __v=""
+      else
+        __v=$(sanitize_echo "$__v")
+      fi
+    fi
+  else
+    IFS= read -r __v || { [ -n "$__v" ] || return 1; }
+  fi
   printf -v "$2" '%s' "$__v"
 }
 # Menus leave only on q/quit/exit. EOF on a terminal asks again.
@@ -264,7 +360,19 @@ run_item() {  # run_item KEY ARGS...
     }
   fi
   say "Running: $cmd"
-  bash -c "$cmd"
+  exec_line "$cmd"
+}
+
+# ---- key reader (#733): M1 owns the raw-mode key reader. When scripts/menu-keys.sh exists and defines
+# menu_key_read PROMPT VAR COUNT, a terminal menu reads through it; it must hand back
+# the same text a typed line would (a number, b, q, <, >, h, /word, &word).
+# Pipes, TERM=dumb and a missing reader (M2's fallback) keep the line reader below.
+[ -f "$ROOT/scripts/menu-keys.sh" ] && . "$ROOT/scripts/menu-keys.sh"
+nav_read() {  # nav_read PROMPT VAR COUNT ; returns 1 on EOF
+  if [ "$PIPE" != 1 ] && [ -t 0 ] && [ "${TERM:-dumb}" != dumb ] && declare -F menu_key_read >/dev/null; then
+    menu_key_read "$1" "$2" "${3:-0}"; return
+  fi
+  read_line "$1" "$2"
 }
 
 # ---- search, like / ? n N in less and more ----------------------------------
@@ -345,7 +453,7 @@ search_ui() {  # search_ui OP TEXT ; OP is / ? n N. Returns 3 to quit the menu.
       show_match $((SCUR+1)) "${SK[$SCUR]}" "$t" "> " ;;
   esac
   while true; do
-    if ! read_line "Choose 1-${#SK[@]} to run, n/N next/previous match, /word to search again, b back: " choice; then
+    if ! nav_read "Choose 1-${#SK[@]} to run, n/N next/previous match, /word to search again, b back: " choice "${#SK[@]}"; then
       closed_input || return 4
       continue
     fi
@@ -357,6 +465,7 @@ search_ui() {  # search_ui OP TEXT ; OP is / ? n N. Returns 3 to quit the menu.
       /*|\?*) search_ui "${choice:0:1}" "${choice:1}"; return $? ;;
     esac
     if ! [[ $choice =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt ${#SK[@]} ]; then
+      note_invalid
       say "'$choice' isn't one of the choices. Type a number from 1 to ${#SK[@]}, n, N, /word or b."; continue
     fi
     SCUR=$((choice-1))
@@ -389,7 +498,7 @@ menu() {
 $(groups)
 EOF2
     say "  q) Quit      /word search every group (n/N next/previous match)"
-    if ! read_line "Choose 1-$n, /search or q: " choice; then
+    if ! nav_read "Choose 1-$n, /search or q: " choice "$n"; then
       closed_input || return 2
       continue
     fi
@@ -399,6 +508,7 @@ EOF2
     local rc=0; search_key "$choice" || rc=$?
     case $rc in 0) continue ;; 3) return 0 ;; 4) return 2 ;; esac
     if ! [[ $choice =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt "$n" ]; then
+      note_invalid
       say "'$choice' isn't one of the choices. Type a number from 1 to $n, /word to search, or q."; continue
     fi
     g=${gs[$((choice-1))]}
@@ -430,12 +540,12 @@ EOF2
       fi
       say "  b) Back      /word search every group (n/N next/previous match)"
       if [ "$pages" -gt 1 ]; then
-        if ! read_line "Choose 1-$n, </> page, /search or b: " choice; then
+        if ! nav_read "Choose 1-$n, </> page, /search or b: " choice "$n"; then
           closed_input || return 2
           continue
         fi
       else
-        if ! read_line "Choose 1-$n, /search or b: " choice; then
+        if ! nav_read "Choose 1-$n, /search or b: " choice "$n"; then
           closed_input || return 2
           continue
         fi
@@ -450,6 +560,7 @@ EOF2
       local rc=0; search_key "$choice" || rc=$?
       case $rc in 0) continue ;; 3) return 0 ;; 4) return 2 ;; esac
       if ! [[ $choice =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt "$n" ]; then
+        note_invalid
         if [ "$pages" -gt 1 ]; then
           say "'$choice' isn't one of the choices. Type a number from 1 to $n, </> page, /word to search, or b."
         else
@@ -488,7 +599,21 @@ run_raw() {  # run_raw GATE CMD ARGS...
   if [ "$gate" = lic ]; then
     $PY scripts/licenses.py gate || { local rc=$?; err "stopped: the licenses for this selection are not accepted yet. Review them with: $PY scripts/licenses.py review"; return $rc; }
   fi
-  bash -c "$cmd"
+  exec_line "$cmd"
+}
+# argv exec. The trusted command text plus %q-quoted arguments is split, not
+# evaluated. Model and user tokens never go through bash -c.
+# The code goes in -c, not a stdin heredoc: execvp keeps fd 0, so a heredoc
+# would hand the command an exhausted stdin (interactive or piped input lost).
+exec_line() {
+  [ -n "${1:-}" ] || return 2
+  "$PY" -c '
+import os, shlex, sys
+args = shlex.split(sys.argv[1])
+if not args:
+    raise SystemExit(2)
+os.execvp(args[0], args)
+' "$1"
 }
 cli_help() {  # cli_help [--man | COMMAND...]
   if [ "${1:-}" = --man ]; then
@@ -561,7 +686,7 @@ cli_main() {
           if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then cli_help_item "$f1" "${words[@]}"; return $?; fi
           MODE=run; run_item "$f1" "$@"; return $? ;;
     raw) shift "$f1"
-         if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then bash -c "$(expand "$f3") --help"; return $?; fi
+         if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then exec_line "$(expand "$f3") --help"; return $?; fi
          [ "$f2" = - ] && f2=""
          run_raw "$f2" "$f3" "$@"; return $? ;;
     *) err "unknown command '$1'. Try: familia help, or: familia search $1"; return 2 ;;
@@ -572,7 +697,7 @@ cli_help_item() {  # cli_help_item KEY WORDS...: familia's view of the item, the
   $PY scripts/familia_cli.py help "$@"
   sp=$(script_part "$(expand "$(field "$key" 4)")") || return 0
   say ""; say "--- $sp --help ---"
-  bash -c "$sp --help"
+  exec_line "$sp --help"
 }
 
 while [ $# -gt 0 ]; do

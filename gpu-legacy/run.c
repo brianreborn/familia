@@ -241,13 +241,43 @@ void matmul_cpu(float* xout, float* x, float* w, int n, int d) {
     }
 }
 
+/* The GPU full forward keeps the KV cache on the device only; the CPU key/value
+ * caches stay empty. To fall back to the CPU mid-sequence the CPU caches must be
+ * rebuilt first, so every token fed through the GPU path is recorded by position. */
+static int* g_gpu_tokens = NULL;  /* token fed at each position, GPU full-forward path */
+static int g_gpu_tokens_len = 0;  /* positions 0..len-1 are recorded and consecutive */
+static int g_gpu_tokens_ok = 1;   /* 0: history unavailable (allocation failed) */
+
 float* forward(Transformer* transformer, int token, int pos) {
     if (g_use_gpu && getenv("SM11_PARTIAL") && !getenv("SM11_FULL_FWD")) {
         /* hybrid: CPU forward; matmul() offloads selected ops to GPU */
     } else if (g_use_gpu) {
-        if (sm11_forward(token, pos, transformer->state.logits) != 0) {
-            fprintf(stderr, "sm11_forward failed, falling back\n"); g_use_gpu = 0;
-        } else return transformer->state.logits;
+        if (g_gpu_tokens == NULL && g_gpu_tokens_ok) {
+            g_gpu_tokens = (int*)calloc((size_t)transformer->config.seq_len, sizeof(int));
+            if (g_gpu_tokens == NULL) g_gpu_tokens_ok = 0;
+        }
+        if (sm11_forward(token, pos, transformer->state.logits) == 0) {
+            if (pos == 0) g_gpu_tokens_len = 0;
+            if (g_gpu_tokens != NULL && pos == g_gpu_tokens_len && pos < transformer->config.seq_len) {
+                g_gpu_tokens[pos] = token;
+                g_gpu_tokens_len = pos + 1;
+            } else {
+                g_gpu_tokens_len = -1; /* gap: history can no longer be trusted */
+            }
+            return transformer->state.logits;
+        }
+        g_use_gpu = 0;
+        if (pos == 0) {
+            fprintf(stderr, "sm11_forward failed at position 0, continuing on the CPU\n");
+        } else if (g_gpu_tokens != NULL && g_gpu_tokens_len == pos) {
+            /* recompute positions 0..pos-1 on the CPU so its KV cache matches */
+            fprintf(stderr, "sm11_forward failed at position %d, rebuilding the CPU KV cache from %d tokens\n", pos, pos);
+            for (int i = 0; i < pos; i++) forward(transformer, g_gpu_tokens[i], i);
+        } else {
+            /* never continue with an empty CPU cache: that gives silently wrong output */
+            fprintf(stderr, "sm11_forward failed at position %d and the CPU KV cache cannot be rebuilt; aborting\n", pos);
+            exit(EXIT_FAILURE);
+        }
     }
     // a few convenience variables
     Config* p = &transformer->config;

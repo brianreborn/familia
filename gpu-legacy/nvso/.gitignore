@@ -1,3 +1,4 @@
 tools/nvsoctl
+tools/nvso_stage2_sim
 *.o
 *.ko

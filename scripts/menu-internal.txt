@@ -9,6 +9,7 @@ scripts/windows/familia-menu.ps1|the Windows menu itself (started by familia.cmd
 scripts/monitor.sh|the same console as ./familia-monitor, which the menu runs
 scripts/menu_registry.py|checks and prints the six-category menu registry scripts/menu-categories.txt; reached through python3 scripts/home_catalog.py --tree and tests
 scripts/hermes_harness.py|always run through scripts/hermes.sh, which the menu runs
+scripts/server_tools_mcp.py|stdio MCP bridge for llama-server Server Tools; launched by Hermes from the rendered config (docs/hermes-mcp.md)
 scripts/hermes_modes.py|the graph/single-model front end scripts/hermes.sh execs; run hermes.sh
 install/windows/install.bat|double-click wrapper for install\windows\install.ps1, which the Windows menu runs
 start-green-roomz.sh|guard stub; the real one is deployed onto the phone by android_start.sh
@@ -39,6 +40,7 @@ scripts/dogfood/loop.sh|dogfood fix loop driver, run by the operator on a dev no
 scripts/dogfood/pytest_vs_baseline.sh|dogfood loop internals: compares a candidate fix's pytest results to the baseline
 scripts/perf/spec_bench.py|draft/n-gram speculative decoding bench, lossless check, one host (#91)
 scripts/launch_matrix.py|dev launch matrix: every engine x local model through bench_guard, classifies launch failures vs crashes
+scripts/stop_thrashing_tune.py|operator tuner for a running server and its panel environment; not an interactive menu action
 scripts/launch_status.py|library + CLI for launch status protocol v1 and fleet memory admission budget; called by launchers
 scripts/self_improve_attach.py|shared Harness² / Terminal-RSI attach hook called by hermes.sh and start_graph.py; not a standalone menu action
 scripts/measure_prompt.py|dev measurement of fixed-prompt size for hermes / Harness2 (#89, #85)
@@ -49,6 +51,7 @@ scripts/perf/harness_driver.sh|perf comparison of plain llama.cpp vs hermes vs H
 scripts/perf/validate_layer_stream.sh|dev validation of layer streaming vs plan_placement predictions (#90)
 scripts/plan_placement.py|dev predictor ranking placements from measured links (#90); not yet user-facing
 scripts/probe_links.py|dev link probe that feeds plan_placement.py (#90); not yet user-facing
+scripts/probe_tool_roundtrip.py|protocol probe for a running graph gateway (docs/graph-recipes.md); run from the checkout with a gateway URL, not a menu action
 scripts/rerun_all.sh|operator rerun of results invalidated by the memcg cap bug (#95); one-off
 scripts/tune/centos-memory.sh|root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action
 scripts/tune/linux-memory.sh|root-only OS memory-killer tuning, run once by the operator with sudo; not a menu action
@@ -63,9 +66,11 @@ install/termux/deps.sh|Termux helper behind install/deps.sh; Termux install.sh a
 install/freebsd/deps.sh|FreeBSD helper behind install/deps.sh (opt-in pkg); not a separate menu action
 scripts/build_appimage.sh|operator AppImage packaging for milestones; not an end-user menu task
 scripts/perf/box_multi_size_smoke.py|perf/dev smoke hitting decision+coder ports; run by operators on a box, not menu
+scripts/perf/hvvram_sparse_gather.py|operator benchmark for bounded HVVRAM sparse-gather experiments; not an end-user task
+scripts/perf/plot_recent_performance.py|operator chart generator for measured performance ledgers; not an end-user task
 scripts/familia_agent_reach.py|thin wrapper / library around Agent-Reach; menu uses scripts/agent_reach.py
 scripts/system_prompt_check.py|offline system-prompt path checks (#115); developer/CI helper, not an end-user menu action
-scripts/familia_home.sh|interactive home (six equal items); actions are legacy rows via scripts/home_catalog.py
+scripts/familia_home.sh|interactive home (Talk first, six equal items, Legacy menu last); actions are legacy rows via scripts/home_catalog.py
 scripts/windows/familia-home.ps1|Windows mirror of familia_home.sh
 scripts/start_graph.py|graph dry-run helper; preview twin retired — use hosts.start / start.sh
 scripts/install-gum.sh|install helper: put Charm gum in ~/.local/bin; called by install.sh / setup_goals, not a menu item
@@ -75,11 +80,11 @@ scripts/windows/install-gum.ps1|Windows install helper for gum.exe into %LOCALAP
 scripts/windows/prefetch-first-models.ps1|Windows Start-Job wrapper for prefetch-first-models; kicked by familia-home / setup-goals
 scripts/windows/launch_server.py|Windows helper that start.bat runs after the license gate; writes the llama-server pid and waits. Not a menu item.
 scripts/offline_improve.py|on-host offline perf loop when fleet peers unreachable (docs/offline-improve.md); Continuity gum: optional setup.goals hook later — do not collide Continuity-owned rows
-scripts/activate_guardian_weights.py|guardian weight fetch/measure/activate (Dolphin3-Cyber Q2_K); operator step run via with-fleet.sh, docs/guardian-weights.md
 scripts/activate_guardian_weights.sh|thin wrapper for scripts/activate_guardian_weights.py
 scripts/config_docs.py|developer tool: generates/checks docs/config (CFG-* ids); not an end-user action
 scripts/familia_auth.py|library: per-instance API key headers for proxies and probes
 scripts/bind_auth_guard.py|pre-start auth guard called by scripts/serve.sh and scripts/windows/start.bat; refuses a launch argv that would bind without a valid --api-key-file (DESIGN.md Security)
+scripts/graph_samples.py|builds the sample graph types generated/graph-TYPE.yaml from graph.yaml (#848); developer/operator helper
 scripts/guardian_ready.py|offline guardian/defender readiness check (#147); developer/CI helper
 scripts/hosts_overlay.py|library: local host connection overlay (#104) used by graph loaders
 scripts/offline_improve.sh|thin wrapper for scripts/offline_improve.py
@@ -87,6 +92,7 @@ scripts/osc7501.sh|library: emits OSC 7501 status reports; sourced by setup_goal
 scripts/reconnect_selfheal.py|host probe + reconnect/self-repair loop (seatbelted); operator/daemon helper
 scripts/reconnect_selfheal.sh|thin wrapper for scripts/reconnect_selfheal.py
 scripts/refuse_soname_skew.py|pre-start guard called by scripts/serve.sh; fails closed on bin/lib skew
+scripts/serve_argv.py|internal argv builder and executor called by scripts/serve.sh; not a menu action
 scripts/swarm/bench.sh|swarm /run bench entry point (#183); run by swarm workers, not people
 scripts/swarm/bench_idle.py|opt-in run-when-idle trigger for scripts/swarm/bench.sh; run by a user timer or crontab, not people
 scripts/swarm/forge.sh|swarm forge adapter library; sourced by swarm scripts
@@ -112,3 +118,22 @@ scripts/progress_report.py|hourly GitHub issue/PR progress report generator for 
 scripts/check_pins.py|CI-only verifier for full-SHA repository pins; invoked by pin-integrity workflow, not a user menu command
 scripts/swarm/deploy_fleet.py|CI/deployment controller; invoked by fleet-deploy workflow, not an interactive menu action
 scripts/swarm/configure-fleet-role.sh|validated writer used by the Android cockpit fleet-role screen
+scripts/menu_keys.py|arrow-key picker and tty layer behind scripts/menu-keys.sh; keys come from scripts/menu_input.py (epic #733 M1); not a menu item itself
+scripts/menu-keys.sh|menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run
+scripts/android-model-trials.py|developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action
+scripts/perf/ctx_overflow_smoke.py|live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action
+install/lib/host-name.sh|sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly
+install/lib/model-tier.sh|sourced lib (model picker, primary/sidecar budgets); not run directly
+install/lib/call-oneshot.sh|sourced helper the installers use to run install/lib/oneshot.sh
+install/lib/tools-hook.sh|launcher hook for the Android tool-call fix; sourced, default adds no flags
+scripts/model_pick.py|catalog browser; the menu runs install/lib/oneshot.sh instead
+install/termux/bootstrap.sh|Termux phone bootstrap you download and run before familia is on disk
+install/termux/boot/familia-worker.sh|Termux:Boot hook; started by the phone at boot
+install/termux/worker/doctor.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/ensure-role.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/guard.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/lib.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/start.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/stop.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/update-loop.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/update.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
