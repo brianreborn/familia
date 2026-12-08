@@ -18,7 +18,6 @@
 1 scripts/configure.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
 1 scripts/configure.sh SC1090  # source path not followable statically
 1 scripts/dogfood/loop.sh SC2164  # cd without `|| exit` (pre-existing, unreviewed)
-1 scripts/familia_home.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
 1 scripts/find_models.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
 1 scripts/find_models.sh SC2034  # variable appears unused (pre-existing, unreviewed)
 1 scripts/freebsd/poudriere-build.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command

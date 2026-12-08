@@ -55,6 +55,8 @@ def _graph_files() -> list[tuple[str, str]]:
     if os.path.isfile(fleet):
         hosts = set((_load(fleet).get("hosts") or {}))
     for path in sorted(glob.glob(os.path.join(gen, "graph-*.yaml"))):
+        if path.endswith(".local.yaml"):
+            continue
         stem = os.path.basename(path)[len("graph-"):-len(".yaml")]
         kind = "private-host" if stem in hosts else "template"
         found.append((path, kind))

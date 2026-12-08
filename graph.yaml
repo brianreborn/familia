@@ -144,31 +144,12 @@ hosts:
     notes: >-
       Angel is a constrained FreeBSD host. Keep its active coder placement within
       measured RAM and leave oversized research placements inactive.
-  macmini:
-    kind: desktop
-    measured: true
-    # Address/login live only in ~/.config/familia/monitor.json and ~/.ssh/config (ProxyJump angel).
-    # Hardware profile: registry/hosts.yaml -> intel-haswell-i5-4308u-hd5000-linux.
-    os: linux                    # Ubuntu 7.0 (kernel 7.0), ZFS root rpool + spool@/SSD
-    cpu: 'Intel(R) Core(TM) i5-4308U CPU @ 2.80GHz'  # Haswell-ULT, 2C/4T
-    threads: 4
-    ram_mib: 7300
-    reserve_ram_mib: 3072        # miryam-class RAM; desktop default 4096 leaves too little for models
-    local_names: [green-Macmini7-1, macmini]
-    gpus: null                   # Haswell-ULT HD5000 (/dev/dri present); measure Vulkan before -ngl>0
-    notes: >-
-      Ubuntu ZFS box: rpool ~920G root, spool ~98G mounted at /SSD (79G free 2026-10-27).
-      Repo at /SSD/Shared/green/familia (symlink ~/familia). Spill dirs:
-      ~/.cache/familia/spill/macmini-{coder,chat}. Good mmap/SSD spill host for 64k ctx
-      (docs/vvram-ssd). IGP: lspci 00:02.0 Haswell-ULT; prefer CPU until Vulkan measured
-      (miryam HD620 was slower than CPU on SmolLM2). Do not co-start heavy coder+chat
-      without checking MemAvailable.
 
   centos10-bigram:
     kind: desktop
     # Facts measured 2026-10-19 on the host (registered Grok Bot machine). Address and login live only in
     # the private ~/.config/familia/monitor.json / ~/.ssh/config, never here.
-    # Hardware profile: registry/hosts.yaml -> nvidia-g84-8600gt-x86v3-centos10. No node is placed here yet:
+    # Hardware profile: registry/hosts.local.yaml (untracked) -> nvidia-g84-8600gt-x86v3-centos10. No node is placed here yet:
     # which roles move is the owner's call (docs/perf/centos-bigram-models.md section 7).
     measured: true
     os: linux                    # CentOS Stream 10, kernel 6.12
@@ -249,17 +230,47 @@ hosts:
   # phone7/phone8 keys remain as legacy measured inventory aliases for the same hardware class.
   galaxy1:
     kind: phone
-    measured: false              # fleet name; measured inventory still under legacy phone7
-    gpus: null
+    measured: true
+    os: android-17
+    cpu: Samsung Exynos s5e8865 (SM-A576U)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus:
+      - vendor: samsung
+        model: Samsung Xclipse 550
+        vram_mib: 0
+        backend: vulkan
+        backend_status: verified
+        compute_capability: null
+        driver: Samsung Proprietary SPAL
+        measured: true
+        notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware profile.
     notes: >-
-      Samsung Galaxy A57 Termux (fleet name galaxy1). SSH via ProxyJump angel.
+      Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636 kB;
+      Termux llama-cpp 1.1.1 and Vulkan backend installed.
       Legacy measured key: phone7. Prefer galaxy1 in new docs/scope allowlists.
   galaxy2:
     kind: phone
-    measured: false
-    gpus: null
+    measured: true
+    os: android-17
+    cpu: Samsung Exynos s5e8865 (SM-A576U)
+    threads: 3
+    ram_mib: 7430
+    reserve_ram_mib: 5120
+    gpus:
+      - vendor: samsung
+        model: Samsung Xclipse 550
+        vram_mib: 0
+        backend: vulkan
+        backend_status: verified
+        compute_capability: null
+        driver: Samsung Proprietary SPAL
+        measured: true
+        notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware profile.
     notes: >-
-      Samsung Galaxy A57 Termux (fleet name galaxy2). SSH via ProxyJump angel.
+      Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636 kB;
+      Termux llama-cpp 1.1.1 and Vulkan backend installed.
       Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.
   box:
     kind: desktop
@@ -301,6 +312,7 @@ runtimes:
   llama-b11374:
     kind: llama-server
     build: b11374
+    min_build: 11374
     commit: b92761a515ea31e852e7fbc1fad5f874b46f3718
     bin: code-bootstraps-llama.cpp/bin/llama-b11374-linux-x64-vulkan/llama-server
     hosts: [miryam]
@@ -312,6 +324,7 @@ runtimes:
   llama-b11539:
     kind: llama-server
     build: b11539
+    min_build: 11539
     # Official ggml-org release llama-b11539-bin-ubuntu-vulkan-x64.tar.gz
     # (sha256 c94e4cf093d38054e4b3384491b0948a659474a207149e65a12b9e5993498182);
     # includes ggml-org/llama.cpp#30054 (gemma-embedding2).
@@ -324,7 +337,8 @@ runtimes:
 
   llama-b11944:
     kind: llama-server
-    build: b11944 (legacy tested release; exact upstream tag commit retained)
+    build: b11944 (legacy tested release; commit is provenance)
+    min_build: 11944
     commit: 1b4554eff124a8f0033bc09b3f708a5e51cbda15
     bin: code-bootstraps-llama.cpp/bin/llama-b11944-linux-x64-cpu/llama-server
     hosts: [miryam]
@@ -335,6 +349,7 @@ runtimes:
   llama-b11669:
     kind: llama-server
     build: b11669 (llama.cpp 0.7.0)
+    min_build: 11669
     commit: 620d2225cc436ab0b001e3200e590e3b286ef9ab
     bin: code-bootstraps-llama.cpp/bin/llama-b11669-linux-x64-cpu/llama-server
     hosts: [miryam]
@@ -343,11 +358,12 @@ runtimes:
     backends: [cpu, vulkan]
     spec_types: [draft-simple, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
-  llama-b11669-freebsd:
+  llama-b12977-freebsd:
     kind: llama-server
-    build: b12359 (llama.cpp 1.0.0, native FreeBSD CPU build via build-linux.sh)
-    commit: 2a8600387b40f2820d17973067020ce11377904d
-    bin: code-bootstraps-llama.cpp/build-freebsd/bin/llama-server
+    build: b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)
+    min_build: 12977
+    commit: f1ede44c26dfe03518d9e5502d28daa03653bf61
+    bin: ~/.local/share/familia/runtime/b12977/llama-server
     hosts: [angel]
     supported_archs: [qwen35, gemma-embedding2, llama, lfm2, modern-bert, qwen2, gemma2, gemma3, gpt-oss]
     backends: [cpu]
@@ -364,19 +380,20 @@ runtimes:
     spec_types: []
     bin: gpu-legacy/out/run_sm11.exe
 
-  termux-llama-cpp-0.6.0:
-    kind: llama-server           # from the Termux package; pinned by package version (no upstream sha)
-    build: Termux llama-cpp 0.5.0 + llama-cpp-backend-vulkan (pkg)
-    commit: pkg:llama-cpp=0.6.0  # `llama-server --version`: 0.5.0 (build 0, commit unknown); pin is the pkg version
+  termux-llama-cpp-1.1.1:
+    kind: llama-server           # native Android binary from the Termux package
+    build: Termux llama-cpp 1.1.1 + llama-cpp-backend-vulkan (pkg)
+    commit: pkg:llama-cpp=1.1.1  # Termux package version is the reproducible runtime pin
     bin: llama-server            # on PATH in Termux; familia-start sets LD_LIBRARY_PATH for system libvulkan
-    hosts: [phone7, phone8]      # phone8 on 0.6.0; phone7 had 0.5.0 (match before comparing)
-    supported_archs: [llama, qwen2]   # SmolLM2 + Qwen2.5-0.5B verified 2026-10-10
+    hosts: [phone7, phone8, galaxy1, galaxy2]
+    supported_archs: [llama, qwen2, lfm3]
     backends: [cpu, vulkan]
     spec_types: []
 
   llama-b11541-linux-vulkan:
     kind: llama-server
     build: b11541 ubuntu-vulkan-x64 (prebuilt)
+    min_build: 11541
     commit: f2918cabb
     bin: ~/repositories/llama-vulkan-b11541/llama-b11541/llama-server
     hosts: [miryam]
@@ -387,6 +404,7 @@ runtimes:
   llama-b11540-win-cpu:
     kind: llama-server
     build: b11540 win-cpu-x64
+    min_build: 11540
     commit: 1e6f04a75
     hosts: [qodesh]
     supported_archs: [llama, qwen2, gemma2, gemma3, qwen35]  # qwen35 verified by llama-bench 2026-10-10
@@ -411,6 +429,7 @@ runtimes:
   llama-b11374-linux-cpu:
     kind: llama-server
     build: b11374 linux-x64-cpu (prebuilt; dogfood box)
+    min_build: 11374
     commit: b92761a515ea31e852e7fbc1fad5f874b46f3718
     bin: /workspace/code-bootstraps-llama.cpp/bin/llama-b11374-linux-x64-cpu/llama-server
     hosts: [box]
@@ -522,9 +541,8 @@ models:
     notes: Official guardian weight (docs/guardian-weights.md). Q2_K ~3.0 GiB. sha256 is registry HF LFS oid; verify with activate_guardian_weights.py --measure. Fetch before activating fleet-guardian / freebsd-guardian.
     db: RavichandranJ--Dolphin3-Cyber-8B-GGUF--Dolphin3.0-Llama3.1-8B-abliterated.Q2_K
 
-  # LFM3 family (Brian 2026-10-28): LFM3-1.7B-Uncensored is the headline default; VL / Omni /
-  # Audio are opt-in (code-bootstraps fetch-models.sh --pick lfm3-vl|lfm3-omni|lfm3-audio),
-  # served with --mmproj (the mmproj file sits beside the model). No node uses them by default.
+  # LFM3 family: LFM3-VL accepts image input and returns text; output-image generation is separate.
+  # The pinned model fetcher downloads the main GGUF and its projector only when either is missing.
   lfm3-17b-uncensored-q4km:
     gguf: ~/.local/share/gguf/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
     sha256: b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d   # AtomicChat/LFM3-1.7B-Uncensored-GGUF@8851ef2; measured on the box 2026-10-28
@@ -538,6 +556,9 @@ models:
   lfm3-vl-2b-q4km:
     gguf: ~/.local/share/gguf/models-optional/lfm3-vl/LFM3-VL-2B-Q4_K_M.gguf
     sha256: 56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb   # LiquidAI/LFM3-VL-2B-GGUF@017b19d
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-vl/mmproj-LFM3-VL-2B-Q8_0.gguf
+    mmproj_sha256: c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab
+    fetch_pick: lfm3-vl
     arch: lfm3
     trained_ctx: 128000
     role: chat
@@ -546,6 +567,9 @@ models:
   lfm3-omni-2b-q4km:
     gguf: ~/.local/share/gguf/models-optional/lfm3-omni/LFM3-Omni-2B-Q4_K_M.gguf
     sha256: 9f8d30e9d4fd7a9349d586e077988229b3ca0a0e4ad730897563d1eccc9893e2   # LiquidAI/LFM3-Omni-2B-GGUF@5e850da
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-omni/mmproj-LFM3-Omni-2B-Q8_0.gguf
+    mmproj_sha256: 720ff4fc09df0e026c4ec641d0c698bf27b5bcd50561944c88eda5e3dffe1839
+    fetch_pick: lfm3-omni
     arch: lfm3
     trained_ctx: 128000
     role: chat
@@ -554,6 +578,9 @@ models:
   lfm3-audio-2b-q4km:
     gguf: ~/.local/share/gguf/models-optional/lfm3-audio/LFM3-Audio-2B-Q4_K_M.gguf
     sha256: 9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2   # LiquidAI/LFM3-Audio-2B-GGUF@642697a
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-audio/mmproj-LFM3-Audio-2B-Q8_0.gguf
+    mmproj_sha256: 26601e904245a85bd8f3cf320a629e897cfc01c1d09369e8b4fd951f13024d3e
+    fetch_pick: lfm3-audio
     arch: lfm3
     trained_ctx: 128000
     role: chat
@@ -620,7 +647,7 @@ nodes:
     model: smollm2-135m-q4-termux    # Q4_0 fastest tg on Xclipse 550 (102 vs 83 Q4_K_M vs 89 Q8_0 t/s, phone8 2026-10-10)
     role: decision
     host: phone7
-    runtime: termux-llama-cpp-0.6.0
+    runtime: termux-llama-cpp-1.1.1
     ctx: 2048
     override_reasons:            # model card / model-database deviations (#51)
       ctx: "decision prompts are short; 2048 keeps KV inside phone7's RAM policy (reserve_ram_mib 5120, ~2.3 GiB left); 8192 not measured"
@@ -631,13 +658,13 @@ nodes:
     bind: 127.0.0.1
     port: 18110
     cache_ram_mib: 64            # tiny; phone7 reserve_ram_mib 5120 leaves ~2.3 GiB
-    status: planned              # launch via familia-start once the node is wired into the fleet
+    status: planned              # legacy measurement profile
 
   vulkan-handset-general:
     model: qwen25-05b-q4km-termux
     role: general
     host: phone8
-    runtime: termux-llama-cpp-0.6.0
+    runtime: termux-llama-cpp-1.1.1
     ctx: 2048
     override_reasons:            # model card / model-database deviations (#51)
       ctx: "phone8 measured at 2048 (tg ~31-34 t/s, min MemAvailable 1945 MiB under reserve_ram_mib 5120); the card's 32768 was not measured on the phone"
@@ -648,6 +675,40 @@ nodes:
     bind: 127.0.0.1
     port: 18112
     cache_ram_mib: 128           # min MemAvailable 1945 MiB during the run; reserve 5120
+    status: planned
+
+  lfm3-vision-chat-1:
+    model: lfm3-vl-2b-q4km
+    host: galaxy1
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 128000
+    override_reasons:
+      ctx: "native 128K model context; Galaxy1 full native-context workload remains unmeasured."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18110
+    cache_ram_mib: 256
+    threads: 3
+    status: planned
+
+  lfm3-vision-chat-2:
+    model: lfm3-vl-2b-q4km
+    host: galaxy2
+    runtime: termux-llama-cpp-1.1.1
+    ctx: 128000
+    override_reasons:
+      ctx: "native 128K model context; llama.cpp caps 131072 to 128000 and Galaxy2 answered with 7832 prompt tokens at 91.5 pp tok/s."
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18112
+    cache_ram_mib: 256
+    threads: 3
     status: planned
   coder:
     status: active
@@ -668,7 +729,7 @@ nodes:
     load_mode: none              # -lm none: peak RSS 1790-1863 vs 2353 MiB mmap (2026-10-19); 64K fits miryam RAM (see docs/vvram-ssd/LAYER.md)
     bind: 127.0.0.1
     port: 9941
-    cache_ram_mib: 1024          # >= per-slot prompt state (~426 MiB KV @ 64K q8_0)
+    cache_ram_mib: 256          # >= per-slot prompt state (~426 MiB KV @ 64K q8_0)
   embed:
     status: planned
     model: egemma2-q8
@@ -709,11 +770,11 @@ nodes:
 
   # --- dogfood box multi-size topology (2026-10-26): tiny decision + mid coder.
   # Angel's active coder is a measured small model; oversized candidates remain absent.
-  angel-coder:
+  freebsd-coder:
     model: qwen35-2b-q4km
     role: coder
     host: angel
-    runtime: llama-b11669-freebsd
+    runtime: llama-b12977-freebsd
     ctx: 65536
     parallel: 1
     kv_type: q8_0
@@ -722,7 +783,7 @@ nodes:
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18200
-    cache_ram_mib: 1024
+    cache_ram_mib: 256
     load_mode: mmap
     status: active
     server_tools: all
@@ -767,7 +828,6 @@ nodes:
     override_reasons:
       ctx: 'box dogfood mid-size coder; 8192 fits with SmolLM decision co-resident under 16 GiB - 4 GiB reserve; full 262144 not measured here'
 
-
   fleet-guardian:
     model: dolphin3-cyber-8b-q2k
     role: guardian              # public type; model catalog role remains pentest (synonym)
@@ -781,7 +841,7 @@ nodes:
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18202
-    cache_ram_mib: 1024
+    cache_ram_mib: 256
     status: planned              # flip active after GGUF present + sha measured
                                  # Boundary: python3 scripts/guardian_ready.py (never auto-activates; Hermes owns fetch)
     card_set: "5. Recommended settings"
@@ -799,7 +859,7 @@ nodes:
     model: dolphin3-cyber-8b-q2k
     role: guardian
     host: angel
-    runtime: llama-b11669-freebsd
+    runtime: llama-b12977-freebsd
     ctx: 8192
     parallel: 1
     kv_type: q8_0
@@ -808,7 +868,7 @@ nodes:
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18203
-    cache_ram_mib: 1024
+    cache_ram_mib: 256
     status: planned
     card_set: "5. Recommended settings"
     override_reasons:
@@ -993,7 +1053,7 @@ options:
     db: ggml-org--Laya-GGUF--Laya-Q8_0
     size_note: "Laya-Q8_0.gguf 449397600 bytes (~429 MiB); apache-2.0; miryam local_check sha256_ok 2026-10-19"
     gpu_candidate: false
-    placement_note: "CPU decision/chat candidate; fits miryam/qodesh/angel RAM. FreeBSD angel's llama-b11669-freebsd runtime lists modern-bert support. No node yet."
+    placement_note: "CPU decision/chat candidate; fits miryam/qodesh/angel RAM. FreeBSD angel's llama-b12977-freebsd runtime lists modern-bert support. No node yet."
     candidate_hosts: [miryam, qodesh, angel]
   lfm25-350m-q4km:
     role: decision
@@ -1004,7 +1064,7 @@ options:
     size_note: "LFM2.5-350M-Q4_K_M.gguf 229312224 bytes (~219 MiB); license lfm1.0 (read LICENSE before enable)"
     gpu_candidate: true
     gpu_host: qodesh
-    placement_note: "Small CPU decision candidate for qodesh, miryam, phones, and FreeBSD angel (llama-b11669-freebsd supports lfm2). Review/accept lfm1.0 before fetching; "
+    placement_note: "Small CPU decision candidate for qodesh, miryam, phones, and FreeBSD angel (llama-b12977-freebsd supports lfm2). Review/accept lfm1.0 before fetching."
     candidate_hosts: [qodesh, miryam, phone7, phone8, angel]
   glide:
     role: decision
