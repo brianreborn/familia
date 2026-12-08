@@ -528,6 +528,20 @@ def _report_remote_topology(remote_nodes, remote_gateways, omitted_aliases):
         print(f"familia-graph: route {alias} -> {node_name} omitted ({remote_host}); no remote connection")
 
 
+def occupied_ports(graph, nodes, gateways):
+    """Messages for each local node or gateway port another process already holds."""
+    busy = []
+    for name in nodes:
+        node = graph["nodes"][name]
+        bind = node.get("bind") or "127.0.0.1"
+        if node.get("port") and not port_available(bind, node["port"]):
+            busy.append(f"node {name} port {node['port']} is already occupied")
+    for gateway_name, gateway, g_aliases in gateways:
+        if gateway.get("port") and not port_available(gateway_bind(gateway, g_aliases), gateway["port"]):
+            busy.append(f"gateway {gateway_name} port {gateway['port']} is already occupied")
+    return busy
+
+
 def _check_port_available(host, port, label):
     if not port_available(host, port):
         raise StartupError(f"{label} port {port} is already occupied; nothing was started")
@@ -725,6 +739,8 @@ def run(args=None):
     parser.add_argument("--host", help="declared graph host; defaults to an exact local hostname match")
     parser.add_argument("--dry-run", action="store_true", help="validate and show the local plan without starting services")
     parser.add_argument("--yes", action="store_true", help="accept the graph's reviewed licenses")
+    parser.add_argument("--check-ports", action="store_true",
+                        help="preflight only: exit 4 if a local node or gateway port is already held; start nothing")
     parser.add_argument("--memory-usage-safety", choices=("off", "warn", "on"), default="warn",
                         help="phone live-memory headroom: off, warn (default), or on (block)")
     parser.add_argument(
@@ -818,6 +834,18 @@ def run(args=None):
                 print("familia-graph: no active local nodes or routable local gateway; nothing would start")
                 print(f"familia-graph: next: give host {host} a node in graph.yaml (or set FAMILIA_HOST), then re-run", file=sys.stderr)
                 return 3
+            return 0
+
+        if options.check_ports:
+            # start.sh runs this before it detaches (nohup/screen/tmux), so a held port is
+            # reported on the caller's terminal with a nonzero exit, not only in the log.
+            busy = occupied_ports(graph, nodes, gateways)
+            for msg in busy:
+                print(f"familia-graph: error: {msg}; nothing was started", file=sys.stderr)
+            if busy:
+                print("familia-graph: stop the process holding it, or give the node another port in graph.yaml",
+                      file=sys.stderr)
+                return 4
             return 0
 
         if not nodes and not gateways:

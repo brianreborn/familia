@@ -118,6 +118,13 @@ if [ "${1:-}" != "--bootstrap" ]; then
     esac
   fi
   if [ "$_enter_bootstrap" = 0 ]; then
+  # Preflight before detaching: a port another process holds must fail here, on the
+  # caller's terminal and exit code, not silently inside a detached log.
+  _rc=0; python3 "$GRAPH_START" --check-ports "$@" || _rc=$?
+  if [ "$_rc" != 0 ]; then
+    say "start stopped before launch (exit $_rc); see the message above"
+    exit "$_rc"
+  fi
   DETACH_MODE="${DETACH_MODE:-screen-attached}"
   LOG_FILE="${LOG_FILE:-$ROOT/.cache/graph.log}"
   mkdir -p "$(dirname "$LOG_FILE")"
