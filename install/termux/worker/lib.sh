@@ -41,14 +41,22 @@ valid_name() {
 # without that tree is not used. Logs the choice on stderr. Returns 1, and
 # prints the reason, when every existing checkout lacks install/lib.
 repo_dir() {
-  _pick=""
+  _pick=""; _fallback=""
   for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$OVERLAY_CACHE"; do
     [ -n "$_c" ] || continue
     if [ -f "$_c/install/lib/model-tier.sh" ]; then
-      _pick="$_c"
-      break
+      # A checkout whose model-tier.sh predates device_tier and launch_flags is stale: setup.sh
+      # would die on it, or bake serve scripts with no --jinja and no --tools grant (LFM3 gets no
+      # tools). Remember it as a fallback and keep looking at the refreshed overlay.
+      if grep -q '^device_tier()' "$_c/install/lib/model-tier.sh" 2>/dev/null \
+         && grep -q '^launch_flags()' "$_c/install/lib/model-tier.sh" 2>/dev/null; then
+        _pick="$_c"
+        break
+      fi
+      [ -n "$_fallback" ] || _fallback="$_c"
     fi
   done
+  [ -n "$_pick" ] || _pick="$_fallback"
   if [ -n "$_pick" ]; then
     say "repo: $_pick"
     printf '%s\n' "$_pick"
