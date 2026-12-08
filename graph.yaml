@@ -543,7 +543,7 @@ nodes:
     bind: 127.0.0.1
     port: 18111
     cache_ram_mib: 64
-    status: planned
+    status: active               # miryam decision node on, direct-only (owner decision 2026-12-08, #693 follow-up)
     escalates_to: [coder]                    # same host; docs/escalation.md
     escalation: {mode: suggest}
 
@@ -635,7 +635,7 @@ nodes:
     port: 9941
     cache_ram_mib: 256          # >= per-slot prompt state (~426 MiB KV @ 64K q8_0)
   embed:
-    status: planned
+    status: active               # miryam embed on, owner decision 2026-12-08 (#693 follow-up)
     model: egemma2-q8
     role: embed
     host: miryam
