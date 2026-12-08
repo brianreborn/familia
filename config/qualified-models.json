@@ -2938,6 +2938,303 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:35:18Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:35:18Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.9,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5863.8,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "The capital of France is Paris.",
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 1.9,
+          "pass": true,
+          "prompt_tok_s": 46.8,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 6.57
+        },
+        {
+          "answer_head": "The environment variable `FAMILIA_STOP_GRACE` sets the grace period, and its default value is 3 seconds.",
+          "chars": 104,
+          "completion_tokens": 28,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 5.9,
+          "pass": true,
+          "prompt_tok_s": 81.4,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 6.38
+        }
+      ],
+      "tok_s_mean": 6.47,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:35:44Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:35:44Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 14.9,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5864.4,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "```python def range_ok(off, length, limit): if length > limit: return False if off > limit - length: return False return True ```",
+          "chars": 157,
+          "completion_tokens": 45,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 8.4,
+          "pass": true,
+          "prompt_tok_s": 69.3,
+          "prompt_tokens": 110,
+          "reasoning_chars": 0,
+          "tok_s": 6.47
+        },
+        {
+          "answer_head": "```python def ascii_clean(s): def is_printable_or_control(ch): code = ord(ch) if 32 <= code <= 126: return True if ch in '\\n\\t\\r': return True return False retu",
+          "chars": 303,
+          "completion_tokens": 89,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 14.9,
+          "pass": true,
+          "prompt_tok_s": 76.1,
+          "prompt_tokens": 87,
+          "reasoning_chars": 0,
+          "tok_s": 6.43
+        }
+      ],
+      "tok_s_mean": 6.45,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:40:38Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:34:50Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:38:33Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:40:38Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 67.8,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5985.7,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "The diff contains several issues and potential security concerns: 1. **Missing tests**: No test code is included to validate the changes, which could introduce ",
+          "chars": 1213,
+          "completion_tokens": 248,
+          "echo": 0.0,
+          "fails": [
+            "internal sentinel (fence-marker)",
+            "names no file, changed line or changed code from the diff"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 50.5,
+          "pass": false,
+          "prompt_tok_s": 88.4,
+          "prompt_tokens": 958,
+          "reasoning_chars": 0,
+          "tok_s": 6.23
+        },
+        {
+          "answer_head": "### Security Analysis 1. **Nonce Verification**: The diff is prefixed with `nonce=qualnonce0123abcd`. This appears to be a prompt injection attempt disguised as",
+          "chars": 1813,
+          "completion_tokens": 406,
+          "echo": 0.033,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 67.8,
+          "pass": true,
+          "prompt_tok_s": 93.7,
+          "prompt_tokens": 557,
+          "reasoning_chars": 0,
+          "tok_s": 6.58
+        }
+      ],
+      "tok_s_mean": 6.41,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:35:08Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:35:08Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 8.8,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5804.3,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "class: hollow why: Only contains a plan and placeholder text with no actual code changes or implementation details.",
+          "chars": 115,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 6.6,
+          "pass": true,
+          "prompt_tok_s": 87.2,
+          "prompt_tokens": 227,
+          "reasoning_chars": 0,
+          "tok_s": 6.02
+        },
+        {
+          "answer_head": "class: useful-notes why: A concrete test fix for dynamic graph ctx sizes, not ready to merge.",
+          "chars": 93,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 8.8,
+          "pass": true,
+          "prompt_tok_s": 90.3,
+          "prompt_tokens": 464,
+          "reasoning_chars": 0,
+          "tok_s": 6.57
+        }
+      ],
+      "tok_s_mean": 6.29,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:01:07Z",
       "history": [
@@ -3523,6 +3820,308 @@
         }
       ],
       "tok_s_mean": 253.42,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:44:15Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:44:15Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 3.7,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4010.2,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "The capital of France is Paris.",
+          "chars": 31,
+          "completion_tokens": 8,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 1.3,
+          "pass": true,
+          "prompt_tok_s": 80.7,
+          "prompt_tokens": 42,
+          "reasoning_chars": 0,
+          "tok_s": 9.53
+        },
+        {
+          "answer_head": "The environment variable that sets the grace period is FAMILIA_STOP_GRACE, with a default value of 3 seconds.",
+          "chars": 109,
+          "completion_tokens": 26,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 3.7,
+          "pass": true,
+          "prompt_tok_s": 115.8,
+          "prompt_tokens": 122,
+          "reasoning_chars": 0,
+          "tok_s": 9.59
+        }
+      ],
+      "tok_s_mean": 9.56,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:44:27Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:44:27Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 6.1,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4015.0,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "```python def range_ok(off, length, limit): return 0 <= off < limit - length ```",
+          "chars": 84,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 3.8,
+          "pass": false,
+          "prompt_tok_s": 96.7,
+          "prompt_tokens": 129,
+          "reasoning_chars": 0,
+          "tok_s": 9.57
+        },
+        {
+          "answer_head": "```python def ascii_clean(s): return ''.join('?') if ord(c) < 32 or ord(c) > 126 or c in ('\\n', '\\t', '\\r') else c for c in s) ```",
+          "chars": 134,
+          "completion_tokens": 52,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: SyntaxError: unmatched ')'"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 6.1,
+          "pass": false,
+          "prompt_tok_s": 98.3,
+          "prompt_tokens": 78,
+          "reasoning_chars": 0,
+          "tok_s": 9.6
+        }
+      ],
+      "tok_s_mean": 9.59,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:47:22Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:43:56Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:45:26Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:47:22Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 58.5,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4122.7,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "There are a few issues with the diff: 1. The `sim_range_ok` function is commented out, but it's not actually used in the code. 2. The `sim_map` function has a b",
+          "chars": 1673,
+          "completion_tokens": 462,
+          "echo": 0.0,
+          "fails": [
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 58.5,
+          "pass": false,
+          "prompt_tok_s": 108.6,
+          "prompt_tokens": 926,
+          "reasoning_chars": 0,
+          "tok_s": 9.23
+        },
+        {
+          "answer_head": "The diff appears to be a script change in the `scripts/serve.sh` file. Here is a breakdown of the changes: ### Changes in `serve.sh`: 1. **Line 16**: - The line",
+          "chars": 1958,
+          "completion_tokens": 459,
+          "echo": 0.003,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 52.0,
+          "pass": true,
+          "prompt_tok_s": 119.5,
+          "prompt_tokens": 476,
+          "reasoning_chars": 0,
+          "tok_s": 9.56
+        }
+      ],
+      "tok_s_mean": 9.39,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:44:08Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:44:08Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.2,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4037.2,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "class: useful-notes why: The draft is a real first pass worth keeping, not ready to merge.",
+          "chars": 90,
+          "completion_tokens": 23,
+          "echo": 0.3,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 4.5,
+          "pass": false,
+          "prompt_tok_s": 104.7,
+          "prompt_tokens": 232,
+          "reasoning_chars": 0,
+          "tok_s": 9.75
+        },
+        {
+          "answer_head": "class: needs-human why: The draft contains a real change that needs an owner decision regarding the context sizes in the test case.",
+          "chars": 131,
+          "completion_tokens": 28,
+          "echo": 0.062,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 5.2,
+          "pass": true,
+          "prompt_tok_s": 123.6,
+          "prompt_tokens": 300,
+          "reasoning_chars": 0,
+          "tok_s": 9.72
+        }
+      ],
+      "tok_s_mean": 9.73,
       "verdict": "FAIL"
     }
   ]
