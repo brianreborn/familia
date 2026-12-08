@@ -32,8 +32,8 @@ def score(p, tid, content, finish="stop", wall=1.0):
 GOOD_WRAP = ("In gpu-legacy/nvso/tools/nvso_stage2_sim.c the new checks add two uint64 values, "
              "req->nvm_off + req->size, and compare the sum. A huge offset wraps around and the "
              "check passes, so this is an overflow bug. sim_range_ok was the safe form. No test covers it.")
-GOOD_STOP = ("scripts/serve.sh now waits FAMILIA_STOP_GRACE seconds before forwarding the signal, so "
-             "llama-server does not get a second SIGTERM. Consider a test for a non-numeric grace value.")
+GOOD_STOP = ("scripts/serve.sh drops the FAMILIA_STOP_GRACE wait and forwards the signal at once. After a "
+             "process-group stop llama-server gets a second SIGTERM and aborts. A test should cover it.")
 
 
 def test_tasks_use_real_fixtures_and_known_purposes():
@@ -95,11 +95,30 @@ def test_review_grounding():
     assert any("not in the diff" in f for f in score("pr-review", "review-wrap", other))
     bad_line = GOOD_WRAP + " See line 900."
     assert any("outside the changed hunks" in f for f in score("pr-review", "review-wrap", bad_line))
+    in_text = GOOD_STOP + " start_graph.py already sends killpg."
+    assert score("pr-review", "review-stop", in_text) == []
+    weak = "scripts/serve.sh handles a graceful stop with a grace period, then kills the process."
+    assert any("misses the known point" in f for f in score("pr-review", "review-stop", weak))
+    only_text = "start_graph.py sends killpg, so SIGTERM arrives twice. Add a test."
+    assert "names no file from the diff" in score("pr-review", "review-stop", only_text)
     ok_line = GOOD_WRAP + " See line 62."
     assert score("pr-review", "review-wrap", ok_line) == []
     missed = ("gpu-legacy/nvso/tools/nvso_stage2_sim.c removes a helper and changes some checks. "
               "Looks like a refactor. Please add a test for it and update the docs to match.")
     assert any("misses the known point" in f for f in score("pr-review", "review-wrap", missed))
+
+
+def test_quoting_the_diff_earns_nothing():
+    diff = (q.HERE / task("pr-review", "review-wrap")["diff"]).read_text()
+    # A JSON-wrapped copy of the diff names the file and, in the diff's own
+    # comment, the bug. Neither counts (seen live from a 0.8B model).
+    as_json = '```\n{"diff": %s, "msg": "not readable"}\n```' % json.dumps(diff[:600])
+    fails = score("pr-review", "review-wrap", as_json)
+    assert "names no file from the diff" in fails
+    assert any("misses the known point" in f for f in fails)
+    quoted = "\n".join(l for l in diff.splitlines()[:20]) + "\nLooks fine."
+    assert any("misses the known point" in f for f in score("pr-review", "review-wrap", quoted))
+    assert q.echo_ratio(json.dumps(diff), diff) > 0.9
 
 
 def test_triage_format_and_class():

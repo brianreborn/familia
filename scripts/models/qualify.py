@@ -432,8 +432,13 @@ _PATH_RE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.(?:py|sh|c|h|md|json|y
 _LINE_RE = re.compile(r"(?i)\blines?\s+(\d{1,6})(?:\s*(?:-|to)\s*(\d{1,6}))?")
 
 
+def _unescape(text):
+    """Undo JSON/string escapes so an echo wrapped in quotes still counts."""
+    return re.sub(r"\\[ntr]", " ", (text or "").replace('\\"', '"'))
+
+
 def ngrams(text, n=ECHO_N):
-    w = [x.lower() for x in _WORD.findall(text or "")]
+    w = [x.lower() for x in _WORD.findall(_unescape(text))]
     return [tuple(w[i:i + n]) for i in range(max(0, len(w) - n + 1))]
 
 
@@ -465,16 +470,37 @@ def diff_line_ranges(diff, slack=3):
     return out
 
 
+def own_prose(answer, diff):
+    """The answer without code blocks and without lines copied from the diff,
+    so quoting the diff (whose own comments may name the bug) earns nothing."""
+    text = re.sub(r"(?s)```.*?(?:```|$)", " ", _unescape(answer))
+    body = {ln[1:].strip() if ln[:1] in "+- " else ln.strip() for ln in diff.splitlines()}
+    body = {b for b in body if len(b) >= 12}
+    keep = []
+    for ln in text.splitlines():
+        t = ln.strip().lstrip("+-> ").strip()
+        if len(t) >= 12 and (t in body or any(t in b for b in body if len(b) >= len(t))):
+            continue
+        keep.append(ln)
+    return "\n".join(keep)
+
+
 def review_checks(answer, diff, task):
     fails = []
+    answer = own_prose(answer, diff)
     files = diff_files(diff)
     bases = {Path(f).name.lower() for f in files}
     full = {f.lower() for f in files}
+    # A file the diff text itself mentions (say in a comment) is grounded too,
+    # but only a changed file counts as naming the diff.
+    seen = {x.lower() for x in _PATH_RE.findall(diff)}
+    seen |= {Path(x).name for x in seen}
     named = [p for p in _PATH_RE.findall(answer)]
     named_ok = [p for p in named if p.lower() in full or Path(p).name.lower() in bases]
     if not named_ok:
         fails.append("names no file from the diff")
-    bad = sorted({p for p in named if p not in named_ok})
+    bad = sorted({p for p in named if p not in named_ok and p.lower() not in seen
+                  and Path(p).name.lower() not in seen})
     if bad:
         fails.append("names files not in the diff: %s" % ", ".join(bad[:3]))
     ranges = diff_line_ranges(diff)
@@ -685,10 +711,14 @@ def make_record(host, purpose, ident, results, rss=None, commit=None, now=None):
 
 
 def git_commit():
+    """HEAD of this checkout, with +dirty when the harness or tasks differ from it."""
     try:
         p = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"],
                            capture_output=True, text=True, timeout=10)
-        return p.stdout.strip() or "unknown"
+        head = p.stdout.strip() or "unknown"
+        d = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", "scripts/models",
+                            "scripts/swarm/swarm-pull"], capture_output=True, text=True, timeout=10)
+        return head + ("+dirty" if d.stdout.strip() else "")
     except (OSError, subprocess.SubprocessError):
         return "unknown"
 

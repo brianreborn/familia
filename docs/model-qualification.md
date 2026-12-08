@@ -13,7 +13,7 @@ repo material (`scripts/models/qual_fixtures/`):
 
 | purpose | prompt | tasks |
 |---|---|---|
-| pr-review | swarm-pull's review prompt, think lead, fenced diff | reverse of 1513d76 (uint64 checks that wrap around); 0fe9a98 (serve.sh stop grace) |
+| pr-review | swarm-pull's review prompt, think lead, fenced diff | reverse of 1513d76 (uint64 checks that wrap around); reverse of 0fe9a98 (serve.sh forwards a second stop signal) |
 | triage | swarm-pull's triage prompt, fenced draft | a draft with no work (must be `hollow`); 52200c8, a small real test fix (must not be `hollow`) |
 | chat | plain user message | a known fact; reading a real serve.sh comment |
 | code | think lead, plain request | `range_ok` (port of sim_range_ok); `ascii_clean` |
