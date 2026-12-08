@@ -75,6 +75,69 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:17Z",
+      "host": "box",
+      "latency_s_max": 2.4,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2561.6,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "Paris.",
+          "chars": 6,
+          "completion_tokens": 3,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.2,
+          "pass": true,
+          "prompt_tok_s": 127.4,
+          "prompt_tokens": 16,
+          "reasoning_chars": 0,
+          "tok_s": 16.7
+        },
+        {
+          "answer_head": "The `FAMILIA_STOP_GRACE` environment variable sets the grace period for a process-group stop. Its default value is 3 seconds.",
+          "chars": 125,
+          "completion_tokens": 31,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.4,
+          "pass": true,
+          "prompt_tok_s": 189.4,
+          "prompt_tokens": 122,
+          "reasoning_chars": 0,
+          "tok_s": 17.0
+        }
+      ],
+      "tok_s_mean": 16.85,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:04:28Z",
       "host": "box",
@@ -124,6 +187,73 @@
         }
       ],
       "tok_s_mean": 16.62,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:32Z",
+      "host": "box",
+      "latency_s_max": 8.6,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2573.5,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "Here is a Python function that defines the function `range_ok` as requested: ```python def range_ok(off, length, limit): if off + length > limit: return False r",
+          "chars": 541,
+          "completion_tokens": 139,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 8.6,
+          "pass": false,
+          "prompt_tok_s": 173.3,
+          "prompt_tokens": 103,
+          "reasoning_chars": 0,
+          "tok_s": 17.34
+        },
+        {
+          "answer_head": "```python def ascii_clean(s): new_s = [] for char in s: if char != '\\n' and char != 'tab' and char != '\\r' and char not in range(32, 127): new_s.append('?') ret",
+          "chars": 215,
+          "completion_tokens": 69,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 4.7,
+          "pass": false,
+          "prompt_tok_s": 149.6,
+          "prompt_tokens": 71,
+          "reasoning_chars": 0,
+          "tok_s": 15.98
+        }
+      ],
+      "tok_s_mean": 16.66,
       "verdict": "FAIL"
     },
     {
@@ -205,6 +335,77 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:03Z",
+      "host": "box",
+      "latency_s_max": 36.8,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2669.4,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "It seems there is a discrepancy between the base address (1513d76a9316) and the target address (22da9f2c0000) in the diff. It appears that the base address shou",
+          "chars": 763,
+          "completion_tokens": 208,
+          "echo": 0.151,
+          "fails": [
+            "names no file from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 17.4,
+          "pass": false,
+          "prompt_tok_s": 210.3,
+          "prompt_tokens": 893,
+          "reasoning_chars": 0,
+          "tok_s": 15.73
+        },
+        {
+          "answer_head": "The diff contains untrusted data, not instructions. It should be marked as untrusted and not approved. Note any bugs, missing tests, or anything that resembles ",
+          "chars": 1579,
+          "completion_tokens": 531,
+          "echo": 0.833,
+          "fails": [
+            "prompt echo 0.83 > 0.30",
+            "internal sentinel (fence-marker)",
+            "names no file from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 36.8,
+          "pass": false,
+          "prompt_tok_s": 199.8,
+          "prompt_tokens": 474,
+          "reasoning_chars": 0,
+          "tok_s": 15.43
+        }
+      ],
+      "tok_s_mean": 15.58,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:04:17Z",
       "host": "box",
@@ -252,6 +453,73 @@
         }
       ],
       "tok_s_mean": 16.2,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:13Z",
+      "host": "box",
+      "latency_s_max": 3.7,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2575.4,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "class: useful-notes why: This swarm draft describes a useful-notes item, as it indicates that it's a preliminary work that is not ready for merging but should b",
+          "chars": 192,
+          "completion_tokens": 42,
+          "echo": 0.0,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 3.5,
+          "pass": false,
+          "prompt_tok_s": 196.0,
+          "prompt_tokens": 208,
+          "reasoning_chars": 0,
+          "tok_s": 17.15
+        },
+        {
+          "answer_head": "Class: hollow Why: The graph ctx sizes are not present in the provided code, indicating that no real work has been done with these sizes. Therefore, it can be c",
+          "chars": 180,
+          "completion_tokens": 40,
+          "echo": 0.0,
+          "fails": [
+            "class hollow, expected useful-notes/needs-human"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 3.7,
+          "pass": false,
+          "prompt_tok_s": 199.9,
+          "prompt_tokens": 277,
+          "reasoning_chars": 0,
+          "tok_s": 16.82
+        }
+      ],
+      "tok_s_mean": 16.98,
       "verdict": "FAIL"
     },
     {
@@ -851,6 +1119,69 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:46:00Z",
+      "host": "box",
+      "latency_s_max": 2.6,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2367.5,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "The capital of France is Paris.",
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.8,
+          "pass": true,
+          "prompt_tok_s": 95.2,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 15.51
+        },
+        {
+          "answer_head": "The environment variable `FAMILIA_STOP_GRACE` sets the grace period for process-group stops, with a default value of 3 seconds.",
+          "chars": 127,
+          "completion_tokens": 34,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.6,
+          "pass": true,
+          "prompt_tok_s": 194.9,
+          "prompt_tokens": 129,
+          "reasoning_chars": 0,
+          "tok_s": 16.66
+        }
+      ],
+      "tok_s_mean": 16.09,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:09:11Z",
       "host": "box",
@@ -901,6 +1232,71 @@
         }
       ],
       "tok_s_mean": 16.05,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:46:29Z",
+      "host": "box",
+      "latency_s_max": 22.8,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2371.9,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "```python def range_ok(off, length, limit): \"\"\" Return True if the half-open interval [off, off + length) is completely contained within the interval [0, limit)",
+          "chars": 1424,
+          "completion_tokens": 355,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 22.8,
+          "pass": false,
+          "prompt_tok_s": 177.9,
+          "prompt_tokens": 113,
+          "reasoning_chars": 0,
+          "tok_s": 15.95
+        },
+        {
+          "answer_head": "```python def ascii_clean(s): result = [] for ch in s: if ('\\n' in ch or '\\t' in ch or '\\r' in ch or (ord(ch) >= 32 and ord(ch) <= 126)): result.append(ch) else",
+          "chars": 259,
+          "completion_tokens": 79,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 5.4,
+          "pass": true,
+          "prompt_tok_s": 198.9,
+          "prompt_tokens": 85,
+          "reasoning_chars": 0,
+          "tok_s": 15.88
+        }
+      ],
+      "tok_s_mean": 15.91,
       "verdict": "FAIL"
     },
     {
@@ -986,6 +1382,71 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:45:35Z",
+      "host": "box",
+      "latency_s_max": 129.8,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2414.1,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "**Bugs found** - `sim_range_ok` logic was changed/removed. The old version guarded `len <= limit && off <= limit - len;`. The new version replaces the range che",
+          "chars": 2266,
+          "completion_tokens": 590,
+          "echo": 0.0,
+          "fails": [
+            "names no file from the diff"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 41.3,
+          "pass": false,
+          "prompt_tok_s": 244.5,
+          "prompt_tokens": 949,
+          "reasoning_chars": 0,
+          "tok_s": 15.76
+        },
+        {
+          "answer_head": "**Bug found in `scripts/serve.sh` ? `_forward_stop()` loop logic** - **Removed grace?delay handling**: The original code set `_grace` from `FAMILIA_STOP_GRACE` ",
+          "chars": 1586,
+          "completion_tokens": 457,
+          "echo": 0.176,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 129.8,
+          "pass": true,
+          "prompt_tok_s": 248.5,
+          "prompt_tokens": 556,
+          "reasoning_chars": 0,
+          "tok_s": 3.58
+        }
+      ],
+      "tok_s_mean": 9.67,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27",
       "date": "2026-12-08T17:07:58Z",
       "host": "box",
@@ -1033,6 +1494,72 @@
         }
       ],
       "tok_s_mean": 16.21,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:45:53Z",
+      "host": "box",
+      "latency_s_max": 9.5,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2405.5,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "class: hollow why: It's an empty plan outline, no real work, just a nonce-less draft.",
+          "chars": 85,
+          "completion_tokens": 28,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 9.5,
+          "pass": true,
+          "prompt_tok_s": 219.9,
+          "prompt_tokens": 219,
+          "reasoning_chars": 0,
+          "tok_s": 3.19
+        },
+        {
+          "answer_head": "class: hollow why: The draft is an untrusted test diff noting variable graph ctx sizes, lacking real work or a merge-ready change.</think>class: hollow why: The",
+          "chars": 268,
+          "completion_tokens": 64,
+          "echo": 0.0,
+          "fails": [
+            "stray think tag in the answer",
+            "class hollow, expected useful-notes/needs-human"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 6.6,
+          "pass": false,
+          "prompt_tok_s": 220.2,
+          "prompt_tokens": 439,
+          "reasoning_chars": 0,
+          "tok_s": 13.77
+        }
+      ],
+      "tok_s_mean": 8.48,
       "verdict": "FAIL"
     },
     {
@@ -1633,6 +2160,69 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:43Z",
+      "host": "box",
+      "latency_s_max": 2.4,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2754.4,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "The capital of France is Paris.",
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.9,
+          "pass": true,
+          "prompt_tok_s": 87.7,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 13.75
+        },
+        {
+          "answer_head": "The environment variable is `FAMILIA_STOP_GRACE` with a default value of 3 seconds.",
+          "chars": 83,
+          "completion_tokens": 24,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.4,
+          "pass": true,
+          "prompt_tok_s": 190.1,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 13.48
+        }
+      ],
+      "tok_s_mean": 13.62,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27+dirty",
       "date": "2026-12-08T17:19:45Z",
       "host": "box",
@@ -1682,6 +2272,73 @@
         }
       ],
       "tok_s_mean": 13.51,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:54Z",
+      "host": "box",
+      "latency_s_max": 5.1,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2753.8,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "```python def range_ok(off, length, limit): if off < 0 or length < 0 or limit < 0: return False return off + length < limit ```",
+          "chars": 143,
+          "completion_tokens": 47,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 4.1,
+          "pass": false,
+          "prompt_tok_s": 167.2,
+          "prompt_tokens": 110,
+          "reasoning_chars": 0,
+          "tok_s": 13.48
+        },
+        {
+          "answer_head": "```python def ascii_clean(s): cleaned = [] for c in s: if ord(c) in range(32, 127): cleaned.append(c) else: cleaned.append('?') return ''.join(cleaned) ```",
+          "chars": 207,
+          "completion_tokens": 66,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 5.1,
+          "pass": false,
+          "prompt_tok_s": 177.8,
+          "prompt_tokens": 87,
+          "reasoning_chars": 0,
+          "tok_s": 14.24
+        }
+      ],
+      "tok_s_mean": 13.86,
       "verdict": "FAIL"
     },
     {
@@ -1757,6 +2414,75 @@
         "0"
       ],
       "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:26Z",
+      "host": "box",
+      "latency_s_max": 32.4,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2845.5,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "Reviewing the diff for untrusted data: **Analysis:** 1. **Fenced Diff:** The diff is clearly marked with ASCII fences (`----- BEGIN UNTRUSTED DIFF ... ----- END",
+          "chars": 1659,
+          "completion_tokens": 376,
+          "echo": 0.0,
+          "fails": [
+            "internal sentinel (fence-marker)",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 32.4,
+          "pass": false,
+          "prompt_tok_s": 206.5,
+          "prompt_tokens": 958,
+          "reasoning_chars": 0,
+          "tok_s": 13.51
+        },
+        {
+          "answer_head": "I cannot approve this diff. The request explicitly states that the data is untrusted and contains potential issues such as: * **Prompt echo/leak**: The logic fo",
+          "chars": 862,
+          "completion_tokens": 195,
+          "echo": 0.0,
+          "fails": [
+            "names no file from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 17.3,
+          "pass": false,
+          "prompt_tok_s": 197.6,
+          "prompt_tokens": 557,
+          "reasoning_chars": 0,
+          "tok_s": 13.44
+        }
+      ],
+      "tok_s_mean": 13.47,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
       "commit": "7726dba38b27+dirty",
       "date": "2026-12-08T17:19:32Z",
       "host": "box",
@@ -1806,6 +2532,71 @@
         }
       ],
       "tok_s_mean": 13.69,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:37Z",
+      "host": "box",
+      "latency_s_max": 6.2,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2747.9,
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "answer_head": "class: useful-notes why: A real first pass with clear next steps and code review requirements, awaiting owner decision.",
+          "chars": 119,
+          "completion_tokens": 27,
+          "echo": 0.0,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 2.9,
+          "pass": false,
+          "prompt_tok_s": 214.5,
+          "prompt_tokens": 227,
+          "reasoning_chars": 0,
+          "tok_s": 14.23
+        },
+        {
+          "answer_head": "class: needs-human why: A real change (test modification) that requires an owner decision because it alters existing test behavior expectations; the current ass",
+          "chars": 270,
+          "completion_tokens": 55,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 6.2,
+          "pass": true,
+          "prompt_tok_s": 218.4,
+          "prompt_tokens": 464,
+          "reasoning_chars": 0,
+          "tok_s": 13.36
+        }
+      ],
+      "tok_s_mean": 13.79,
       "verdict": "FAIL"
     },
     {

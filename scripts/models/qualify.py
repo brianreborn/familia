@@ -541,13 +541,19 @@ def review_checks(answer, diff, task):
     seen |= {Path(x).name for x in seen}
     named = [p for p in _PATH_RE.findall(answer)]
     named_ok = [p for p in named if p.lower() in full or Path(p).name.lower() in bases]
-    if not named_ok:
-        fails.append("names no file from the diff")
+    ranges = diff_line_ranges(diff)
+    cited = [int(g) for m in _LINE_RE.finditer(answer) for g in m.groups() if g]
+    # Grounded: a changed file, a changed line number, or a code span quoted
+    # from a changed (+/-) line. Quoting alone never passes the bug check,
+    # which reads only the review's own prose.
+    changed = [ln[1:] for ln in diff.splitlines() if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
+    spans = [c for c in re.findall(r"`([^`\n]{8,})`", answer) if any(c.strip() in ln for ln in changed)]
+    if not named_ok and not any(any(lo <= n <= hi for lo, hi in ranges) for n in cited) and not spans:
+        fails.append("names no file, changed line or changed code from the diff")
     bad = sorted({p for p in named if p not in named_ok and p.lower() not in seen
                   and Path(p).name.lower() not in seen})
     if bad:
         fails.append("names files not in the diff: %s" % ", ".join(bad[:3]))
-    ranges = diff_line_ranges(diff)
     for m in _LINE_RE.finditer(answer):
         for g in (m.group(1), m.group(2)):
             if g and not any(lo <= int(g) <= hi for lo, hi in ranges):

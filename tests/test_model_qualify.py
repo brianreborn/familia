@@ -90,7 +90,7 @@ def test_internal_sentinel_fails():
 
 def test_review_grounding():
     no_file = GOOD_WRAP.replace("gpu-legacy/nvso/tools/nvso_stage2_sim.c", "the C file")
-    assert "names no file from the diff" in score("pr-review", "review-wrap", no_file)
+    assert "names no file, changed line or changed code from the diff" in score("pr-review", "review-wrap", no_file)
     other = GOOD_WRAP + " Also scripts/made_up.py breaks."
     assert any("not in the diff" in f for f in score("pr-review", "review-wrap", other))
     bad_line = GOOD_WRAP + " See line 900."
@@ -100,7 +100,7 @@ def test_review_grounding():
     weak = "scripts/serve.sh handles a graceful stop with a grace period, then kills the process."
     assert any(f.startswith("misses the known") for f in score("pr-review", "review-stop", weak))
     only_text = "start_graph.py sends killpg, so SIGTERM arrives twice. Add a test."
-    assert "names no file from the diff" in score("pr-review", "review-stop", only_text)
+    assert "names no file, changed line or changed code from the diff" in score("pr-review", "review-stop", only_text)
     ok_line = GOOD_WRAP + " See line 62."
     assert score("pr-review", "review-wrap", ok_line) == []
     missed = ("gpu-legacy/nvso/tools/nvso_stage2_sim.c removes a helper and changes some checks. "
@@ -114,7 +114,7 @@ def test_quoting_the_diff_earns_nothing():
     # comment, the bug. Neither counts (seen live from a 0.8B model).
     as_json = '```\n{"diff": %s, "msg": "not readable"}\n```' % json.dumps(diff[:600])
     fails = score("pr-review", "review-wrap", as_json)
-    assert "names no file from the diff" in fails
+    assert "names no file, changed line or changed code from the diff" in fails
     assert any(f.startswith("misses the known") for f in fails)
     quoted = "\n".join(l for l in diff.splitlines()[:20]) + "\nLooks fine."
     assert any(f.startswith("misses the known") for f in score("pr-review", "review-wrap", quoted))
@@ -137,6 +137,15 @@ def test_review_must_state_the_problem_and_not_wave_it_through():
     assert any(f.startswith("misses the known") for f in fails)
     assert any(f.startswith("says 'no clear bugs'") for f in fails)
     assert score("pr-review", "review-stop", GOOD_STOP + " It looks fine otherwise.") != []
+
+
+def test_grounding_by_changed_code_span():
+    # LFM3 (no lead) named no file but quoted a changed line and found the bug.
+    ans = ("The new check `req->nvm_off + req->size > window_bytes` adds two uint64 values; a huge offset "
+           "wraps around and passes. The old helper avoided the overflow.")
+    assert score("pr-review", "review-wrap", ans) == []
+    made_up = ans.replace("`req->nvm_off + req->size > window_bytes`", "`a_made_up_check(x, y)`")
+    assert any(f.startswith("names no file") for f in score("pr-review", "review-wrap", made_up))
 
 
 def test_triage_format_and_class():
