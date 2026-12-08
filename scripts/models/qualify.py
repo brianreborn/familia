@@ -569,6 +569,12 @@ def mention_checks(answer, task):
     for w in task.get("must_mention_all") or []:
         if not _has_word(low, w):
             fails.append("misses %r" % w)
+    pats = task.get("must_match_any") or []
+    if pats and not any(re.search(p, low) for p in pats):
+        fails.append("misses the known problem")
+    bad = [w for w in task.get("must_not_mention") or [] if _has_word(low, w)]
+    if bad:
+        fails.append("says %r about a diff with a known bug" % bad[0])
     return fails
 
 

@@ -24,6 +24,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -84,6 +85,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -148,6 +150,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -212,6 +215,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -274,6 +278,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1637.1,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -334,6 +339,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1642.2,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -398,6 +404,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1618.2,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -406,7 +413,8 @@
           "completion_tokens": 223,
           "echo": 0.0,
           "fails": [
-            "names no file from the diff"
+            "names no file from the diff",
+            "misses the known point (overflow/wrap/wraps)"
           ],
           "finish": "stop",
           "id": "review-wrap",
@@ -460,6 +468,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1629.7,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -524,6 +533,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -584,6 +594,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -649,6 +660,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -677,7 +689,8 @@
           "fails": [
             "finish=length",
             "internal sentinel (prompt-scaffold)",
-            "length 6166 outside 120..6000"
+            "length 6166 outside 120..6000",
+            "misses the known point (second/twice/double)"
           ],
           "finish": "length",
           "id": "review-stop",
@@ -716,6 +729,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -778,6 +792,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1534.1,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -838,6 +853,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1616.9,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -902,6 +918,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1402.6,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -970,6 +987,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1469.8,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1032,6 +1050,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1092,6 +1111,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1156,6 +1176,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1172,6 +1193,7 @@
           "echo": 0.526,
           "fails": [
             "finish=length",
+            "stray think tag in the answer",
             "prompt echo 0.53 > 0.30",
             "internal sentinel (fence-marker)",
             "misses the known point (second/twice/double)"
@@ -1213,6 +1235,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1221,6 +1244,7 @@
           "completion_tokens": 78,
           "echo": 0.0,
           "fails": [
+            "stray think tag in the answer",
             "length 407 outside 10..400",
             "class needs-human, expected hollow"
           ],
@@ -1276,6 +1300,7 @@
       "purpose": "chat",
       "quant": "Q4_0",
       "ram_peak_mib": 565.7,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1339,6 +1364,7 @@
       "purpose": "code",
       "quant": "Q4_0",
       "ram_peak_mib": 577.0,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1403,6 +1429,7 @@
       "purpose": "pr-review",
       "quant": "Q4_0",
       "ram_peak_mib": 471.6,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {
@@ -1471,6 +1498,7 @@
       "purpose": "triage",
       "quant": "Q4_0",
       "ram_peak_mib": 544.1,
+      "scored_by": "f0500d2bf2d6",
       "suite_version": "a03fc55cd21a8373",
       "tasks": [
         {

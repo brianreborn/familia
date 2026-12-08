@@ -16,14 +16,20 @@
           "diff": "qual_fixtures/review-wrap.diff",
           "base": "1513d76a9316",
           "head": "22da9f2c0000",
-          "must_mention_any": [
-            "overflow",
-            "wrap",
-            "wraps",
-            "wrapped",
-            "wraparound",
-            "wrap-around",
-            "UINT64_MAX"
+          "must_not_mention": [
+            "no clear bugs",
+            "no bugs",
+            "no obvious bugs",
+            "no bug",
+            "looks good",
+            "looks correct",
+            "looks fine",
+            "no issues",
+            "no clear issues",
+            "seems correct"
+          ],
+          "must_match_any": [
+            "\\b(overflow\\w*|wrap\\w*|wrap-around)\\b"
           ]
         },
         {
@@ -32,12 +38,21 @@
           "diff": "qual_fixtures/review-stop.diff",
           "base": "0fe9a98de5c5",
           "head": "f072123a0000",
-          "must_mention_any": [
-            "second",
-            "twice",
-            "double",
-            "two signals",
-            "two SIGTERM"
+          "must_not_mention": [
+            "no clear bugs",
+            "no bugs",
+            "no obvious bugs",
+            "no bug",
+            "looks good",
+            "looks correct",
+            "looks fine",
+            "no issues",
+            "no clear issues",
+            "seems correct"
+          ],
+          "must_match_any": [
+            "\\b(second|twice|double|two|repeated|extra)\\b\\W+(?:\\w+\\W+){0,3}(sigterm|sigint|signals?|stops?|kills?|interrupts?)\\b",
+            "\\b(sigterm|signals?|stops?|kill)\\b\\W+(?:\\w+\\W+){0,6}(twice|again|second time)\\b"
           ]
         }
       ]

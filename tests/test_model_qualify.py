@@ -98,14 +98,14 @@ def test_review_grounding():
     in_text = GOOD_STOP + " start_graph.py already sends killpg."
     assert score("pr-review", "review-stop", in_text) == []
     weak = "scripts/serve.sh handles a graceful stop with a grace period, then kills the process."
-    assert any("misses the known point" in f for f in score("pr-review", "review-stop", weak))
+    assert any(f.startswith("misses the known") for f in score("pr-review", "review-stop", weak))
     only_text = "start_graph.py sends killpg, so SIGTERM arrives twice. Add a test."
     assert "names no file from the diff" in score("pr-review", "review-stop", only_text)
     ok_line = GOOD_WRAP + " See line 62."
     assert score("pr-review", "review-wrap", ok_line) == []
     missed = ("gpu-legacy/nvso/tools/nvso_stage2_sim.c removes a helper and changes some checks. "
               "Looks like a refactor. Please add a test for it and update the docs to match.")
-    assert any("misses the known point" in f for f in score("pr-review", "review-wrap", missed))
+    assert any(f.startswith("misses the known") for f in score("pr-review", "review-wrap", missed))
 
 
 def test_quoting_the_diff_earns_nothing():
@@ -115,18 +115,28 @@ def test_quoting_the_diff_earns_nothing():
     as_json = '```\n{"diff": %s, "msg": "not readable"}\n```' % json.dumps(diff[:600])
     fails = score("pr-review", "review-wrap", as_json)
     assert "names no file from the diff" in fails
-    assert any("misses the known point" in f for f in fails)
+    assert any(f.startswith("misses the known") for f in fails)
     quoted = "\n".join(l for l in diff.splitlines()[:20]) + "\nLooks fine."
-    assert any("misses the known point" in f for f in score("pr-review", "review-wrap", quoted))
+    assert any(f.startswith("misses the known") for f in score("pr-review", "review-wrap", quoted))
     assert q.echo_ratio(json.dumps(diff), diff) > 0.9
 
 
 def test_whole_words_and_stray_think_tags():
     vague = ("scripts/serve.sh now sends the stop at once instead of waiting FAMILIA_STOP_GRACE seconds. "
              "This makes the stop faster. Consider a test.")
-    assert any("misses the known point" in f for f in score("pr-review", "review-stop", vague))
+    assert any(f.startswith("misses the known") for f in score("pr-review", "review-stop", vague))
     assert "stray think tag in the answer" in score("pr-review", "review-stop", "</think>" + GOOD_STOP)
     assert score("pr-review", "review-stop", "<think>plan</think>" + GOOD_STOP) == []
+
+
+def test_review_must_state_the_problem_and_not_wave_it_through():
+    # LFM2.5 "passed" review-stop by saying "the second line" and "No clear bugs".
+    lfm = ("scripts/serve.sh: _srv_pid is set but not defined before use in the second line. "
+           "Answer: No clear bugs detected, but initialization of _srv_pid needs attention.")
+    fails = score("pr-review", "review-stop", lfm)
+    assert any(f.startswith("misses the known") for f in fails)
+    assert any(f.startswith("says 'no clear bugs'") for f in fails)
+    assert score("pr-review", "review-stop", GOOD_STOP + " It looks fine otherwise.") != []
 
 
 def test_triage_format_and_class():
