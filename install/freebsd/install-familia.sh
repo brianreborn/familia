@@ -247,7 +247,7 @@ if [ -f "\$_tp" ]; then
       ;;
   esac
 fi
-# One-shot tier args (one token per line) override the default context.
+# One-shot tier args (context and sampler). MoE flags are not stored here.
 _oa="\$HOME/.config/familia/llama.args"
 if [ -f "\$_oa" ]; then
   while IFS= read -r _line || [ -n "\$_line" ]; do
@@ -255,6 +255,24 @@ if [ -f "\$_oa" ]; then
     set -- "\$@" "\$_line"
   done < "\$_oa"
 fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$H" in
+  127.0.0.1|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
 _th="$PREFIX/repo/install/lib/tools-hook.sh"
 if [ -f "\$_th" ]; then
   # shellcheck disable=SC1090

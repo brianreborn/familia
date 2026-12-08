@@ -361,6 +361,24 @@ if [ -f "\$_tp" ]; then
       ;;
   esac
 fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$B" in
+  127.0.0.1|localhost|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
 # Defaults from the 2026-10-10 A57 sweep (#34): 3 threads, flash-attn on; -ngl 99 on Vulkan (CPU ngl 0 on 0.6.0 collapses to <1 t/s tg).
 # One-shot tier args (one token per line) override the default context.
 _oa="\$HOME/.config/familia/llama.args"
@@ -439,5 +457,5 @@ if [ -f "$REPO/scripts/install-gum.sh" ]; then
     sh "$REPO/scripts/install-gum.sh" --yes || say "warning: gum not installed; retry: sh $REPO/scripts/install-gum.sh"
   fi
 fi
-say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf FAMILIA_NODE_TYPE=chat for a standalone server; without FAMILIA_NODE_TYPE no server tools)"
+say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server; loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"

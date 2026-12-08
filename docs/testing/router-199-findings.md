@@ -97,13 +97,10 @@ falls back to an active local node of the same TYPE and kind (host is placement 
 guardian/pentest/defender or planned node, never to a node whose tool grant exceeds the alias target's.
 The 409 stays only when no eligible local node exists. Which node served is in `X-Familia-Node`, in
 `/v1/models` (`familia.fallback_for`) and in the router log at startup. Installer launchers
-(`familia-start` on Linux and Termux) now pass the same explicit read-only `--tools` grant graph launches
-get, through the `tools_persist.py` hook that runs before exec: `FAMILIA_NODE_TYPE`
-picks the TYPE; chat/coder/general/reasoning get read-only on a loopback bind. Unset, empty,
-decision/embed/guardian and unknown TYPEs get no tools (security review N1: the standalone launcher
-cannot tell what model `FAMILIA_MODEL` points at, so there is no default TYPE; it prints a hint naming
-the variable). Set `FAMILIA_NODE_TYPE=chat` next to `FAMILIA_MODEL` to get the read-only grant.
-`--tools none` opts out and is remembered.
+(`familia-start` on Linux and Termux) pass the full server tool set on a loopback bind for
+unset, empty, unknown, and tool-capable types (text, vision, audio, chat, coder, general,
+reasoning). decision, embed, diffusion, guardian, pentest, and defender get none.
+`--tools none` opts out and is remembered. A tool server still requires its API key.
 
 ## 6. Elevated-tool nodes: explicit opt-in (`allow_elevated_tools`)
 

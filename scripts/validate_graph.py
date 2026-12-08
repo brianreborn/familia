@@ -639,8 +639,11 @@ def normalize_role(role):
     role = "".join(c for c in role if unicodedata.category(c) != "Cf").strip()
     return unicodedata.normalize("NFKC", role).casefold()
 # TYPE presumption when neither node nor model declares `tool_capable`.
+# text/vision/audio are catalog roles (phone models) and graph-facing names. They get the
+# same default as chat/coder. decision/embed/diffusion stay without that default.
 TOOL_CAPABLE_BY_TYPE = {"coder": True, "chat": True, "general": True, "reasoning": True,
-                        "embed": False, "decision": False, "vision": False, "diffusion": False}
+                        "text": True, "vision": True, "audio": True,
+                        "embed": False, "decision": False, "diffusion": False}
 
 
 def is_unknown_role(role):
@@ -648,11 +651,15 @@ def is_unknown_role(role):
     if not isinstance(role, str) or not role:
         return False
     return role not in (set(FAIL_CLOSED_TYPES) | set(TOOL_CAPABLE_BY_TYPE) | {"stt", "tts"})
-# Back-compat name: per-TYPE default expressed as a policy (derived from capability).
-# H4: the default grant is read-only. Shell/write tools (exec_shell_command, write_file, edit_file)
-# are granted only when `server_tools` explicitly lists them (or says "all").
+# The default grant for a tool-capable model is the full llama-server tool set.
+# READ_ONLY_TOOLS remains the file-only subset; it is not the default.
+# decision/embed/diffusion and guardian/pentest/defender do not get this default.
+DEFAULT_SERVER_TOOLS = [
+    "read_file", "file_glob_search", "grep_search",
+    "exec_shell_command", "write_file", "edit_file", "get_info",
+]
 READ_ONLY_TOOLS = ["read_file", "file_glob_search", "grep_search", "get_info"]
-TOOL_POLICY_BY_TYPE = {t: (list(READ_ONLY_TOOLS) if c else []) for t, c in TOOL_CAPABLE_BY_TYPE.items()}
+TOOL_POLICY_BY_TYPE = {t: (list(DEFAULT_SERVER_TOOLS) if c else []) for t, c in TOOL_CAPABLE_BY_TYPE.items()}
 TOOL_POLICY_BY_TYPE.update({t: [] for t in FAIL_CLOSED_TYPES})
 
 
@@ -699,8 +706,8 @@ def tool_policy(graph, name):
     - guardian/pentest/defender fail closed to [] regardless of override or route (TOOLS-005).
     - A present `server_tools` key is authoritative: "all"/non-empty list verbatim; [], none,
       false, "" are an explicit opt-out, also via nexus (TOOLS-006/009).
-    - Otherwise capability: directly tool-capable on a loopback bind -> READ_ONLY_TOOLS (H4;
-      TOOLS-007/008); shell/write tools need an explicit server_tools;
+    - Otherwise capability: directly tool-capable on a loopback bind -> DEFAULT_SERVER_TOOLS
+      (the full set, including shell and write). A tool server still requires --api-key-file (H4).
       tool-capable via a validated `tool_route` -> the target's tool_policy (TOOLS-009); else []."""
     n = graph["nodes"][name]
     if is_fail_closed(graph, name):
@@ -713,7 +720,7 @@ def tool_policy(graph, name):
             return st
         return []
     if tool_capable(graph, name) and _loopback(n.get("bind")):
-        return list(READ_ONLY_TOOLS)
+        return list(DEFAULT_SERVER_TOOLS)
     t = tool_route(graph, name) if n.get("tool_route") else None
     if t:
         return tool_policy(graph, t)  # routed grant = the target's own validated grant
@@ -741,13 +748,17 @@ def launch_auth_argv(graph, name, env=None):
     return ["--api-key-file", tool_key_path(graph["nodes"][name], env)]
 
 
+# Llama Chat "Enable MCP" checkbox. On whenever a launch carries a tools grant.
+LLAMA_CHAT_MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
+
+
 def launch_tools_argv(graph, name):
-    """--tools plus, on every tool-enabled server, --api-key-file (H4): llama-server then
-    requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
+    """--tools plus, on every tool-enabled server, Enable MCP and --api-key-file (H4): llama-server
+    then requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
     never the key, so it does not show in argv/ps. No-tools launches still get the key
     from server_args via launch_auth_argv."""
     ta = tools_argv(graph, name)
-    return ta + launch_auth_argv(graph, name) if ta else []
+    return ta + LLAMA_CHAT_MCP_ARGV + launch_auth_argv(graph, name) if ta else []
 
 
 def quantized_v_needs_fa(n):
@@ -801,6 +812,121 @@ def context_shift_argv(graph, name):
               "--context-shift for it. The router's sliding window and max_tokens clamp apply instead.",
               file=sys.stderr)
     return ["--context-shift", "--keep", str(keep), "--cache-reuse", "256"]
+
+
+_MIB = 1024 * 1024
+# A cache under this is left off: llama.cpp stops if the cache cannot hold the
+# experts one batch selects. A large MoE (10% of experts at or above 512 MiB)
+# keeps that floor; a small MoE may use a cache down to 128 MiB.
+_MOE_CACHE_FLOOR_LARGE = 512
+_MOE_CACHE_FLOOR_SMALL = 128
+# MoE architectures whose name does not contain "moe".
+_MOE_ARCHS = {"gpt-oss"}
+
+
+def is_moe_arch(arch):
+    """True for a Mixture-of-Experts architecture (name contains moe, or a known exception)."""
+    a = str(arch or "").casefold()
+    return "moe" in a or a in _MOE_ARCHS
+
+
+def moe_weight_mib(model, entry=None):
+    """(file MiB or None, expert MiB or None).
+
+    Expert bytes default to 90% of the file: on an A3B-class MoE the experts are
+    most of the GGUF. model.expert_mib overrides that when the record has a count.
+    """
+    raw = None
+    if isinstance(entry, dict) and entry.get("bytes"):
+        raw = int(entry["bytes"])
+    elif isinstance(model, dict) and model.get("bytes"):
+        raw = int(model["bytes"])
+    if isinstance(model, dict) and model.get("expert_mib") is not None:
+        expert = int(model["expert_mib"])
+    elif raw:
+        expert = (raw * 9 // 10) // _MIB
+    else:
+        expert = None
+    return (raw // _MIB) if raw else None, expert
+
+
+def _offload_gpu(graph, node):
+    """(gpu in use, vram_mib). vram_mib is 0 on shared memory and None when unmeasured."""
+    off = node.get("offload") or {}
+    try:
+        ngl = int(off.get("ngl") or 0)
+    except (TypeError, ValueError):
+        ngl = 0
+    if ngl <= 0:
+        return False, None
+    host = (graph.get("hosts") or {}).get(node.get("host")) or {}
+    gpus = host.get("gpus") or []
+    idx = off.get("main_gpu") if isinstance(off.get("main_gpu"), int) else 0
+    vram = None
+    if isinstance(gpus, list) and 0 <= idx < len(gpus) and isinstance(gpus[idx], dict) and "vram_mib" in gpus[idx]:
+        vram = gpus[idx].get("vram_mib")
+    return True, vram
+
+
+def moe_cache_mib(expert_mib, vram_mib, ram_mib, reserve_mib):
+    """VRAM cache size: about 10% of the experts, capped by the memory that holds it.
+
+    Discrete VRAM caps the cache at a quarter of that GPU. Shared or unmeasured
+    VRAM caps it at a tenth of host RAM after the reserve. 0 leaves the cache off
+    (llama.cpp's own default) when there is no size to trust or the cap is too
+    small to hold one batch of experts.
+    """
+    if not expert_mib or expert_mib <= 0:
+        return 0
+    natural = int(expert_mib) // 10
+    floor = _MOE_CACHE_FLOOR_SMALL if natural < _MOE_CACHE_FLOOR_LARGE else _MOE_CACHE_FLOOR_LARGE
+    want = natural
+    if isinstance(vram_mib, int) and vram_mib > 0:
+        want = min(want, vram_mib * 25 // 100)
+    elif isinstance(ram_mib, int) and ram_mib > 0:
+        free = int(ram_mib) - int(reserve_mib or 0)
+        want = min(want, max(0, free) // 10)
+    else:
+        return 0
+    return want if want >= floor else 0
+
+
+def moe_cache_argv(graph, name, build, entry=None):
+    """llama-server MoE-cache flags for one node, or [] when they must stay off.
+
+    Applied only when the model is MoE, the node offloads to a GPU (ngl > 0), and
+    the pinned build actually has the flag. Experts that fit in discrete VRAM stay
+    on the GPU. Otherwise -cmoe keeps them on the host and --moe-cache-mib sizes
+    the hot cache. -lm mlock pins the file when it fits in host RAM after the
+    reserve and the node did not already choose a load mode. --moe-cache-cpu-share
+    and the direct-I/O switch are not emitted: no registered build lists them, and
+    llama.cpp already turns direct I/O on when mapped experts exceed about 1.2x
+    the memory available.
+    """
+    import llama_flags
+    n = graph["nodes"][name]
+    m = (graph.get("models") or {})[n["model"]]
+    if not is_moe_arch(m.get("arch")):
+        return []
+    gpu, vram = _offload_gpu(graph, n)
+    if not gpu:
+        return []
+    file_mib, expert = moe_weight_mib(m, entry)
+    if isinstance(vram, int) and vram > 0 and expert and expert < (vram * 70 // 100):
+        return []
+    host = (graph.get("hosts") or {}).get(n.get("host")) or {}
+    out = []
+    if llama_flags.supports(build, "-cmoe") is True:
+        out += ["-cmoe"]
+    size = moe_cache_mib(expert, vram, host.get("ram_mib"), host.get("reserve_ram_mib"))
+    if size and llama_flags.supports(build, "--moe-cache-mib") is True:
+        out += ["--moe-cache-mib", str(size)]
+    ram = host.get("ram_mib")
+    reserve = int(host.get("reserve_ram_mib") or 0)
+    if (not n.get("load_mode") and file_mib and isinstance(ram, int) and file_mib <= int(ram) - reserve
+            and llama_flags.supports(build, "-lm") is True):
+        out += ["-lm", "mlock"]
+    return out
 
 
 def server_args(graph, name):
@@ -874,6 +1000,9 @@ def server_args(graph, name):
             if "draft_kv_type" in sp: a += ["-ctkd", sp["draft_kv_type"], "-ctvd", sp["draft_kv_type"]]
         else:
             a += ["--spec-type", sp["spec_type"]]
+    # MoE cache (VRAM hot experts, the rest on the host). No-op for a dense model,
+    # a CPU node, or a build that does not have the flags.
+    a += moe_cache_argv(graph, name, build, e)
     r = graph["runtimes"][n["runtime"]]
     # Bare executable names use PATH; paths are relative to graph.yaml.
     binary = "llama-server"

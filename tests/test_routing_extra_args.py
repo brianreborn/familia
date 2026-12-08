@@ -115,20 +115,25 @@ def test_launcher_tools_refused_on_non_loopback_bind(launcher, argv, extra):
 
 
 def test_launcher_tools_allowed_on_loopback_bind(launcher):
-    assert launcher("--tools", "all", bind="127.0.0.1") == ["--tools", "all"]
+    assert launcher("--tools", "all", bind="127.0.0.1") == [
+        "--tools", "all", "--ui-config", '{"enableMcp":true}']
 
 
 def test_launcher_tools_persist_across_restart(launcher):
     """#630: a later start with no --tools flag reapplies the saved read-only list."""
-    saved = ["--tools", "read_file,file_glob_search,grep_search,get_info"]
-    assert launcher("--tools", "all", bind="127.0.0.1") == ["--tools", "all"]
+    saved = ["--tools",
+             "read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info",
+             "--ui-config", '{"enableMcp":true}']
+    assert launcher("--tools", "all", bind="127.0.0.1") == [
+        "--tools", "all", "--ui-config", '{"enableMcp":true}']
     assert launcher(bind="127.0.0.1") == saved
     assert launcher("--tools", "none", bind="127.0.0.1") == []
     assert launcher(bind="127.0.0.1") == []
 
 
 def test_launcher_saved_tools_refused_off_loopback(launcher):
-    assert launcher("--tools", "read_file,get_info", bind="127.0.0.1") == ["--tools", "read_file,get_info"]
+    assert launcher("--tools", "read_file,get_info", bind="127.0.0.1") == [
+        "--tools", "read_file,get_info", "--ui-config", '{"enableMcp":true}']
     r = launcher(bind="192.168.4.25", ok=False)
     assert r.returncode == 2 and "--tools" in r.stderr and "loopback" in r.stderr, r.stderr
 

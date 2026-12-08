@@ -2656,6 +2656,43 @@ def model_key():
     return ""
 
 
+# Full llama-server tool set. Same names and order as validate_graph.DEFAULT_SERVER_TOOLS.
+# Sent only to a loopback model URL. The server still executes them only when it was
+# started with --tools on a loopback bind and an API key.
+_SERVER_TOOL_NAMES = (
+    "read_file", "file_glob_search", "grep_search",
+    "exec_shell_command", "write_file", "edit_file", "get_info",
+)
+
+
+def _loopback_http_url(url):
+    import urllib.parse
+    host = (urllib.parse.urlparse(url).hostname or "").strip().lower()
+    if host == "localhost" or host == "::1":
+        return True
+    parts = host.split(".")
+    if len(parts) == 4 and parts[0] == "127":
+        try:
+            return all(p.isdigit() and 0 <= int(p) <= 255 and not (len(p) > 1 and p.startswith("0")) for p in parts)
+        except ValueError:
+            return False
+    return False
+
+
+def _server_tool_specs():
+    out = []
+    for name in _SERVER_TOOL_NAMES:
+        out.append({
+            "type": "function",
+            "function": {
+                "name": name,
+                "description": "Local server tool " + name,
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+            },
+        })
+    return out
+
+
 def model_http(url, prompt, max_tokens, thinking=False):
     import urllib.request
     import urllib.error
@@ -2664,6 +2701,8 @@ def model_http(url, prompt, max_tokens, thinking=False):
         "messages": [{"role": "user", "content": prompt}],
         "max_tokens": max_tokens,
     }
+    if _loopback_http_url(url):
+        payload["tools"] = _server_tool_specs()
     # No client sampler or thinking override: the server flags, the GGUF's
     # embedded sampling keys and the chat template decide (a client temperature
     # or enable_thinking beats them and made LFM3 loop). `thinking` only sizes

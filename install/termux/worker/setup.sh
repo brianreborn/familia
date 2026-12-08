@@ -351,7 +351,10 @@ write_serve() {
   _script="$SWARM_DIR/serve-${_role}.sh"
   _mmflag=""
   [ -n "$_mm" ] && _mmflag="--mmproj \"$_mm\""
-  _samp=$(sampler_flags "$_key")
+  # launch_flags bakes sampler flags and, for text/coding keys, the read-only
+  # --tools grant. Each role gets its own script, so swapping LFM3 in for MiniCPM5
+  # starts a script that still has the grant. Does not read FAMILIA_NODE_TYPE.
+  _samp=$(launch_flags "$_key")
   if [ "$DRY" = 0 ]; then
     cat > "$_script" <<EOS
 #!/bin/sh
@@ -359,23 +362,30 @@ write_serve() {
 VK="$VK"; NGL=\${FW_NGL:-$NGL}
 [ "\$(cat "$FW_STATE/backend" 2>/dev/null)" = cpu ] && NGL=0
 [ "\$NGL" != 0 ] && [ -d "\$VK" ] && export LD_LIBRARY_PATH="\$VK\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
-# Sampler/think/KV flags come from models.tsv (sampler_flags). Do not force
-# a zero reasoning budget; LFM3 text keeps thinking on for agent turns.
+# Sampler/think/KV and the read-only server-tools grant come from launch_flags
+# (models.tsv plus the catalog-role grant). Do not force a zero reasoning budget;
+# LFM3 text keeps thinking on for agent turns. The grant turns Llama Chat agent
+# mode on. Enable MCP is the llama-chat.json file beside this script.
 EXTRA="$_samp"
 exec nice -n 10 llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_ctx} -np 1 -t 2 -ngl "\$NGL" \\
-  --alias $_role --api-key-file "$_kf" \$EXTRA
+  --alias $_role --api-key-file "$_kf" --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
 EOS
     chmod 700 "$_script"
   else
     say "[dry-run] would write $_script (key=$_key port=$_port)"
   fi
 }
+# Llama Chat Enable MCP defaults on for every worker server. One file, referenced by each script.
+if [ "$DRY" = 0 ]; then
+  printf '%s\n' '{"enableMcp":true}' > "$SWARM_DIR/llama-chat.json"
+  chmod 600 "$SWARM_DIR/llama-chat.json"
+fi
 # Write a serve script for every primary role so start.sh / ensure-role.sh can swap at runtime.
 write_serve text-minicpm5 minicpm5 "$TEXT_PORT"
 write_serve text-lfm3 lfm3 "$TEXT_PORT"
 write_serve vision lfm3vl "$VIS_PORT"
 write_serve audio lfm3audio "$AUD_PORT"
-say "server-side sampler flags come from models.tsv and must win; swarm-pull still sends temperature 0.3 until RE stops the client override."
+say "server-side sampler flags come from models.tsv and must win. Text, vision, and audio servers get the full --tools grant and Enable MCP. swarm-pull sends that tool list and no sampler override."
 # Default text server is MiniCPM5. LFM3 text is swapped in only on an explicit ask.
 if [ "$DRY" = 0 ]; then
   ln -sfn "$SWARM_DIR/serve-text-minicpm5.sh" "$SWARM_DIR/serve-text.sh"
