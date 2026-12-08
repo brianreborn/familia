@@ -44,8 +44,45 @@ def _env(tmp_path, help_text=HELP_OK, with_llama=True,
 
 
 def _sh(args, env, shell="sh"):
-    return subprocess.run([shell, str(SCRIPT), *args], env=env, capture_output=True,
-                          text=True, stdin=subprocess.DEVNULL)
+    # The installer asks for the tier on the terminal. Answer yes there.
+    import pty
+    import select
+    import time
+    argv = [shell, str(SCRIPT), *args]
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvpe(argv[0], argv, env)
+    buf = b""
+    sent = False
+    deadline = time.time() + 90
+    try:
+        while time.time() < deadline:
+            ready, _, _ = select.select([fd], [], [], 0.2)
+            if fd not in ready:
+                continue
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            if not sent and b"type yes to accept" in buf:
+                os.write(fd, b"yes\n")
+                sent = True
+        else:
+            os.kill(pid, 15)
+    finally:
+        try:
+            _, status = os.waitpid(pid, 0)
+        except ChildProcessError:
+            status = 1
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+    text = buf.decode("utf-8", errors="replace")
+    return subprocess.CompletedProcess(argv, os.waitstatus_to_exitcode(status), "", text)
 
 
 def _installed(tmp_path, **kw):

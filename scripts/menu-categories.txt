@@ -15,7 +15,7 @@ models.lfm3|models|LFM3 family: download an optional LFM3 model (lfm3 lfm3-qad l
 models.fetch|models|Download and add a model from Hugging Face (asks you to accept its license)|item:models.fetch
 models.cards|models|Fetch only a model's card, config and license (no weights)|item:models.cards
 models.license|models|Show one model's license and what it obliges you to|item:models.license
-models.pick|models|Confirm the model tier (memory and backend) and write parameters|item:models.pick
+models.pick|models|Choose the model tier (memory and backend) and write parameters|item:models.pick
 models.check|models|Check graph.yaml: models, RAM budget, required launch parameters|item:models.check
 models.explain|models|Show the exact launch parameters for one node|item:models.explain
 models.licenses|models|List model, skill and engine licenses (records nothing)|item:models.licenses
@@ -159,7 +159,7 @@ home.search-x|tools|Search my X / Twitter posts|item:home.search-x
 setup.first-time|apps|First-time setup on this machine (one-pass install)|item:setup.first-time
 setup.update|apps|Update this checkout (git pull --ff-only, then sync pins)|item:setup.update
 setup.licenses|apps|Review / accept licenses|item:setup.licenses
-setup.settings|apps|Confirm the model tier and write launch parameters|item:setup.settings
+setup.settings|apps|Choose the model tier and write launch parameters|item:setup.settings
 setup.termux-worker|apps|Phone worker setup (same script as the Termux one-liner)|item:setup.termux-worker
 setup.sync-goal|apps|Sync pinned parts only (asks preview vs apply)|item:setup.sync-goal
 setup.safe-build|apps|Safe-mode / offline build help|item:setup.safe-build
