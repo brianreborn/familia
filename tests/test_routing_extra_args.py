@@ -7,7 +7,8 @@ familia-start (Linux and Termux) passes its own arguments to llama-server exactl
 the same override check, instead of checking them and then dropping them.
 
 The launcher is rendered from its real heredoc and run against a stub llama-server (POSIX only)."""
-import json, os, re, shutil, subprocess
+import json
+import os, os, re, shutil, subprocess
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -77,7 +78,14 @@ def launcher(tmp_path, request):
         assert a[a.index("-m") + 1] == str(model)
         i = a.index("--api-key-file")
         assert a[i + 1] == str(key)
-        return a[i + 2:]                                   # everything after the key
+        rest = a[i + 2:]                                   # everything after the key
+        if "--ui-config-file" in rest:
+            j = rest.index("--ui-config-file")
+            uc = json.load(open(rest[j + 1]))
+            assert uc["enableMcp"] is True and uc.get("apiKey")
+            assert os.stat(rest[j + 1]).st_mode & 0o077 == 0
+            rest[j:j + 2] = ["--ui-config", '{"enableMcp":true}']
+        return rest
     return run
 
 

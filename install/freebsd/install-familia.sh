@@ -330,7 +330,14 @@ case "\$H" in
       esac
     done
     if [ "\$_mcp" = 1 ]; then
-      set -- "\$@" --ui-config '{"enableMcp":true}'
+      _uk=\$(grep -v '^#' "\${KF:-/nonexistent}" 2>/dev/null | tail -n 1)
+      if [ -n "\$_uk" ]; then
+        _uc="\$(dirname "\$KF")/llama-chat.json"
+        ( umask 077; printf '{"enableMcp":true,"apiKey":"%s"}\n' "\$_uk" > "\$_uc" ) && chmod 600 "\$_uc"
+        set -- "\$@" --ui-config-file "\$_uc"
+      else
+        set -- "\$@" --ui-config '{"enableMcp":true}'
+      fi
     fi
     ;;
 esac

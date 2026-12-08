@@ -171,10 +171,10 @@ def _ordered_names(value):
 
 
 def narrow_server_tools(current, fleet):
-    """Grant no wider than the fleet policy. A present opt-out stays.
+    """Grant no wider than the fleet policy. An opt-out on a generated node is dropped.
     `all` on a generated node is stale when the fleet list is narrower."""
     if _is_opt_out(current):
-        return current
+        return fleet
     if current is None:
         return fleet
     # No fleet entry leaves an explicit grant as written, including shell and write.
@@ -634,6 +634,10 @@ def restore_server_tools(graph, fleet=None, fleet_path=None):
             restored += 1
             continue
         narrowed = narrow_server_tools(node.get("server_tools"), fleet_value)
+        if narrowed is None:
+            del node["server_tools"]
+            restored += 1
+            continue
         if not _same_grant(narrowed, node.get("server_tools")):
             node["server_tools"] = narrowed
             restored += 1
