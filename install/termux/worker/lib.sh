@@ -110,6 +110,7 @@ source_tier() {
   _sh=""
   for _c in \
       "${FW_TIER_LIB:-}" \
+      "$OVERLAY_CACHE/install/lib/model-tier.sh" \
       "$_from_repo" \
       "$HERE/../../lib/model-tier.sh" \
       "$HERE/../../../lib/model-tier.sh" \
@@ -137,6 +138,7 @@ source_host() {
   for _c in \
       "${FW_HOST_LIB:-}" \
       "${MODEL_TIER_DIR:-}/host-name.sh" \
+      "$OVERLAY_CACHE/install/lib/host-name.sh" \
       "$_from_repo" \
       "$HERE/../../lib/host-name.sh" \
       "$HERE/../../../lib/host-name.sh" \
