@@ -430,6 +430,15 @@ try:
 except Exception:
     pass
 ' 2>/dev/null || true)
+      if [ -z "$SEL" ]; then
+        case "$PLATFORM/$ARCH" in
+          linux/x86_64) _an="llama-$BUILD-bin-ubuntu-x64.tar.gz" ;;
+          linux/aarch64) _an="llama-$BUILD-bin-ubuntu-arm64.tar.gz" ;;
+          *) _an="" ;;
+        esac
+        [ -z "$_an" ] || SEL="$BUILD $_an https://github.com/ggml-org/llama.cpp/releases/download/$BUILD/$_an"
+      fi
+      [ -n "$SEL" ] || say "warning: no llama.cpp asset for $BUILD on $PLATFORM/$ARCH"
       if [ -n "$SEL" ]; then
         set -- $SEL
         _tag=$1; ANAME=$2; AURL=$3; SHA=${4:-}
