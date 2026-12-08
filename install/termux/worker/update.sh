@@ -8,8 +8,9 @@ set -eu
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 . "$HERE/lib.sh"
 umask 077
-# source_tier after we may have refreshed the lib; use whatever is present now.
-source_tier 2>/dev/null || true
+# Do not source the tier before the overlay refresh. die() is exit, so a
+# redirected source_tier still ends this process with status 1 and hides the
+# message. setup.sh resolves the checkout after the refresh and logs the path.
 
 NOFETCH=0
 [ "${1:-}" = --no-fetch ] && NOFETCH=1

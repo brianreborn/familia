@@ -69,6 +69,26 @@ def test_nothing_that_fits_is_refused():
         _prop(512, "cpu")
 
 
+def test_phone_tier_is_offered_below_the_official_floor():
+    low = _prop(2081, "cpu")
+    assert low["tier"] == "phone"
+    row = low["rows"]["phone"]
+    assert row["stack"] == "MiniCPM5-1B,LFM3"
+    assert row["file"] == "MiniCPM5-1B-Q4_K_M.gguf"
+    assert row["sha256"] == "" and row["url"] == ""
+    phone_need = oneshot.need_mib("phone", row)
+    small_need = oneshot.need_mib("small", low["rows"]["small"])
+    assert small_need == 2992
+    assert phone_need <= 2081
+    assert phone_need > 512
+    text = oneshot.format_proposal(low)
+    assert "tier=phone" in text
+    assert "stack=MiniCPM5-1B,LFM3" in text
+    assert _prop(small_need, "cpu")["tier"] == "small"
+    with pytest.raises(oneshot.TierError, match="no official tier"):
+        _prop(phone_need - 1, "cpu")
+
+
 def test_forbidden_gpu_stays_on_cpu_parameters():
     prop = _prop(8192, "cuda-sm11-ptx")
     assert prop["backend"] == "cpu" and prop["backend_note"] == "forbidden-gpu"
@@ -216,6 +236,28 @@ def test_declined_confirm_writes_nothing(tmp_path):
     assert sent and code != 0, out
     assert "not confirmed" in out
     assert not (tmp_path / ".config" / "familia" / "tier.conf").exists()
+
+
+def test_low_memory_confirm_writes_the_phone_tier_without_a_download(tmp_path):
+    env = _child_env(tmp_path, FAMILIA_RAM_MIB="2081", FAMILIA_BACKEND="cpu")
+    code, out, sent = _pty(["sh", SH], env, "yes\n")
+    assert sent and code == 0, out
+    assert "MiniCPM5-1B" in out and "LFM3" in out
+    conf = (tmp_path / ".config" / "familia" / "tier.conf").read_text(encoding="ascii")
+    assert "tier=phone" in conf
+    assert "stack=MiniCPM5-1B,LFM3" in conf
+    assert "download=pending" in conf
+    args = (tmp_path / ".config" / "familia" / "llama.args").read_text(encoding="ascii")
+    assert "--jinja" in args
+    assert "-cmoe" not in args
+    assert not (tmp_path / ".config" / "familia" / "models").exists()
+    graph = (tmp_path / ".config" / "familia" / "graph-node.yaml").read_text(encoding="ascii")
+    assert "MiniCPM5-1B-Q4_K_M.gguf" in graph
+    assert "LFM3-1.7B" in graph
+    assert "hosts:" not in graph
+    script = open(SH, encoding="utf-8").read()
+    assert "FAMILIA_SKIP" not in script
+    assert "--yes" not in script
 
 
 def test_dry_run_does_not_prompt_or_write(tmp_path):

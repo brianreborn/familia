@@ -58,10 +58,24 @@ ask() {
 is_termux || die "not Termux (set FW_ALLOW_NON_TERMUX=1 only for tests)"
 arch=$(uname -m 2>/dev/null || echo ?)
 case "$arch" in aarch64|arm64) ;; *) [ "${FW_ALLOW_NON_TERMUX:-0}" = 1 ] || die "arch $arch, need aarch64" ;; esac
-_wlib=$(CDPATH='' cd -- "$HERE/../../lib" && pwd)
-# shellcheck disable=SC1091
-. "$_wlib/call-oneshot.sh"
-call_oneshot "$DRY" "$_wlib/oneshot.sh" || die "one-shot graph step failed"
+# Libraries ship in the installed worker ($HERE/lib or $FW_DIR/lib) and in a
+# checkout two levels up ($HERE/../../lib). --update keeps the models and tier
+# already on disk: it does not run the one-shot confirm or abort on a low reading.
+if [ "$UPDATE" = 1 ]; then
+  say "update: keeping the installed models and tier; regenerating serve scripts"
+else
+  _wlib=""
+  for _c in "$HERE/lib" "$FW_DIR/lib" "$HERE/../../lib"; do
+    if [ -f "$_c/oneshot.sh" ] && [ -f "$_c/call-oneshot.sh" ]; then
+      _wlib=$(CDPATH='' cd -- "$_c" && pwd) || _wlib=""
+      if [ -n "$_wlib" ]; then break; fi
+    fi
+  done
+  [ -n "$_wlib" ] || die "install/lib not found (looked in $HERE/lib, $FW_DIR/lib, $HERE/../../lib)"
+  # shellcheck disable=SC1091
+  . "$_wlib/call-oneshot.sh"
+  call_oneshot "$DRY" "$_wlib/oneshot.sh" || die "one-shot graph step failed"
+fi
 AVAIL=$(mem_avail_mib)
 say "state: arch=$arch android=$(getprop ro.build.version.release 2>/dev/null || echo ?) mem_avail_mib=${AVAIL:--} prefix=$FW_PREFIX home=$FW_HOME"
 free_kb=$(df -Pk "$FW_HOME" 2>/dev/null | awk 'NR==2{print $4}')
@@ -193,7 +207,13 @@ else
   fi
 fi
 SP_SRC="$REPO/scripts/swarm/swarm-pull"
-[ -f "$SP_SRC" ] || [ "$DRY" = 1 ] || die "$SP_SRC missing; the checkout is not familia main"
+if [ ! -f "$SP_SRC" ]; then
+  if [ "$UPDATE" = 1 ]; then
+    warn "$SP_SRC missing; keeping the installed copy and regenerating serve scripts"
+  elif [ "$DRY" != 1 ]; then
+    die "$SP_SRC missing; the checkout is not familia main"
+  fi
+fi
 
 # Keep a copy of install/lib next to the worker so start.sh can source it if the
 # checkout does not yet have these files (they land on main when Release Engineer merges).

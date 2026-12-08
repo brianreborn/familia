@@ -10,6 +10,9 @@ propose prints the tier and exits. write stores the confirmed tier.
 run prints the proposal, reads one answer from the terminal, writes the
 files, and downloads when the tier has a url and a sha256. --dry-run is
 propose. There is no flag that skips the confirm.
+
+When no official tier fits, the phone tier (MiniCPM5-1B and LFM3) is
+proposed if that stack fits. The confirm is still required.
 """
 from __future__ import annotations
 
@@ -30,7 +33,13 @@ MEDIUM_REGISTRY = os.path.join(
 # Size class for the official small LFM pick. The local registry has no
 # official sha256 for that file, so small is written and not downloaded.
 SMALL_WEIGHTS_MIB = 1200
-KV_ALLOWANCE_MIB = {"small": 1024, "medium": 2048, "large": 4096}
+# MiniCPM5-1B Q4_K_M is 688065920 bytes (657 MiB). Phone context is 16384,
+# a quarter of the desktop floor, so KV is a quarter of the small allowance.
+# 657 + 256 + 256 + 512 = 1681, which fits when the small tier's 2992 does not.
+PHONE_WEIGHTS_MIB = 657
+PHONE_KV_MIB = 256
+PHONE_CTX = 16384
+KV_ALLOWANCE_MIB = {"phone": PHONE_KV_MIB, "small": 1024, "medium": 2048, "large": 4096}
 SIDECAR_BUDGET_MIB = 256
 HEADROOM_MIB = 512
 CTX = 65536
@@ -38,7 +47,7 @@ GPU_BACKENDS = ("cuda", "vulkan", "metal", "rocm")
 # MoE cache flags are written only by scripts/validate_graph.py moe_cache_argv.
 MOE_CACHE_ARGV = "validate_graph.moe_cache_argv"
 FORBIDDEN_GPU = "cuda-sm11-ptx"
-PROMPT = "oneshot: type yes to accept, or small, medium, or large: "
+PROMPT = "oneshot: type yes to accept, or phone, small, medium, or large: "
 
 
 class TierError(SystemExit):
@@ -161,6 +170,20 @@ def _medium_row():
 
 def catalog():
     """Tiers this tree can actually size. Large is absent until the registry has bytes."""
+    phone = {
+        "family": "minicpm",
+        "repo": "openbmb/MiniCPM5-1B-GGUF",
+        "revision": "",
+        "file": "MiniCPM5-1B-Q4_K_M.gguf",
+        "quant": "Q4_K_M",
+        "sha256": "",
+        "bytes": 0,
+        "weights_mib": PHONE_WEIGHTS_MIB,
+        "url": "",
+        "stack": "MiniCPM5-1B,LFM3",
+        "companion_file": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+        "ctx": PHONE_CTX,
+    }
     small = {
         "family": "lfm",
         "repo": "LiquidAI/LFM3-1.7B",
@@ -172,7 +195,7 @@ def catalog():
         "weights_mib": SMALL_WEIGHTS_MIB,
         "url": "",
     }
-    out = {"small": small}
+    out = {"phone": phone, "small": small}
     medium = _medium_row()
     if medium:
         out["medium"] = medium
@@ -201,8 +224,8 @@ def propose(environ=None, meminfo_text=None, physmem_bytes=None, backend_raw=Non
         backend, note = normalize_backend(backend_raw)
     rows = catalog()
     fits = [name for name, row in rows.items() if budget >= need_mib(name, row)]
-    # Prefer the larger tier. catalog order is small then medium.
-    order = [name for name in ("medium", "small") if name in fits]
+    # Prefer the larger official tier. Phone is only the choice when those do not fit.
+    order = [name for name in ("medium", "small", "phone") if name in fits]
     if not order:
         raise TierError(
             "oneshot: no official tier fits in %s MiB (%s); large is not in the registry" % (budget, kind))
@@ -216,7 +239,7 @@ def propose(environ=None, meminfo_text=None, physmem_bytes=None, backend_raw=Non
         "tier": chosen,
         "family": rows[chosen]["family"],
         "fits": fits,
-        "ctx": CTX,
+        "ctx": rows[chosen].get("ctx", CTX),
         "class": "primary",
         "rows": rows,
     }
@@ -231,11 +254,16 @@ def format_proposal(prop):
         "backend=%s" % prop["backend"],
         "backend_note=%s" % prop["backend_note"],
         "tier=%s" % prop["tier"],
+    ]
+    stack = prop["rows"][prop["tier"]].get("stack")
+    if stack:
+        lines.append("stack=%s" % stack)
+    lines.extend([
         "family=%s" % prop["family"],
         "fits=%s" % fits,
         "ctx=%s" % prop["ctx"],
         "class=%s" % prop["class"],
-    ]
+    ])
     return "\n".join(lines) + "\n"
 
 
@@ -246,14 +274,19 @@ def llama_args(prop, tier):
     validate_graph.moe_cache_argv, when a graph node is launched. Writing
     them here as well would put the same flags on the command twice.
     """
-    del prop, tier
-    return ["-c", str(CTX), "--jinja"]
+    ctx = prop["rows"][tier].get("ctx", CTX)
+    return ["-c", str(ctx), "--jinja"]
 
 
 def _conf_text(prop, tier, row):
     download = "ready" if row["url"] and row["sha256"] else "pending"
+    ctx = row.get("ctx", CTX)
     lines = [
         "tier=%s" % tier,
+    ]
+    if row.get("stack"):
+        lines.append("stack=%s" % row["stack"])
+    lines.extend([
         "family=%s" % row["family"],
         "class=primary",
         "backend=%s" % prop["backend"],
@@ -263,7 +296,7 @@ def _conf_text(prop, tier, row):
         "repo=%s" % row["repo"],
         "file=%s" % row["file"],
         "quant=%s" % row["quant"],
-        "ctx=%s" % CTX,
+        "ctx=%s" % ctx,
         "sha256=%s" % row["sha256"],
         "download=%s" % download,
         "download_url=%s" % row["url"],
@@ -271,13 +304,14 @@ def _conf_text(prop, tier, row):
         "sidecar_role=router",
         "sidecar_budget_mib=%s" % SIDECAR_BUDGET_MIB,
         "tools_hook=install/lib/tools-hook.sh",
-    ]
+    ])
     return "\n".join(lines) + "\n"
 
 
 def _graph_text(row):
     # A node snippet. No host key: the tier is not chosen by host name.
-    return (
+    ctx = row.get("ctx", CTX)
+    text = (
         "models:\n"
         "  primary:\n"
         "    family: %s\n"
@@ -286,11 +320,23 @@ def _graph_text(row):
         "    quant: %s\n"
         "    class: primary\n"
         "    context_tokens: %s\n"
+    ) % (row["family"], row["repo"], row["file"], row["quant"], ctx)
+    comp = row.get("companion_file") or ""
+    if comp:
+        text += (
+            "  lfm3:\n"
+            "    family: lfm\n"
+            "    file: %s\n"
+            "    class: primary\n"
+            "    context_tokens: %s\n"
+        ) % (comp, ctx)
+    text += (
         "  sidecar-router:\n"
         "    class: sidecar\n"
         "    role: router\n"
         "    ram_est_mib: %s\n"
-    ) % (row["family"], row["repo"], row["file"], row["quant"], CTX, SIDECAR_BUDGET_MIB)
+    ) % SIDECAR_BUDGET_MIB
+    return text
 
 
 def default_out(environ=None):
@@ -384,7 +430,7 @@ def confirm(prop):
     answer = (line or "").strip().lower()
     if answer in ("yes", "y"):
         return prop["tier"]
-    if answer in ("small", "medium", "large"):
+    if answer in ("phone", "small", "medium", "large"):
         if answer not in prop["fits"]:
             raise TierError("oneshot: tier %s does not fit" % answer)
         return answer
