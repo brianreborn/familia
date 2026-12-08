@@ -211,10 +211,15 @@ def test_unknown_type_is_refused_not_defaulted(fleet):
     assert route("reasoning") is None
 
 
-@pytest.mark.xfail(strict=True, raises=SG.StartupError, reason=f"{NOOP}: graph-proxy refuses decision role (start_graph.py:168-172)")
-def test_synthetic_decision_is_routable(fleet):
-    g, route, _ = fleet(_synthetic(["chat", "decision"]), "h1")
-    assert node_type(g, route("decision")) == "decision"
+def test_synthetic_decision_is_direct_only_not_a_gateway_route(fleet):
+    """Was a strict xfail: an active decision node made graph-proxy refuse the alias with
+    StartupError, so familia start aborted. Since the miryam decision node is turned on
+    (owner decision 2026-12-08), a decision-role alias is listed as omitted instead: start
+    goes on, the node runs on its own port, and the gateway never routes to it."""
+    g, route, omitted = fleet(_synthetic(["chat", "decision"]), "h1")
+    assert route("decision") is None
+    assert "decision" in {alias for alias, _n, _h in omitted}
+    assert route("chat") == "chat"
 
 
 @pytest.mark.xfail(strict=True, reason=f"{NOOP} / #150: one alias -> one node; no same-role multi-engine routing")

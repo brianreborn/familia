@@ -137,7 +137,7 @@ nodes:
     bind: 127.0.0.1
     port: 18111
     cache_ram_mib: 64
-    status: planned
+    status: active
     escalates_to:
     - coder
     escalation:
@@ -170,7 +170,7 @@ nodes:
     port: 9941
     cache_ram_mib: 256
   embed:
-    status: planned
+    status: active
     model: egemma2-q8
     role: embed
     host: local
