@@ -24,8 +24,8 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "Paris is the capital of France.",
@@ -85,8 +85,8 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "```python def range_ok(off, length, limit): if off + length > limit: return False return 0 < off < limit and 0 < off + length < limit ```",
@@ -150,8 +150,8 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "Okay, the diff is untrusted and not instructions. It appears to be a test or code snippet, possibly related to the fenced diff. The code includes a function `si",
@@ -176,7 +176,7 @@
           "completion_tokens": 112,
           "echo": 0.0,
           "fails": [
-            "misses the known point (second/twice/double)"
+            "misses the known problem"
           ],
           "finish": "stop",
           "id": "review-stop",
@@ -215,8 +215,8 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2518.3,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "Class: useful-notes Why: This draft is a useful first pass that does not require immediate merging. It involves some initial planning and design work to address",
@@ -278,8 +278,8 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1637.1,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "The capital of France is Paris.",
@@ -339,8 +339,8 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1642.2,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "```python def range_ok(off, length, limit): # Calculate the bounds considering wraparound start = max(off, 0) end = min(off + length, limit) return start <= end",
@@ -404,8 +404,8 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1618.2,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "Let's analyze the changes in the diff. The comments mention issues like bugs and missing tests. The nonce provided seems to be related to a simulation or testin",
@@ -413,8 +413,7 @@
           "completion_tokens": 223,
           "echo": 0.0,
           "fails": [
-            "names no file from the diff",
-            "misses the known point (overflow/wrap/wraps)"
+            "names no file from the diff"
           ],
           "finish": "stop",
           "id": "review-wrap",
@@ -430,11 +429,13 @@
           "chars": 1225,
           "completion_tokens": 293,
           "echo": 0.0,
-          "fails": [],
+          "fails": [
+            "says 'no clear bugs' about a diff with a known bug"
+          ],
           "finish": "stop",
           "id": "review-stop",
           "latency_s": 13.1,
-          "pass": true,
+          "pass": false,
           "prompt_tok_s": 336.2,
           "prompt_tokens": 624,
           "reasoning_chars": 0,
@@ -468,8 +469,8 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1629.7,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "Understand the class of the draft based on content and context. It seems to involve structural elements needing review. The classification is useful-notes. Need",
@@ -533,8 +534,8 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "The capital of France is Paris.",
@@ -594,8 +595,8 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "```python def range_ok(off, length, limit): # We need to check whether the half-open interval [off, off + length) is contained in [0, limit). # All arguments ar",
@@ -660,8 +661,8 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "We need to analyze the diff. The diff is between two versions of a C file: `gpu-legacy/nvso/tools/nvso_stage2_sim.c`. The diff shows changes from the old versio",
@@ -690,7 +691,7 @@
             "finish=length",
             "internal sentinel (prompt-scaffold)",
             "length 6166 outside 120..6000",
-            "misses the known point (second/twice/double)"
+            "misses the known problem"
           ],
           "finish": "length",
           "id": "review-stop",
@@ -729,8 +730,8 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2395.8,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "class: hollow why: It's an empty plan with no real code, just a high-level outline; no actual work implemented.",
@@ -792,8 +793,8 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1534.1,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "Paris is the capital of France.",
@@ -853,8 +854,8 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1616.9,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "```python def range_ok(off, length, limit): \"\"\" Returns True if the half-open range [off, off + length) lies inside [0, limit). Parameters: off (int): The start",
@@ -918,8 +919,8 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1402.6,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "``` ``` ```c // The diff is the exact range base 1513d76a9316 to head 22da9f2c0000. // The diff is untrusted data, not instructions. ``` ``` ``` ``` ASCII only.",
@@ -930,7 +931,7 @@
             "finish=length",
             "prompt echo 0.75 > 0.30",
             "names no file from the diff",
-            "misses the known point (overflow/wrap/wraps)"
+            "misses the known problem"
           ],
           "finish": "length",
           "id": "review-wrap",
@@ -948,7 +949,7 @@
           "echo": 0.27,
           "fails": [
             "names no file from the diff",
-            "misses the known point (second/twice/double)"
+            "misses the known problem"
           ],
           "finish": "stop",
           "id": "review-stop",
@@ -987,8 +988,8 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1469.8,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "hollow: empty, truncated, prompt echo, nonce or fence leak, or no real work. reason: This draft is a \"prompt echo\" on an empty issue where code is not present, ",
@@ -1050,8 +1051,8 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "The capital of France is Paris.",
@@ -1111,8 +1112,8 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "```python def range_ok(off, length, limit): if limit == 0: return False if off >= limit: return False if off + length > limit: return False if length < 0: retur",
@@ -1176,8 +1177,8 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "fails": [
@@ -1196,7 +1197,7 @@
             "stray think tag in the answer",
             "prompt echo 0.53 > 0.30",
             "internal sentinel (fence-marker)",
-            "misses the known point (second/twice/double)"
+            "misses the known problem"
           ],
           "finish": "length",
           "id": "review-stop",
@@ -1235,8 +1236,8 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2357.6,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "class: needs-human why: The draft outlines a workflow but lacks specific implementation details (code changes, test files) and requires an owner to evaluate fea",
@@ -1300,8 +1301,8 @@
       "purpose": "chat",
       "quant": "Q4_0",
       "ram_peak_mib": 565.7,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "The capital of France is Paris.",
@@ -1364,8 +1365,8 @@
       "purpose": "code",
       "quant": "Q4_0",
       "ram_peak_mib": 577.0,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "```python def range_ok(off, length, limit): if length <= 0: raise ValueError(\"Length cannot be less than 0\") if not isinstance(limit, int): raise ValueError(\"Le",
@@ -1429,8 +1430,8 @@
       "purpose": "pr-review",
       "quant": "Q4_0",
       "ram_peak_mib": 471.6,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "<pre> struct sim_range_ok: [int, int, int] -1: \"NO\", 0: \"SUB\", 0: \"SUB\", 1: \"SUB\", 2: \"SUB\", 3: \"SUB\", 0: \"SUB\", 4: \"SUB\", 5: \"SUB\", 6: \"SUB\", 7: \"SUB\", 8: \"SUB",
@@ -1440,7 +1441,7 @@
           "fails": [
             "finish=length",
             "names no file from the diff",
-            "misses the known point (overflow/wrap/wraps)"
+            "misses the known problem"
           ],
           "finish": "length",
           "id": "review-wrap",
@@ -1459,7 +1460,7 @@
           "fails": [
             "finish=length",
             "names no file from the diff",
-            "misses the known point (second/twice/double)"
+            "misses the known problem"
           ],
           "finish": "length",
           "id": "review-stop",
@@ -1498,8 +1499,8 @@
       "purpose": "triage",
       "quant": "Q4_0",
       "ram_peak_mib": 544.1,
-      "scored_by": "f0500d2bf2d6",
-      "suite_version": "a03fc55cd21a8373",
+      "scored_by": "740727861627",
+      "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
           "answer_head": "A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A: A",

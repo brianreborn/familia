@@ -347,7 +347,8 @@ def serving_profile(purpose, host, path=None):
         raise QualError("no serving profile for %s" % purpose)
     over = ((obj.get("hosts") or {}).get(host) or {}).get(purpose) or {}
     prof = {"server_args": list(over.get("server_args", base["server_args"])),
-            "client": dict(over.get("client", base.get("client") or {}))}
+            "client": dict(over.get("client", base.get("client") or {})),
+            "think_lead": bool(over.get("think_lead", base.get("think_lead", True)))}
     for a in prof["server_args"]:
         if not isinstance(a, str) or a.split("=", 1)[0] in _DROP_WITH_VALUE:
             raise QualError("serving profile %s may not set %r (bind, port, model and key are not profile flags)"
@@ -385,7 +386,7 @@ def save_registry(obj, path=None):
 
 def _rkey(r):
     return (r.get("host"), r.get("model_sha256"), r.get("args_sha256"), r.get("purpose"),
-            r.get("client_sha256", client_sha256(None)), r.get("prompt_profile", "swarm"))
+            r.get("client_sha256", client_sha256(None)), _rec_prompt(r))
 
 
 def upsert(reg, record):
@@ -402,7 +403,7 @@ def _max_age_days(env):
 
 
 def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_days=DEFAULT_MAX_AGE_DAYS,
-                    suite=None, client_sha=None):
+                    suite=None, client_sha=None, think_lead=True):
     """(ok, reason). ok only for a PASS record that matches host, purpose,
     model sha, args sha, client fields, the swarm prompt and the current
     suite version, and is not too old."""
@@ -420,9 +421,9 @@ def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_d
     args = [r for r in model if r.get("args_sha256") == args_sha]
     if not args:
         return False, "server args changed since qualification (args %s)" % args_sha[:12]
-    args = [r for r in args if r.get("prompt_profile", "swarm") == "swarm"]
+    args = [r for r in args if _rec_prompt(r) == prompt_profile(think_lead)]
     if not args:
-        return False, "only qualified with an experiment prompt, not the swarm prompt"
+        return False, "qualified with another prompt than the profile's (%s)" % prompt_profile(think_lead)
     args = [r for r in args if r.get("client_sha256", client_sha256(None)) == client_sha]
     if not args:
         return False, "request fields changed since qualification"
@@ -462,7 +463,8 @@ def gate_for_env(purpose, env=None):
                                                         " ".join(prof["server_args"]), purpose))
         reg = load_registry(registry_path(env))
         return check_qualified(reg, host, purpose, ident["model_sha256"], ident["args_sha256"],
-                               max_age_days=_max_age_days(env), client_sha=client_sha256(prof["client"]))
+                               max_age_days=_max_age_days(env), client_sha=client_sha256(prof["client"]),
+                               think_lead=prof["think_lead"])
     except (QualError, OSError, ValueError) as e:
         return False, "qualification check failed: %s" % e
 
@@ -635,7 +637,7 @@ def code_checks(answer, task):
 def build_prompt(purpose, spec, task, nonce="qualnonce0123abcd"):
     """The prompt the production path would send. Returns (prompt, diff)."""
     sp = swarm_pull()
-    lead = sp._think_lead(True) if spec.get("think_lead") else ""
+    lead = sp.THINK_LEAD_TEXT if spec.get("think_lead") else ""
     if spec["prompt"] == "swarm-review":
         diff = (HERE / task["diff"]).read_text(encoding="utf-8")
         fenced, _n = sp.wrap_untrusted("DIFF", diff, nonce=nonce)
@@ -759,6 +761,16 @@ def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None,
     return results
 
 
+def prompt_profile(think_lead):
+    """swarm-pull's prompt with ("think-lead") or without its think lead."""
+    return "think-lead" if think_lead else "no-think-lead"
+
+
+def _rec_prompt(r):
+    p = r.get("prompt_profile", "think-lead")
+    return "think-lead" if p == "swarm" else p
+
+
 def client_sha256(client):
     return hashlib.sha256(json.dumps(client or {}, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -773,7 +785,7 @@ def make_record(host, purpose, ident, results, rss=None, commit=None, now=None, 
         "model": ident["model"], "model_sha256": ident["model_sha256"], "quant": ident["quant"],
         "args": ident["args"], "args_sha256": ident["args_sha256"], "llama_build": ident["llama_build"],
         "client": dict(client or {}), "client_sha256": client_sha256(client),
-        "prompt_profile": "swarm" if think_lead else "no-think-lead",
+        "prompt_profile": prompt_profile(think_lead),
         "suite_version": suite_version(), "commit": commit or git_commit(),
         "date": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "verdict": "PASS" if results and all(r["pass"] for r in results) else "FAIL",
@@ -845,7 +857,7 @@ def rescore(records, tasks=None):
     for rec in records:
         purpose = rec["purpose"]
         spec = dict(tasks["purposes"][purpose])
-        if rec.get("prompt_profile") == "no-think-lead":
+        if _rec_prompt(rec) == "no-think-lead":
             spec["think_lead"] = False
         by_id = {t["id"]: t for t in spec["tasks"]}
         new_tasks = []
@@ -947,7 +959,8 @@ def main(argv=None):
         p.add_argument("--client", default="", help="JSON object of request fields (temperature, "
                        "chat_template_kwargs, ...); part of the qualified identity")
         p.add_argument("--no-think-lead", action="store_true",
-                       help="experiment only: drop swarm-pull's think lead (recorded as prompt_profile)")
+                       help="drop swarm-pull's think lead (recorded as prompt_profile); the serving "
+                       "profile's think_lead decides when this is not given")
         p.add_argument("--host", default="")
         p.add_argument("--purpose", default="all")
         p.add_argument("--registry", default="")
@@ -1025,7 +1038,7 @@ def main(argv=None):
                                       out=(a.out + "." + purpose) if a.out else None,
                                       min_free_mib=a.min_free_mib, log_path=a.server_log,
                                       client=prof["client"] if client is None else client,
-                                      think_lead=not a.no_think_lead)
+                                      think_lead=prof["think_lead"] and not a.no_think_lead)
         if a.out:
             Path(a.out).write_text(json.dumps(recs, indent=2) + "\n")
     else:

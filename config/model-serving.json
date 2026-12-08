@@ -1,11 +1,71 @@
 {
   "version": 1,
-  "about": "The one source of llama-server flags and request fields per purpose. scripts/swarm/swarm-model-server.sh starts the server from it, swarm-pull sends its client fields, and scripts/models/qualify.py qualifies with it. The gate refuses a server whose flags differ from this file. hosts.<host>.<purpose> overrides server_args or client for one host.",
+  "about": "The one source of llama-server flags and request fields per purpose. scripts/swarm/swarm-model-server.sh starts the server from it, swarm-pull sends its client fields, and scripts/models/qualify.py qualifies with it. The gate refuses a server whose flags differ from this file. hosts.<host>.<purpose> overrides server_args or client for one host. think_lead false: swarm-pull sends no 'think step by step' lead; with reasoning off on the server the lead made LFM3 reason aloud and re-quote the prompt (the box echo, 2026-12-08).",
   "profiles": {
-    "pr-review": {"server_args": ["-c", "8192", "-np", "1", "-t", "3", "-ngl", "0", "--reasoning-budget", "0"], "client": {}},
-    "triage": {"server_args": ["-c", "8192", "-np", "1", "-t", "3", "-ngl", "0", "--reasoning-budget", "0"], "client": {}},
-    "chat": {"server_args": ["-c", "8192", "-np", "1", "-t", "3", "-ngl", "0", "--reasoning-budget", "0"], "client": {}},
-    "code": {"server_args": ["-c", "8192", "-np", "1", "-t", "3", "-ngl", "0", "--reasoning-budget", "0"], "client": {}}
+    "pr-review": {
+      "server_args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "client": {},
+      "think_lead": false
+    },
+    "triage": {
+      "server_args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "client": {},
+      "think_lead": false
+    },
+    "chat": {
+      "server_args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "client": {},
+      "think_lead": false
+    },
+    "code": {
+      "server_args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "client": {},
+      "think_lead": false
+    }
   },
   "hosts": {}
 }

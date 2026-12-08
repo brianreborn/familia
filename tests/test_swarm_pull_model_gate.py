@@ -47,11 +47,11 @@ def setup(tmp_path, monkeypatch):
 
 
 def qualify(q, model, reg, purpose, verdict="PASS", args=("-c", "4096", "--reasoning-budget", "0"),
-            client=None):
+            client=None, think_lead=True):
     ident = q.identity_from_argv(["llama-server", "-m", str(model)] + list(args))
     res = [{"id": "t", "pass": verdict == "PASS", "fails": [], "latency_s": 1.0, "tok_s": 5.0}]
     rec = q.make_record("box", purpose, ident, res, commit="abc", now=datetime.now(timezone.utc),
-                        client=client)
+                        client=client, think_lead=think_lead)
     q.save_registry(q.upsert(q.load_registry(reg), rec), reg)
 
 
@@ -216,3 +216,16 @@ def test_gate_crash_is_a_refusal(setup, monkeypatch):
     reg.write_text("not json")
     ok, why = sp.model_qualified("pr-review")
     assert not ok
+
+
+def test_profile_think_lead_off_drops_the_lead(setup, tmp_path):
+    sp, q, model, reg = setup
+    sp.set_model_purpose("pr-review")
+    assert sp._think_lead(True) == sp.THINK_LEAD_TEXT
+    serving = json.loads((tmp_path / "serving.json").read_text())
+    serving["profiles"]["pr-review"]["think_lead"] = False
+    (tmp_path / "serving.json").write_text(json.dumps(serving))
+    assert sp._think_lead(True) == ""
+    qualify(q, model, reg, "pr-review")  # recorded with the lead
+    ok, why = sp.model_qualified("pr-review")
+    assert not ok and "another prompt" in why

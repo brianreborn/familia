@@ -3170,6 +3170,17 @@ def serving_client_fields(purpose):
         return {}
 
 
+def serving_think_lead(purpose):
+    """think_lead of the purpose's serving profile; True when there is none."""
+    try:
+        mod = _qualify_module()
+        if mod is None:
+            return True
+        return bool(mod.serving_profile(purpose, mod.host_id()).get("think_lead", True))
+    except Exception:
+        return True
+
+
 def set_model_purpose(purpose):
     global _MODEL_PURPOSE
     _MODEL_PURPOSE = purpose
@@ -3361,14 +3372,20 @@ def model_draft(prompt, max_tokens=700, thinking=False):
     raise last
 
 
+THINK_LEAD_TEXT = (
+    "Think step by step before the final answer. "
+    "Put the reasoning in a <think></think> block, then the answer. "
+    "ASCII only.\n\n"
+)
+
+
 def _think_lead(thinking):
-    if not thinking:
+    # The serving profile decides (config/model-serving.json think_lead).
+    # On a server with reasoning off, "think step by step" made LFM3 reason
+    # aloud in the answer, re-quoting the diff and this lead (the box echo).
+    if not thinking or not serving_think_lead(_MODEL_PURPOSE):
         return ""
-    return (
-        "Think step by step before the final answer. "
-        "Put the reasoning in a <think></think> block, then the answer. "
-        "ASCII only.\n\n"
-    )
+    return THINK_LEAD_TEXT
 
 
 def strip_think(text):

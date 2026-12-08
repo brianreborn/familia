@@ -297,7 +297,10 @@ def test_experiment_prompt_record_does_not_qualify(model):
     rec = q.make_record("box", "pr-review", ident, res, commit="c", now=NOW, think_lead=False)
     reg = q.upsert({"version": 1, "records": []}, rec)
     ok, why = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"], now=NOW)
-    assert not ok and "experiment prompt" in why
+    assert not ok and "another prompt than the profile's" in why
+    ok, _w = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"], now=NOW,
+                               think_lead=False)
+    assert ok
 
 
 def test_gate_for_env_declared_identity(tmp_path, model, monkeypatch, serving):
