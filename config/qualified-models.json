@@ -88,6 +88,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2561.6,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -216,6 +217,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2573.5,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -348,6 +350,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2669.4,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -356,7 +359,7 @@
           "completion_tokens": 208,
           "echo": 0.151,
           "fails": [
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -376,7 +379,7 @@
           "fails": [
             "prompt echo 0.83 > 0.30",
             "internal sentinel (fence-marker)",
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -482,6 +485,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2575.4,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -610,6 +614,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1554.4,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -738,6 +743,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1552.4,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -870,6 +876,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1616.8,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -878,7 +885,7 @@
           "completion_tokens": 182,
           "echo": 0.0,
           "fails": [
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -896,7 +903,6 @@
           "completion_tokens": 192,
           "echo": 0.0,
           "fails": [
-            "names no file from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -1004,6 +1010,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1597.0,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1132,6 +1139,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2367.5,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1261,6 +1269,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2371.9,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1395,6 +1404,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2414.1,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1402,13 +1412,11 @@
           "chars": 2266,
           "completion_tokens": 590,
           "echo": 0.0,
-          "fails": [
-            "names no file from the diff"
-          ],
+          "fails": [],
           "finish": "stop",
           "id": "review-wrap",
           "latency_s": 41.3,
-          "pass": false,
+          "pass": true,
           "prompt_tok_s": 244.5,
           "prompt_tokens": 949,
           "reasoning_chars": 0,
@@ -1431,7 +1439,7 @@
         }
       ],
       "tok_s_mean": 9.67,
-      "verdict": "FAIL"
+      "verdict": "PASS"
     },
     {
       "args": [
@@ -1523,6 +1531,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2405.5,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1650,6 +1659,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1315.6,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1780,6 +1790,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1316.7,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1916,6 +1927,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1389.7,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -1925,7 +1937,6 @@
           "echo": 0.013,
           "fails": [
             "internal sentinel (fence-marker)",
-            "names no file from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -1943,7 +1954,7 @@
           "completion_tokens": 36,
           "echo": 0.0,
           "fails": [
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -2049,6 +2060,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 1294.1,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2173,6 +2185,7 @@
       "purpose": "chat",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2754.4,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2301,6 +2314,7 @@
       "purpose": "code",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2753.8,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2427,6 +2441,7 @@
       "purpose": "pr-review",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2845.5,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2453,7 +2468,7 @@
           "completion_tokens": 195,
           "echo": 0.0,
           "fails": [
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "stop",
@@ -2561,6 +2576,7 @@
       "purpose": "triage",
       "quant": "Q4_K_M",
       "ram_peak_mib": 2747.9,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2690,6 +2706,7 @@
       "purpose": "chat",
       "quant": "Q4_0",
       "ram_peak_mib": 401.7,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2821,6 +2838,7 @@
       "purpose": "code",
       "quant": "Q4_0",
       "ram_peak_mib": 409.9,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2957,6 +2975,7 @@
       "purpose": "pr-review",
       "quant": "Q4_0",
       "ram_peak_mib": 471.2,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
@@ -2966,7 +2985,7 @@
           "echo": 0.096,
           "fails": [
             "finish=length",
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "length",
@@ -2985,7 +3004,7 @@
           "echo": 0.054,
           "fails": [
             "finish=length",
-            "names no file from the diff",
+            "names no file, changed line or changed code from the diff",
             "misses the known problem"
           ],
           "finish": "length",
@@ -3098,6 +3117,7 @@
       "purpose": "triage",
       "quant": "Q4_0",
       "ram_peak_mib": 406.1,
+      "scored_by": "b2015b90ac8e",
       "suite_version": "3e3aaedf6f53ee1f",
       "tasks": [
         {
