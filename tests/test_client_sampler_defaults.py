@@ -38,6 +38,10 @@ def test_rendered_hermes_config_sets_no_sampler_or_thinking(tmp_path, monkeypatc
     home, *_ = hh.render(g, "hermes", user_cfg_path=str(tmp_path / "none.yaml"))
     cfg = yaml.safe_load(open(os.path.join(home, "config.yaml")))
     hits = [p for p, k in _walk(cfg) if k in SAMPLER_KEYS]
+    # #754: agent.reasoning_effort is pinned to "none" so a stock medium/high effort never
+    # reaches a local backend (it turns thinking OFF; any other value is still a failure).
+    assert (cfg.get("agent") or {}).get("reasoning_effort") == "none"
+    hits = [p for p in hits if p != "/agent/reasoning_effort"]
     assert hits == [], hits
 
 

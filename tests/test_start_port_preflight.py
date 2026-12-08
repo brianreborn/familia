@@ -55,7 +55,7 @@ def test_start_sh_preflights_ports_before_detaching():
     pre = src.index('"$GRAPH_START" --check-ports "$@"')
     detach = src.index('DETACH_MODE="${DETACH_MODE:-screen-attached}"\n  LOG_FILE=')
     assert pre < detach
-    assert 'exit "$_rc"' in src[pre:detach]
+    assert "exit \"$_rc\"" in src[pre:detach]
 
 
 def test_check_ports_flag_exists():
