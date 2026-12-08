@@ -18,8 +18,8 @@ def test_vvram_spill_configured_angel_coder():
     g = _graph()
     # #717 purged the oversized Angel model; the restored small coder has no VVRAM spill.
     assert "removed-large-coder" not in g["nodes"]
-    assert "small-coder" in g["nodes"]
-    assert cv.vvram_spill_configured(g["nodes"]["small-coder"]) is False
+    assert "freebsd-coder" in g["nodes"]
+    assert cv.vvram_spill_configured(g["nodes"]["freebsd-coder"]) is False
     assert cv.vvram_spill_configured(g["nodes"]["coder"]) is False
 
 

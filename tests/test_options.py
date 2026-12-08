@@ -38,7 +38,7 @@ def test_speech_and_coder_options():
 
 def test_lfm_decision_option_is_available_to_freebsd_cpu():
     option = BASE["options"]["lfm25-350m-q4km"]
-    runtime = BASE["runtimes"]["llama-b11669-freebsd"]
+    runtime = BASE["runtimes"]["llama-b12977-freebsd"]
     assert "angel" in option["candidate_hosts"]
     assert "lfm2" in runtime["supported_archs"]
     assert option["db"] == "LiquidAI--LFM2.5-350M-GGUF--LFM2.5-350M-Q4_K_M"
@@ -46,9 +46,19 @@ def test_lfm_decision_option_is_available_to_freebsd_cpu():
 
 def test_laya_decision_option_is_available_to_freebsd_cpu():
     option = BASE["options"]["laya-q8"]
-    runtime = BASE["runtimes"]["llama-b11669-freebsd"]
+    runtime = BASE["runtimes"]["llama-b12977-freebsd"]
     with open(os.path.join(ROOT, "registry", "models", option["db"] + ".json"), encoding="utf-8") as f:
         model = json.load(f)
     assert "angel" in option["candidate_hosts"]
     assert model["arch"] in runtime["supported_archs"]
     assert model["arch"] == "modern-bert"
+
+def test_gpu_candidate_by_capability_not_host_name():
+    x = g()
+    h = copy.deepcopy(x["hosts"]["qodesh"]); x["hosts"]["generic-gpu-box"] = h
+    x["options"]["k2-type-0.9b"]["gpu_host"] = "generic-gpu-box"
+    assert not any("gpu_candidate" in m for m in validate_types(x))
+    x["hosts"]["generic-gpu-box"]["gpus"] = []
+    has(x, "gpu_candidate true needs gpu_host")
+    y = g(); y["hosts"]["qodesh"]["gpus"] = []                      # the old name alone no longer suffices
+    has(y, "gpu_candidate true needs gpu_host")

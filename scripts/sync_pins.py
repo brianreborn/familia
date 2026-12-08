@@ -43,6 +43,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import sys
 
@@ -356,13 +357,14 @@ def apply(root, comps, quiet):
     try:
         for c in todo:
             if c["state"] == "clone":
-                tmp = c["path"] + ".sync-tmp"
-                if os.path.lexists(tmp):
-                    shutil.rmtree(tmp)
-                say("cloning %s from %s" % (c["name"], c["url"]))
-                if git(root, "clone", "-q", "--no-checkout", c["url"], tmp).returncode:
-                    raise RuntimeError("could not clone %s from %s" % (c["name"], c["url"]))
+                tmp = tempfile.mkdtemp(prefix=os.path.basename(c["path"]) + ".sync-tmp-",
+                                       dir=os.path.dirname(c["path"]))
                 temps.append(tmp)
+                say("cloning %s from %s" % (c["name"], c["url"]))
+                result = git(root, "clone", "-q", "--no-checkout", c["url"], tmp)
+                if result.returncode:
+                    raise RuntimeError("could not clone %s from %s: %s" %
+                                       (c["name"], c["url"], (result.stderr or result.stdout).strip()))
                 c["work"] = tmp
                 c["want"] = resolve(tmp, c["rev"]) or fetch(tmp, c["url"], c["rev"])
             else:
@@ -374,7 +376,7 @@ def apply(root, comps, quiet):
             if not c["want"]:
                 raise RuntimeError("pin %s@%s is not in %s (network down, or the commit is gone)"
                                    % (c["name"], c["rev"], c["url"]))
-    except RuntimeError as e:
+    except (RuntimeError, OSError) as e:
         for t in temps:
             shutil.rmtree(t, ignore_errors=True)
         say("FAILED: %s. Nothing was changed." % e)

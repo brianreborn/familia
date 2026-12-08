@@ -31,5 +31,6 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-AGENTS-007 | `skills` | opt | strlist | — | IMPLEMENTED | `scripts/familia_agent_reach.py`, `scripts/graph_types.py`, `scripts/harness2.py`, `scripts/harness2_local.py`, `scripts/hermes_harness.py`, `scripts/hermes_modes.py` +3 |
 | CFG-GRAPH-AGENTS-008 | `plugins` | opt | strlist | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/hermes_harness.py` |
 | CFG-GRAPH-AGENTS-009 | `mcp` | opt | map | — | IMPLEMENTED | `scripts/familia_agent_reach.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py` |
+| CFG-GRAPH-AGENTS-010 | `server_tools_mcp` | opt | bool | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/hermes_harness.py` |
 
 <!-- END GENERATED: fields -->

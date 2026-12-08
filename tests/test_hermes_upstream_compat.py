@@ -326,11 +326,13 @@ def test_every_upstream_registry_env_name_is_scrubbed(tmp_path, monkeypatch):
 def test_ambient_secrets_not_carried_unless_opted_in(tmp_path, monkeypatch):
     """Boundary N2: GH_TOKEN / *_SECRET / *_PASSWORD / SSH_AUTH_SOCK never reach hermes' terminal env."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv(hh.ALLOW_CLOUD_ENV, "1")
     g = copy.deepcopy(GRAPH)
     g["agents"]["hermes"]["mcp"] = {"gh": {"command": "github-mcp-server", "env_from": ["GITHUB_TOKEN"]}}
     hh.render(g, "hermes", user_cfg_path=str(tmp_path / "none.yaml"))
     src = {"GH_TOKEN": "g", "GITHUB_TOKEN": "gt", "DB_PASSWORD": "p", "CLIENT_SECRET": "s", "AWS_X": "a",
-           "MY_SECRET_KEY": "k", "SSH_AUTH_SOCK": "/run/ssh", "FAMILIA_ADMIN_PASSWORD": "f", "TERM": "xterm"}
+           "MY_SECRET_KEY": "k", "SSH_AUTH_SOCK": "/run/ssh", "FAMILIA_ADMIN_PASSWORD": "f", "TERM": "xterm",
+           hh.ALLOW_CLOUD_ENV: "1"}
     env = hh.hermes_child_env(environ=src)
     for k in ("GH_TOKEN", "DB_PASSWORD", "CLIENT_SECRET", "MY_SECRET_KEY", "SSH_AUTH_SOCK",
               "FAMILIA_ADMIN_PASSWORD"):   # secret shape matched before FAMILIA keep

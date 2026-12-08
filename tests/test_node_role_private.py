@@ -22,16 +22,16 @@ def test_fleet_keys_are_capability_names_not_hostnames():
         for name in (g.get(section) or {}):
             if nr.is_host_prefixed(str(name), g):
                 bad.append(f"{section}.{name}")
-    # #739 renamed nodes.angel-coder to nodes.small-coder (a capability
-    # name, not a host-prefixed key). Any host-prefixed key is a regression.
+    # #848 item 4: the small FreeBSD coder is now nodes.freebsd-coder; no
+    # tracked fleet key may be host-prefixed.
     assert bad == []
 
 
 def test_infer_role_angel_chat_vs_coder():
     g = _fleet()
-    assert nr.infer_role("small-coder", g["nodes"]["small-coder"], g) == "coder"
+    assert nr.infer_role("freebsd-coder", g["nodes"]["freebsd-coder"], g) == "coder"
     assert nr.infer_role("coder", g["nodes"]["coder"], g) == "coder"
-    chat = dict(g["nodes"]["small-coder"], role="chat")
+    chat = dict(g["nodes"]["freebsd-coder"], role="chat")
     assert nr.infer_role("chat", chat, g) == "chat"
 
 
@@ -80,7 +80,7 @@ def test_generate_graph_cli_angel(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stderr + r.stdout
-    assert "small-coder→coder" in r.stdout or "small-coder->coder" in r.stdout
+    assert "freebsd-coder→coder" in r.stdout or "freebsd-coder->coder" in r.stdout
     out = os.path.join(str(tmp_path), "graph-angel.yaml")
     g = familia_yaml.loads(open(out, encoding="utf-8").read())
     assert set(g["nodes"]) == {"coder", "guardian"}

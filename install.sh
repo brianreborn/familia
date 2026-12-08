@@ -27,7 +27,7 @@ Usage:
                                 (docs/release-channels.md; resolver: scripts/channel.py)
 Preliminary stock (owned by this script): OS packages via install/deps.sh when anything
 base is missing, and Charm gum into ~/.local/bin via scripts/install-gum.sh (no sudo; soft-fail).
-llama.cpp is prebuilt-first: an existing build is reused, else the sha256-checked b12359 release
+llama.cpp is prebuilt-first: an existing build is reused, else the sha256-checked b12977 release
 binary for this OS/arch; it builds from source only when none fits (FreeBSD, Termux) or BUILD=1.
 Example:
   p=familia                          && \
@@ -78,6 +78,14 @@ if [ "$DRY" = 1 ]; then
   echo "install.sh: [dry-run] would run sh $PREFIX/scripts/configure.sh (syncs every pin in pins.txt together; scripts/sync_pins.py)" >&2
   [ "${INSTALL_NO_PATH:-0}" = 1 ] || echo "install.sh: [dry-run] would put familia on PATH: sh $PREFIX/scripts/install-cli.sh" >&2
   [ "${INSTALL_NO_START:-0}" = 1 ] || echo "install.sh: [dry-run] would start: sh $PREFIX/start.sh" >&2
+  _boot_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
+  if [ -f "$_boot_lib/call-oneshot.sh" ]; then
+    # shellcheck disable=SC1091
+    . "$_boot_lib/call-oneshot.sh"
+    call_oneshot 1 "$_boot_lib/oneshot.sh" || die "one-shot graph step failed"
+  else
+    echo "install.sh: [dry-run] one-shot graph: sh install/lib/oneshot.sh --dry-run" >&2
+  fi
   exit 0
 fi
 
@@ -203,6 +211,18 @@ if [ "${INSTALL_NO_PATH:-0}" != 1 ] && [ -f "$PREFIX/scripts/install-cli.sh" ]; 
 fi
 
 echo "install.sh: next steps: cd $PREFIX && ./familia   (Charm/gum home — Talk to the protomodel first; legacy: ./familia --legacy-menu)" >&2
+_boot_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
+if [ -f "$_boot_lib/call-oneshot.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$_boot_lib/call-oneshot.sh"
+  call_oneshot 0 "$_boot_lib/oneshot.sh" || die "one-shot graph step failed"
+elif [ -f "$PREFIX/install/lib/call-oneshot.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$PREFIX/install/lib/call-oneshot.sh"
+  call_oneshot 0 "$PREFIX/install/lib/oneshot.sh" || die "one-shot graph step failed"
+else
+  die "one-shot graph step missing (install/lib/oneshot.sh)"
+fi
 if [ "${INSTALL_NO_START:-0}" = "1" ]; then
   echo "install.sh: installation complete (not starting; you asked for --no-start)." >&2
 else
