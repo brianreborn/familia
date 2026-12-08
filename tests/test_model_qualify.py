@@ -208,6 +208,13 @@ def _record(model_file, verdict="PASS", purpose="pr-review", host="box", when=NO
     return q.make_record(host, purpose, ident, res, commit="abc", now=when)
 
 
+def _two_runs(reg, rec):
+    """Record two runs (one hour apart) so the record meets MIN_PASS_RUNS."""
+    when = datetime.strptime(rec["date"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    q.upsert(reg, dict(rec, date=(when - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    return q.upsert(reg, dict(rec))
+
+
 @pytest.fixture
 def model(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
@@ -217,7 +224,7 @@ def model(tmp_path, monkeypatch):
 
 
 def test_record_and_check(model):
-    reg = q.upsert({"version": 1, "records": []}, _record(model))
+    reg = _two_runs({"version": 1, "records": []}, _record(model))
     ident = _ident(model)
     ok, why = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"], now=NOW)
     assert ok, why
@@ -227,7 +234,7 @@ def test_record_and_check(model):
 
 
 def test_check_refuses_every_mismatch(model):
-    reg = q.upsert({"version": 1, "records": []}, _record(model))
+    reg = _two_runs({"version": 1, "records": []}, _record(model))
     i = _ident(model)
     chk = q.check_qualified
     assert not chk(reg, "other", "pr-review", i["model_sha256"], i["args_sha256"], now=NOW)[0]
@@ -250,13 +257,13 @@ def test_fail_record_refuses(model):
 
 
 def test_newer_record_replaces_older_one(model):
-    reg = q.upsert({"version": 1, "records": []}, _record(model, verdict="PASS"))
+    reg = _two_runs({"version": 1, "records": []}, _record(model, verdict="PASS"))
     q.upsert(reg, _record(model, verdict="FAIL", when=NOW + timedelta(hours=1)))
     assert len(reg["records"]) == 1 and reg["records"][0]["verdict"] == "FAIL"
 
 
 def test_model_file_change_makes_pass_stale(model):
-    reg = q.upsert({"version": 1, "records": []}, _record(model))
+    reg = _two_runs({"version": 1, "records": []}, _record(model))
     model.write_bytes(b"GGUF a different, longer model")
     i = _ident(model)
     ok, why = q.check_qualified(reg, "box", "pr-review", i["model_sha256"], i["args_sha256"], now=NOW)
@@ -304,7 +311,7 @@ def test_experiment_prompt_record_does_not_qualify(model):
     ident = _ident(model)
     res = [{"id": "t", "pass": True, "fails": [], "latency_s": 1.0, "tok_s": 5.0}]
     rec = q.make_record("box", "pr-review", ident, res, commit="c", now=NOW, think_lead=False)
-    reg = q.upsert({"version": 1, "records": []}, rec)
+    reg = _two_runs({"version": 1, "records": []}, rec)
     ok, why = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"], now=NOW)
     assert not ok and "another prompt than the profile's" in why
     ok, _w = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"], now=NOW,
@@ -316,7 +323,7 @@ def test_gate_for_env_declared_identity(tmp_path, model, monkeypatch, serving):
     reg = tmp_path / "reg.json"
     rec = _record(model)
     rec["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    q.save_registry(q.upsert(q.load_registry(reg), rec), reg)
+    q.save_registry(_two_runs(q.load_registry(reg), rec), reg)
     monkeypatch.setattr(q, "server_pid_for_port", lambda port: None)
     env = {"SWARM_MODEL_URL": "http://127.0.0.1:18999", "SWARM_HOST": "box",
            "FAMILIA_QUALIFIED_MODELS": str(reg), "SWARM_MODEL_FILE": str(model),
@@ -338,7 +345,7 @@ def test_gate_prefers_live_process_args(tmp_path, model, monkeypatch, serving):
     reg = tmp_path / "reg.json"
     rec = _record(model)
     rec["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    q.save_registry(q.upsert(q.load_registry(reg), rec), reg)
+    q.save_registry(_two_runs(q.load_registry(reg), rec), reg)
     live = ["/b/llama-server", "-m", str(model), "--port", "18999", "-c", "16384"]
     monkeypatch.setattr(q, "server_pid_for_port", lambda port: 4242)
     monkeypatch.setattr(q, "pid_argv", lambda pid: live)
@@ -406,4 +413,72 @@ def test_flaky_pass_is_not_qualified():
     r = copy.deepcopy(base); r.update(date="2026-12-08T12:00:00Z", verdict="PASS", suite_version="s2")
     q.upsert(reg, r)
     ok, why = q.check_qualified(reg, "h", "triage", "a" * 64, "b" * 64, now=now, suite="s2", think_lead=False)
+    assert not ok and "1 recorded run(s)" in why   # one run is not enough (S7)
+    r = copy.deepcopy(base); r.update(date="2026-12-08T13:00:00Z", verdict="PASS", suite_version="s2")
+    q.upsert(reg, r)
+    ok, why = q.check_qualified(reg, "h", "triage", "a" * 64, "b" * 64, now=now, suite="s2", think_lead=False)
     assert ok, why
+
+
+def _base_reg(model, verdict="PASS"):
+    return _two_runs({"version": 1, "records": []}, _record(model, verdict=verdict))
+
+
+def test_max_age_env_can_only_shorten(monkeypatch):
+    assert q._max_age_days({"FAMILIA_QUAL_MAX_AGE_DAYS": "99999"}) == q.DEFAULT_MAX_AGE_DAYS
+    assert q._max_age_days({"FAMILIA_QUAL_MAX_AGE_DAYS": "3"}) == 3
+
+
+def test_old_pass_with_huge_env_is_refused(model):
+    reg = _base_reg(model)
+    ident = _ident(model)
+    ok, why = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"],
+                                now=NOW + timedelta(days=400), max_age_days=99999)
+    assert not ok and "older than 30" in why
+
+
+def test_future_dated_record_is_refused(model):
+    reg = _base_reg(model)
+    ident = _ident(model)
+    ok, why = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"],
+                                now=NOW - timedelta(days=3650))
+    assert not ok and "future" in why
+
+
+@pytest.mark.parametrize("bad", [
+    {"version": 1, "records": ["x"]},
+    {"version": 1, "records": [{"history": "x"}]},
+    {"version": 1, "records": [{"history": ["x"]}]},
+])
+def test_malformed_registry_refuses_cleanly(tmp_path, bad):
+    p = tmp_path / "reg.json"
+    p.write_text(json.dumps(bad))
+    with pytest.raises(q.QualError):
+        q.load_registry(p)
+    ok, why = q.gate_for_env("pr-review", {"SWARM_MODEL_URL": "http://127.0.0.1:18999",
+                                           "FAMILIA_QUALIFIED_MODELS": str(p)})
+    assert not ok
+
+
+def test_visible_server_with_unreadable_argv_does_not_use_declared(model, monkeypatch):
+    monkeypatch.setattr(q, "server_pid_for_port", lambda port: 4242)
+
+    def boom(pid):
+        raise OSError("gone")
+
+    monkeypatch.setattr(q, "pid_argv", boom)
+    with pytest.raises(q.QualError, match="visible"):
+        q.identity_for_url("http://127.0.0.1:18999", {"SWARM_MODEL_FILE": str(model),
+                                                     "SWARM_MODEL_SERVER_ARGS": "-c 4096"})
+
+
+def test_file_valued_args_change_identity(tmp_path):
+    lora = tmp_path / "a.lora"
+    lora.write_bytes(b"one")
+    a1 = q.file_arg_hashes(["--lora", str(lora)])
+    lora.write_bytes(b"two")
+    assert a1 != q.file_arg_hashes(["--lora", str(lora)])
+
+
+def test_log_strips_control_chars():
+    assert q._printable("a\x1b[31mb\n") == "a?[31mb?"

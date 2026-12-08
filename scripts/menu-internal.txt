@@ -150,3 +150,4 @@ install/lib/preflight.sh|sourced by install.sh: tools, locale, disk and memory c
 install/lib/llama-runtime.sh|sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0)
 scripts/promoted_models.py|promoted-models registry reader; imported by install/lib/oneshot.py and the installers, not a menu action
 scripts/models/qualify.py|model qualification harness and gate (docs/model-qualification.md); run by hand or by swarm-pull's gate, one model at a time, not a menu item
+scripts/models/qual_code_sandbox.py|sandbox runner for the code purpose of qualify.py (inside bubblewrap); started by qualify.py, not a menu item

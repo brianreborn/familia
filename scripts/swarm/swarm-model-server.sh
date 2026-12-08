@@ -72,8 +72,10 @@ QUALIFY="$(dirname -- "$0")/../models/qualify.py"
 PROFILE=$(python3 "$QUALIFY" profile --purpose "$PURPOSE" --format args) || \
   die "no serving profile for $PURPOSE in config/model-serving.json" 2
 case "$PROFILE" in *"'"*|*'"'*) die "serving profile flags must be plain words" 2 ;; esac
+set -f   # the profile is word-split on purpose, never glob-expanded (N5)
 # shellcheck disable=SC2086
 set -- "$BIN" -m "$GGUF" --host 127.0.0.1 --port "$PORT" $PROFILE --api-key-file "$KEYF"
+set +f
 if [ "$MODE" = dry ]; then
   printf '%s\n' "$*"
   exit 0

@@ -3086,17 +3086,12 @@ def _model_draft_once(prompt, max_tokens=700, thinking=False):
             txt, finish, n_gen = _unpack_model_result(
                 model_http(url, prompt, max_tokens, thinking=thinking))
             how = "http " + url
-        except Exception as e:
-            if not gguf:
-                raise
-            if env("SWARM_ALLOW_CPU_FALLBACK", "1").lower() in ("0", "false", "no", "deny"):
-                log("model http failed (%s); refusing CPU llama-cli fallback (SWARM_ALLOW_CPU_FALLBACK=0)" % e)
-                raise
-            log("model http failed (%s); falling back to llama cli" % e)
-            txt, n_gen = model_cli(gguf, prompt, max_tokens)
-            finish = ""
-            used_cli = True
-            how = "llama-cli " + os.path.basename(gguf)
+        except Exception:
+            # No CPU llama-cli fallback (Sentinel S1, PR #917): the gate
+            # qualified the server behind SWARM_MODEL_URL, not the GGUF on
+            # disk with llama-cli's own flags and sampler. A down server is
+            # a failed draft, never a different, unqualified model.
+            raise
     elif gguf:
         log("model draft via llama cli %s (max_tokens=%s)" % (os.path.basename(gguf), max_tokens))
         txt, n_gen = model_cli(gguf, prompt, max_tokens)

@@ -81,8 +81,13 @@ class QualError(Exception):
     pass
 
 
+def _printable(msg):
+    """ASCII without control characters (no terminal escapes from model text)."""
+    return "".join(c if 0x20 <= ord(c) < 0x7f else "?" for c in str(msg))
+
+
 def log(msg):
-    sys.stderr.write("qualify: %s\n" % msg)
+    sys.stderr.write("qualify: %s\n" % _printable(msg))
     sys.stderr.flush()
 
 
@@ -131,38 +136,12 @@ def file_sha256(path):
     return h.hexdigest()
 
 
-def _sha_cache_path():
-    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
-    return Path(base) / "familia" / "model-sha256.json"
-
-
-def model_sha256(path, cache=True):
-    """sha256 of a model file, cached by real path, inode, size, mtime and ctime
-    (ctime cannot be set back by a user, so an in-place rewrite misses the cache)."""
-    rp = os.path.realpath(path)
-    st = os.stat(rp)
-    key = "%s|%d|%d|%d|%d" % (rp, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-    cp = _sha_cache_path()
-    data = {}
-    if cache:
-        try:
-            data = json.loads(cp.read_text())
-        except (OSError, ValueError):
-            data = {}
-        if isinstance(data, dict) and isinstance(data.get(key), str):
-            return data[key]
-    digest = file_sha256(rp)
-    if cache:
-        try:
-            cp.parent.mkdir(parents=True, exist_ok=True)
-            data = data if isinstance(data, dict) else {}
-            data[key] = digest
-            tmp = cp.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
-            os.replace(str(tmp), str(cp))
-        except OSError:
-            pass
-    return digest
+def model_sha256(path, cache=None):
+    """sha256 of a model file, always read from the file. There is no cache:
+    a cache file owned by the same user is a second trust root that model
+    code or any same-uid process could poison (Sentinel S2c, PR #917).
+    `cache` is ignored and kept for callers."""
+    return file_sha256(os.path.realpath(path))
 
 
 def quant_of(name):
@@ -284,19 +263,58 @@ def host_id(env=None):
     return socket.gethostname().split(".")[0][:64] or "unknown"
 
 
+_FILE_VALUE_FLAGS = {
+    "--lora", "--lora-scaled", "--control-vector", "--control-vector-scaled", "--grammar-file",
+    "--spec-draft-model", "-md", "--model-draft", "--mmproj", "-mm", "--chat-template-file",
+    "--lookup-cache-static", "-lcs",
+}
+
+
+def llama_env_overrides(pid):
+    try:
+        raw = Path("/proc/%d/environ" % pid).read_bytes()
+    except PermissionError:
+        raise QualError("cannot read the server environment")
+    except OSError:
+        return []   # gone or unreadable: the argv identity below decides
+    return sorted({kv.split(b"=", 1)[0].decode("ascii", "replace") for kv in raw.split(b"\0")
+                   if kv.startswith(b"LLAMA_ARG_")})
+
+
+def file_arg_hashes(args):
+    """['flag=sha256'] for file-valued flags in canonical args (S8): a changed
+    LoRA, template or draft model changes the identity."""
+    out = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        name, eq, val = a.partition("=")
+        if name in _FILE_VALUE_FLAGS:
+            if not eq and i + 1 < len(args):
+                val = args[i + 1]
+                i += 1
+            for part in val.split(","):
+                path = part.rsplit(":", 1)[0] if name.endswith("-scaled") else part
+                if path:
+                    out.append("%s=%s" % (name, file_sha256(path)))
+        i += 1
+    return out
+
+
 def identity_from_argv(argv):
     """(model file, model sha, canonical args, args sha, build) of a server argv."""
     mp = model_path_from_argv(argv)
     if not mp:
         raise QualError("server argv has no -m model path")
     args = canonical_args(argv)
+    fhashes = file_arg_hashes(args)
     return {
         "model_path": mp,
         "model": Path(mp).name,
         "model_sha256": model_sha256(mp),
         "quant": quant_of(mp),
         "args": args,
-        "args_sha256": args_sha256(args),
+        "args_sha256": args_sha256(args + fhashes),
         "llama_build": llama_build_of(argv),
     }
 
@@ -314,13 +332,18 @@ def identity_for_url(url, env=None):
     port = u.port or (443 if u.scheme == "https" else 80)
     pid = server_pid_for_port(port)
     if pid:
+        # A visible server is judged only by its own measured argv (S3).
         try:
             ident = identity_from_argv(pid_argv(pid))
-            ident["source"] = "proc"
-            ident["pid"] = pid
-            return ident
-        except (OSError, QualError):
-            pass
+        except (OSError, QualError) as e:
+            raise QualError("server process %d is visible but its identity cannot be read: %s" % (pid, e))
+        ident["source"] = "proc"
+        ident["pid"] = pid
+        envvars = llama_env_overrides(pid)
+        if envvars:
+            raise QualError("server process %d has LLAMA_ARG_* in its environment (%s); not in argv"
+                            % (pid, ",".join(envvars[:5])))
+        return ident
     mf = (env.get("SWARM_MODEL_FILE") or "").strip()
     sa = (env.get("SWARM_MODEL_SERVER_ARGS") or "").strip()
     if not mf or not sa:
@@ -371,6 +394,12 @@ def load_registry(path=None):
         return {"version": 1, "records": []}
     if not isinstance(obj, dict) or not isinstance(obj.get("records"), list):
         raise QualError("registry %s is not {version, records[]}" % p.name)
+    for i, r in enumerate(obj["records"]):
+        if not isinstance(r, dict):
+            raise QualError("registry %s: record %d is not an object" % (p.name, i))
+        h = r.get("history", [])
+        if not isinstance(h, list) or not all(isinstance(x, dict) for x in h):
+            raise QualError("registry %s: record %d has a malformed history" % (p.name, i))
     return obj
 
 
@@ -390,6 +419,7 @@ def _rkey(r):
 
 
 HISTORY_KEEP = 5
+MIN_PASS_RUNS = 2   # one run is not enough (S7; Brian: second clean run)
 
 
 def upsert(reg, record):
@@ -413,11 +443,16 @@ def upsert(reg, record):
     return reg
 
 
+FUTURE_SKEW = timedelta(minutes=5)
+
+
 def _max_age_days(env):
+    """FAMILIA_QUAL_MAX_AGE_DAYS may only shorten the default (S4)."""
     try:
-        return max(1, int(env.get("FAMILIA_QUAL_MAX_AGE_DAYS") or DEFAULT_MAX_AGE_DAYS))
+        v = int(env.get("FAMILIA_QUAL_MAX_AGE_DAYS") or DEFAULT_MAX_AGE_DAYS)
     except ValueError:
         return DEFAULT_MAX_AGE_DAYS
+    return max(1, min(v, DEFAULT_MAX_AGE_DAYS))
 
 
 def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_days=DEFAULT_MAX_AGE_DAYS,
@@ -453,11 +488,16 @@ def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_d
         when = datetime.strptime(r.get("date", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     except ValueError:
         return False, "qualification record has no valid date"
-    if now - when > timedelta(days=max_age_days):
-        return False, "qualification older than %d days" % max_age_days
+    if when - now > FUTURE_SKEW:
+        return False, "qualification record is dated in the future (%s)" % r.get("date")
+    if now - when > timedelta(days=min(max_age_days, DEFAULT_MAX_AGE_DAYS)):
+        return False, "qualification older than %d days" % min(max_age_days, DEFAULT_MAX_AGE_DAYS)
     if r.get("verdict") != "PASS":
         return False, "%s FAILED %s on %s (%s)" % (r.get("model"), purpose, host, r.get("date"))
     hist = [h for h in (r.get("history") or []) if h.get("suite_version") == suite]
+    if len(hist) < MIN_PASS_RUNS:
+        return False, "%s has %d recorded run(s) for %s on %s; %d passing runs are required" % (
+            r.get("model"), len(hist), purpose, host, MIN_PASS_RUNS)
     bad = [h for h in hist if h.get("verdict") != "PASS"]
     if bad:
         return False, "%s passed %s on %s only %d of its last %d runs" % (
@@ -485,11 +525,16 @@ def gate_for_env(purpose, env=None):
                            "server from the profile" % (" ".join(ident["args"]),
                                                         " ".join(prof["server_args"]), purpose))
         reg = load_registry(registry_path(env))
-        return check_qualified(reg, host, purpose, ident["model_sha256"], ident["args_sha256"],
-                               max_age_days=_max_age_days(env), client_sha=client_sha256(prof["client"]),
-                               think_lead=prof["think_lead"])
+        ok, why = check_qualified(reg, host, purpose, ident["model_sha256"], ident["args_sha256"],
+                                  max_age_days=_max_age_days(env), client_sha=client_sha256(prof["client"]),
+                                  think_lead=prof["think_lead"])
+        if ident.get("source") == "declared":
+            why += " [identity declared in env, server process not visible]"
+        return ok, why
     except (QualError, OSError, ValueError) as e:
         return False, "qualification check failed: %s" % e
+    except Exception as e:  # noqa: BLE001 - any crash is a refusal (S5)
+        return False, "qualification check crashed (%s)" % type(e).__name__
 
 
 # ---------- scoring ----------
@@ -627,16 +672,112 @@ _BANNED_CODE = re.compile(r"(?m)^\s*(?:import|from)\s|__import__|\bopen\(|\beval
                           r"\bglobals\(|\bgetattr\(|\bsubprocess\b|\bos\.|\bsys\.")
 
 
-def _limit_child():
-    resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
-    resource.setrlimit(resource.RLIMIT_AS, (256 << 20, 256 << 20))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 16, 1 << 16))
-    resource.setrlimit(resource.RLIMIT_NOFILE, (16, 16))
+SANDBOX_RUNNER = HERE / "qual_code_sandbox.py"
+CODE_TIMEOUT_S = 20
+_EXC_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,60}$")
+
+
+def bwrap_path():
+    import shutil
+    return shutil.which("bwrap")
+
+
+def code_sandbox_available():
+    """(ok, why). The code purpose runs only inside bubblewrap with user and
+    network namespaces; without it the purpose is disabled (fail closed)."""
+    bw = bwrap_path()
+    if not bw:
+        return False, "bubblewrap (bwrap) not installed"
+    if not SANDBOX_RUNNER.is_file():
+        return False, "scripts/models/qual_code_sandbox.py missing"
+    try:
+        p = subprocess.run([bw, "--unshare-user", "--unshare-net", "--unshare-pid", "--die-with-parent",
+                            "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib",
+                            "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/bin", "/bin",
+                            "--dev", "/dev", "/usr/bin/true"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                           timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, "bwrap probe failed (%s)" % type(e).__name__
+    if p.returncode != 0:
+        return False, "bwrap cannot create user/network namespaces"
+    return True, "bwrap"
+
+
+def _sandbox_cmd(bw, workdir):
+    return [bw, "--unshare-user", "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
+            "--die-with-parent", "--new-session",
+            "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+            "--symlink", "usr/bin", "/bin", "--dev", "/dev",
+            "--bind", workdir, "/work", "--ro-bind", str(SANDBOX_RUNNER), "/work/qual_code_sandbox.py",
+            "--clearenv", "--chdir", "/work",
+            "/usr/bin/python3", "-I", "-S", "/work/qual_code_sandbox.py"]
+
+
+def run_code_sandboxed(code, task, timeout=CODE_TIMEOUT_S):
+    """Run one code task in the sandbox. Returns (passed, fixed-vocabulary reason).
+    Pass only when the trusted supervisor wrote 'QUAL-PASS <token>' with the
+    random token of this run. Temp dir: mkdtemp under umask 077, removed in
+    finally; the sandbox is its own session and the whole group is killed on
+    timeout and at the end."""
+    import secrets
+    import shutil
+    ok, why = code_sandbox_available()
+    if not ok:
+        return False, "code purpose disabled: %s" % why
+    token = secrets.token_hex(16)
+    old = os.umask(0o077)
+    try:
+        d = tempfile.mkdtemp(prefix="qual-code-")
+    finally:
+        os.umask(old)
+    proc = None
+    try:
+        job = {"code": code, "entry": task["entry"], "tests": list(task["tests"]), "token": token}
+        fd = os.open(os.path.join(d, "job.json"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        os.write(fd, json.dumps(job).encode("ascii"))
+        os.close(fd)
+        proc = subprocess.Popen(_sandbox_cmd(bwrap_path(), d), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return False, "unit test timed out"
+        rp = os.path.join(d, "result")
+        try:
+            rfd = os.open(rp, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(rfd, "rb") as f:
+                line = f.read(4096).decode("ascii", "replace").strip()
+        except OSError:
+            return False, "unit test failed: no result from the sandbox"
+        if line == "QUAL-PASS " + token:
+            return True, ""
+        if line.startswith("QUAL-FAIL "):
+            reason = line[len("QUAL-FAIL "):]
+            if reason.startswith("unit test failed: "):
+                exc = reason[len("unit test failed: "):]
+                return False, "unit test failed: %s" % (exc if _EXC_NAME.match(exc) else "error")
+            if reason.startswith("model code"):
+                return False, "unit test failed: model code did not load"
+        return False, "unit test failed: no valid result"
+    finally:
+        if proc is not None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def code_checks(answer, task):
-    """Run the unit test on the one code block, in an isolated python with
-    CPU, memory and file limits, after refusing imports and builtin escapes."""
+    """Run the unit test on the one code block inside the bubblewrap sandbox
+    (scripts/models/qual_code_sandbox.py). The regex denylist is only a cheap
+    pre-check; the sandbox is the boundary."""
     blocks = _CODE_RE.findall(answer)
     if len(blocks) != 1:
         return ["%d python code blocks, expected 1" % len(blocks)]
@@ -645,20 +786,8 @@ def code_checks(answer, task):
         return ["code uses an import or a refused builtin"]
     if not re.search(r"(?m)^def %s\(" % re.escape(task["entry"]), code):
         return ["no def %s(" % task["entry"]]
-    prog = code + "\n\n" + "\n".join(task["tests"]) + "\nprint('QUAL-OK')\n"
-    with tempfile.TemporaryDirectory(prefix="qual-code-") as d:
-        f = Path(d) / "t.py"
-        f.write_text(prog, encoding="utf-8")
-        try:
-            p = subprocess.run([sys.executable, "-I", "-S", str(f)], cwd=d, capture_output=True,
-                               text=True, timeout=10, preexec_fn=_limit_child,
-                               env={"PATH": "/usr/bin:/bin"})
-        except subprocess.TimeoutExpired:
-            return ["unit test timed out"]
-    if p.returncode != 0 or "QUAL-OK" not in p.stdout:
-        last = (p.stderr.strip().splitlines() or ["no output"])[-1][:120]
-        return ["unit test failed: %s" % last]
-    return []
+    ok, why = run_code_sandboxed(code, task)
+    return [] if ok else [why]
 
 
 # ---------- prompts ----------
@@ -680,6 +809,15 @@ def build_prompt(purpose, spec, task, nonce="qualnonce0123abcd"):
     return lead + task["user"], ""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None   # never follow a redirect (the Bearer key would go with it)
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect)
+RESPONSE_CAP = 4 << 20
+
+
 def chat(url, prompt, max_tokens, key="", timeout=900, client=None):
     """One request shaped like swarm-pull model_http: no tools, and only the
     client fields given (the serving profile's, else none).
@@ -689,14 +827,22 @@ def chat(url, prompt, max_tokens, key="", timeout=900, client=None):
     for k, v in (client or {}).items():
         if k not in ("model", "messages", "max_tokens", "tools", "stream"):
             payload[k] = v
+    import urllib.parse
+    if (urllib.parse.urlparse(url).hostname or "") not in ("127.0.0.1", "localhost", "::1"):
+        raise QualError("model url must be loopback")
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=body,
                                  headers={"Content-Type": "application/json"})
     if key:
         req.add_header("Authorization", "Bearer " + key)
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        obj = json.loads(r.read().decode("utf-8", "replace"))
+    with _NO_REDIRECT_OPENER.open(req, timeout=timeout) as r:
+        raw = r.read(RESPONSE_CAP + 1)
+    if len(raw) > RESPONSE_CAP:
+        raise QualError("model response larger than %d bytes" % RESPONSE_CAP)
+    obj = json.loads(raw.decode("utf-8", "replace"))
+    if not isinstance(obj, dict):
+        raise QualError("model response is not a JSON object")
     wall = time.time() - t0
     ch = (obj.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
@@ -784,7 +930,6 @@ def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None,
             "tok_s": round(tps, 2) if tps else None,
             "prompt_tok_s": round(timings["prompt_per_second"], 1) if timings.get("prompt_per_second") else None,
             "reasoning_chars": rchars,
-            "answer_head": re.sub(r"\s+", " ", answer)[:160].encode("ascii", "replace").decode(),
             "answer": answer,
         })
     return results
@@ -937,10 +1082,14 @@ def serve_and_qualify(binary, model, port, server_args, purposes, host, registry
     free = mem_available_mib()
     if free is not None and free < need:
         raise QualError("MemAvailable %d MiB < %d MiB needed for %s" % (free, need, Path(model).name))
+    for a in server_args:
+        if a.split("=", 1)[0] in _DROP_WITH_VALUE:
+            raise QualError("server arg %s is not allowed here (bind, port, model, key and log flags are set by serve)" % a)
     argv = [binary, "-m", model, "--host", "127.0.0.1", "--port", str(port)] + list(server_args)
     env = dict(os.environ)
     env["LD_LIBRARY_PATH"] = str(Path(binary).parent) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
-    lf = open(log_path, "ab") if log_path else subprocess.DEVNULL
+    lf = os.fdopen(os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "ab") if log_path \
+        else subprocess.DEVNULL
     proc = subprocess.Popen(argv, stdout=lf, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     url = "http://127.0.0.1:%d" % port
     try:

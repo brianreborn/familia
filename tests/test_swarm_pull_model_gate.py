@@ -2,6 +2,7 @@
 host and purpose (scripts/models/qualify.py, config/qualified-models.json)."""
 import importlib.machinery
 import importlib.util
+from datetime import datetime, timedelta, timezone
 import json
 import sys
 from datetime import datetime, timezone
@@ -52,7 +53,9 @@ def qualify(q, model, reg, purpose, verdict="PASS", args=("-c", "4096", "--reaso
     res = [{"id": "t", "pass": verdict == "PASS", "fails": [], "latency_s": 1.0, "tok_s": 5.0}]
     rec = q.make_record("box", purpose, ident, res, commit="abc", now=datetime.now(timezone.utc),
                         client=client, think_lead=think_lead)
-    q.save_registry(q.upsert(q.load_registry(reg), rec), reg)
+    for hours in (2, 1):
+        r2 = dict(rec, date=(datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        q.save_registry(q.upsert(q.load_registry(reg), r2), reg)
 
 
 def test_review_refuses_without_qualification(setup, monkeypatch):
@@ -229,3 +232,23 @@ def test_profile_think_lead_off_drops_the_lead(setup, tmp_path):
     qualify(q, model, reg, "pr-review")  # recorded with the lead
     ok, why = sp.model_qualified("pr-review")
     assert not ok and "another prompt" in why
+
+
+def test_no_cpu_fallback_when_server_is_down(setup, monkeypatch):
+    """Sentinel S1: URL down + SWARM_MODEL_GGUF set => the draft fails and
+    llama-cli is never started, even with SWARM_ALLOW_CPU_FALLBACK=1."""
+    sp, q, model, reg = setup
+    qualify(q, model, reg, "pr-review")
+    monkeypatch.setenv("SWARM_MODEL_GGUF", str(model))
+    monkeypatch.setenv("SWARM_ALLOW_CPU_FALLBACK", "1")
+    calls = []
+
+    def down(*a, **k):
+        raise sp.ForgeError("model http unreachable/timeout: URLError")
+
+    monkeypatch.setattr(sp, "model_http", down)
+    monkeypatch.setattr(sp, "model_cli", lambda *a, **k: calls.append(a) or ("x", 1))
+    sp.set_model_purpose("pr-review")
+    with pytest.raises(sp.ForgeError):
+        sp._model_draft_once("review this", 50)
+    assert calls == []

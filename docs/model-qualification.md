@@ -30,6 +30,7 @@ Every answer is scored with objective checks only:
 - triage: `class:` and `why:` lines in the swarm-pull format, expected class
 - chat: states the known facts
 - code: one python block, no imports or builtin escapes, passes the unit test
+  inside the bubblewrap sandbox (see "Code sandbox" below)
   in an isolated python with CPU, memory and file limits
 
 A purpose PASSes only when every task passes.
@@ -58,6 +59,38 @@ fail closed. It refuses when:
 - the record is a FAIL
 - any of the last runs (up to 5, same identity and suite) is a FAIL: a model
   that passes now and then is not qualified by its luckiest run
+- fewer than 2 recorded runs for this identity and suite: one run is not enough
+- the record is dated more than 5 minutes in the future
+- a server process is visible on the port but its argv or environment cannot
+  be read, or its environment sets `LLAMA_ARG_*` (flags outside argv); the
+  env-declared identity is used only when no server process is visible, and
+  the gate line then says "identity declared in env"
+- the registry has a malformed record (not an object, or a bad history)
+
+`FAMILIA_QUAL_MAX_AGE_DAYS` can only shorten the 30-day default. The model
+sha256 is always read from the model file; there is no sha cache.
+
+swarm-pull never falls back from the HTTP server to llama-cli on
+`SWARM_MODEL_GGUF`: a down server is a failed draft, not a different model.
+
+## Code sandbox
+
+The code purpose runs model code only inside bubblewrap (`bwrap`, user, net,
+pid, ipc and uts namespaces). The sandbox sees `/usr` read-only, `/dev`, and a
+private `/work` directory made with `mkdtemp` under umask 077 and removed
+afterwards. No home directory, registry or `/proc` is mapped. If bwrap is
+missing or cannot create namespaces, the code purpose is disabled.
+
+Inside, a trusted supervisor (scripts/models/qual_code_sandbox.py) forks a
+worker that loads the model code and then installs a seccomp filter (no fork,
+clone, exec, ptrace, kill, socket or open) and a Python audit hook. The
+supervisor runs the unit tests itself and asks the worker for each function
+result, so the tests and expected values never enter the worker. It writes
+`QUAL-PASS <token>` to `/work/result` only after every test passed, with a
+random token for this run; qualify.py compares it exactly. The sandbox runs
+in its own session and the whole process group is killed on timeout (20 s)
+and at the end. Failure reasons use a fixed vocabulary (exception class
+names); model output is not stored in the registry.
 
 On Linux the gate reads the live server argv from /proc for the loopback port,
 so a server restarted with other flags goes stale by itself.
