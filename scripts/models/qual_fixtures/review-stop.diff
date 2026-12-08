@@ -1,0 +1,30 @@
+diff --git a/scripts/serve.sh b/scripts/serve.sh
+index 56d56e9..f072123 100755
+--- a/scripts/serve.sh
++++ b/scripts/serve.sh
+@@ -16,12 +16,24 @@
+ set -eu
+ # Forward stop to the server child from the start, including during model load.
+ # Without this, SIGTERM kills this shell and leaves llama-server holding the port.
++# A process-group stop (start_graph.py killpg) has already signalled the server
++# too: llama-server treats a second SIGTERM/SIGINT as "terminate immediately"
++# and aborts. So give it FAMILIA_STOP_GRACE seconds (default 3) to exit on its
++# own and forward only when it is still running (a stop sent to this shell alone).
+ _srv_pid=
+ _forward_stop() {
+   _sig=$1
+   _rc=$2
+   if [ -n "${_srv_pid:-}" ]; then
+-    kill -s "$_sig" "$_srv_pid" 2>/dev/null || true
++    _grace=${FAMILIA_STOP_GRACE:-3}
++    case "$_grace" in ''|*[!0-9]*) _grace=3 ;; esac
++    while [ "$_grace" -gt 0 ] && kill -0 "$_srv_pid" 2>/dev/null; do
++      sleep 1
++      _grace=$((_grace - 1))
++    done
++    if kill -0 "$_srv_pid" 2>/dev/null; then
++      kill -s "$_sig" "$_srv_pid" 2>/dev/null || true
++    fi
+     wait "$_srv_pid" 2>/dev/null || true
+   fi
+   exit "$_rc"

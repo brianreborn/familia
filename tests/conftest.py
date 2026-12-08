@@ -7,6 +7,8 @@ mocks that call. The rest of the suite is unchanged.
 import os
 import socket
 import subprocess
+import sys
+import types
 import urllib.request
 
 import pytest
@@ -58,6 +60,13 @@ def block_live_forge(request, monkeypatch):
     # Tests of the health check set or unset the model env themselves.
     if not os.environ.get("SWARM_MODEL_URL") and not os.environ.get("SWARM_MODEL_GGUF"):
         monkeypatch.setenv("SWARM_MODEL_GGUF", "/nonexistent/test-model.gguf")
+    # Drafting is gated on a qualified model (scripts/models/qualify.py). The
+    # suite's models are mocks, so they stand in as qualified; the gate's own
+    # tests (test_swarm_pull_model_gate*) run the real check.
+    name = getattr(request.module, "__name__", "") or ""
+    if not name.startswith("test_swarm_pull_model_gate"):
+        monkeypatch.setitem(sys.modules, "familia_model_qualify", types.SimpleNamespace(
+            gate_for_env=lambda purpose, env=None: (True, "test suite stand-in")))
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,851 @@
+#!/usr/bin/env python3
+"""qualify.py: prove a local model can do one job before any loop uses it.
+
+For each purpose (pr-review, triage, chat, code) it runs the fixed task set in
+qual_tasks.json against a running llama-server and scores every answer with
+objective checks only:
+
+  - non-empty content and finish_reason=stop
+  - no prompt echo (word 8-gram overlap with the prompt under a threshold)
+  - no internal sentinel (swarm-pull internal_sentinel)
+  - length within the purpose bounds, latency under the purpose bound
+  - task checks: a review names a file that is in the diff and only such
+    files, cites only changed lines, and finds the known bug; triage gives
+    the expected class in the swarm-pull format; chat states a known fact;
+    code passes a tiny unit test
+
+A purpose PASSes only when every task passes. The result is one record per
+host + model + purpose in config/qualified-models.json with the model file
+sha256, the canonical server args, the suite version, the commit and the date.
+
+The gate (gate_for_env, or `qualify.py gate`) is fail closed: a loop may draft
+only when the configured model has a current PASS for this host and purpose.
+A PASS is stale when the model file sha, the server args, or the suite version
+change, or when it is older than FAMILIA_QUAL_MAX_AGE_DAYS (default 30).
+
+Usage:
+  qualify.py run   --url URL [--server-pid PID] [--key-file F] [--host H]
+                   [--purpose all|pr-review,triage,...] [--registry F] [--out F]
+  qualify.py serve --llama-server BIN --model GGUF --port N [--host H]
+                   [--purpose ...] [--registry F] [--out F] -- [server args]
+                   (starts its own loopback server, runs, stops it)
+  qualify.py gate  --purpose P [--url URL]    exit 0 qualified, 3 not
+  qualify.py show  [--registry F]
+
+Stdlib only. ASCII output. Never prints keys.
+"""
+from __future__ import print_function
+
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import resource
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+TASKS_FILE = HERE / "qual_tasks.json"
+DEFAULT_REGISTRY = REPO / "config" / "qualified-models.json"
+SWARM_PULL = REPO / "scripts" / "swarm" / "swarm-pull"
+PURPOSES = ("pr-review", "triage", "chat", "code")
+ECHO_N = 8
+ECHO_MAX = 0.30
+DEFAULT_MAX_AGE_DAYS = 30
+# Server flags that do not change what the model says. Everything else is part
+# of the qualified identity, so a changed flag makes the PASS stale.
+_DROP_WITH_VALUE = {"-m", "--model", "--host", "--port", "--api-key", "--api-key-file",
+                    "--log-file", "-a", "--alias", "--path", "--ssl-key-file",
+                    "--ssl-cert-file", "--metrics", "--slot-save-path"}
+_DROP_FLAG = {"--log-disable", "--verbose", "-v", "--log-colors", "--metrics", "--no-webui"}
+
+_SP = None
+
+
+class QualError(Exception):
+    pass
+
+
+def log(msg):
+    sys.stderr.write("qualify: %s\n" % msg)
+    sys.stderr.flush()
+
+
+def swarm_pull():
+    """swarm-pull as a module, for internal_sentinel, wrap_untrusted,
+    strip_think and the exact review and triage prompts."""
+    global _SP
+    if _SP is None:
+        loader = importlib.machinery.SourceFileLoader("familia_swarm_pull_qual", str(SWARM_PULL))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        _SP = mod
+    return _SP
+
+
+def load_tasks(path=TASKS_FILE):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def suite_version(path=TASKS_FILE):
+    """sha256 over the task file and every fixture it names (first 16 hex)."""
+    h = hashlib.sha256()
+    p = Path(path)
+    h.update(p.read_bytes())
+    tasks = json.loads(p.read_text(encoding="utf-8"))
+    names = set()
+    for spec in tasks["purposes"].values():
+        for t in spec["tasks"]:
+            for k in ("diff", "draft_diff"):
+                if t.get(k):
+                    names.add(t[k])
+    for n in sorted(names):
+        h.update(n.encode())
+        h.update((p.parent / n).read_bytes())
+    return h.hexdigest()[:16]
+
+
+# ---------- identity ----------
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _sha_cache_path():
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "familia" / "model-sha256.json"
+
+
+def model_sha256(path, cache=True):
+    """sha256 of a model file, cached by real path, inode, size, mtime and ctime
+    (ctime cannot be set back by a user, so an in-place rewrite misses the cache)."""
+    rp = os.path.realpath(path)
+    st = os.stat(rp)
+    key = "%s|%d|%d|%d|%d" % (rp, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    cp = _sha_cache_path()
+    data = {}
+    if cache:
+        try:
+            data = json.loads(cp.read_text())
+        except (OSError, ValueError):
+            data = {}
+        if isinstance(data, dict) and isinstance(data.get(key), str):
+            return data[key]
+    digest = file_sha256(rp)
+    if cache:
+        try:
+            cp.parent.mkdir(parents=True, exist_ok=True)
+            data = data if isinstance(data, dict) else {}
+            data[key] = digest
+            tmp = cp.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
+            os.replace(str(tmp), str(cp))
+        except OSError:
+            pass
+    return digest
+
+
+def quant_of(name):
+    m = re.search(r"(?i)\b(IQ\d_[A-Z0-9_]+|Q\d(?:_[A-Z0-9]+)*|F16|BF16|F32)\b", Path(name).stem.replace("-", " ").replace(".", " "))
+    return m.group(1).upper() if m else "unknown"
+
+
+def model_path_from_argv(argv):
+    for i, a in enumerate(argv):
+        if a in ("-m", "--model") and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith("--model="):
+            return a.split("=", 1)[1]
+    return ""
+
+
+def canonical_args(argv):
+    """Server args that change answers, in order. Drops the binary, the model
+    path (the sha stands for it), bind, port, key and log flags."""
+    out = []
+    rest = list(argv[1:]) if argv and not argv[0].startswith("-") else list(argv)
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        name = a.split("=", 1)[0]
+        if name in _DROP_WITH_VALUE:
+            i += 1 if "=" in a else 2
+            continue
+        if a in _DROP_FLAG:
+            i += 1
+            continue
+        out.append(a)
+        i += 1
+    return out
+
+
+def args_sha256(args):
+    return hashlib.sha256("\n".join(args).encode("utf-8")).hexdigest()
+
+
+def llama_build_of(argv):
+    m = re.search(r"llama-(b\d+)", argv[0] if argv else "")
+    return m.group(1) if m else "unknown"
+
+
+def _listen_inodes(port):
+    inodes = set()
+    for fn in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            lines = Path(fn).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for ln in lines:
+            f = ln.split()
+            if len(f) < 10:
+                continue
+            try:
+                lport = int(f[1].rsplit(":", 1)[1], 16)
+            except (IndexError, ValueError):
+                continue
+            if lport == port and f[3] == "0A":
+                inodes.add(f[9])
+    return inodes
+
+
+def server_pid_for_port(port):
+    """PID of the process listening on a loopback port, if this user can see
+    its fds (Linux only). None otherwise."""
+    inodes = _listen_inodes(port)
+    if not inodes:
+        return None
+    want = {"socket:[%s]" % i for i in inodes}
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            for fd in (d / "fd").iterdir():
+                try:
+                    if os.readlink(str(fd)) in want:
+                        return int(d.name)
+                except OSError:
+                    continue
+        except OSError:
+            continue
+    return None
+
+
+def pid_argv(pid):
+    raw = Path("/proc/%d/cmdline" % pid).read_bytes()
+    return [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+
+
+def pid_rss_mib(pid):
+    """(rss, peak rss) in MiB from /proc/PID/status, or (None, None)."""
+    try:
+        txt = Path("/proc/%d/status" % pid).read_text()
+    except OSError:
+        return None, None
+    def kb(name):
+        m = re.search(r"^%s:\s+(\d+) kB" % name, txt, re.M)
+        return round(int(m.group(1)) / 1024.0, 1) if m else None
+    return kb("VmRSS"), kb("VmHWM")
+
+
+def mem_available_mib():
+    try:
+        m = re.search(r"^MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text(), re.M)
+        return int(m.group(1)) // 1024 if m else None
+    except OSError:
+        return None
+
+
+def host_id(env=None):
+    env = os.environ if env is None else env
+    for k in ("SWARM_HOST", "FAMILIA_HOST", "FAMILIA_NODE_ID"):
+        v = (env.get(k) or "").strip()
+        if v:
+            return re.sub(r"[^A-Za-z0-9_.-]", "-", v)[:64]
+    return socket.gethostname().split(".")[0][:64] or "unknown"
+
+
+def identity_from_argv(argv):
+    """(model file, model sha, canonical args, args sha, build) of a server argv."""
+    mp = model_path_from_argv(argv)
+    if not mp:
+        raise QualError("server argv has no -m model path")
+    args = canonical_args(argv)
+    return {
+        "model_path": mp,
+        "model": Path(mp).name,
+        "model_sha256": model_sha256(mp),
+        "quant": quant_of(mp),
+        "args": args,
+        "args_sha256": args_sha256(args),
+        "llama_build": llama_build_of(argv),
+    }
+
+
+def identity_for_url(url, env=None):
+    """Identity of the server behind a loopback URL. Prefer the live process
+    argv (/proc); else SWARM_MODEL_FILE plus SWARM_MODEL_SERVER_ARGS (a shell
+    word list of the server flags). Neither: QualError (fail closed)."""
+    import shlex
+    import urllib.parse
+    env = os.environ if env is None else env
+    u = urllib.parse.urlparse(url)
+    if (u.hostname or "") not in ("127.0.0.1", "localhost", "::1"):
+        raise QualError("model url must be loopback")
+    port = u.port or (443 if u.scheme == "https" else 80)
+    pid = server_pid_for_port(port)
+    if pid:
+        try:
+            ident = identity_from_argv(pid_argv(pid))
+            ident["source"] = "proc"
+            ident["pid"] = pid
+            return ident
+        except (OSError, QualError):
+            pass
+    mf = (env.get("SWARM_MODEL_FILE") or "").strip()
+    sa = (env.get("SWARM_MODEL_SERVER_ARGS") or "").strip()
+    if not mf or not sa:
+        raise QualError("cannot see the server process; set SWARM_MODEL_FILE and SWARM_MODEL_SERVER_ARGS")
+    if not os.path.isfile(mf):
+        raise QualError("SWARM_MODEL_FILE not found")
+    ident = identity_from_argv(["llama-server", "-m", mf] + shlex.split(sa))
+    ident["source"] = "declared"
+    return ident
+
+
+# ---------- registry and gate ----------
+
+def registry_path(env=None):
+    env = os.environ if env is None else env
+    return Path(env.get("FAMILIA_QUALIFIED_MODELS") or str(DEFAULT_REGISTRY))
+
+
+def load_registry(path=None):
+    p = Path(path) if path else registry_path()
+    try:
+        obj = json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"version": 1, "records": []}
+    if not isinstance(obj, dict) or not isinstance(obj.get("records"), list):
+        raise QualError("registry %s is not {version, records[]}" % p.name)
+    return obj
+
+
+def save_registry(obj, path=None):
+    p = Path(path) if path else registry_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    obj["records"].sort(key=lambda r: (r.get("host", ""), r.get("model", ""), r.get("purpose", ""),
+                                       r.get("args_sha256", "")))
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(str(tmp), str(p))
+
+
+def _rkey(r):
+    return (r.get("host"), r.get("model_sha256"), r.get("args_sha256"), r.get("purpose"))
+
+
+def upsert(reg, record):
+    reg["records"] = [r for r in reg["records"] if _rkey(r) != _rkey(record)]
+    reg["records"].append(record)
+    return reg
+
+
+def _max_age_days(env):
+    try:
+        return max(1, int(env.get("FAMILIA_QUAL_MAX_AGE_DAYS") or DEFAULT_MAX_AGE_DAYS))
+    except ValueError:
+        return DEFAULT_MAX_AGE_DAYS
+
+
+def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_days=DEFAULT_MAX_AGE_DAYS,
+                    suite=None):
+    """(ok, reason). ok only for a PASS record that matches host, purpose,
+    model sha, args sha and the current suite version, and is not too old."""
+    if purpose not in PURPOSES:
+        return False, "unknown purpose %r" % purpose
+    suite = suite or suite_version()
+    now = now or datetime.now(timezone.utc)
+    same = [r for r in reg.get("records", []) if r.get("host") == host and r.get("purpose") == purpose]
+    if not same:
+        return False, "no qualification for host=%s purpose=%s" % (host, purpose)
+    model = [r for r in same if r.get("model_sha256") == model_sha]
+    if not model:
+        return False, "model file not qualified for %s on %s (sha %s)" % (purpose, host, model_sha[:12])
+    args = [r for r in model if r.get("args_sha256") == args_sha]
+    if not args:
+        return False, "server args changed since qualification (args %s)" % args_sha[:12]
+    cur = [r for r in args if r.get("suite_version") == suite]
+    if not cur:
+        return False, "qualification is from an older task suite"
+    r = max(cur, key=lambda x: x.get("date", ""))
+    try:
+        when = datetime.strptime(r.get("date", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False, "qualification record has no valid date"
+    if now - when > timedelta(days=max_age_days):
+        return False, "qualification older than %d days" % max_age_days
+    if r.get("verdict") != "PASS":
+        return False, "%s FAILED %s on %s (%s)" % (r.get("model"), purpose, host, r.get("date"))
+    return True, "%s PASS %s on %s (%s)" % (r.get("model"), purpose, host, r.get("date"))
+
+
+def gate_for_env(purpose, env=None):
+    """(ok, one-line reason) for the model a swarm loop is configured with.
+    Fail closed on anything unknown: one-shot GGUF mode, no URL, a server
+    whose process and declared args cannot be seen, no record, a stale one."""
+    env = os.environ if env is None else env
+    url = (env.get("SWARM_MODEL_URL") or "").strip()
+    if not url:
+        if (env.get("SWARM_MODEL_GGUF") or "").strip():
+            return False, "one-shot GGUF mode cannot be qualified; serve the model with llama-server"
+        return False, "no model configured"
+    try:
+        ident = identity_for_url(url, env)
+        reg = load_registry(registry_path(env))
+        return check_qualified(reg, host_id(env), purpose, ident["model_sha256"], ident["args_sha256"],
+                               max_age_days=_max_age_days(env))
+    except (QualError, OSError, ValueError) as e:
+        return False, "qualification check failed: %s" % e
+
+
+# ---------- scoring ----------
+
+_WORD = re.compile(r"[A-Za-z0-9_]+")
+_PATH_RE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.(?:py|sh|c|h|md|json|ya?ml|txt|toml|js|ts|rs|go))\b")
+_LINE_RE = re.compile(r"(?i)\blines?\s+(\d{1,6})(?:\s*(?:-|to)\s*(\d{1,6}))?")
+
+
+def ngrams(text, n=ECHO_N):
+    w = [x.lower() for x in _WORD.findall(text or "")]
+    return [tuple(w[i:i + n]) for i in range(max(0, len(w) - n + 1))]
+
+
+def echo_ratio(answer, prompt, n=ECHO_N):
+    """Share of the answer's word n-grams that also occur in the prompt."""
+    a = ngrams(answer, n)
+    if not a:
+        return 0.0
+    p = set(ngrams(prompt, n))
+    return sum(1 for g in a if g in p) / float(len(a))
+
+
+def diff_files(diff):
+    files = []
+    for ln in diff.splitlines():
+        m = re.match(r"^\+\+\+ b/(.+)$", ln) or re.match(r"^--- a/(.+)$", ln)
+        if m and m.group(1) not in files:
+            files.append(m.group(1))
+    return files
+
+
+def diff_line_ranges(diff, slack=3):
+    """New- and old-side line ranges of every hunk, with slack."""
+    out = []
+    for m in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff, re.M):
+        for start, cnt in ((m.group(1), m.group(2)), (m.group(3), m.group(4))):
+            s, c = int(start), int(cnt or 1)
+            out.append((max(1, s - slack), s + c + slack))
+    return out
+
+
+def review_checks(answer, diff, task):
+    fails = []
+    files = diff_files(diff)
+    bases = {Path(f).name.lower() for f in files}
+    full = {f.lower() for f in files}
+    named = [p for p in _PATH_RE.findall(answer)]
+    named_ok = [p for p in named if p.lower() in full or Path(p).name.lower() in bases]
+    if not named_ok:
+        fails.append("names no file from the diff")
+    bad = sorted({p for p in named if p not in named_ok})
+    if bad:
+        fails.append("names files not in the diff: %s" % ", ".join(bad[:3]))
+    ranges = diff_line_ranges(diff)
+    for m in _LINE_RE.finditer(answer):
+        for g in (m.group(1), m.group(2)):
+            if g and not any(lo <= int(g) <= hi for lo, hi in ranges):
+                fails.append("cites line %s outside the changed hunks" % g)
+                break
+    fails += mention_checks(answer, task)
+    return fails
+
+
+def mention_checks(answer, task):
+    fails = []
+    low = answer.lower()
+    anyw = task.get("must_mention_any") or []
+    if anyw and not any(w.lower() in low for w in anyw):
+        fails.append("misses the known point (%s)" % "/".join(anyw[:3]))
+    for w in task.get("must_mention_all") or []:
+        if not re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(w.lower()), low):
+            fails.append("misses %r" % w)
+    return fails
+
+
+def triage_checks(answer, task):
+    sp = swarm_pull()
+    cls = sp.parse_model_class(answer)
+    if not cls:
+        return ["no class: line in the swarm-pull format"]
+    fails = []
+    if not sp.parse_why(answer):
+        fails.append("no why: line")
+    if cls not in task["expect_class"]:
+        fails.append("class %s, expected %s" % (cls, "/".join(task["expect_class"])))
+    return fails
+
+
+_CODE_RE = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.S)
+_BANNED_CODE = re.compile(r"(?m)^\s*(?:import|from)\s|__import__|\bopen\(|\beval\(|\bexec\(|\bcompile\(|"
+                          r"\bglobals\(|\bgetattr\(|\bsubprocess\b|\bos\.|\bsys\.")
+
+
+def _limit_child():
+    resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
+    resource.setrlimit(resource.RLIMIT_AS, (256 << 20, 256 << 20))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 16, 1 << 16))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (16, 16))
+
+
+def code_checks(answer, task):
+    """Run the unit test on the one code block, in an isolated python with
+    CPU, memory and file limits, after refusing imports and builtin escapes."""
+    blocks = _CODE_RE.findall(answer)
+    if len(blocks) != 1:
+        return ["%d python code blocks, expected 1" % len(blocks)]
+    code = blocks[0]
+    if _BANNED_CODE.search(code):
+        return ["code uses an import or a refused builtin"]
+    if not re.search(r"(?m)^def %s\(" % re.escape(task["entry"]), code):
+        return ["no def %s(" % task["entry"]]
+    prog = code + "\n\n" + "\n".join(task["tests"]) + "\nprint('QUAL-OK')\n"
+    with tempfile.TemporaryDirectory(prefix="qual-code-") as d:
+        f = Path(d) / "t.py"
+        f.write_text(prog, encoding="utf-8")
+        try:
+            p = subprocess.run([sys.executable, "-I", "-S", str(f)], cwd=d, capture_output=True,
+                               text=True, timeout=10, preexec_fn=_limit_child,
+                               env={"PATH": "/usr/bin:/bin"})
+        except subprocess.TimeoutExpired:
+            return ["unit test timed out"]
+    if p.returncode != 0 or "QUAL-OK" not in p.stdout:
+        last = (p.stderr.strip().splitlines() or ["no output"])[-1][:120]
+        return ["unit test failed: %s" % last]
+    return []
+
+
+# ---------- prompts ----------
+
+def build_prompt(purpose, spec, task, nonce="qualnonce0123abcd"):
+    """The prompt the production path would send. Returns (prompt, diff)."""
+    sp = swarm_pull()
+    lead = sp._think_lead(True) if spec.get("think_lead") else ""
+    if spec["prompt"] == "swarm-review":
+        diff = (HERE / task["diff"]).read_text(encoding="utf-8")
+        fenced, _n = sp.wrap_untrusted("DIFF", diff, nonce=nonce)
+        return lead + sp.review_instructions(task["base"], task["head"]) + "\n\n" + fenced, diff
+    if spec["prompt"] == "swarm-triage":
+        draft = task.get("draft") or ""
+        if task.get("draft_diff"):
+            draft = task.get("draft_head", "") + (HERE / task["draft_diff"]).read_text(encoding="utf-8")
+        fenced, _n = sp.wrap_untrusted("DRAFT", draft, nonce=nonce)
+        return lead + sp.triage_instructions(True, "") + "\n\n" + fenced, ""
+    return lead + task["user"], ""
+
+
+def chat(url, prompt, max_tokens, key="", timeout=900):
+    """One request shaped like swarm-pull model_http: no sampler or thinking
+    override, no tools. Returns (content, finish, completion_tokens, timings, wall_s)."""
+    body = json.dumps({"model": "local", "messages": [{"role": "user", "content": prompt}],
+                       "max_tokens": max_tokens}).encode("utf-8")
+    req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json"})
+    if key:
+        req.add_header("Authorization", "Bearer " + key)
+    t0 = time.time()
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        obj = json.loads(r.read().decode("utf-8", "replace"))
+    wall = time.time() - t0
+    ch = (obj.get("choices") or [{}])[0]
+    msg = ch.get("message") or {}
+    usage = obj.get("usage") or {}
+    return (msg.get("content") or "", ch.get("finish_reason") or "", usage.get("completion_tokens"),
+            obj.get("timings") or {}, wall, len(str(msg.get("reasoning_content") or "")))
+
+
+def _strip_doc(text):
+    text = re.sub(r'(?s)"""(.*?)"""|\'\'\'(.*?)\'\'\'', "", text)
+    return re.sub(r"(?m)#.*$", "", text)
+
+
+def score_task(purpose, spec, task, content, finish, prompt, diff, wall):
+    """List of failed checks (empty = pass)."""
+    sp = swarm_pull()
+    fails = []
+    if not content.strip():
+        fails.append("empty content")
+    if finish != "stop":
+        fails.append("finish=%s" % (finish or "none"))
+    try:
+        answer = sp.strip_think(content)
+    except Exception:
+        answer = content
+        fails.append("unclosed <think>")
+    if content.strip() and not answer.strip():
+        fails.append("only thinking, no answer")
+    # Code may restate the spec in a docstring or comment; the echo that
+    # matters there is in the code and the prose around it.
+    r = echo_ratio(_strip_doc(answer) if purpose == "code" else answer, prompt)
+    if r > ECHO_MAX:
+        fails.append("prompt echo %.2f > %.2f" % (r, ECHO_MAX))
+    hit = sp.internal_sentinel(answer)
+    if hit:
+        fails.append("internal sentinel (%s)" % hit)
+    n = len(answer)
+    if n < spec["min_chars"] or n > spec["max_chars"]:
+        fails.append("length %d outside %d..%d" % (n, spec["min_chars"], spec["max_chars"]))
+    if wall > spec["max_latency_s"]:
+        fails.append("latency %.0fs > %ds" % (wall, spec["max_latency_s"]))
+    if fails and ("empty content" in fails or "only thinking, no answer" in fails):
+        return fails, answer, r
+    if purpose == "pr-review":
+        fails += review_checks(answer, diff, task)
+    elif purpose == "triage":
+        fails += triage_checks(answer, task)
+    elif purpose == "code":
+        fails += code_checks(answer, task)
+    else:
+        fails += mention_checks(answer, task)
+    return fails, answer, r
+
+
+def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None):
+    tasks = tasks or load_tasks()
+    spec = tasks["purposes"][purpose]
+    chat_fn = chat_fn or chat
+    results = []
+    for task in spec["tasks"]:
+        prompt, diff = build_prompt(purpose, spec, task)
+        try:
+            content, finish, ntok, timings, wall, rchars = chat_fn(
+                url, prompt, spec["max_tokens"], key, timeout=spec["max_latency_s"] + 60)
+        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, ValueError) as e:
+            results.append({"id": task["id"], "pass": False, "fails": ["request failed: %s" % type(e).__name__]})
+            continue
+        fails, answer, er = score_task(purpose, spec, task, content, finish, prompt, diff, wall)
+        tps = timings.get("predicted_per_second")
+        if tps is None and ntok and wall:
+            tps = ntok / wall
+        results.append({
+            "id": task["id"], "pass": not fails, "fails": fails, "finish": finish,
+            "chars": len(answer), "echo": round(er, 3), "completion_tokens": ntok,
+            "prompt_tokens": timings.get("prompt_n"), "latency_s": round(wall, 1),
+            "tok_s": round(tps, 2) if tps else None,
+            "prompt_tok_s": round(timings["prompt_per_second"], 1) if timings.get("prompt_per_second") else None,
+            "reasoning_chars": rchars,
+            "answer_head": re.sub(r"\s+", " ", answer)[:160].encode("ascii", "replace").decode(),
+            "answer": answer,
+        })
+    return results
+
+
+def make_record(host, purpose, ident, results, rss=None, commit=None, now=None):
+    now = now or datetime.now(timezone.utc)
+    lat = sorted(r["latency_s"] for r in results if r.get("latency_s") is not None)
+    tps = [r["tok_s"] for r in results if r.get("tok_s")]
+    return {
+        "host": host, "purpose": purpose,
+        "model": ident["model"], "model_sha256": ident["model_sha256"], "quant": ident["quant"],
+        "args": ident["args"], "args_sha256": ident["args_sha256"], "llama_build": ident["llama_build"],
+        "suite_version": suite_version(), "commit": commit or git_commit(),
+        "date": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "verdict": "PASS" if results and all(r["pass"] for r in results) else "FAIL",
+        "latency_s_max": lat[-1] if lat else None,
+        "tok_s_mean": round(sum(tps) / len(tps), 2) if tps else None,
+        "ram_peak_mib": rss,
+        "tasks": results,
+    }
+
+
+def git_commit():
+    try:
+        p = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"],
+                           capture_output=True, text=True, timeout=10)
+        return p.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def read_key(path):
+    if not path:
+        return ""
+    for ln in Path(path).read_text().splitlines():
+        if ln.strip() and not ln.startswith("#"):
+            return ln.strip()
+    return ""
+
+
+def _purposes(arg):
+    if arg in ("", "all"):
+        return list(PURPOSES)
+    ps = [p.strip() for p in arg.split(",") if p.strip()]
+    for p in ps:
+        if p not in PURPOSES:
+            raise SystemExit("unknown purpose %s" % p)
+    return ps
+
+
+def qualify_url(url, purposes, host, ident, key="", registry=None, out=None, pid=None):
+    reg = load_registry(registry)
+    records = []
+    for purpose in purposes:
+        log("%s: %s on %s" % (ident["model"], purpose, host))
+        results = run_purpose(url, purpose, key=key)
+        rss = pid_rss_mib(pid)[1] if pid else None
+        rec = make_record(host, purpose, ident, results, rss=rss)
+        records.append(rec)
+        # Full answers go to --out (local evidence) only, not the registry.
+        slim = dict(rec, tasks=[{k: v for k, v in t.items() if k != "answer"} for t in rec["tasks"]])
+        upsert(reg, slim)
+        log("%s %s %s %s" % (ident["model"], purpose, rec["verdict"],
+                             "; ".join("%s:%s" % (r["id"], ",".join(r["fails"]) or "ok") for r in results)))
+    save_registry(reg, registry)
+    if out:
+        Path(out).write_text(json.dumps(records, indent=2) + "\n")
+    return records
+
+
+def _wait_health(url, proc, timeout=300):
+    t_end = time.time() + timeout
+    while time.time() < t_end:
+        if proc.poll() is not None:
+            raise QualError("llama-server exited rc=%s during load" % proc.returncode)
+        try:
+            with urllib.request.urlopen(url + "/health", timeout=3) as r:
+                if r.status == 200:
+                    return
+        except (urllib.error.URLError, OSError):
+            pass
+        time.sleep(1)
+    raise QualError("llama-server not healthy after %ds" % timeout)
+
+
+def _port_free(port):
+    s = socket.socket()
+    try:
+        return s.connect_ex(("127.0.0.1", port)) != 0
+    finally:
+        s.close()
+
+
+def serve_and_qualify(binary, model, port, server_args, purposes, host, registry=None, out=None,
+                      min_free_mib=None, log_path=None):
+    """Start a private loopback llama-server, qualify it, stop it (one SIGTERM,
+    then wait). Refuses a busy port and too little free RAM."""
+    if not _port_free(port):
+        raise QualError("port %d is busy; pick a free one" % port)
+    need = min_free_mib if min_free_mib is not None else int(os.path.getsize(model) / (1 << 20) * 1.5) + 512
+    free = mem_available_mib()
+    if free is not None and free < need:
+        raise QualError("MemAvailable %d MiB < %d MiB needed for %s" % (free, need, Path(model).name))
+    argv = [binary, "-m", model, "--host", "127.0.0.1", "--port", str(port)] + list(server_args)
+    env = dict(os.environ)
+    env["LD_LIBRARY_PATH"] = str(Path(binary).parent) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+    lf = open(log_path, "ab") if log_path else subprocess.DEVNULL
+    proc = subprocess.Popen(argv, stdout=lf, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+    url = "http://127.0.0.1:%d" % port
+    try:
+        _wait_health(url, proc)
+        ident = identity_from_argv(argv)
+        ident["source"] = "own"
+        return qualify_url(url, purposes, host, ident, registry=registry, out=out, pid=proc.pid)
+    finally:
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+        if lf is not subprocess.DEVNULL:
+            lf.close()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="qualify.py", description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd")
+    r = sub.add_parser("run")
+    r.add_argument("--url", required=True)
+    r.add_argument("--server-pid", type=int)
+    r.add_argument("--key-file", default="")
+    s = sub.add_parser("serve")
+    s.add_argument("--llama-server", required=True)
+    s.add_argument("--model", required=True)
+    s.add_argument("--port", type=int, required=True)
+    s.add_argument("--min-free-mib", type=int)
+    s.add_argument("--server-log")
+    s.add_argument("server_args", nargs=argparse.REMAINDER)
+    for p in (r, s):
+        p.add_argument("--host", default="")
+        p.add_argument("--purpose", default="all")
+        p.add_argument("--registry", default="")
+        p.add_argument("--out", default="")
+    g = sub.add_parser("gate")
+    g.add_argument("--purpose", required=True)
+    g.add_argument("--url", default="")
+    sh = sub.add_parser("show")
+    sh.add_argument("--registry", default="")
+    a = ap.parse_args(argv)
+    if a.cmd == "gate":
+        env = dict(os.environ)
+        if a.url:
+            env["SWARM_MODEL_URL"] = a.url
+        ok, why = gate_for_env(a.purpose, env)
+        print(("qualified: " if ok else "not qualified: ") + why)
+        return 0 if ok else 3
+    if a.cmd == "show":
+        for rec in load_registry(a.registry or None)["records"]:
+            print("%-8s %-10s %-44s %-6s %s tok/s=%s max_s=%s ram=%s" % (
+                rec["host"], rec["purpose"], rec["model"][:44], rec["verdict"], rec["date"],
+                rec.get("tok_s_mean"), rec.get("latency_s_max"), rec.get("ram_peak_mib")))
+        return 0
+    if a.cmd == "run":
+        pid = a.server_pid
+        if not pid:
+            import urllib.parse
+            pid = server_pid_for_port(urllib.parse.urlparse(a.url).port or 80)
+        if not pid:
+            raise SystemExit("cannot find the server process; pass --server-pid")
+        ident = identity_from_argv(pid_argv(pid))
+        recs = qualify_url(a.url, _purposes(a.purpose), a.host or host_id(), ident,
+                           key=read_key(a.key_file), registry=a.registry or None, out=a.out or None, pid=pid)
+    elif a.cmd == "serve":
+        extra = [x for x in a.server_args if x != "--"]
+        recs = serve_and_qualify(a.llama_server, a.model, a.port, extra, _purposes(a.purpose),
+                                 a.host or host_id(), registry=a.registry or None, out=a.out or None,
+                                 min_free_mib=a.min_free_mib, log_path=a.server_log)
+    else:
+        ap.print_help()
+        return 2
+    return 0 if all(x["verdict"] == "PASS" for x in recs) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
