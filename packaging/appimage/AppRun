@@ -15,7 +15,7 @@ fi
 
 WRITABLE="${FAMILIA_HOME:-$HOME/.local/share/familia/appimage-checkout}"
 if [ "${FAMILIA_APPIMAGE_RO:-0}" != 1 ]; then
-  if [ ! -e "$WRITABLE/familia" ]; then
+  copy_tree() {
     mkdir -p "$(dirname -- "$WRITABLE")"
     if command -v rsync >/dev/null 2>&1; then
       rsync -a "$ROOT/" "$WRITABLE/"
@@ -23,6 +23,21 @@ if [ "${FAMILIA_APPIMAGE_RO:-0}" != 1 ]; then
       rm -rf "$WRITABLE"
       cp -a "$ROOT" "$WRITABLE"
     fi
+  }
+  if [ ! -e "$WRITABLE/familia" ]; then
+    copy_tree
+  elif [ ! -e "$WRITABLE/.git" ] && [ -f "$ROOT/VERSION" ] && [ "$(cat "$WRITABLE/VERSION" 2>/dev/null)" != "$(cat "$ROOT/VERSION")" ]; then
+    # A different AppImage version than the checkout it left behind: keep the old
+    # tree beside it, lay down the new one, and carry the local config across.
+    OLDV=$(cat "$WRITABLE/VERSION" 2>/dev/null || echo unknown)
+    BAK="$WRITABLE.prev-$OLDV"
+    rm -rf "$BAK"
+    mv "$WRITABLE" "$BAK"
+    copy_tree
+    for f in hosts.local.yaml local.enroll.yaml; do
+      if [ -f "$BAK/$f" ]; then cp -p "$BAK/$f" "$WRITABLE/$f"; fi
+    done
+    printf '%s\n' "familia AppImage: updated the checkout to $(cat "$ROOT/VERSION"); the old one is kept at $BAK" >&2
   fi
   ROOT="$WRITABLE"
 fi
@@ -36,12 +51,17 @@ case "${1:-}" in
     printf '%s\n' "familia AppImage: the settings panel was removed; use --menu or: familia settings" >&2
     exit 2
     ;;
+  --version|-V)
+    if [ -f "$HERE/usr/share/familia/VERSION" ]; then cat "$HERE/usr/share/familia/VERSION"; else echo unknown; fi
+    exit 0
+    ;;
   --help|-h)
     cat <<'H'
 familia AppImage
   (double-click / no args)  interactive terminal menu
   --menu                    same
   --cli COMMAND …           run a familia CLI command
+  --version                 print the AppImage version
   FAMILIA_MODE=menu|cli
   FAMILIA_APPIMAGE_RO=1     run from the read-only AppDir (no writable checkout)
   FAMILIA_HOME=DIR          writable checkout path (default ~/.local/share/familia/appimage-checkout)
