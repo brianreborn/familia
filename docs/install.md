@@ -1,5 +1,9 @@
 # One-click install
 
+The install and menu redesign (one-shot graph step, memory tiers, menu as a
+front end) is `docs/design/install-menu.md`. The entry points in the table
+below stay callable as written.
+
 Per-user installers for each supported non-server platform. None needs admin or
 root. FreeBSD and other server-oriented systems use the manual steps in MANUAL.md.
 On the FreeBSD test host `angel`, the one-click runtime installer is unsupported;

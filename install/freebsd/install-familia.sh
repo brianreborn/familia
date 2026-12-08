@@ -74,6 +74,10 @@ if [ "$OS" != FreeBSD ]; then
   say "note: $OS is not FreeBSD; continuing (dry-run/test mode)"
 fi
 [ "$(id -u)" != 0 ] || die "do not run as root; this is a user-scope installer (use --auto-deps for pkg)"
+_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_flib/call-oneshot.sh"
+call_oneshot "$DRY" "$_flib/oneshot.sh" || die "one-shot graph step failed"
 
 LAUNCH="$BIN_DIR/familia-start"
 if [ "$UNINSTALL" = 1 ]; then
@@ -243,9 +247,17 @@ if [ -f "\$_tp" ]; then
       ;;
   esac
 fi
+# One-shot tier args (context and sampler). MoE flags are not stored here.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
 # Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
 case "\$H" in
-  127.0.0.1|localhost|::1)
+  127.0.0.1|::1)
     _mcp=0
     _skip=0
     for _t in "\$@" \${FAMILIA_EXTRA:-}; do
@@ -261,6 +273,12 @@ case "\$H" in
     fi
     ;;
 esac
+_th="$PREFIX/repo/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
+fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" --api-key-file "\$KF" -c "\${FAMILIA_CTX:-4096}" \${FAMILIA_EXTRA:-} "\$@"
 EOS
   chmod 0755 "$LAUNCH.tmp.$$" && mv "$LAUNCH.tmp.$$" "$LAUNCH"

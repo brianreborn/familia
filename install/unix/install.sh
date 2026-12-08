@@ -115,6 +115,10 @@ if [ "$DRY" = 1 ]; then
   say "[dry-run] would setup Hermes agent and measure host into graph.yaml"
   [ "$NOPATH" = 1 ] || say "[dry-run] would put familia on PATH: sh scripts/install-cli.sh"
   [ "$NO_START" = 1 ] || say "[dry-run] would start: $PREFIX/bin/familia-start"
+  _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+  # shellcheck disable=SC1091
+  . "$_unix_lib/call-oneshot.sh"
+  call_oneshot 1 "$_unix_lib/oneshot.sh" || die "one-shot graph step failed"
   exit 0
 fi
 
@@ -539,6 +543,10 @@ if [ -f "$REPO_DIR/scripts/host_measure.py" ]; then
     say "warning: host measurement failed; no measured graph record was written"
   fi
 fi
+_unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_unix_lib/call-oneshot.sh"
+call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 # Generate Launcher: $BIN_DIR/familia-start
 cat > "$LAUNCHER" <<EOS
@@ -655,6 +663,20 @@ case "\$H" in
     ;;
 esac
 
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$REPO_DIR/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
+fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-4096}" --api-key-file "\$FAMILIA_KF" "\$@" \${FAMILIA_EXTRA:-}
 EOS
 chmod 755 "$LAUNCHER"

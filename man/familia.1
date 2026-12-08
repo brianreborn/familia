@@ -27,9 +27,14 @@ Commands marked (licenses first) run \fBscripts/licenses.py gate\fR before anyth
 .SS Set up
 .TP
 \fBfirst\-time\fR
-First\-time setup on this machine (deps \[u2192] licenses \[u2192] install \[u2192] PATH).
+First\-time setup on this machine (one\-pass install).
 .br
 Runs: \fBsh scripts/setup_goals.sh first\-time\fR
+.TP
+\fBtermux\-worker\fR
+Phone worker setup (same script as the Termux one\-liner).
+.br
+Runs: \fBsh install/termux/worker/setup.sh\fR
 .TP
 \fBsetup update\fR
 Update this checkout (git pull \-\-ff\-only, then sync pins) (licenses first).
@@ -42,9 +47,9 @@ Review / accept licenses.
 Runs: \fBpython3 scripts/licenses.py review\fR
 .TP
 \fBsettings\fR
-Change launcher settings (terminal).
+Choose the model tier and write launch parameters.
 .br
-Runs: \fBsh scripts/configure.sh \-\-interactive\fR
+Runs: \fBsh install/lib/oneshot.sh\fR
 .TP
 \fBandroid\-cockpit\fR
 Android installer switches (on\-device inference; gate, dry\-run, key, host).
@@ -149,10 +154,10 @@ Show one model's license and what it obliges you to.
 .br
 Runs: \fBpython3 scripts/model_license.py show <ID>\fR
 .TP
-\fBmodel pick\fR \fI<HOST>\fR \fI<ROLE>\fR
-Pick a model for this host: full catalog, search, Enter = host default; previews a host graph (writes generated/ only with \-\-write).
+\fBmodel pick\fR
+Choose the model tier (memory and backend) and write parameters.
 .br
-Runs: \fBpython3 scripts/model_pick.py menu \-\-host <HOST> \-\-role <ROLE>\fR
+Runs: \fBsh install/lib/oneshot.sh\fR
 .TP
 \fBmodel check\fR
 Check graph.yaml: models, RAM budget, required launch parameters.

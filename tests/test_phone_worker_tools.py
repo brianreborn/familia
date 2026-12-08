@@ -7,9 +7,11 @@ familia-start still grants nothing when FAMILIA_NODE_TYPE is unset. This path do
 not use that variable: the catalog role is the type.
 """
 import os
+import select
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -21,6 +23,46 @@ import validate_graph as VG  # noqa: E402
 FULL = ",".join(VG.DEFAULT_SERVER_TOOLS)
 TIER = ROOT / "install/lib/model-tier.sh"
 SETUP = ROOT / "install/termux/worker/setup.sh"
+
+
+def _answer_tier(argv, env, timeout=60):
+    """Run setup on a terminal and accept the one tier prompt."""
+    import pty
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(ROOT)
+        os.execvpe(argv[0], argv, env)
+    buf = b""
+    sent = False
+    deadline = time.time() + timeout
+    try:
+        while time.time() < deadline:
+            ready, _, _ = select.select([fd], [], [], 0.2)
+            if fd not in ready:
+                continue
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            if not sent and b"type yes to accept" in buf:
+                os.write(fd, b"yes\n")
+                sent = True
+        else:
+            os.kill(pid, 15)
+    finally:
+        try:
+            _, status = os.waitpid(pid, 0)
+        except ChildProcessError:
+            status = 1
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+    text = buf.decode("utf-8", errors="replace")
+    return subprocess.CompletedProcess(argv, os.waitstatus_to_exitcode(status), "", text)
 
 
 def _sh(script, extra=None):
@@ -140,16 +182,14 @@ def test_setup_writes_tool_grants_for_both_text_scripts_without_a_name(tmp_path)
         "PATH": str(bindir) + os.pathsep + env.get("PATH", ""),
         "GIT_TERMINAL_PROMPT": "0",
     })
-    r = subprocess.run(
-        ["sh", str(SETUP), "--no-pkg", "--no-model", "--no-start", "--cpu"],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    argv = ["sh", str(SETUP), "--no-pkg", "--no-model", "--no-start", "--cpu"]
+    env["FAMILIA_RAM_MIB"] = "8192"
+    env["FAMILIA_BACKEND"] = "cpu"
+    env.pop("XDG_CONFIG_HOME", None)
+    env.pop("FAMILIA_ONESHOT_OUT", None)
+    r = _answer_tier(argv, env)
     assert r.returncode == 0, r.stderr
-    assert "--name" not in r.args
+    assert "--name" not in argv
     swarm = home / "swarm"
     mini = extra_line(swarm / "serve-text-minicpm5.sh")
     lfm = extra_line(swarm / "serve-text-lfm3.sh")

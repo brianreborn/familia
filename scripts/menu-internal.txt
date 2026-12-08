@@ -124,13 +124,15 @@ scripts/android-model-trials.py|developer harness that benchmarks CPU vs Vulkan 
 scripts/perf/ctx_overflow_smoke.py|live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action
 install/lib/host-name.sh|sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly
 install/lib/model-tier.sh|sourced lib (model picker, primary/sidecar budgets); not run directly
+install/lib/call-oneshot.sh|sourced helper the installers use to run install/lib/oneshot.sh
+install/lib/tools-hook.sh|launcher hook for the Android tool-call fix; sourced, default adds no flags
+scripts/model_pick.py|catalog browser; the menu runs install/lib/oneshot.sh instead
 install/termux/bootstrap.sh|Termux phone bootstrap you download and run before familia is on disk
 install/termux/boot/familia-worker.sh|Termux:Boot hook; started by the phone at boot
 install/termux/worker/doctor.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/ensure-role.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/guard.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/lib.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
-install/termux/worker/setup.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/start.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/stop.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/update-loop.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
