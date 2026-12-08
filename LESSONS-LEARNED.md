@@ -445,3 +445,34 @@ Source: Brian voice session, 2026-11-10.
   suspended or stalled `llama_proxy.py` can make model calls appear broken
   while backends remain healthy; check process state, listener ownership, and
   a real authenticated request before changing models or graph configuration.
+
+## L-mail-waiters. CRITICAL: Crew mail waiters left stopped after a routine pause (2026-12-03 to 2026-12-08)
+
+Severity: CRITICAL (the review gate silently stalled for days).
+
+What happened:
+- On 2026-12-03 at about 11:39 AM PT the coordinator (Steward) stopped the
+  per-bot zero-token mail waiters (`handoff/crew-waiter/bot-waiter.py`) while
+  Grok Bot routines were paused to save credits.
+- Routines were re-enabled on 2026-12-07 at 6:38 PM PT, but the waiters were
+  never relaunched. Review bots therefore did not wake on new mail.
+- Effects: PR #883 head 56281fc sat about 2 hours with no gate reviews, and
+  PRs #884 and #885 sat about 4 hours with all three passes and green CI
+  before a manual wake. The coordinator saw stale heartbeat files dated
+  2026-12-03 and did not act on them.
+
+Root cause:
+- No resume checklist existed. Pausing and resuming were not symmetric: the
+  pause was done by hand and nothing recorded what had been stopped.
+- Nothing alerted on stale waiter heartbeats.
+
+Fix and rules:
+- Any pause must record exactly what was stopped (processes, units, routines)
+  and write a matching resume step next to it.
+- Resuming must re-run that recorded step; a pause with no recorded resume
+  step is not allowed.
+- A heartbeat older than N minutes (default 15) must alert the coordinator.
+  Treat a stale heartbeat as an incident, not as background noise.
+- After any resume, the coordinator verifies every wake path end to end: send
+  a probe mail to each bot, confirm the waiter wakes it, and confirm a fresh
+  heartbeat. Idle bots with unread mail in new/ are a failure signal.
