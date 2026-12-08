@@ -12,6 +12,8 @@ rem   FAMILIA_CTX        default 4096      FAMILIA_THREADS default 2
 rem   FAMILIA_KV         default q8_0      FAMILIA_EXTRA  extra llama-server args (whitespace-split; cmd metacharacters unsupported)
 rem   FAMILIA_API_KEY_FILE  0600 key file (default: %APPDATA%\familia\instances\<port>\api-keys)
 rem API key is required on every bind, loopback included (DESIGN.md Security).
+rem --tools persistence (scripts/tools_persist.py) is skipped here. Unix
+rem familia-start saves and reloads the flag. This file does not.
 rem Nothing here edits the graph; values should match the node in graph.yaml.
 setlocal EnableExtensions
 
@@ -28,10 +30,58 @@ if not defined FAMILIA_KV set "FAMILIA_KV=q8_0"
 if /i "%~1"=="--help" goto :help
 if /i "%~1"=="-h" goto :help
 if /i "%~1"=="/?" goto :help
-if not "%~1"=="" (
-  echo familia: start.bat refuses argv overrides; use FAMILIA_BIND, FAMILIA_PORT, FAMILIA_API_KEY_FILE, and FAMILIA_EXTRA 1>&2
+goto :parse_args
+
+:take_host
+if "%~2"=="" (
+  echo familia: --host needs a value 1>&2
   exit /b 2
 )
+set "FAMILIA_BIND=%~2"
+shift
+shift
+goto :parse_args
+
+:take_port
+if "%~2"=="" (
+  echo familia: --port needs a value 1>&2
+  exit /b 2
+)
+set "FAMILIA_PORT=%~2"
+shift
+shift
+goto :parse_args
+
+:take_key_file
+if "%~2"=="" (
+  echo familia: --api-key-file needs a path 1>&2
+  exit /b 2
+)
+set "FAMILIA_API_KEY_FILE=%~2"
+shift
+shift
+goto :parse_args
+
+:take_key
+if "%~2"=="" (
+  echo familia: --api-key needs a value 1>&2
+  exit /b 2
+)
+set "FAMILIA_API_KEY_VALUE=%~2"
+shift
+shift
+goto :parse_args
+
+:parse_args
+if "%~1"=="" goto :parsed_args
+if /i "%~1"=="--host" goto :take_host
+if /i "%~1"=="--port" goto :take_port
+if /i "%~1"=="--api-key-file" goto :take_key_file
+if /i "%~1"=="--api-key" goto :take_key
+echo familia: start.bat refuses argv overrides; use --host, --port, --api-key, --api-key-file, or FAMILIA_BIND, FAMILIA_PORT, FAMILIA_API_KEY_FILE, and FAMILIA_EXTRA 1>&2
+exit /b 2
+
+:parsed_args
 if not defined FAMILIA_MODEL (
   echo familia: set FAMILIA_MODEL to a GGUF in "%FAMILIA_MODELS%" first. Example: set FAMILIA_MODEL=qwen2.5-0.5b-instruct-q4_0.gguf 1>&2
   exit /b 2
@@ -98,6 +148,14 @@ if errorlevel 1 (
   echo familia: python not found, so the API key file cannot be created or checked. Install Python 3. 1>&2
   exit /b 2
 )
+if defined FAMILIA_API_KEY_VALUE (
+  python -c "import os; p=os.environ['FAMILIA_API_KEY_FILE']; os.makedirs(os.path.dirname(p), exist_ok=True); t=p+'.tmp'; fh=open(t,'w',encoding='ascii'); fh.write(os.environ['FAMILIA_API_KEY_VALUE']); fh.close(); os.replace(t,p)"
+  if errorlevel 1 (
+    echo familia: could not write the API key file 1>&2
+    exit /b 2
+  )
+  set "FAMILIA_API_KEY_VALUE="
+)
 rem FAMILIA_EXTRA is checked by the guard after --extra-start (no cmd glob).
 rem Pass it unquoted so python.exe and llama-server.exe split the same CRT tokens.
 rem cmd metacharacters in FAMILIA_EXTRA are unsupported.
@@ -113,6 +171,8 @@ exit /b %ERRORLEVEL%
 :help
 echo start.bat: start one llama-server node on this Windows machine (settings via FAMILIA_* variables above).
 echo Usage: set FAMILIA_MODEL=NAME.gguf ^& scripts\windows\start.bat
+echo Overrides: --host VALUE --port VALUE --api-key-file PATH --api-key VALUE
+echo Environment FAMILIA_BIND, FAMILIA_PORT, and FAMILIA_API_KEY_FILE still apply when the flag is omitted.
 echo Example: set FAMILIA_MODEL=qwen2.5-0.5b-instruct-q4_0.gguf ^& scripts\windows\start.bat
 echo Licenses are reviewed first (python scripts\licenses.py review). Menu: familia.cmd
 exit /b 0

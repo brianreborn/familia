@@ -11,7 +11,7 @@
 #   --auto-deps        install missing OS packages after confirmation (AUTO_DEPS=1)
 #   --uninstall        remove installed files (models kept unless --purge)
 #   --purge            with --uninstall: also remove models
-#   --name NAME        host name for graph.yaml (default: short hostname)
+#   --name NAME        optional override for the host name in graph.yaml (default: the saved name, else a fresh <model-or-hostname>-<6hex>; never required)
 #   --branch BRANCH    familia branch (default: current checkout branch, else main)
 #   --build bNNNN      llama.cpp release tag (Linux/macOS pre-built; default b11539)
 #   --no-runtime       skip llama.cpp download/build
@@ -115,6 +115,10 @@ if [ "$DRY" = 1 ]; then
   say "[dry-run] would setup Hermes agent and measure host into graph.yaml"
   [ "$NOPATH" = 1 ] || say "[dry-run] would put familia on PATH: sh scripts/install-cli.sh"
   [ "$NO_START" = 1 ] || say "[dry-run] would start: $PREFIX/bin/familia-start"
+  _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+  # shellcheck disable=SC1091
+  . "$_unix_lib/call-oneshot.sh"
+  call_oneshot 1 "$_unix_lib/oneshot.sh" || die "one-shot graph step failed"
   exit 0
 fi
 
@@ -499,15 +503,35 @@ if [ ! -e "$KEY_FILE" ]; then
 fi
 
 # Measure host and write to graph.yaml
-[ -n "$NAME" ] || {
-  NAME=$(hostname 2>/dev/null | cut -d. -f1 | tr '[:upper:]' '[:lower:]')
-  if [ -n "$NAME" ] && [ -t 0 ] && [ "${FAMILIA_ACCEPT_LICENSES:-}" != "yes" ] && [ "$DRY" != 1 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = installed repo dir
+  _hnl=""
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
+  done
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
+    return 0
   fi
+  # shellcheck source=SCRIPTDIR/../lib/host-name.sh
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
 }
-[ -n "$NAME" ] || NAME="local-node"
+
+KIND="desktop"
+[ "$PLATFORM" = "termux" ] && KIND="phone"
+[ -d /sys/class/power_supply/BAT0 ] && KIND="laptop"
+resolve_host_name "$REPO_DIR"
 
 GRAPH_FILE="$ETC_DIR/graph.yaml"
 if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then
@@ -515,13 +539,14 @@ if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then
   cp "$REPO_DIR/graph.yaml" "$GRAPH_FILE"
 fi
 if [ -f "$REPO_DIR/scripts/host_measure.py" ]; then
-  KIND="desktop"
-  [ "$PLATFORM" = "termux" ] && KIND="phone"
-  [ -d /sys/class/power_supply/BAT0 ] && KIND="laptop"
   if ! python3 "$REPO_DIR/scripts/host_measure.py" --name "$NAME" --kind "$KIND" --graph "$GRAPH_FILE" $FORCE_HOST; then
     say "warning: host measurement failed; no measured graph record was written"
   fi
 fi
+_unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_unix_lib/call-oneshot.sh"
+call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 # Generate Launcher: $BIN_DIR/familia-start
 cat > "$LAUNCHER" <<EOS
@@ -618,7 +643,76 @@ familia_env_scrub
 
 H="\${FAMILIA_BIND:-127.0.0.1}"; [ "\$H" = '[::1]' ] && H=::1
 familia_tools_check "\$H" "\$@"
+# #630: reapply a saved --tools value after a crash or a hand-start that omits
+# the flag. --tools none clears the save. A missing script keeps one-shot behavior.
+# decide uses the same bind allowlist as familia_tools_check (127.0.0.1, ::1, localhost).
+# Windows start.bat skips this hook.
+_tp="$REPO_DIR/scripts/tools_persist.py"
+if [ -f "\$_tp" ]; then
+  _act=\$(python3 "\$_tp" decide --bind "\$H" --port "\${FAMILIA_PORT:-9941}" -- "\$@" \${FAMILIA_EXTRA:-}) || exit \$?
+  case "\$_act" in
+    keep) ;;
+    append\ *)
+      set -- "\$@" --tools "\${_act#append }"
+      ;;
+    clear)
+      set -- "\$@" \${FAMILIA_EXTRA:-}
+      _n=\$#
+      _skip=0
+      for _t do
+        set -- "\$@" "\$_t"
+      done
+      shift \$_n
+      for _t do
+        if [ "\$_skip" = 1 ]; then _skip=0; shift; continue; fi
+        case \$_t in
+          --tools) _skip=1; shift; continue ;;
+          --tools=*) shift; continue ;;
+        esac
+        set -- "\$@" "\$_t"
+        shift
+      done
+      FAMILIA_EXTRA=
+      ;;
+    *)
+      echo "familia-start: tools persistence returned \${_act:-nothing}; refusing" >&2
+      exit 2
+      ;;
+  esac
+fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$H" in
+  127.0.0.1|localhost|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
 
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$REPO_DIR/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
+fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-4096}" --api-key-file "\$FAMILIA_KF" "\$@" \${FAMILIA_EXTRA:-}
 EOS
 chmod 755 "$LAUNCHER"

@@ -15,13 +15,14 @@
 # Runtime comes from Termux's own `llama-cpp` package (pkg verifies package
 # signatures/hashes), so no unverified binary is downloaded here.
 # Flags: --dry-run  --uninstall [--purge]  --name NAME  --sshd (install+start openssh)
-# familia-start: a key (FAMILIA_API_KEY_FILE or ~/.config/familia/api.key, 0600/0400, Termux $HOME, not /sdcard) is required on every bind, loopback included.
+# familia-start runs the local graph; set FAMILIA_MODEL for the standalone server.
+# Standalone mode requires a key (FAMILIA_API_KEY_FILE or ~/.config/familia/api.key, 0600/0400, Termux $HOME, not /sdcard) on every bind.
 #        --yes (accept the license review; summary still printed)  --accept-unknown
 #        --no-runtime  --force-host  --no-wakelock
 #        --branch BRANCH  select the familia branch (default: checkout branch, else main)
 #        --no-path (do not write the $PREFIX/bin/familia shim; scripts/install-cli.sh)
-#   --name defaults to <model>-<last IPv4 octet> (or <model>-<boot_id prefix>), unique per phone;
-#          interactive installs prompt with that value as the default.
+#   --name is optional: default is the saved name, else a fresh <device-model-or-hostname>-<6hex> name;
+#          it is saved and reused. Never has to match a graph node (install/lib/host-name.sh).
 # Example: sh install/termux/install.sh --dry-run
 set -eu
 
@@ -110,25 +111,31 @@ if [ "$WAKE" = 1 ]; then
   else say "termux-wake-lock not found; Android may kill the node when the screen is off"; fi
 fi
 
-short_id() {
-  ip4=$( { ifconfig 2>/dev/null || true; ip -4 addr 2>/dev/null || true; } | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9.]*\).*/\2/p' | grep -v '^127\.' | head -n1)
-  if [ -n "$ip4" ]; then echo "${ip4##*.}"; return; fi
-  b=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -cd 'a-f0-9' | cut -c1-6)
-  [ -n "$b" ] && echo "$b"
-}
-if [ -z "$NAME" ]; then
-  MODEL=$(getprop ro.product.model 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
-  SID=$(short_id || true)
-  [ -n "$MODEL" ] || MODEL=$(uname -n 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
-  [ -n "$MODEL" ] && NAME="$MODEL${SID:+-$SID}"
-  if [ -n "$NAME" ] && [ -t 0 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = installed repo dir
+  _hnl=""
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
+  done
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
+    return 0
   fi
-fi
-[ -n "$NAME" ] || die "could not determine host name; pass --name (e.g. a57, note9, pixel8)"
-say "host $NAME, prefix $PREFIX_DIR"
+  # shellcheck source=SCRIPTDIR/../lib/host-name.sh
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
+}
+say "prefix $PREFIX_DIR"
 run mkdir -p "$PREFIX_DIR/models"
 # Vulkan: Termux's loader only sees llvmpipe; llama.cpp finds the real GPU (e.g. Xclipse 550)
 # when LD_LIBRARY_PATH holds BOTH libvulkan.so and libvulkan.so.1 -> /system/lib64/libvulkan.so (#34).
@@ -193,6 +200,7 @@ NPSPEC=numpy; [ -n "$MREPO" ] && [ -f "$MREPO/scripts/cpu_level.py" ] && NPSPEC=
 python -c 'import numpy' 2>/dev/null || run pip install --quiet "$NPSPEC" || say "note: numpy not installed (optional; pkg install python-numpy)"
 else MREPO=""; fi
 if [ -n "$MREPO" ]; then
+  resolve_host_name "$REPO"
   MF=""; [ "$DRY" = 1 ] && MF=--dry-run
   python3 "$MREPO/scripts/host_measure.py" --name "$NAME" --kind phone --reserve-mib "$RESERVE_MIB" --graph "$MREPO/graph.yaml" $MF $FORCE_HOST || say "warning: host measurement failed"
   if [ "$DRY" != 1 ] && [ -f "$REPO/scripts/hostname_pin.py" ]; then
@@ -205,6 +213,10 @@ else
   say "warning: host_measure.py unavailable; host not measured"
 fi
 [ -n "$MTMP" ] && rm -rf -- "$MTMP"
+_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_tlib/call-oneshot.sh"
+call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 LAUNCH="${PREFIX:-/data/data/com.termux/files/usr}/bin/familia-start"
 # Phones always require an API key (Brian 2026-11-02), loopback included: generate a 0600 key
@@ -223,8 +235,6 @@ else
   cat > "$LAUNCH" <<EOS
 #!/data/data/com.termux/files/usr/bin/sh
 # generated by familia install/termux/install.sh
-: "\${FAMILIA_MODEL:?set FAMILIA_MODEL to a GGUF path or a name in $PREFIX_DIR/models}"
-M="\$FAMILIA_MODEL"; [ -f "\$M" ] || M="$PREFIX_DIR/models/\$FAMILIA_MODEL"
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
 echo "familia-start: logs: this terminal (stdout/stderr)" >&2
 VK="$VKDIR"; NGL="\${FAMILIA_NGL:-0}"
@@ -235,6 +245,10 @@ if [ -e /system/lib64/libvulkan.so ]; then
   export LD_LIBRARY_PATH="\$VK\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
   NGL="\${FAMILIA_NGL:-99}"
 fi
+if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  exec sh "$REPO/start.sh" "\$@"
+fi
+M="\$FAMILIA_MODEL"; [ -f "\$M" ] || M="$PREFIX_DIR/models/\$FAMILIA_MODEL"
 # Loopback by default. A key file (0600) is required on EVERY bind, loopback included (other
 # Termux apps / adb on the same phone can reach 127.0.0.1).
 # BEGIN familia-bind-check (extracted by tests/test_termux_bind_check.py)
@@ -427,7 +441,76 @@ fi
 # The launcher's own arguments (checked above) follow the key, exactly as given (#279 routing-extra-args).
 [ -n "\$FAMILIA_KF" ] || { echo "familia-start: no API key; refusing" >&2; exit 2; }
 set -- --api-key-file "\$FAMILIA_KF" "\$@"
+# #630: reapply a saved --tools value after a crash or a hand-start that omits
+# the flag. --tools none clears the save. A missing script keeps one-shot behavior.
+# decide uses the same bind allowlist as the check above (127.0.0.1, ::1, localhost).
+# Windows start.bat skips this hook.
+_tp="$PREFIX_DIR/repo/scripts/tools_persist.py"
+if [ -f "\$_tp" ]; then
+  _act=\$(python3 "\$_tp" decide --bind "\$B" --port "\${FAMILIA_PORT:-9941}" -- "\$@" \${FAMILIA_EXTRA:-}) || exit \$?
+  case "\$_act" in
+    keep) ;;
+    append\ *)
+      set -- "\$@" --tools "\${_act#append }"
+      ;;
+    clear)
+      set -- "\$@" \${FAMILIA_EXTRA:-}
+      _n=\$#
+      _skip=0
+      for _t do
+        set -- "\$@" "\$_t"
+      done
+      shift \$_n
+      for _t do
+        if [ "\$_skip" = 1 ]; then _skip=0; shift; continue; fi
+        case \$_t in
+          --tools) _skip=1; shift; continue ;;
+          --tools=*) shift; continue ;;
+        esac
+        set -- "\$@" "\$_t"
+        shift
+      done
+      FAMILIA_EXTRA=
+      ;;
+    *)
+      echo "familia-start: tools persistence returned \${_act:-nothing}; refusing" >&2
+      exit 2
+      ;;
+  esac
+fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$B" in
+  127.0.0.1|localhost|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
 # Defaults from the 2026-10-10 A57 sweep (#34): 3 threads, flash-attn on; -ngl 99 on Vulkan (CPU ngl 0 on 0.6.0 collapses to <1 t/s tg).
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$REPO/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$B" || true
+fi
 exec llama-server -m "\$M" -ngl "\$NGL" -t "\${FAMILIA_THREADS:-3}" -fa "\${FAMILIA_FA:-on}" --host "\$B" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-2048}" "\$@" \${FAMILIA_EXTRA:-}
 EOS
   chmod +x "$LAUNCH"
@@ -491,5 +574,5 @@ if [ -f "$REPO/scripts/install-gum.sh" ]; then
     sh "$REPO/scripts/install-gum.sh" --yes || say "warning: gum not installed; retry: sh $REPO/scripts/install-gum.sh"
   fi
 fi
-say "done. Put GGUFs in $PREFIX_DIR/models; start: FAMILIA_MODEL=x.gguf familia-start"
+say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server; loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"

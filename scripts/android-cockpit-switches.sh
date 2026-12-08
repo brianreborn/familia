@@ -681,7 +681,7 @@ valid_bool() { [ "$1" = 0 ] || [ "$1" = 1 ]; }
 valid_commit() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'; }
 valid_sha() { printf '%s' "$1" | grep -Eq '^[0-9a-f]{64}$'; }
 valid_port() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
-valid_tier() { case "$1" in auto|"") return 0 ;; tiny|small|medium|large) return 0 ;; *) return 1 ;; esac; }
+valid_tier() { case "$1" in tiny|small|medium|large) return 0 ;; *) return 1 ;; esac; }
 valid_ctx() { case "$1" in ''|clear|unset) return 0 ;; *[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 valid_runtime() { case "$1" in cbl|pkg) return 0 ;; *) return 1 ;; esac; }
 
@@ -1332,7 +1332,7 @@ dump_settings() {
   if [ "$DEV_ALLOW_HTTP_FROM_ENV" = 1 ]; then
     _dev="$_dev (session)"
   fi
-  say "  https=$(onoff "$HTTPS")  dev_allow_http=$_dev  host=${HOST:-unset}  port=${PORT:-unset}  tier=${TIER:-auto}"
+  say "  https=$(onoff "$HTTPS")  dev_allow_http=$_dev  host=${HOST:-unset}  port=${PORT:-unset}  tier=${TIER:-unset}"
   say "  licenses=$(licenses_csv)  fetch_pyyaml=$(onoff "$FETCH_PYYAML")  runtime=$RUNTIME_KIND"
   say "  commit=${COMMIT:-unset}  cbl_override=${CBL_TAG:-in-repo pin}  url_file=${URL_FILE:-unset}"
   say "  config=$XDG_FILE"
@@ -1528,7 +1528,7 @@ paint_network() {
 paint_models() {
   heading "Models"
   if [ "${COMPACT:-0}" = 1 ]; then
-    say_row "  12) Tier     [${TIER:-auto}]"
+    say_row "  12) Tier     [${TIER:-unset}]"
     say_row "  13) Runtime  [$RUNTIME_KIND]"
     if ! flag_ok --runtime && ! env_ok FAMILIA_RUNTIME; then
       say_row "      [$(na_label)]"
@@ -1541,7 +1541,7 @@ paint_models() {
     fi
     return 0
   fi
-  say_row "  12) Model tier (auto|tiny|small|medium|large)   [${TIER:-auto}]"
+  say_row "  12) Model tier (one-shot, memory and backend)   [${TIER:-unset}]"
   say_row "  13) On-device runtime (cbl|pkg)                 [$RUNTIME_KIND]"
   if ! flag_ok --runtime && ! env_ok FAMILIA_RUNTIME; then
     say_row "      [$(na_label)]"
@@ -1803,7 +1803,7 @@ run_installer() {
 
 edit_cbl() {
   say "CBL override needs BOTH tag and sha256 (PR #321). Empty tag clears the override."
-  say "In-repo pin is b12359 (llama.cpp v1.0.0). No Android prebuilt for it yet; android-b12032-1 is an older override (android-b11969-1 is opt-in fallback only)."
+  say "In-repo pin is b12977 (llama.cpp v1.1.1). No patched Android prebuilt for it yet; android-b12032-1 is an older override (android-b11969-1 is opt-in fallback only)."
   prompt_val "CBL tag (e.g. android-b12032-1, empty=in-repo pin)" CBL_TAG
   if [ -z "$CBL_TAG" ]; then
     CBL_SHA=""; CBL_ASSET=""; CBL_URL=""
@@ -1974,10 +1974,9 @@ do_choice() {
       ;;
     12)
       _old=$TIER
-      prompt_val "tier (auto|tiny|small|medium|large)" TIER
-      if [ "$TIER" = auto ]; then TIER=""; fi
-      if [ -n "$TIER" ] && ! valid_tier "$TIER"; then
-        err "unknown tier; left unchanged"
+      say "the model tier is chosen by memory and backend (one confirm)"
+      if ! sh "$ROOT/install/lib/oneshot.sh"; then
+        err "tier step stopped; left unchanged"
         TIER=$_old
       fi
       ;;

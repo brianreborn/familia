@@ -46,6 +46,9 @@ graph:
     port:
       id: CFG-GRAPH-HOSTS-015
       status: IMPLEMENTED
+    sidecar_ram_mib:
+      id: CFG-GRAPH-HOSTS-016
+      status: IMPLEMENTED
   transports:
     kind:
       id: CFG-GRAPH-TRANSPORTS-001
@@ -118,6 +121,24 @@ graph:
     quants:
       id: CFG-GRAPH-RUNTIMES-009
       status: IMPLEMENTED
+    adapter:
+      id: CFG-GRAPH-RUNTIMES-010
+      status: IMPLEMENTED
+    protocols:
+      id: CFG-GRAPH-RUNTIMES-011
+      status: IMPLEMENTED
+    model_formats:
+      id: CFG-GRAPH-RUNTIMES-012
+      status: IMPLEMENTED
+    modalities:
+      id: CFG-GRAPH-RUNTIMES-013
+      status: IMPLEMENTED
+    health_path:
+      id: CFG-GRAPH-RUNTIMES-014
+      status: IMPLEMENTED
+    min_build:
+      id: CFG-GRAPH-RUNTIMES-015
+      status: IMPLEMENTED
   models:
     gguf:
       id: CFG-GRAPH-MODELS-001
@@ -151,6 +172,18 @@ graph:
       status: IMPLEMENTED
     text_roles:
       id: CFG-GRAPH-MODELS-011
+      status: IMPLEMENTED
+    mmproj:
+      id: CFG-GRAPH-MODELS-012
+      status: IMPLEMENTED
+    mmproj_sha256:
+      id: CFG-GRAPH-MODELS-013
+      status: IMPLEMENTED
+    fetch_pick:
+      id: CFG-GRAPH-MODELS-014
+      status: IMPLEMENTED
+    class:
+      id: CFG-GRAPH-MODELS-015
       status: IMPLEMENTED
   nodes:
     model:
@@ -204,6 +237,9 @@ graph:
     slot_save:
       id: CFG-GRAPH-NODES-017
       status: IMPLEMENTED
+    context_shift:
+      id: CFG-GRAPH-NODES-113
+      status: IMPLEMENTED
     spill_path:
       id: CFG-GRAPH-NODES-018
       status: IMPLEMENTED
@@ -242,6 +278,9 @@ graph:
       status: IMPLEMENTED
     tool_route:
       id: CFG-GRAPH-NODES-030
+      status: IMPLEMENTED
+    allow_unauthenticated_tools:
+      id: CFG-GRAPH-NODES-031
       status: IMPLEMENTED
   speculative:
     experimental:
@@ -296,6 +335,9 @@ graph:
     router:
       id: CFG-GRAPH-GATEWAYS-004
       status: IMPLEMENTED
+    bind:
+      id: CFG-GRAPH-GATEWAYS-005
+      status: IMPLEMENTED
   aliases:
     node:
       id: CFG-GRAPH-ALIASES-001
@@ -333,6 +375,9 @@ graph:
       status: IMPLEMENTED
     mcp:
       id: CFG-GRAPH-AGENTS-009
+      status: IMPLEMENTED
+    server_tools_mcp:
+      id: CFG-GRAPH-AGENTS-010
       status: IMPLEMENTED
   fleets:
     repo:
@@ -676,6 +721,8 @@ other:
   CFG-GRAPH-RUNTIMES-103:
     status: IMPLEMENTED
   CFG-GRAPH-RUNTIMES-104:
+    status: IMPLEMENTED
+  CFG-GRAPH-RUNTIMES-105:
     status: IMPLEMENTED
   CFG-GRAPH-MODELS-101:
     status: IMPLEMENTED
