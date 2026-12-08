@@ -213,6 +213,8 @@ done
 unset _v
 # Auth guard (DESIGN.md Security, CFG-CRED-009): llama-server is not a localhost-without-key
 # exception. The final argv must include a --api-key-file (0600 or 0400, not group/world readable).
+# --ensure writes instances/<port>/api-keys, copying a legacy api.key or .secrets file
+# the first time that port's file is missing (#419).
 apply_repack_policy() {
   # Disable weight repacking on RAM-constrained hosts (<32 GiB) unless REPACK=on.
   _rp="${REPACK:-auto}"
