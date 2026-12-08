@@ -814,7 +814,7 @@ nodes:
     role: coder
     host: box
     runtime: llama-b11374-linux-cpu
-    ctx: 8192
+    ctx: 65536
     parallel: 1
     kv_type: q8_0
     flash_attn: true
@@ -826,7 +826,7 @@ nodes:
     load_mode: none
     status: active
     override_reasons:
-      ctx: 'box dogfood mid-size coder; 8192 fits with SmolLM decision co-resident under 16 GiB - 4 GiB reserve; full 262144 not measured here'
+      ctx: 'box dogfood coder for Hermes single mode (scripts/hermes.sh --model dogfood-coder); 65536 meets the hermes-agent 64K floor; measured 2026-12-01 on box beside the SmolLM decision node (coder RSS about 2.7 GiB); full 262144 not measured here'
 
   fleet-guardian:
     model: dolphin3-cyber-8b-q2k

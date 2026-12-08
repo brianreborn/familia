@@ -1141,21 +1141,15 @@ def load_graph(path, check_files=True, host=None):
     return g
 
 
-def local_graph_host(g):
-    """Graph host id for this machine via hosts.*.local_names / hostname, or None."""
+def local_graph_host(g, environ=None, hostname=None):
+    """Graph host id for this machine, or None. Same resolution as start.sh
+    (start_graph.select_host): --host/FAMILIA_HOST, then the hostname pin unless the
+    OS hostname uniquely names another graph host (stale pin), then local_names."""
+    import start_graph
     try:
-        from hostname_pin import resolve_candidate
-        here = resolve_candidate()
-    except ImportError:
-        here = __import__("socket").gethostname().split(".")[0]
-    hosts = g.get("hosts") or {}
-    if here in hosts:
-        return here
-    for hid, h in hosts.items():
-        names = h.get("local_names") or []
-        if here in names or __import__("socket").gethostname() in names:
-            return hid
-    return None
+        return start_graph.select_host(g, environ=environ, hostname=hostname)
+    except start_graph.StartupError:
+        return None
 
 
 def node_for(g, agent):
