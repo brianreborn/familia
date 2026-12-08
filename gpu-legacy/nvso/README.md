@@ -35,12 +35,20 @@ Also mirrored under `/workspace/familia-install-notes/vvram-ssd/` when present.
 # Linux or anywhere with a C compiler. Does not build nvso.ko.
 make tools
 ./tools/nvsoctl -n          # exit 0: ABI and ioctl numbers
+./tools/nvsoctl -l          # read-only NVIDIA PCI inventory (Linux / FreeBSD)
 sh smoke-userspace.sh       # or: make smoke
 ```
 
 `nvsoctl -n` prints the ABI and returns before `open`. A missing device without
 `-n` exits 2. A round-trip step whose ioctl fails, or whose `status` is
 non-zero, exits 3. `-h` exits 0. An unknown option exits 1.
+
+`nvsoctl -l` reads the OS PCI inventory (`/sys/bus/pci/devices` on Linux,
+`/sbin/pciconf -l` on FreeBSD) and prints the vendor and device IDs of
+functions with NVIDIA vendor ID `0x10de`, plus a count. It prints no bus
+address, device name, or subsystem ID. It is static PCI discovery only: it does not bind or load a driver,
+open `/dev/nvso0`, call CUDA, or establish that a device is usable. On Linux,
+`NVSO_PCI_SYSFS_ROOT` can point at a fixture tree for offline tests.
 
 `make all` is the same userspace build as `make tools`. `depend` is a no-op.
 `make -f Makefile.kmod` is the FreeBSD module build. `make kmod` on a host
@@ -76,6 +84,14 @@ established by `c3d9834`. Issue #365 says a module was loaded and a domain was
 created on a FreeBSD host. The issue body does not name the host, the path, or
 the branch, so that report stays unverified. This CI and doc pass does not
 complete #365.
+
+**NVIDIA PCI discovery is separate from the NVSO control device.** `sys/nvso.c`
+registers a nexus-attached soft control device and creates `/dev/nvso0`; it
+does not match or probe NVIDIA PCI functions. `nvsoctl -l` now exposes the
+operating system's static PCI inventory without claiming runtime availability.
+Issue #365's reported device-node/domain progress and its open draft PR #534
+(which changes only `docs/research/swarm-365-galaxy1.md`) do not establish an
+NVIDIA probe or usable GPU runtime.
 
 Soft ABI 2 stores domain, map, queue-geometry, and descriptor summaries in the
 softc (`NVSO_POST_SOFT` on the DMA post path). SandForce/Vertex2 firmware and
