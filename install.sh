@@ -252,7 +252,7 @@ if [ "${INSTALL_NO_PATH:-0}" != 1 ] && [ -f "$PREFIX/scripts/install-cli.sh" ]; 
   sh "$PREFIX/scripts/install-cli.sh" >&2 || echo "install.sh: warning: could not put familia on PATH" >&2
 fi
 
-echo "install.sh: next steps: cd $PREFIX && ./familia   (Charm/gum home — Talk to the protomodel first; legacy: ./familia --legacy-menu)" >&2
+echo "install.sh: next steps: cd $PREFIX && ./familia   (everyday tasks first: Talk to the model, Start, Stop, Status; legacy: ./familia --legacy-menu)" >&2
 _boot_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
 if [ -f "$_boot_lib/call-oneshot.sh" ]; then
   # shellcheck disable=SC1091
@@ -270,11 +270,11 @@ if [ "${INSTALL_NO_START:-0}" = "1" ]; then
   exit 0
 fi
 echo "install.sh: starting FAMILIA..." >&2
-# The installer starts the server in the background and then proves it answers.
-# DETACH_MODE set by the caller wins (screen-attached keeps the old attached session).
-if [ -z "${DETACH_MODE:-}" ]; then DETACH_MODE=nohup; export DETACH_MODE; fi
+# The installer starts the server the same way the menu's "Start the model" does (in the
+# background, pid recorded so Status and Stop find it), then proves it answers.
 rm -f "$PREFIX/.cache/start-mode" 2>/dev/null || true
-_start_rc=0; sh "$PREFIX/start.sh" || _start_rc=$?
+_start_rc=0
+( cd "$PREFIX" && python3 "$PREFIX/scripts/home_catalog.py" models start --apply ) || _start_rc=$?
 [ "$_start_rc" = 0 ] || die "start.sh failed (exit $_start_rc; see the message above). Fix it, then re-run: sh $PREFIX/start.sh"
 if [ "${INSTALL_SELFTEST:-1}" = 0 ]; then
   echo "install.sh: self-test skipped (INSTALL_SELFTEST=0). Run it later: python3 $PREFIX/scripts/selftest.py" >&2

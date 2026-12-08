@@ -708,6 +708,11 @@ def stop_recorded(kind):
                 say("identity was not recorded; refusing to signal")
         else:
             say("no %s process recorded by this menu" % kind)
+        if kind == "models" and server_answer_line().endswith("answering with this instance's key"):
+            say("a model server still answers on :%d, but this menu did not start it, so it was not "
+                "signalled. Stop it where it was started, or start it from this menu next time "
+                "(Start the model records it)." % _port())
+            return 1
         return 0
     pid = int(rec["pid"])
     started, cmd = process_identity(pid)
@@ -831,6 +836,21 @@ def _linux_port_listening(port):
             if len(fields) >= 4 and fields[1].endswith(":" + port_hex) and fields[3] == "0A":
                 return True
     return False if saw_table else None
+
+
+def server_answer_line():
+    """One line: does a model server answer on this instance's port with its key?"""
+    port = _port()
+    try:
+        import familia_auth
+        rc = familia_auth.probe("http://127.0.0.1:%d" % port, timeout=3)
+    except Exception as exc:  # noqa: BLE001 - status must not crash on a probe error
+        return "server on :%d: could not be probed (%s)" % (port, type(exc).__name__)
+    words = {0: "answering with this instance's key",
+             3: "nothing listening",
+             4: "listening but REJECTS this instance's key",
+             5: "something is listening but does not answer as a model server (yet)"}
+    return "server on :%d: %s" % (port, words.get(rc, "probe result %s" % rc))
 
 
 def describe_record(kind):
@@ -994,6 +1014,7 @@ def models_status(_apply, _extra):
     if doc is None:
         return 1
     say("count: %d" % len(section(doc, "models")))
+    say(server_answer_line())
     describe_record("models")
     say("screen familia-server: %s (informational; stop follows the recorded pid and port)" % screen_session())
     log_lines()
