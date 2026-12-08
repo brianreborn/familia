@@ -18,7 +18,7 @@ variables win over the file.
 | SWARM_LLAMA_SERVER | llama-server binary (CPU build) | required |
 | SWARM_MODEL_KEY_FILE | API key file (`--api-key-file`), mode 600, the same key the loop uses | required |
 | SWARM_MODEL_PORT | loopback port (bind is always 127.0.0.1) | 18114 |
-| SWARM_MODEL_CTX / SWARM_MODEL_THREADS | context / threads | 4096 / 2 |
+| SWARM_MODEL_CTX / SWARM_MODEL_THREADS | context / threads | 8192 / 3 (measured profile; -np 1 -ngl 0 --reasoning-budget 0 are fixed) |
 | SWARM_MODEL_RESTART_MAX | plain loop: restarts before giving up (0 = unlimited) | 0 |
 | SWARM_MODEL_BACKOFF_MAX | plain loop: longest wait between restarts, seconds | 60 |
 

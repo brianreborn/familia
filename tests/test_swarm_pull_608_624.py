@@ -117,7 +117,7 @@ class SwarmModes(unittest.TestCase):
         self.assertTrue(nonce)
         self.assertEqual(len(calls), 3)
         self.assertTrue(calls[0][1])
-        self.assertIn("Think step by step", calls[0][0])
+        self.assertNotIn("Think step by step", calls[0][0])  # no think lead (2026-12-08)
         self.assertIn("Self-critique", calls[1][0])
         self.assertIn("Refine", calls[2][0])
         self.assertIn("high-effort", how)

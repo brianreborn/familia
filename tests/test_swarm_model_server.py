@@ -110,3 +110,12 @@ def test_unit_is_user_level_and_opt_in():
     assert "User=" not in text
     assert os.access(SCRIPT, os.X_OK)
     assert stat.S_IMODE(SCRIPT.stat().st_mode) & 0o002 == 0
+
+
+def test_dry_run_uses_the_measured_profile(tmp_path):
+    # Box measurement 2026-12-08: -c 8192 -np 1 -t 3 -ngl 0 --reasoning-budget 0.
+    r = _run(_env(tmp_path), "--dry-run")
+    assert r.returncode == 0, r.stderr
+    out = r.stdout.split()
+    for flag, val in (("-c", "8192"), ("-np", "1"), ("-t", "3"), ("-ngl", "0"), ("--reasoning-budget", "0")):
+        assert out[out.index(flag) + 1] == val, flag

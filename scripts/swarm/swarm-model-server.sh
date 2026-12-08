@@ -14,7 +14,8 @@
 #   SWARM_LLAMA_SERVER      llama-server binary (required)
 #   SWARM_MODEL_KEY_FILE    API key file passed as --api-key-file (required, not group/world readable)
 #   SWARM_MODEL_PORT        loopback port (default 18114); bind is always 127.0.0.1
-#   SWARM_MODEL_CTX         context (default 4096)   SWARM_MODEL_THREADS  threads (default 2)
+#   SWARM_MODEL_CTX         context (default 8192)   SWARM_MODEL_THREADS  threads (default 3)
+#   Fixed: -np 1 -ngl 0 --reasoning-budget 0 (the measured profile, no think lead).
 #   SWARM_MODEL_RESTART_MAX restarts before giving up, 0 = unlimited (default 0)
 #   SWARM_MODEL_BACKOFF_MAX longest wait between restarts in seconds (default 60)
 # systemd --user unit: packaging/systemd-user/familia-swarm-model.service.
@@ -25,7 +26,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run|-n) MODE=dry ;;
     --once) MODE=once ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'swarm-model-server: unknown arg %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
@@ -51,8 +52,8 @@ GGUF=${SWARM_MODEL_GGUF:-}
 BIN=${SWARM_LLAMA_SERVER:-}
 KEYF=${SWARM_MODEL_KEY_FILE:-}
 PORT=${SWARM_MODEL_PORT:-18114}
-CTX=${SWARM_MODEL_CTX:-4096}
-THREADS=${SWARM_MODEL_THREADS:-2}
+CTX=${SWARM_MODEL_CTX:-8192}
+THREADS=${SWARM_MODEL_THREADS:-3}
 RMAX=${SWARM_MODEL_RESTART_MAX:-0}
 BMAX=${SWARM_MODEL_BACKOFF_MAX:-60}
 for n in "$PORT" "$CTX" "$THREADS" "$RMAX" "$BMAX"; do
@@ -63,7 +64,7 @@ done
 [ -n "$KEYF" ] || die "SWARM_MODEL_KEY_FILE is not set (the server never runs without a key)" 2
 
 set -- "$BIN" -m "$GGUF" --host 127.0.0.1 --port "$PORT" -c "$CTX" -np 1 -t "$THREADS" -ngl 0 \
-  --api-key-file "$KEYF"
+  --reasoning-budget 0 --api-key-file "$KEYF"
 if [ "$MODE" = dry ]; then
   printf '%s\n' "$*"
   exit 0
