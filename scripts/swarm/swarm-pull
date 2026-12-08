@@ -117,9 +117,11 @@ class ApiBudgetExhausted(Exception):
 
 def api_budget_cap():
     try:
-        return int(env("SWARM_MAX_API_CALLS", "80") or "80")
+        # 0 = off (default). Workers stay as active as GitHub's real rate
+        # limit allows; the niceness keeps them from hurting the host.
+        return max(0, int(env("SWARM_MAX_API_CALLS", "0") or "0"))
     except Exception:
-        return 80
+        return 0
 
 
 def api_window_sec():
@@ -605,15 +607,32 @@ def _store_rate(headers, status):
     _LAST_HTTP["link"] = headers.get("link") or ""
 
 
+RATE_WAIT_MAX = 3660  # GitHub's primary window is one hour; cap a bad header
+
+
 def _rate_wait_seconds():
+    """Seconds until GitHub says we may call again: Retry-After, else the
+    X-RateLimit-Reset epoch. No 120 s cap: wait out the real reset."""
     now = time.time()
     ra = _LAST_HTTP.get("retry_after")
     if ra:
-        return max(1, min(int(ra), 120))
+        return max(1, min(int(ra), RATE_WAIT_MAX))
     reset = _LAST_HTTP.get("reset")
     if reset:
-        return max(1, min(int(reset - now), 120))
+        return max(1, min(int(reset - now) + 1, RATE_WAIT_MAX))
     return 15
+
+
+def _rate_pause_before_call():
+    """A successful response that reported X-RateLimit-Remaining: 0 means
+    the next call would be refused. Sleep until the reset, then continue."""
+    if _LAST_HTTP.get("remaining") != 0 or not _LAST_HTTP.get("reset"):
+        return
+    if _LAST_HTTP.get("reset") - time.time() <= 0:
+        return
+    wait = _rate_wait_seconds()
+    log("GitHub rate limit remaining 0; sleeping %ss until reset" % wait)
+    time.sleep(wait)
 
 
 class AmbiguousWrite(ForgeError):
@@ -650,8 +669,11 @@ def gh_api(method, path, data=None, uncached=False, params=None, headers=None,
     if idempotent is None:
         idempotent = method.upper() in ("GET", "HEAD")
     _refuse_outside_token_scope(method, path)
-    for attempt in range(5):
+    attempt = 0
+    rate_waits = 0
+    while attempt < 5:
         _api_budget_take()
+        _rate_pause_before_call()
         cmd = [gh_bin(), "api", "-X", method, "--include", path]
         if uncached:
             cmd += ["-H", "Cache-Control: no-cache", "--cache", "0"]
@@ -688,6 +710,7 @@ def gh_api(method, path, data=None, uncached=False, params=None, headers=None,
                 raise AmbiguousWrite("%s %s: %s" % (method, path, msg))
             last_err = ForgeError(msg)
             time.sleep(min(2 ** attempt, 30))
+            attempt += 1
             continue
         try:
             return parse_gh_include(raw, err, p.returncode)
@@ -695,9 +718,12 @@ def gh_api(method, path, data=None, uncached=False, params=None, headers=None,
             last_err = e
             status = _LAST_HTTP.get("status") or 0
             msg = str(e).lower()
-            if is_rate_limited(status, msg):
+            if is_rate_limited(status, msg) and rate_waits < 3:
+                # Real GitHub rate limit: wait until its reset and retry.
+                # Rate-limit waits do not use up the transient-error tries.
+                rate_waits += 1
                 wait = _rate_wait_seconds()
-                log("rate limited HTTP %s; sleep %ss (attempt %s)" % (status, wait, attempt + 1))
+                log("rate limited HTTP %s; sleeping %ss until reset, then continue (wait %s)" % (status, wait, rate_waits))
                 time.sleep(wait)
                 continue
             raise
@@ -6280,7 +6306,7 @@ def main(argv):
             "     token: issues:write for comments (triage hollow markers included);\n"
             "       pull-requests:write only for a COMMENT review. No dismiss,\n"
             "       merge, or contents write.\n"
-            "     SWARM_MAX_API_CALLS (per loop iteration, default 80)\n"
+            "     SWARM_MAX_API_CALLS (per loop iteration, default 0 = off)\n"
             "     SWARM_API_WINDOW_SEC (budget window outside the loop, default 3600)\n"
             "     SWARM_API_RESERVE (extra calls for claim/heartbeat/release, default 20)\n"
             "     SWARM_PREJOB_LEASE_MIN (heartbeat before a job below this, default 45)\n"
@@ -6329,5 +6355,30 @@ def main(argv):
         release_lock()
 
 
+def lower_to_idle_priority():
+    """Idle priority for the swarm loop (and anything it starts): nice 19 on
+    Linux/Termux, 20 on FreeBSD/BSD; ionice idle class where ionice exists.
+    Same pattern as bench_idle.idle_niceness. SWARM_IDLE_PRIORITY=0 opts out."""
+    if env("SWARM_IDLE_PRIORITY", "1") == "0":
+        return
+    try:
+        target = 19 if sys.platform.startswith(("linux", "cygwin")) else 20
+        current = os.nice(0)
+        if current < target:
+            os.nice(target - current)
+    except (OSError, AttributeError):
+        pass
+    try:
+        import shutil
+        ionice = shutil.which("ionice")
+        if ionice:
+            subprocess.run([ionice, "-c3", "-p", str(os.getpid())],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=10, check=False)
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    lower_to_idle_priority()
     sys.exit(main(sys.argv) or 0)

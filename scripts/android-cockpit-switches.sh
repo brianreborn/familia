@@ -102,7 +102,7 @@ SWARM_MODEL_MAX_TOKENS=700
 SWARM_MODEL_THINK_TOKENS=800
 SWARM_MIN_MEM_GIB=""
 SWARM_MAX_LOAD1=""
-SWARM_MAX_API_CALLS=80
+SWARM_MAX_API_CALLS=0
 SWARM_API_WINDOW_SEC=3600
 FLEET_ARM=0
 SWARM_CONFIG_FILE="$HOME/swarm/swarm-pull.conf"
@@ -791,7 +791,7 @@ secure_default_for() {
     SWARM_MODEL_MAX_TOKENS) printf '%s' 700 ;;
     SWARM_MODEL_THINK_TOKENS) printf '%s' 800 ;;
     SWARM_UPSTREAM_PORT) printf '%s' 9941 ;;
-    SWARM_MAX_API_CALLS) printf '%s' 80 ;;
+    SWARM_MAX_API_CALLS) printf '%s' 0 ;;
     SWARM_API_WINDOW_SEC) printf '%s' 3600 ;;
     *) printf '%s' "" ;;
   esac
