@@ -14,7 +14,10 @@
 #   SWARM_LLAMA_SERVER      llama-server binary (required)
 #   SWARM_MODEL_KEY_FILE    API key file passed as --api-key-file (required, not group/world readable)
 #   SWARM_MODEL_PORT        loopback port (default 18114); bind is always 127.0.0.1
-#   SWARM_MODEL_CTX         context (default 4096)   SWARM_MODEL_THREADS  threads (default 2)
+#   SWARM_MODEL_PURPOSE     pr-review (default), triage, chat or code: every other
+#                           llama-server flag (context, threads, reasoning) comes from
+#                           that purpose's profile in config/model-serving.json, the one
+#                           source the qualification gate checks (docs/model-qualification.md)
 #   SWARM_MODEL_RESTART_MAX restarts before giving up, 0 = unlimited (default 0)
 #   SWARM_MODEL_BACKOFF_MAX longest wait between restarts in seconds (default 60)
 # systemd --user unit: packaging/systemd-user/familia-swarm-model.service.
@@ -25,7 +28,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run|-n) MODE=dry ;;
     --once) MODE=once ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'swarm-model-server: unknown arg %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
@@ -39,7 +42,7 @@ if [ -f "$ENVF" ]; then
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
       SWARM_MODEL_GGUF=*|SWARM_LLAMA_SERVER=*|SWARM_MODEL_KEY_FILE=*|SWARM_MODEL_PORT=*|\
-SWARM_MODEL_CTX=*|SWARM_MODEL_THREADS=*|SWARM_MODEL_RESTART_MAX=*|SWARM_MODEL_BACKOFF_MAX=*)
+SWARM_MODEL_PURPOSE=*|SWARM_MODEL_RESTART_MAX=*|SWARM_MODEL_BACKOFF_MAX=*)
         k=${line%%=*}; v=${line#*=}
         eval "_cur=\${$k:-}"
         [ -n "$_cur" ] || export "$k=$v" ;;
@@ -51,19 +54,26 @@ GGUF=${SWARM_MODEL_GGUF:-}
 BIN=${SWARM_LLAMA_SERVER:-}
 KEYF=${SWARM_MODEL_KEY_FILE:-}
 PORT=${SWARM_MODEL_PORT:-18114}
-CTX=${SWARM_MODEL_CTX:-4096}
-THREADS=${SWARM_MODEL_THREADS:-2}
+PURPOSE=${SWARM_MODEL_PURPOSE:-pr-review}
 RMAX=${SWARM_MODEL_RESTART_MAX:-0}
 BMAX=${SWARM_MODEL_BACKOFF_MAX:-60}
-for n in "$PORT" "$CTX" "$THREADS" "$RMAX" "$BMAX"; do
+for n in "$PORT" "$RMAX" "$BMAX"; do
   case "$n" in ''|*[!0-9]*) die "numeric setting expected, got '$n'" 2 ;; esac
 done
 [ -n "$GGUF" ] || die "SWARM_MODEL_GGUF is not set" 2
 [ -n "$BIN" ] || die "SWARM_LLAMA_SERVER is not set" 2
 [ -n "$KEYF" ] || die "SWARM_MODEL_KEY_FILE is not set (the server never runs without a key)" 2
 
-set -- "$BIN" -m "$GGUF" --host 127.0.0.1 --port "$PORT" -c "$CTX" -np 1 -t "$THREADS" -ngl 0 \
-  --api-key-file "$KEYF"
+[ -z "${SWARM_MODEL_CTX:-}${SWARM_MODEL_THREADS:-}" ] || \
+  die "SWARM_MODEL_CTX/SWARM_MODEL_THREADS are gone; set server flags in config/model-serving.json" 2
+QUALIFY="$(dirname -- "$0")/../models/qualify.py"
+# Flags are plain words (no spaces or quotes): the profile loader refuses
+# bind, port, model and key flags, and the word split below is intended.
+PROFILE=$(python3 "$QUALIFY" profile --purpose "$PURPOSE" --format args) || \
+  die "no serving profile for $PURPOSE in config/model-serving.json" 2
+case "$PROFILE" in *"'"*|*'"'*) die "serving profile flags must be plain words" 2 ;; esac
+# shellcheck disable=SC2086
+set -- "$BIN" -m "$GGUF" --host 127.0.0.1 --port "$PORT" $PROFILE --api-key-file "$KEYF"
 if [ "$MODE" = dry ]; then
   printf '%s\n' "$*"
   exit 0

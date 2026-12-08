@@ -2689,10 +2689,13 @@ def model_http(url, prompt, max_tokens, thinking=False):
     }
     # No "tools" in the request. Nothing here runs tool calls, so offering
     # them only invites a tool-call reply that has no text (#888).
-    # No client sampler or thinking override: the server flags, the GGUF's
-    # embedded sampling keys and the chat template decide (a client temperature
-    # or enable_thinking beats them and made LFM3 loop). `thinking` only sizes
-    # the token budget and the prompt lead; it is not sent on the wire.
+    # Request fields (sampler, chat_template_kwargs) come only from the
+    # purpose's profile in config/model-serving.json, the same fields the
+    # model was qualified with (scripts/models/qualify.py). None are set here.
+    # `thinking` only sizes the token budget and the prompt lead.
+    for k, v in serving_client_fields(_MODEL_PURPOSE).items():
+        if k not in ("model", "messages", "max_tokens", "tools", "stream"):
+            payload[k] = v
     body = json.dumps(payload).encode("utf-8")
     # A configured key goes on the first request, to a loopback URL only,
     # so a keyed server is not asked once without it. A non-loopback URL
@@ -3153,6 +3156,18 @@ def require_qualified(purpose):
     if not ok:
         raise ModelNotQualified("model not qualified for %s: %s" % (purpose, why))
     return why
+
+
+def serving_client_fields(purpose):
+    """Request fields of the purpose's serving profile; {} when there is none
+    (the gate has already refused an unproven model by then)."""
+    try:
+        mod = _qualify_module()
+        if mod is None:
+            return {}
+        return dict(mod.serving_profile(purpose, mod.host_id())["client"])
+    except Exception:
+        return {}
 
 
 def set_model_purpose(purpose):

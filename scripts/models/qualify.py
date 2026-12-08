@@ -30,6 +30,8 @@ Usage:
                    [--purpose ...] [--registry F] [--out F] -- [server args]
                    (starts its own loopback server, runs, stops it)
   qualify.py gate  --purpose P [--url URL]    exit 0 qualified, 3 not
+  qualify.py profile --purpose P [--host H] [--format args|json]
+                   the purpose's server flags from config/model-serving.json
   qualify.py show  [--registry F]
 
 Stdlib only. ASCII output. Never prints keys.
@@ -59,6 +61,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 TASKS_FILE = HERE / "qual_tasks.json"
 DEFAULT_REGISTRY = REPO / "config" / "qualified-models.json"
+DEFAULT_SERVING = REPO / "config" / "model-serving.json"
 SWARM_PULL = REPO / "scripts" / "swarm" / "swarm-pull"
 PURPOSES = ("pr-review", "triage", "chat", "code")
 ECHO_N = 8
@@ -329,6 +332,29 @@ def identity_for_url(url, env=None):
     return ident
 
 
+# ---------- serving profiles (the one source of server flags) ----------
+
+def serving_path(env=None):
+    env = os.environ if env is None else env
+    return Path(env.get("FAMILIA_MODEL_SERVING") or str(DEFAULT_SERVING))
+
+
+def serving_profile(purpose, host, path=None):
+    """{"server_args": [...], "client": {...}} for a purpose on a host."""
+    obj = json.loads(Path(path or serving_path()).read_text(encoding="utf-8"))
+    base = (obj.get("profiles") or {}).get(purpose)
+    if not isinstance(base, dict) or not isinstance(base.get("server_args"), list):
+        raise QualError("no serving profile for %s" % purpose)
+    over = ((obj.get("hosts") or {}).get(host) or {}).get(purpose) or {}
+    prof = {"server_args": list(over.get("server_args", base["server_args"])),
+            "client": dict(over.get("client", base.get("client") or {}))}
+    for a in prof["server_args"]:
+        if not isinstance(a, str) or a.split("=", 1)[0] in _DROP_WITH_VALUE:
+            raise QualError("serving profile %s may not set %r (bind, port, model and key are not profile flags)"
+                            % (purpose, a))
+    return prof
+
+
 # ---------- registry and gate ----------
 
 def registry_path(env=None):
@@ -358,7 +384,8 @@ def save_registry(obj, path=None):
 
 
 def _rkey(r):
-    return (r.get("host"), r.get("model_sha256"), r.get("args_sha256"), r.get("purpose"))
+    return (r.get("host"), r.get("model_sha256"), r.get("args_sha256"), r.get("purpose"),
+            r.get("client_sha256", client_sha256(None)), r.get("prompt_profile", "swarm"))
 
 
 def upsert(reg, record):
@@ -375,9 +402,11 @@ def _max_age_days(env):
 
 
 def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_days=DEFAULT_MAX_AGE_DAYS,
-                    suite=None):
+                    suite=None, client_sha=None):
     """(ok, reason). ok only for a PASS record that matches host, purpose,
-    model sha, args sha and the current suite version, and is not too old."""
+    model sha, args sha, client fields, the swarm prompt and the current
+    suite version, and is not too old."""
+    client_sha = client_sha or client_sha256(None)
     if purpose not in PURPOSES:
         return False, "unknown purpose %r" % purpose
     suite = suite or suite_version()
@@ -391,6 +420,12 @@ def check_qualified(reg, host, purpose, model_sha, args_sha, now=None, max_age_d
     args = [r for r in model if r.get("args_sha256") == args_sha]
     if not args:
         return False, "server args changed since qualification (args %s)" % args_sha[:12]
+    args = [r for r in args if r.get("prompt_profile", "swarm") == "swarm"]
+    if not args:
+        return False, "only qualified with an experiment prompt, not the swarm prompt"
+    args = [r for r in args if r.get("client_sha256", client_sha256(None)) == client_sha]
+    if not args:
+        return False, "request fields changed since qualification"
     cur = [r for r in args if r.get("suite_version") == suite]
     if not cur:
         return False, "qualification is from an older task suite"
@@ -417,10 +452,17 @@ def gate_for_env(purpose, env=None):
             return False, "one-shot GGUF mode cannot be qualified; serve the model with llama-server"
         return False, "no model configured"
     try:
+        host = host_id(env)
+        prof = serving_profile(purpose, host, serving_path(env))
         ident = identity_for_url(url, env)
+        want = args_sha256(canonical_args(prof["server_args"]))
+        if ident["args_sha256"] != want:
+            return False, ("server flags %s differ from config/model-serving.json %s for %s; restart the "
+                           "server from the profile" % (" ".join(ident["args"]),
+                                                        " ".join(prof["server_args"]), purpose))
         reg = load_registry(registry_path(env))
-        return check_qualified(reg, host_id(env), purpose, ident["model_sha256"], ident["args_sha256"],
-                               max_age_days=_max_age_days(env))
+        return check_qualified(reg, host, purpose, ident["model_sha256"], ident["args_sha256"],
+                               max_age_days=_max_age_days(env), client_sha=client_sha256(prof["client"]))
     except (QualError, OSError, ValueError) as e:
         return False, "qualification check failed: %s" % e
 
@@ -513,14 +555,19 @@ def review_checks(answer, diff, task):
     return fails
 
 
+def _has_word(low, w):
+    """Whole-word match ("second" is not in "seconds")."""
+    return re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(w.lower()), low) is not None
+
+
 def mention_checks(answer, task):
     fails = []
     low = answer.lower()
     anyw = task.get("must_mention_any") or []
-    if anyw and not any(w.lower() in low for w in anyw):
+    if anyw and not any(_has_word(low, w) for w in anyw):
         fails.append("misses the known point (%s)" % "/".join(anyw[:3]))
     for w in task.get("must_mention_all") or []:
-        if not re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(w.lower()), low):
+        if not _has_word(low, w):
             fails.append("misses %r" % w)
     return fails
 
@@ -596,11 +643,16 @@ def build_prompt(purpose, spec, task, nonce="qualnonce0123abcd"):
     return lead + task["user"], ""
 
 
-def chat(url, prompt, max_tokens, key="", timeout=900):
-    """One request shaped like swarm-pull model_http: no sampler or thinking
-    override, no tools. Returns (content, finish, completion_tokens, timings, wall_s)."""
-    body = json.dumps({"model": "local", "messages": [{"role": "user", "content": prompt}],
-                       "max_tokens": max_tokens}).encode("utf-8")
+def chat(url, prompt, max_tokens, key="", timeout=900, client=None):
+    """One request shaped like swarm-pull model_http: no tools, and only the
+    client fields given (the serving profile's, else none).
+    Returns (content, finish, completion_tokens, timings, wall_s, reasoning_chars)."""
+    payload = {"model": "local", "messages": [{"role": "user", "content": prompt}],
+               "max_tokens": max_tokens}
+    for k, v in (client or {}).items():
+        if k not in ("model", "messages", "max_tokens", "tools", "stream"):
+            payload[k] = v
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=body,
                                  headers={"Content-Type": "application/json"})
     if key:
@@ -636,6 +688,10 @@ def score_task(purpose, spec, task, content, finish, prompt, diff, wall):
         fails.append("unclosed <think>")
     if content.strip() and not answer.strip():
         fails.append("only thinking, no answer")
+    if re.search(r"(?i)</?think>", answer):
+        # A stray tag (say a template-opened <think> closed in the text):
+        # swarm-pull would publish the reasoning before it.
+        fails.append("stray think tag in the answer")
     # Code may restate the spec in a docstring or comment; the echo that
     # matters there is in the code and the prose around it.
     r = echo_ratio(_strip_doc(answer) if purpose == "code" else answer, prompt)
@@ -662,16 +718,21 @@ def score_task(purpose, spec, task, content, finish, prompt, diff, wall):
     return fails, answer, r
 
 
-def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None):
+def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None, client=None,
+                think_lead=True):
     tasks = tasks or load_tasks()
-    spec = tasks["purposes"][purpose]
+    spec = dict(tasks["purposes"][purpose])
+    if not think_lead:
+        spec["think_lead"] = False
     chat_fn = chat_fn or chat
     results = []
     for task in spec["tasks"]:
         prompt, diff = build_prompt(purpose, spec, task)
         try:
-            content, finish, ntok, timings, wall, rchars = chat_fn(
-                url, prompt, spec["max_tokens"], key, timeout=spec["max_latency_s"] + 60)
+            kw = {"timeout": spec["max_latency_s"] + 60}
+            if client:
+                kw["client"] = client
+            content, finish, ntok, timings, wall, rchars = chat_fn(url, prompt, spec["max_tokens"], key, **kw)
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, ValueError) as e:
             results.append({"id": task["id"], "pass": False, "fails": ["request failed: %s" % type(e).__name__]})
             continue
@@ -692,7 +753,12 @@ def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None)
     return results
 
 
-def make_record(host, purpose, ident, results, rss=None, commit=None, now=None):
+def client_sha256(client):
+    return hashlib.sha256(json.dumps(client or {}, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def make_record(host, purpose, ident, results, rss=None, commit=None, now=None, client=None,
+                think_lead=True):
     now = now or datetime.now(timezone.utc)
     lat = sorted(r["latency_s"] for r in results if r.get("latency_s") is not None)
     tps = [r["tok_s"] for r in results if r.get("tok_s")]
@@ -700,6 +766,8 @@ def make_record(host, purpose, ident, results, rss=None, commit=None, now=None):
         "host": host, "purpose": purpose,
         "model": ident["model"], "model_sha256": ident["model_sha256"], "quant": ident["quant"],
         "args": ident["args"], "args_sha256": ident["args_sha256"], "llama_build": ident["llama_build"],
+        "client": dict(client or {}), "client_sha256": client_sha256(client),
+        "prompt_profile": "swarm" if think_lead else "no-think-lead",
         "suite_version": suite_version(), "commit": commit or git_commit(),
         "date": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "verdict": "PASS" if results and all(r["pass"] for r in results) else "FAIL",
@@ -742,14 +810,15 @@ def _purposes(arg):
     return ps
 
 
-def qualify_url(url, purposes, host, ident, key="", registry=None, out=None, pid=None):
+def qualify_url(url, purposes, host, ident, key="", registry=None, out=None, pid=None, client=None,
+                think_lead=True):
     reg = load_registry(registry)
     records = []
     for purpose in purposes:
         log("%s: %s on %s" % (ident["model"], purpose, host))
-        results = run_purpose(url, purpose, key=key)
+        results = run_purpose(url, purpose, key=key, client=client, think_lead=think_lead)
         rss = pid_rss_mib(pid)[1] if pid else None
-        rec = make_record(host, purpose, ident, results, rss=rss)
+        rec = make_record(host, purpose, ident, results, rss=rss, client=client, think_lead=think_lead)
         records.append(rec)
         # Full answers go to --out (local evidence) only, not the registry.
         slim = dict(rec, tasks=[{k: v for k, v in t.items() if k != "answer"} for t in rec["tasks"]])
@@ -760,6 +829,32 @@ def qualify_url(url, purposes, host, ident, key="", registry=None, out=None, pid
     if out:
         Path(out).write_text(json.dumps(records, indent=2) + "\n")
     return records
+
+
+def rescore(records, tasks=None):
+    """Score saved answers again with this harness (no model call). Keeps the
+    measurement commit in "commit" and records the scorer in "scored_by"."""
+    tasks = tasks or load_tasks()
+    out = []
+    for rec in records:
+        purpose = rec["purpose"]
+        spec = dict(tasks["purposes"][purpose])
+        if rec.get("prompt_profile") == "no-think-lead":
+            spec["think_lead"] = False
+        by_id = {t["id"]: t for t in spec["tasks"]}
+        new_tasks = []
+        for t in rec["tasks"]:
+            t = dict(t)
+            if "answer" in t and t["id"] in by_id:
+                prompt, diff = build_prompt(purpose, spec, by_id[t["id"]])
+                fails, _a, er = score_task(purpose, spec, by_id[t["id"]], t["answer"], t.get("finish", ""),
+                                           prompt, diff, t.get("latency_s") or 0)
+                t["fails"], t["pass"], t["echo"] = fails, not fails, round(er, 3)
+            new_tasks.append(t)
+        r = dict(rec, tasks=new_tasks, scored_by=git_commit(), suite_version=suite_version())
+        r["verdict"] = "PASS" if new_tasks and all(x["pass"] for x in new_tasks) else "FAIL"
+        out.append(r)
+    return out
 
 
 def _wait_health(url, proc, timeout=300):
@@ -786,7 +881,7 @@ def _port_free(port):
 
 
 def serve_and_qualify(binary, model, port, server_args, purposes, host, registry=None, out=None,
-                      min_free_mib=None, log_path=None):
+                      min_free_mib=None, log_path=None, client=None, think_lead=True):
     """Start a private loopback llama-server, qualify it, stop it (one SIGTERM,
     then wait). Refuses a busy port and too little free RAM."""
     if not _port_free(port):
@@ -805,7 +900,8 @@ def serve_and_qualify(binary, model, port, server_args, purposes, host, registry
         _wait_health(url, proc)
         ident = identity_from_argv(argv)
         ident["source"] = "own"
-        return qualify_url(url, purposes, host, ident, registry=registry, out=out, pid=proc.pid)
+        return qualify_url(url, purposes, host, ident, registry=registry, out=out, pid=proc.pid,
+                           client=client, think_lead=think_lead)
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
@@ -816,6 +912,15 @@ def serve_and_qualify(binary, model, port, server_args, purposes, host, registry
                 proc.wait(timeout=10)
         if lf is not subprocess.DEVNULL:
             lf.close()
+
+
+def _client(text):
+    if not text:
+        return None
+    obj = json.loads(text)
+    if not isinstance(obj, dict):
+        raise SystemExit("--client must be a JSON object")
+    return obj
 
 
 def main(argv=None):
@@ -833,6 +938,10 @@ def main(argv=None):
     s.add_argument("--server-log")
     s.add_argument("server_args", nargs=argparse.REMAINDER)
     for p in (r, s):
+        p.add_argument("--client", default="", help="JSON object of request fields (temperature, "
+                       "chat_template_kwargs, ...); part of the qualified identity")
+        p.add_argument("--no-think-lead", action="store_true",
+                       help="experiment only: drop swarm-pull's think lead (recorded as prompt_profile)")
         p.add_argument("--host", default="")
         p.add_argument("--purpose", default="all")
         p.add_argument("--registry", default="")
@@ -840,6 +949,14 @@ def main(argv=None):
     g = sub.add_parser("gate")
     g.add_argument("--purpose", required=True)
     g.add_argument("--url", default="")
+    rs = sub.add_parser("rescore", help="score saved --out answers again (no model call)")
+    rs.add_argument("files", nargs="+")
+    rs.add_argument("--registry", default="")
+    rs.add_argument("--write-registry", action="store_true")
+    pf = sub.add_parser("profile")
+    pf.add_argument("--purpose", required=True)
+    pf.add_argument("--host", default="")
+    pf.add_argument("--format", choices=("args", "json"), default="args")
     sh = sub.add_parser("show")
     sh.add_argument("--registry", default="")
     a = ap.parse_args(argv)
@@ -850,6 +967,27 @@ def main(argv=None):
         ok, why = gate_for_env(a.purpose, env)
         print(("qualified: " if ok else "not qualified: ") + why)
         return 0 if ok else 3
+    if a.cmd == "rescore":
+        reg = load_registry(a.registry or None)
+        for f in a.files:
+            recs = rescore(json.loads(Path(f).read_text()))
+            Path(f).write_text(json.dumps(recs, indent=2) + "\n")
+            for r in recs:
+                print("%-44s %-10s %s %s" % (r["model"][:44], r["purpose"], r["verdict"],
+                      "; ".join("%s:%s" % (t["id"], ",".join(t["fails"]) or "ok") for t in r["tasks"])))
+                if a.write_registry:
+                    upsert(reg, dict(r, tasks=[{k: v for k, v in t.items() if k != "answer"} for t in r["tasks"]]))
+        if a.write_registry:
+            save_registry(reg, a.registry or None)
+        return 0
+    if a.cmd == "profile":
+        import shlex
+        prof = serving_profile(a.purpose, a.host or host_id())
+        if a.format == "json":
+            print(json.dumps(prof, sort_keys=True))
+        else:
+            print(" ".join(shlex.quote(x) for x in prof["server_args"]))
+        return 0
     if a.cmd == "show":
         for rec in load_registry(a.registry or None)["records"]:
             print("%-8s %-10s %-44s %-6s %s tok/s=%s max_s=%s ram=%s" % (
@@ -865,12 +1003,25 @@ def main(argv=None):
             raise SystemExit("cannot find the server process; pass --server-pid")
         ident = identity_from_argv(pid_argv(pid))
         recs = qualify_url(a.url, _purposes(a.purpose), a.host or host_id(), ident,
-                           key=read_key(a.key_file), registry=a.registry or None, out=a.out or None, pid=pid)
+                           key=read_key(a.key_file), registry=a.registry or None, out=a.out or None, pid=pid,
+                           client=_client(a.client), think_lead=not a.no_think_lead)
     elif a.cmd == "serve":
         extra = [x for x in a.server_args if x != "--"]
-        recs = serve_and_qualify(a.llama_server, a.model, a.port, extra, _purposes(a.purpose),
-                                 a.host or host_id(), registry=a.registry or None, out=a.out or None,
-                                 min_free_mib=a.min_free_mib, log_path=a.server_log)
+        host = a.host or host_id()
+        client = _client(a.client)
+        recs = []
+        for purpose in _purposes(a.purpose):
+            # No flags given: the purpose's serving profile, the same source
+            # the production server and swarm-pull use.
+            prof = serving_profile(purpose, host)
+            recs += serve_and_qualify(a.llama_server, a.model, a.port, extra or prof["server_args"], [purpose],
+                                      host, registry=a.registry or None,
+                                      out=(a.out + "." + purpose) if a.out else None,
+                                      min_free_mib=a.min_free_mib, log_path=a.server_log,
+                                      client=prof["client"] if client is None else client,
+                                      think_lead=not a.no_think_lead)
+        if a.out:
+            Path(a.out).write_text(json.dumps(recs, indent=2) + "\n")
     else:
         ap.print_help()
         return 2

@@ -74,3 +74,25 @@ One model at a time, CPU only, on a free loopback port of your own:
 afterwards. To qualify a server that is already running with its production
 flags, use `run --url URL` (it reads the server argv from /proc). Pass the
 exact flags the loop's server will use: a PASS is only valid for those flags.
+
+## One source of server flags
+
+`config/model-serving.json` holds the llama-server flags and the request
+fields (`client`: sampler, `chat_template_kwargs`) for each purpose, with
+optional per-host overrides under `hosts`. It may not set bind, port, model
+or key flags.
+
+- `scripts/swarm/swarm-model-server.sh` takes every flag from the profile of
+  `SWARM_MODEL_PURPOSE` (default pr-review); the old `SWARM_MODEL_CTX` and
+  `SWARM_MODEL_THREADS` are refused.
+- swarm-pull sends the profile's request fields and nothing else.
+- `qualify.py serve` with no flags after `--` uses the profile, and records
+  the request fields (`client_sha256`) with the result.
+- The gate refuses a server whose live flags differ from the profile, and a
+  record whose request fields or prompt (`prompt_profile`) differ.
+
+`qualify.py profile --purpose P` prints the flags. `qualify.py rescore FILE`
+scores saved answers again with the current checks (no model call); the
+record keeps the measurement commit in `commit` and the scorer in `scored_by`.
+A stray `<think>` or `</think>` left in an answer FAILS: swarm-pull would
+publish the reasoning before it.

@@ -121,6 +121,14 @@ def test_quoting_the_diff_earns_nothing():
     assert q.echo_ratio(json.dumps(diff), diff) > 0.9
 
 
+def test_whole_words_and_stray_think_tags():
+    vague = ("scripts/serve.sh now sends the stop at once instead of waiting FAMILIA_STOP_GRACE seconds. "
+             "This makes the stop faster. Consider a test.")
+    assert any("misses the known point" in f for f in score("pr-review", "review-stop", vague))
+    assert "stray think tag in the answer" in score("pr-review", "review-stop", "</think>" + GOOD_STOP)
+    assert score("pr-review", "review-stop", "<think>plan</think>" + GOOD_STOP) == []
+
+
 def test_triage_format_and_class():
     assert score("triage", "triage-hollow", "class: hollow\nwhy: a plan with no diff") == []
     assert any("expected hollow" in f for f in score("triage", "triage-hollow",
@@ -246,7 +254,43 @@ def test_registry_roundtrip(tmp_path, model):
         q.load_registry(p)
 
 
-def test_gate_for_env_declared_identity(tmp_path, model, monkeypatch):
+@pytest.fixture
+def serving(tmp_path, monkeypatch):
+    f = tmp_path / "serving.json"
+    f.write_text(json.dumps({"version": 1, "profiles": {p: {"server_args": ["-c", "4096"], "client": {}}
+                                                         for p in q.PURPOSES}, "hosts": {}}))
+    return f
+
+
+def test_serving_profile_and_host_override(tmp_path):
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"version": 1, "profiles": {"chat": {"server_args": ["-c", "4096"], "client": {}}},
+                             "hosts": {"phone": {"chat": {"server_args": ["-c", "2048", "-t", "2"]}}}}))
+    assert q.serving_profile("chat", "box", f)["server_args"] == ["-c", "4096"]
+    assert q.serving_profile("chat", "phone", f)["server_args"] == ["-c", "2048", "-t", "2"]
+    with pytest.raises(q.QualError):
+        q.serving_profile("code", "box", f)
+    f.write_text(json.dumps({"version": 1, "profiles": {"chat": {"server_args": ["--port", "1"]}}}))
+    with pytest.raises(q.QualError):
+        q.serving_profile("chat", "box", f)
+
+
+def test_committed_serving_profiles_cover_every_purpose():
+    for p in q.PURPOSES:
+        prof = q.serving_profile(p, "box", q.DEFAULT_SERVING)
+        assert "-ngl" in prof["server_args"] and isinstance(prof["client"], dict)
+
+
+def test_experiment_prompt_record_does_not_qualify(model):
+    ident = _ident(model)
+    res = [{"id": "t", "pass": True, "fails": [], "latency_s": 1.0, "tok_s": 5.0}]
+    rec = q.make_record("box", "pr-review", ident, res, commit="c", now=NOW, think_lead=False)
+    reg = q.upsert({"version": 1, "records": []}, rec)
+    ok, why = q.check_qualified(reg, "box", "pr-review", ident["model_sha256"], ident["args_sha256"], now=NOW)
+    assert not ok and "experiment prompt" in why
+
+
+def test_gate_for_env_declared_identity(tmp_path, model, monkeypatch, serving):
     reg = tmp_path / "reg.json"
     rec = _record(model)
     rec["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -254,7 +298,7 @@ def test_gate_for_env_declared_identity(tmp_path, model, monkeypatch):
     monkeypatch.setattr(q, "server_pid_for_port", lambda port: None)
     env = {"SWARM_MODEL_URL": "http://127.0.0.1:18999", "SWARM_HOST": "box",
            "FAMILIA_QUALIFIED_MODELS": str(reg), "SWARM_MODEL_FILE": str(model),
-           "SWARM_MODEL_SERVER_ARGS": "-c 4096"}
+           "SWARM_MODEL_SERVER_ARGS": "-c 4096", "FAMILIA_MODEL_SERVING": str(serving)}
     assert q.gate_for_env("pr-review", env)[0]
     assert not q.gate_for_env("pr-review", dict(env, SWARM_MODEL_SERVER_ARGS="-c 8192"))[0]
     assert not q.gate_for_env("pr-review", dict(env, SWARM_HOST="phone"))[0]
@@ -268,7 +312,7 @@ def test_gate_for_env_declared_identity(tmp_path, model, monkeypatch):
     assert not q.gate_for_env("pr-review", {})[0]
 
 
-def test_gate_prefers_live_process_args(tmp_path, model, monkeypatch):
+def test_gate_prefers_live_process_args(tmp_path, model, monkeypatch, serving):
     reg = tmp_path / "reg.json"
     rec = _record(model)
     rec["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -278,9 +322,9 @@ def test_gate_prefers_live_process_args(tmp_path, model, monkeypatch):
     monkeypatch.setattr(q, "pid_argv", lambda pid: live)
     env = {"SWARM_MODEL_URL": "http://127.0.0.1:18999", "SWARM_HOST": "box",
            "FAMILIA_QUALIFIED_MODELS": str(reg), "SWARM_MODEL_FILE": str(model),
-           "SWARM_MODEL_SERVER_ARGS": "-c 4096"}
+           "SWARM_MODEL_SERVER_ARGS": "-c 4096", "FAMILIA_MODEL_SERVING": str(serving)}
     ok, why = q.gate_for_env("pr-review", env)
-    assert not ok and "server args changed" in why
+    assert not ok and "differ from config/model-serving.json" in why
     live[-1] = "4096"
     assert q.gate_for_env("pr-review", env)[0]
 
@@ -310,3 +354,15 @@ def test_committed_registry_is_valid():
         assert text.isascii()
         assert "--port" not in r["args"] and "--host" not in r["args"]
         assert "/home/" not in text and "127.0.0.1" not in text
+
+
+def test_rescore_uses_saved_answers(model):
+    ident = _ident(model)
+    res = [{"id": "chat-fact", "pass": True, "fails": [], "answer": "It is Lyon.", "finish": "stop",
+            "latency_s": 1.0, "tok_s": 5.0},
+           {"id": "chat-repo", "pass": True, "fails": [], "finish": "stop",
+            "answer": "FAMILIA_STOP_GRACE, default 3 seconds.", "latency_s": 1.0, "tok_s": 5.0}]
+    rec = q.make_record("box", "chat", ident, res, commit="m1", now=NOW)
+    out = q.rescore([rec])[0]
+    assert out["verdict"] == "FAIL" and out["commit"] == "m1" and out["scored_by"]
+    assert out["tasks"][0]["fails"] and out["tasks"][1]["fails"] == []

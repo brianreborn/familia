@@ -35,16 +35,23 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.delenv("SWARM_MODEL_GGUF", raising=False)
     monkeypatch.setenv("SWARM_MODEL_FILE", str(model))
     monkeypatch.setenv("SWARM_MODEL_SERVER_ARGS", "-c 4096 --reasoning-budget 0")
+    serving = tmp_path / "serving.json"
+    prof = {"server_args": ["-c", "4096", "--reasoning-budget", "0"], "client": {}}
+    serving.write_text(json.dumps({"version": 1, "profiles": {p: prof for p in (
+        "pr-review", "triage", "chat", "code")}, "hosts": {}}))
+    monkeypatch.setenv("FAMILIA_MODEL_SERVING", str(serving))
     sp = load(tmp_path / "home", monkeypatch)
     q = sp._qualify_module()
     monkeypatch.setattr(q, "server_pid_for_port", lambda port: None)
     return sp, q, model, reg
 
 
-def qualify(q, model, reg, purpose, verdict="PASS", args=("-c", "4096", "--reasoning-budget", "0")):
+def qualify(q, model, reg, purpose, verdict="PASS", args=("-c", "4096", "--reasoning-budget", "0"),
+            client=None):
     ident = q.identity_from_argv(["llama-server", "-m", str(model)] + list(args))
     res = [{"id": "t", "pass": verdict == "PASS", "fails": [], "latency_s": 1.0, "tok_s": 5.0}]
-    rec = q.make_record("box", purpose, ident, res, commit="abc", now=datetime.now(timezone.utc))
+    rec = q.make_record("box", purpose, ident, res, commit="abc", now=datetime.now(timezone.utc),
+                        client=client)
     q.save_registry(q.upsert(q.load_registry(reg), rec), reg)
 
 
@@ -79,7 +86,48 @@ def test_fail_record_or_changed_args_refuse(setup, monkeypatch):
     assert sp.model_qualified("pr-review")[0]
     monkeypatch.setenv("SWARM_MODEL_SERVER_ARGS", "-c 16384 --reasoning-budget 0")
     ok, why = sp.model_qualified("pr-review")
-    assert not ok and "server args changed" in why
+    assert not ok and "differ from config/model-serving.json" in why
+
+
+def test_server_off_profile_refused_even_with_a_pass(setup, monkeypatch):
+    # The box echo: a server started by hand with other flags than the profile.
+    sp, q, model, reg = setup
+    qualify(q, model, reg, "pr-review", args=("-c", "16384", "--cache-reuse", "256"))
+    monkeypatch.setenv("SWARM_MODEL_SERVER_ARGS", "-c 16384 --cache-reuse 256")
+    ok, why = sp.model_qualified("pr-review")
+    assert not ok and "differ from config/model-serving.json" in why
+
+
+def test_client_fields_come_from_the_profile(setup, monkeypatch, tmp_path):
+    sp, q, model, reg = setup
+    serving = json.loads((tmp_path / "serving.json").read_text())
+    serving["profiles"]["pr-review"]["client"] = {"temperature": 0}
+    (tmp_path / "serving.json").write_text(json.dumps(serving))
+    qualify(q, model, reg, "pr-review")  # qualified without the field
+    ok, why = sp.model_qualified("pr-review")
+    assert not ok and "request fields changed" in why
+    sp.set_model_purpose("pr-review")
+    assert sp.serving_client_fields("pr-review") == {"temperature": 0}
+    sent = []
+
+    class R(object):
+        def __init__(self, b):
+            self.b = b
+        def read(self):
+            return self.b
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    def fake(req, timeout=0):
+        sent.append(json.loads(req.data.decode()))
+        return R(json.dumps({"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}).encode())
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    monkeypatch.setattr(sp, "model_key", lambda: "")
+    sp.model_http("http://127.0.0.1:18999", "p", 10)
+    assert sent[0]["temperature"] == 0 and "tools" not in sent[0]
 
 
 def test_model_file_change_refuses(setup, monkeypatch):
