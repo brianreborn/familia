@@ -145,6 +145,51 @@ def test_untrusted_key_reader_is_refused(tmp_path, case):
     assert "LOADED-KEYS" not in out, case
 
 
+SHELL_NAMES = ("PATH", "PY", "IFS", "BASH_ENV", "LD_PRELOAD")
+
+
+@pytest.mark.parametrize("name", SHELL_NAMES)
+def test_shell_names_are_refused_at_argv_and_at_the_prompt(name):
+    msg = f"{name} changes how the menu itself runs; not setting it here"
+    r = menu(f"{name}=/tmp/familia-evil", "--pipe", "--dry-run",
+             inp=f"{GROUPS.index('Skills') + 1}\n&skills.py list\n{name}=/tmp/familia-evil 1\nb\nq\n")
+    assert r.returncode == 0, r.stderr
+    assert r.stderr.count(msg) == 2, r.stderr[-600:]
+    assert "[dry-run] python3 scripts/skills.py list" in r.stdout  # the item ran with the menu's own PY/PATH
+
+
+def test_cli_refuses_shell_names_too():
+    r = menu("--cli", "PATH=/tmp/familia-evil", "--dry-run", "skills.list")
+    assert "PATH changes how the menu itself runs" in r.stderr
+    assert "[dry-run] python3 scripts/skills.py list" in r.stdout, r.stdout + r.stderr
+
+
+def test_typed_term_or_familia_export_does_not_load_keys(tmp_path):
+    root = checkout(tmp_path)
+    rc, out = tty_menu(root, ["TERM=xterm FAMILIA_NO_TTY=0 FAMILIA_LEGACY_MENU=0 1", "b", "q"], TERM="dumb")
+    assert rc == 0, out[-800:]
+    assert "LOADED-KEYS" not in out
+    for n in ("TERM", "FAMILIA_NO_TTY", "FAMILIA_LEGACY_MENU"):
+        assert f"{n} changes how the menu itself runs" in out, n
+    rc, out = tty_menu(root, ["q"], FAMILIA_LEGACY_MENU="1")
+    assert rc == 0 and "LOADED-KEYS" not in out
+
+
+def test_inherited_markers_and_reader_are_cleared(tmp_path):
+    fn = {"BASH_FUNC_menu_key_read%%": '() { echo INHERITED-READER >&2; return 1; }'}
+    root = checkout(tmp_path, keys=None)
+    rc, out = tty_menu(root, ["1", "b", "q"], KEYS_TRIED="1", KEYS_OK="yes", **fn)
+    assert rc == 0, out[-800:]
+    assert "INHERITED-READER" not in out and "[familia > Set up" in out
+    rc, out = tty_menu(checkout(tmp_path / "second"), ["q"], KEYS_TRIED="1", KEYS_OK="no", **fn)
+    assert rc == 0 and out.count("LOADED-KEYS") == 1 and "INHERITED-READER" not in out
+
+
+def test_oversized_key_reader_is_refused(tmp_path):
+    rc, out = tty_menu(checkout(tmp_path, keys=KEYS + "#" * 70000 + "\n"), ["q"])
+    assert rc == 0 and "LOADED-KEYS" not in out
+
+
 def test_same_key_hints_in_every_group():
     r = menu("--pipe", "--dry-run", inp="1\nb\n2\nb\nq\n")
     assert r.returncode == 0, r.stderr

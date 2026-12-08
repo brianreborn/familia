@@ -31,15 +31,83 @@ readonly ROOT
 readonly KEYS_FILE="$ROOT/scripts/menu-keys.sh"  # M1 key reader, snapshotted at startup (#733 M4)
 cd "$ROOT"
 PY=${PYTHON:-python3}
-# NAME=value (argv, a menu answer, familia CLI) sets the environment for the item,
-# but never the menu's own state: these names are refused at every export site.
-INTERNAL_NAMES=" ROOT KEYS_FILE KEYS_TRIED KEYS_OK INTERNAL_NAMES ITEMS_FILE ITEMS PIPE DRY MODE RUN_KEY SEARCH MENU_CHOICE MENU_ARGS PENDING_ARGS LAST_SEARCH SDIR SCUR SK "
-readonly INTERNAL_NAMES
-safe_export() {  # safe_export NAME=value -> export it unless NAME is the menu's own
+# ---- M1 key reader (#733 M4): decided and loaded once, here, before any NAME=value ----
+# When $KEYS_FILE defines menu_key_read PROMPT VAR COUNT, a terminal menu reads through it;
+# it hands back the line a typed answer would be (a number, b, q, <, >, h, /word, &word),
+# returns 0 on intr and 1 only at end of input. Anything else keeps the line reader.
+# Nothing inherited counts: KEYS_TRIED/KEYS_OK and any menu_key_read are cleared first.
+# The terminal test is scripts/menu_input.py probe's (#736), made from the environment the
+# menu was started with, and an argv --pipe turns it off. The file is used only when it is
+# a regular file under the real checkout, owned by the checkout's owner, at most 64 KiB, and
+# neither it, scripts/ nor the checkout is group/world-writable or a symlink. To close the
+# gap between checking and loading, it is opened once on fd 9, the open fd is checked (and
+# must still be the file the path names), its text is read from that fd with the read
+# builtin, and that text is what runs. Helpers run through `command -p` (the default PATH).
+unset KEYS_TRIED KEYS_OK
+unset -f menu_key_read 2>/dev/null || true
+file_info() {  # file_info [-L] PATH -> "dev ino uid mode type" (mode octal, type lowercase)
+  local o=() i
+  [ "$1" = -L ] && { o=(-L); shift; }
+  i=$(command -p stat ${o[@]+"${o[@]}"} -c '%d %i %u %a %F' -- "$1" 2>/dev/null) ||
+    i=$(command -p stat ${o[@]+"${o[@]}"} -f '%d %i %u %Lp %HT' -- "$1" 2>/dev/null) || return 1
+  printf '%s' "$i" | command -p tr '[:upper:]' '[:lower:]'
+}
+trusted_node() {  # trusted_node INFO UID KIND -> 0 when INFO is KIND, owned by UID, not g/o-writable
+  local uid mode type
+  read -r _ _ uid mode type <<<"$1"
+  [ -n "$mode" ] && [ "$uid" = "$2" ] && [ $(( 8#$mode & 8#022 )) = 0 ] && [[ $type == "$3"* ]]
+}
+KEYS_MAX=65536
+keys_trusted_text() {  # prints the key reader's text when every check passes
+  local owner dinfo finfo fdinfo again text=""
+  [ -f "$KEYS_FILE" ] && [ ! -L "$KEYS_FILE" ] && [ ! -L "$ROOT/scripts" ] || return 1
+  [ "$(CDPATH='' cd -P -- "$ROOT/scripts" 2>/dev/null && pwd -P)" = "$ROOT/scripts" ] || return 1
+  dinfo=$(file_info "$ROOT") || return 1
+  read -r _ _ owner _ <<<"$dinfo"
+  trusted_node "$dinfo" "$owner" directory || return 1
+  trusted_node "$(file_info "$ROOT/scripts")" "$owner" directory || return 1
+  finfo=$(file_info "$KEYS_FILE") || return 1
+  trusted_node "$finfo" "$owner" regular || return 1
+  exec 9<"$KEYS_FILE" || return 1
+  fdinfo=$(file_info -L /dev/fd/9) || { exec 9<&-; return 1; }
+  again=$(file_info "$KEYS_FILE") || { exec 9<&-; return 1; }
+  if [ "$fdinfo" != "$finfo" ] || [ "$again" != "$finfo" ]; then
+    exec 9<&-; return 1
+  fi
+  IFS= read -r -d '' -n $((KEYS_MAX + 1)) text <&9 || true
+  exec 9<&-
+  [ "${#text}" -le "$KEYS_MAX" ] || return 1
+  printf '%s\n' "$text"
+}
+fancy_at_start() {  # FANCY: stdin and stdout ttys, TERM fit, no FAMILIA_NO_TTY/LEGACY, no --pipe
+  local a
+  for a in "$@"; do [ "$a" = --pipe ] && return 1; done
+  [ "${FAMILIA_NO_TTY:-}" != 1 ] && [ "${FAMILIA_LEGACY_MENU:-}" != 1 ] && [ -t 0 ] && [ -t 1 ] &&
+    case "${TERM:-}" in ""|dumb|unknown|emacs) false ;; esac
+}
+KEYS_TRIED=1
+KEYS_OK=no
+if fancy_at_start "$@" && KEYS_TEXT=$(keys_trusted_text) && eval "$KEYS_TEXT" && declare -F menu_key_read >/dev/null; then
+  KEYS_OK=yes
+fi
+unset KEYS_TEXT
+readonly KEYS_TRIED KEYS_OK KEYS_MAX
+readonly -f file_info trusted_node keys_trusted_text fancy_at_start
+# NAME=value (argv, a menu answer, familia CLI) sets the environment for the item, but
+# never the menu's own state or what the menu shell itself runs: those names are refused
+# at every export site. Set them before starting the menu instead (FOO=x ./familia ...).
+INTERNAL_NAMES=" ROOT KEYS_FILE KEYS_TRIED KEYS_OK KEYS_MAX KEYS_TEXT INTERNAL_NAMES ITEMS_FILE ITEMS PIPE DRY MODE RUN_KEY SEARCH MENU_CHOICE MENU_ARGS PENDING_ARGS LAST_SEARCH SDIR SCUR SK "
+SHELL_NAMES=" PATH IFS BASH_ENV ENV PY TERM FAMILIA_NO_TTY FAMILIA_LEGACY_MENU SHELLOPTS BASHOPTS PS4 CDPATH GLOBIGNORE "
+readonly INTERNAL_NAMES SHELL_NAMES
+safe_export() {  # safe_export NAME=value -> export it unless NAME is the menu's own or changes the menu shell
   local n=${1%%=*}
   case "$INTERNAL_NAMES" in *" $n "*)
     printf '%s\n' "familia-menu: $n is used by the menu itself; not setting it" >&2; return 0 ;;
   esac
+  case "$SHELL_NAMES" in *" $n "*) false ;; *) case "$n" in LD_*|DYLD_*|PYTHON*) false ;; esac ;; esac || {
+    printf '%s\n' "familia-menu: $n changes how the menu itself runs; not setting it here (set it before starting: $n=... ./familia ...)" >&2
+    return 0
+  }
   export "$1"
 }
 while [ $# -gt 0 ] && [[ $1 =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
@@ -397,63 +465,8 @@ search_key() {  # 0 handled (stay), 3 quit, 4 stdin closed (not a quit), 1 not a
 }
 
 # ---- navigation (#733 M4): where you are, filter, key hints, help --------------
-# M1 owns the raw-mode key reader. When $KEYS_FILE defines menu_key_read PROMPT VAR COUNT,
-# a terminal menu reads through it; it hands back the line a typed answer would be
-# (a number, b, q, <, >, h, /word, &word). Anything else keeps the line reader below.
-# The file is tried at most once (readonly KEYS_TRIED / KEYS_OK) and only when it is a
-# regular file under the real checkout, owned by the checkout's owner, and neither it,
-# scripts/ nor the checkout is group/world-writable or a symlink. To close the gap
-# between checking and loading, it is opened once on fd 9, the open fd itself is
-# checked (and must still be the file the path names), its text is read from that fd,
-# and that text is what runs: nothing is re-opened by path.
-file_info() {  # file_info [-L] PATH -> "dev ino uid mode type" (mode octal, type lowercase)
-  local o=() i
-  [ "$1" = -L ] && { o=(-L); shift; }
-  i=$(stat ${o[@]+"${o[@]}"} -c '%d %i %u %a %F' -- "$1" 2>/dev/null) ||
-    i=$(stat ${o[@]+"${o[@]}"} -f '%d %i %u %Lp %HT' -- "$1" 2>/dev/null) || return 1
-  printf '%s' "$i" | tr '[:upper:]' '[:lower:]'
-}
-trusted_node() {  # trusted_node INFO UID KIND -> 0 when INFO is KIND, owned by UID, not g/o-writable
-  local uid mode type
-  read -r _ _ uid mode type <<<"$1"
-  [ -n "$mode" ] && [ "$uid" = "$2" ] && [ $(( 8#$mode & 8#022 )) = 0 ] && [[ $type == "$3"* ]]
-}
-keys_trusted_text() {  # prints the key reader's text when every check passes
-  local owner dinfo finfo fdinfo again text
-  [ -f "$KEYS_FILE" ] && [ ! -L "$KEYS_FILE" ] && [ ! -L "$ROOT/scripts" ] || return 1
-  [ "$(CDPATH='' cd -P -- "$ROOT/scripts" 2>/dev/null && pwd -P)" = "$ROOT/scripts" ] || return 1
-  dinfo=$(file_info "$ROOT") || return 1
-  owner=$(printf '%s' "$dinfo" | cut -d' ' -f3)
-  trusted_node "$dinfo" "$owner" directory || return 1
-  trusted_node "$(file_info "$ROOT/scripts")" "$owner" directory || return 1
-  finfo=$(file_info "$KEYS_FILE") || return 1
-  trusted_node "$finfo" "$owner" regular || return 1
-  exec 9<"$KEYS_FILE" || return 1
-  fdinfo=$(file_info -L /dev/fd/9) || { exec 9<&-; return 1; }
-  again=$(file_info "$KEYS_FILE") || { exec 9<&-; return 1; }
-  if [ "$fdinfo" != "$finfo" ] || [ "$again" != "$finfo" ]; then
-    exec 9<&-; return 1
-  fi
-  text=$(cat <&9); exec 9<&-
-  printf '%s\n' "$text"
-}
-load_keys() {  # load_keys -> 0 when menu_key_read is available
-  if [ -z "${KEYS_TRIED:-}" ]; then
-    readonly KEYS_TRIED=1
-    local text ok=no
-    if text=$(keys_trusted_text); then
-      eval "$text" && ok=yes
-    fi
-    readonly KEYS_OK=$ok
-  fi
-  [ "${KEYS_OK:-}" = yes ] && declare -F menu_key_read >/dev/null
-}
-fancy_ok() {  # the same terminal test as scripts/menu_input.py probe (#736)
-  [ "$PIPE" != 1 ] && [ "${FAMILIA_NO_TTY:-}" != 1 ] && [ "${FAMILIA_LEGACY_MENU:-}" != 1 ] &&
-    [ -t 0 ] && [ -t 1 ] && case "${TERM:-}" in ""|dumb|unknown|emacs) false ;; esac
-}
-nav_read() {  # nav_read PROMPT VAR COUNT ; returns 1 on EOF
-  if fancy_ok && load_keys; then
+nav_read() {  # nav_read PROMPT VAR COUNT ; returns 1 on EOF. KEYS_OK was decided at startup.
+  if [ "$PIPE" != 1 ] && [ "$KEYS_TRIED" = 1 ] && [ "$KEYS_OK" = yes ]; then
     menu_key_read "$1" "$2" "${3:-0}" || return
     return 0
   fi
