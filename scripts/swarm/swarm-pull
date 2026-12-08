@@ -3286,13 +3286,13 @@ def model_draft(prompt, max_tokens=700, thinking=False):
 
 
 def _think_lead(thinking):
-    if not thinking:
-        return ""
-    return (
-        "Think step by step before the final answer. "
-        "Put the reasoning in a <think></think> block, then the answer. "
-        "ASCII only.\n\n"
-    )
+    """No think lead on review and triage drafts. With the server's
+    reasoning off (--reasoning-budget 0), "think step by step ... in a
+    <think> block" made small models reason aloud in the content,
+    re-quote the diff and the prompt, and run into the token cap (box
+    measurement 2026-12-08, LFM3-1.7B; server flags made no difference).
+    `thinking` still sizes the budget only."""
+    return ""
 
 
 def strip_think(text):
@@ -3304,7 +3304,15 @@ def strip_think(text):
     if _unclosed_think(text):
         raise DraftRejected("unclosed-think", "draft contains unclosed <think>", text=text)
     text = re.sub(r"(?is)<think>.*?</think>", "", text or "")
+    # A lone </think> (or any leftover think tag) means the reasoning and
+    # the answer ran together; which part is the answer is unknown, so the
+    # draft is dropped rather than published with the tag or a guess.
+    if _STRAY_THINK.search(text):
+        raise DraftRejected("stray-think", "draft contains a stray think tag", text=text)
     return text.strip()
+
+
+_STRAY_THINK = re.compile(r"(?i)</?\s*think\s*/?>")
 
 
 def _model_thinking_on():
