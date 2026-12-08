@@ -36,6 +36,33 @@ hd "tools"
 ver git --version; ver python3 --version; ver curl --version; have tmux && ok "tmux $(tmux -V)" || wn "tmux missing (nohup fallback)"
 have gh && ok "gh $(gh --version | head -n1)" || fl "gh missing"
 if have llama-server; then ok "llama-server: $(llama-server --version 2>&1 | grep -i -m1 version || echo present)"; else fl "llama-server missing"; fi
+# Text serve scripts must carry --jinja and the read-only --tools grant. Vision and
+# audio stay without --tools. Missing scripts are a warning (setup has not run).
+_ro='--tools read_file,file_glob_search,grep_search,get_info'
+_extra_of() { sed -n 's/^EXTRA="\(.*\)"$/\1/p' "$1" | head -n 1; }
+for _s in serve-text-minicpm5.sh serve-text-lfm3.sh; do
+  if [ -f "$SWARM_DIR/$_s" ]; then
+    _ex=$(_extra_of "$SWARM_DIR/$_s")
+    case " $_ex " in
+      *" --jinja "*) ;;
+      *) fl "$_s EXTRA is missing --jinja (re-run setup.sh)"; continue ;;
+    esac
+    case " $_ex " in
+      *" $_ro "*) ok "$_s has --jinja and the read-only server-tools grant" ;;
+      *) fl "$_s EXTRA is missing the read-only server-tools grant (re-run setup.sh)" ;;
+    esac
+  else
+    wn "$_s not written yet (run setup.sh)"
+  fi
+done
+for _s in serve-vision.sh serve-audio.sh; do
+  if [ -f "$SWARM_DIR/$_s" ]; then
+    _ex=$(_extra_of "$SWARM_DIR/$_s")
+    case " $_ex " in
+      *" --tools "*|*" --tools="*) fl "$_s grants server tools; vision and audio stay without them" ;;
+    esac
+  fi
+done
 have pkg && pkg list-installed 2>/dev/null | grep -E '^(llama-cpp|llama-cpp-backend-vulkan|termux-api)/' | sed 's/^/      pkg /'
 have termux-battery-status && ok "termux-api present" || wn "termux-battery-status missing (sysfs fallback)"
 
