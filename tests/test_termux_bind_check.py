@@ -201,13 +201,13 @@ GOOD_T = "passwordauthentication no\nkbdinteractiveauthentication no"
 
 
 def test_f8b_sshd_T_uses_connection_spec(tmp_path):
-    import getpass
+    import pwd  # the script uses id -un; getpass.getuser() reads $USER/$LOGNAME, which CI sets differently
     r = _sshd_t(tmp_path, GOOD_T); assert "OK" in r.stdout, r.stderr
     lines = (tmp_path / "argv").read_text().splitlines()
     assert len(lines) == 2, lines  # F-8c: both loopback families
     for line, addr in zip(lines, ["127.0.0.1", "::1"]):
         argv = line.split()
-        assert argv[:2] == ["-T", "-C"] and argv[2] == f"user={getpass.getuser()},addr={addr},host=localhost" and argv[3] == "-f"
+        assert argv[:2] == ["-T", "-C"] and argv[2] == f"user={pwd.getpwuid(os.getuid()).pw_name},addr={addr},host=localhost" and argv[3] == "-f"
 
 
 def test_f8c_ipv6_spec_failure_refuses(tmp_path):

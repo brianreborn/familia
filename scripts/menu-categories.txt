@@ -104,10 +104,13 @@ agents.hermes-model|agents|Hermes: single model (pick model)|item:agents.hermes-
 agents.hermes-graph|agents|Hermes: full graph|item:agents.hermes-graph
 agents.hermes|agents|Hermes on the graph coder node (64K context)|item:agents.hermes
 agents.hermes-render|agents|Write the hermes config only; start nothing|item:agents.hermes-render
+agents.hermes-webapp|agents|Hermes webapp (desktop-in-browser via the gateway)|item:agents.hermes-webapp
+agents.hermes-desktop|agents|Hermes Desktop (native frontend)|item:agents.hermes-desktop
 agents.fleet-test|agents|Launch-test a role: validate, would-start, stop|item:agents.fleet-test
 agents.fleet|agents|Launch a role from graph.yaml (guardian/defender: seatbelts on by default)|item:agents.fleet
 agents.guardian-launch-test|agents|Guardian/defender node: launch-test (seatbelts on; validate ? would-start ? stop)|item:agents.guardian-launch-test
 agents.guardian-start|agents|Guardian/defender: operator-confirmed model start (owned scope; tools empty)|item:agents.guardian-start
+agents.guardian-weights|agents|Guardian: dry-run fetch/measure/activate path (Dolphin3 Q2_K; no seatbelt edits)|item:agents.guardian-weights
 agents.pentest-launch-test|agents|Legacy id ? guardian launch-test|item:agents.pentest-launch-test
 agents.pentest-start|agents|Legacy id ? guardian operator-start|item:agents.pentest-start
 security.status|agents|Security node levels: which guardian/pentest nodes are on and why|item:security.status

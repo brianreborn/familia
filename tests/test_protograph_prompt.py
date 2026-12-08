@@ -309,7 +309,7 @@ def test_budget_across_graph_ctx_sizes():
     import fleet_greeting
     greeting = fleet_greeting.load()
     ctxs = protograph.graph_ctx_values()
-    assert ctxs == [256, 2048, 8192, 65536]
+    assert ctxs == [256, 2048, 8192, 65536, 128000]
     seen = {}
     for ctx in ctxs:
         try:
