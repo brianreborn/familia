@@ -1,3 +1,4 @@
+#!/bin/sh
 # familia-worker common helpers (POSIX sh). Sourced by the other scripts.
 # The model catalog, swap/budget picker and hostname pin live in install/lib/
 # (model-tier.sh, host-name.sh). Source them via source_libs (do not copy that policy here).
@@ -13,11 +14,17 @@ GH_CONFIG_DIR=${GH_CONFIG_DIR:-$SWARM_DIR/gh-config}
 export GH_CONFIG_DIR
 PATH="$FW_PREFIX/bin:$PATH"; export PATH
 
+# Read by the scripts that source this file (setup.sh, update.sh).
+# shellcheck disable=SC2034
 REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
+# shellcheck disable=SC2034
 REPO_SLUG=${FAMILIA_REPO_SLUG:-brianreborn/familia}
+# shellcheck disable=SC2034
 OVERLAY_BRANCH=${FW_OVERLAY_BRANCH:-main}
+# shellcheck disable=SC2034
 OVERLAY_CACHE=${FW_OVERLAY_CACHE:-$FW_HOME/.cache/familia-worker-overlay}
 # Sparse familia checkout: swarm-pull, installers, graph.
+# shellcheck disable=SC2034
 SPARSE_PATHS=${FW_SPARSE_PATHS:-scripts/swarm install graph.yaml}
 
 say()  { printf 'fw: %s\n' "$*" >&2; }
@@ -72,8 +79,10 @@ source_tier() {
     [ -n "$_c" ] && [ -f "$_c" ] && _sh=$_c && break
   done
   [ -n "$_sh" ] || die "install/lib/model-tier.sh not found (checkout install/lib or $FW_DIR/lib)"
+  # shellcheck disable=SC2034
   MODEL_TIER_SH=$_sh
   MODEL_TIER_DIR=$(CDPATH='' cd -- "$(dirname -- "$_sh")" && pwd)
+  # shellcheck disable=SC2034
   MODEL_CATALOG=$MODEL_TIER_DIR/models.tsv
   # shellcheck disable=SC1090
   . "$_sh"

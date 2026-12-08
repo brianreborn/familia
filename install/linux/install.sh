@@ -173,6 +173,7 @@ resolve_host_name() {  # $1 = installed repo dir
     [ -n "$NAME" ] || NAME=dryrun-host
     return 0
   fi
+  # shellcheck source=SCRIPTDIR/../lib/host-name.sh
   . "$_hnl"
   if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
     die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"

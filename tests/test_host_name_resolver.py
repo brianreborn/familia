@@ -131,6 +131,15 @@ def test_device_model_prefix_when_hostname_useless(box):
     assert rc == 0 and _fresh("a57", out)
 
 
+@pytest.mark.parametrize("model,prefix", [("SM-N960F", "note9"), ("crownlte", "note9"), ("A576", "a57")])
+def test_known_device_models_keep_their_prefix(box, model, prefix):
+    """The shorter case arms are the ones a broader pattern does not already cover."""
+    box.hostname("localhost")
+    box.model = model
+    rc, out = box.resolve(persist=False)
+    assert rc == 0 and _fresh(prefix, out)
+
+
 def test_nameless_host_gets_fresh_default_never_copied_from_graph(box):
     box.hostname("localhost")
     rc, out = box.resolve()

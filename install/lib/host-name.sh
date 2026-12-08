@@ -69,8 +69,8 @@ _hn_android_prop() {
 host_name_from_model() {
   raw=$(printf '%s %s' "${1:-}" "${2:-}" | tr 'A-Z' 'a-z')
   case "$raw" in
-    *sm-n960*|*crownlte*|*crownqlte*|*note*9*|*note9*) echo note9; return 0 ;;
-    *sm-a576*|*a57*|*a576*) echo a57; return 0 ;;
+    *sm-n960*|*crownlte*|*crownqlte*|*note*9*) echo note9; return 0 ;;
+    *sm-a576*|*a57*) echo a57; return 0 ;;
   esac
   s=$(_hn_clean "$raw")
   host_name_valid "$s" && [ ${#s} -ge 2 ] && { echo "$s"; return 0; }
