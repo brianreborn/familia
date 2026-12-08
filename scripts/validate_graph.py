@@ -22,7 +22,7 @@ Never guesses or inflates. Schema: scripts/graph_types.py, docs/graph-types.md.
 import hashlib, json, os, struct, sys, unicodedata
 import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from graph_types import validate_types, TYPES  # noqa: E402
+from graph_types import validate_types, TYPES, model_class, sidecar_budget_mib  # noqa: E402
 from loopback import is_loopback  # noqa: E402,F401
 
 KV_BYTES = {"f16": 2.0, "bf16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625, "f32": 4.0}
@@ -122,6 +122,20 @@ def load(path):
 
 WARNINGS = []  # margin-only RAM guidance from the last validate() call
 
+def sidecar_budget_errors(graph, sidecar_totals, env=None):
+    """#199: class: sidecar models have their own small RAM budget per host (hosts.<h>.sidecar_ram_mib,
+    else FAMILIA_SIDECAR_BUDGET_MIB, else 1024 MiB). Over budget is refused, never silently absorbed by
+    the primaries' RAM or by evicting them."""
+    out = []
+    for h, used in sorted(sidecar_totals.items()):
+        budget = sidecar_budget_mib((graph.get("hosts") or {}).get(h), env)
+        if used > budget:
+            out.append(f"hosts.{h}: sidecar models need ~{used:.0f} MiB > sidecar budget {budget} MiB "
+                       f"(raise hosts.{h}.sidecar_ram_mib or FAMILIA_SIDECAR_BUDGET_MIB, or drop `class: sidecar` "
+                       f"from a model that is really a work model)")
+    return out
+
+
 def validate(graph, check_files=True, host=None):
     del WARNINGS[:]
     """Typed schema check, then GGUF/RAM checks. Returns (errors, {host: est MiB})."""
@@ -159,6 +173,12 @@ def validate(graph, check_files=True, host=None):
     if host is None:
         host = local
     hosts, models, totals = graph["hosts"], graph["models"], {}
+    sidecar_totals = {}   # class: sidecar RAM per host (#199); also part of `totals` (physical RAM)
+
+    def _charge(host_name, node_name, mib):
+        totals[host_name] = totals.get(host_name, 0.0) + mib
+        if model_class(graph, node_name) == "sidecar":
+            sidecar_totals[host_name] = sidecar_totals.get(host_name, 0.0) + mib
     base = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
     for rn, r in graph["runtimes"].items():
         if "bin" in r and "--check-runtimes" in sys.argv and (host is None or host in r.get("hosts", [])):
@@ -177,7 +197,7 @@ def validate(graph, check_files=True, host=None):
         if rt.get("kind") == "sm11-legacy" or str(m.get("gguf", "")).endswith(".bin"):
             path = os.path.expanduser(m["gguf"])
             if os.path.isfile(path):
-                totals[n["host"]] = totals.get(n["host"], 0.0) + os.path.getsize(path) / 2**20 + n.get("cache_ram_mib", 0)
+                _charge(n["host"], name, os.path.getsize(path) / 2**20 + n.get("cache_ram_mib", 0))
             continue
         path = os.path.expanduser(m["gguf"])
         if not os.path.isfile(path):
@@ -266,7 +286,7 @@ def validate(graph, check_files=True, host=None):
                 f"nodes.{name}: mmap+swap_budget — GGUF {weight_mib:.0f} MiB not charged to hard RAM total"
             )
             weight_mib = 0.0
-        totals[n["host"]] = totals.get(n["host"], 0.0) + weight_mib + (kv or 0) + 256 + n["cache_ram_mib"]
+        _charge(n["host"], name, weight_mib + (kv or 0) + 256 + n["cache_ram_mib"])
     for sn, sp in (graph.get("speculative") or {}).items():
         t = graph["nodes"][sp["target"]]
         if "planned" in (t["status"], sp.get("status")) or sp["mode"] != "draft" or sp["target"] not in metas: continue  # planned speculation loads nothing
@@ -302,6 +322,7 @@ def validate(graph, check_files=True, host=None):
             return True
         return False
 
+    errs.extend(sidecar_budget_errors(graph, sidecar_totals))
     for h, total in totals.items():
         # RAM safety (docs/ram-safety.md). Android phones stay hard-fail on overcommit.
         # Swap-rich desktops/laptops/servers (angel-class): overcommit and tight margins are
