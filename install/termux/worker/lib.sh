@@ -72,6 +72,7 @@ source_tier() {
   for _c in \
       "${FW_TIER_LIB:-}" \
       "$(repo_dir 2>/dev/null)/install/lib/model-tier.sh" \
+      "$HERE/../../lib/model-tier.sh" \
       "$HERE/../../../lib/model-tier.sh" \
       "$HERE/lib/model-tier.sh" \
       "$FW_DIR/lib/model-tier.sh"
@@ -91,7 +92,7 @@ source_tier() {
 # Source install/lib/host-name.sh from the same directory as the picker.
 source_host() {
   _sh=""
-  for _c in       "${FW_HOST_LIB:-}"       "${MODEL_TIER_DIR:-}/host-name.sh"       "$(repo_dir 2>/dev/null)/install/lib/host-name.sh"       "$HERE/../../../lib/host-name.sh"       "$HERE/lib/host-name.sh"       "$FW_DIR/lib/host-name.sh"
+  for _c in       "${FW_HOST_LIB:-}"       "${MODEL_TIER_DIR:-}/host-name.sh"       "$(repo_dir 2>/dev/null)/install/lib/host-name.sh"       "$HERE/../../lib/host-name.sh"       "$HERE/../../../lib/host-name.sh"       "$HERE/lib/host-name.sh"       "$FW_DIR/lib/host-name.sh"
   do
     [ -n "$_c" ] && [ -f "$_c" ] && _sh=$_c && break
   done
