@@ -310,6 +310,9 @@ else
     python3 "$REPO/scripts/validate_graph.py" --no-files --graph "$REPO/graph.yaml" || say "warning: graph validation reported problems (see above)"
   fi
 fi
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/../lib/call-oneshot.sh"
+call_oneshot "$DRY" "$SCRIPT_DIR/../lib/oneshot.sh" "$REPO/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 # 4. launcher + optional systemd --user unit (not enabled until a model is set)
 # F-10: an API key is required on every bind, loopback included (other local users/processes
@@ -422,6 +425,20 @@ if [ -f "\$_tp" ]; then
       exit 2
       ;;
   esac
+fi
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$PREFIX/repo/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
 fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-4096}" --api-key-file "\$FAMILIA_KF" "\$@" \${FAMILIA_EXTRA:-}
 EOS

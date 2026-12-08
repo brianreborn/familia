@@ -61,8 +61,8 @@ def test_prefetch_and_pilot_hud_parse():
 
 def test_setup_goals_and_home_mention_prefetch_or_hud():
     sg = open(os.path.join(ROOT, "scripts/setup_goals.sh")).read()
-    assert "prefetch-first-models.sh" in sg
-    assert "pilot_hud" in sg or "PREFETCHING ORDNANCE" in sg
+    assert "exec sh \"$inst\"" in sg
+    assert "Skipped install" not in sg
     home = open(os.path.join(ROOT, "scripts/familia_home.sh")).read()
     assert "install-gum.sh" in home
     assert "prefetch-first-models.sh" in home

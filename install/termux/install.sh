@@ -213,6 +213,10 @@ else
   say "warning: host_measure.py unavailable; host not measured"
 fi
 [ -n "$MTMP" ] && rm -rf -- "$MTMP"
+_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_tlib/call-oneshot.sh"
+call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 LAUNCH="${PREFIX:-/data/data/com.termux/files/usr}/bin/familia-start"
 # Phones always require an API key (Brian 2026-11-02), loopback included: generate a 0600 key
@@ -358,6 +362,20 @@ if [ -f "\$_tp" ]; then
   esac
 fi
 # Defaults from the 2026-10-10 A57 sweep (#34): 3 threads, flash-attn on; -ngl 99 on Vulkan (CPU ngl 0 on 0.6.0 collapses to <1 t/s tg).
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$REPO/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$B" || true
+fi
 exec llama-server -m "\$M" -ngl "\$NGL" -t "\${FAMILIA_THREADS:-3}" -fa "\${FAMILIA_FA:-on}" --host "\$B" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-2048}" "\$@" \${FAMILIA_EXTRA:-}
 EOS
   chmod +x "$LAUNCH"

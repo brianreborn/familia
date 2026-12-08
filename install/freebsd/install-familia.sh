@@ -74,6 +74,10 @@ if [ "$OS" != FreeBSD ]; then
   say "note: $OS is not FreeBSD; continuing (dry-run/test mode)"
 fi
 [ "$(id -u)" != 0 ] || die "do not run as root; this is a user-scope installer (use --auto-deps for pkg)"
+_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_flib/call-oneshot.sh"
+call_oneshot "$DRY" "$_flib/oneshot.sh" || die "one-shot graph step failed"
 
 LAUNCH="$BIN_DIR/familia-start"
 if [ "$UNINSTALL" = 1 ]; then
@@ -242,6 +246,20 @@ if [ -f "\$_tp" ]; then
       exit 2
       ;;
   esac
+fi
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$PREFIX/repo/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$H" || true
 fi
 exec "\$B" -m "\$M" --host "\$H" --port "\${FAMILIA_PORT:-9941}" --api-key-file "\$KF" -c "\${FAMILIA_CTX:-4096}" \${FAMILIA_EXTRA:-} "\$@"
 EOS

@@ -58,6 +58,10 @@ ask() {
 is_termux || die "not Termux (set FW_ALLOW_NON_TERMUX=1 only for tests)"
 arch=$(uname -m 2>/dev/null || echo ?)
 case "$arch" in aarch64|arm64) ;; *) [ "${FW_ALLOW_NON_TERMUX:-0}" = 1 ] || die "arch $arch, need aarch64" ;; esac
+_wlib=$(CDPATH='' cd -- "$HERE/../../lib" && pwd)
+# shellcheck disable=SC1091
+. "$_wlib/call-oneshot.sh"
+call_oneshot "$DRY" "$_wlib/oneshot.sh" || die "one-shot graph step failed"
 AVAIL=$(mem_avail_mib)
 say "state: arch=$arch android=$(getprop ro.build.version.release 2>/dev/null || echo ?) mem_avail_mib=${AVAIL:--} prefix=$FW_PREFIX home=$FW_HOME"
 free_kb=$(df -Pk "$FW_HOME" 2>/dev/null | awk 'NR==2{print $4}')
