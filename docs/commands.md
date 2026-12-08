@@ -374,6 +374,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/menu-keys.sh` | menu_key_read for familia-menu.sh nav_read (epic #733 M1); sourced, not run |
 | `scripts/swarm/bench.sh` | swarm /run bench entry point (#183); run by swarm workers, not people; see docs/swarm-bench.md |
 | `scripts/swarm/bench_idle.py` | opt-in run-when-idle trigger for scripts/swarm/bench.sh (per host:user, nice 19, CPU only); run by a user timer or crontab; see docs/swarm-bench.md |
+| `scripts/swarm/swarm-model-server.sh` | opt-in restart supervisor for the swarm loop's local llama-server (loopback, CPU, key file required); plain loop or the user unit packaging/systemd-user/familia-swarm-model.service; not installed by anything; see docs/swarm-model-server.md |
 | `scripts/swarm/forge.sh` | swarm forge adapter library; sourced by swarm scripts |
 | `scripts/swarm/forge/forgejo.sh` | Forgejo adapter stub sourced by scripts/swarm/forge.sh |
 | `scripts/swarm/forge/github.sh` | GitHub adapter sourced by scripts/swarm/forge.sh |

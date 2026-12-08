@@ -98,6 +98,7 @@ scripts/swarm/bench_idle.py|opt-in run-when-idle trigger for scripts/swarm/bench
 scripts/swarm/forge.sh|swarm forge adapter library; sourced by swarm scripts
 scripts/swarm/forge/forgejo.sh|Forgejo adapter stub sourced by scripts/swarm/forge.sh
 scripts/swarm/forge/github.sh|GitHub adapter sourced by scripts/swarm/forge.sh
+scripts/swarm/swarm-model-server.sh|opt-in restart supervisor for the swarm model server; run by a user systemd unit or by hand per docs/swarm-model-server.md, not a menu item
 scripts/swarm/swarm-bench-runner.sh|registers this host as a self-hosted swarm worker; one-time operator setup
 scripts/swarm/swarm-bootstrap.sh|fresh swarm worker checkout; one-time operator setup
 scripts/task_suite_promote.py|promote gate for model configs (#119); used by bench/CI flows
