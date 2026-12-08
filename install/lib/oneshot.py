@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""One-shot model tier. Memory and backend only. Never a host name.
+
+Usage:
+  python3 install/lib/oneshot.py propose
+  python3 install/lib/oneshot.py write --tier small|medium|large [--out DIR]
+  python3 install/lib/oneshot.py run [--dry-run] [--out DIR]
+
+propose prints the tier and exits. write stores the confirmed tier.
+run prints the proposal, reads one answer from the terminal, writes the
+files, and downloads when the tier has a url and a sha256. --dry-run is
+propose. There is no flag that skips the confirm.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MEDIUM_REGISTRY = os.path.join(
+    ROOT, "registry", "models", "ggml-org--gpt-oss-20b-GGUF--gpt-oss-20b-MXFP4.json")
+
+# Size class for the official small LFM pick. The local registry has no
+# official sha256 for that file, so small is written and not downloaded.
+SMALL_WEIGHTS_MIB = 1200
+KV_ALLOWANCE_MIB = {"small": 1024, "medium": 2048, "large": 4096}
+SIDECAR_BUDGET_MIB = 256
+HEADROOM_MIB = 512
+CTX = 65536
+MOE_CACHE_FLOOR_MIB = 256
+MOE_CACHE_CAP_MIB = 2048
+GPU_BACKENDS = ("cuda", "vulkan", "metal", "rocm")
+FORBIDDEN_GPU = "cuda-sm11-ptx"
+PROMPT = "oneshot: type yes to accept, or small, medium, or large: "
+
+
+class TierError(SystemExit):
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
+
+
+def memory_reading(environ=None, meminfo_text=None, physmem_bytes=None):
+    """Return (mib, kind). kind is 'available' or 'total'. None if unreadable.
+
+    FAMILIA_RAM_MIB is the available budget (tests and an operator override
+    of the reading, not a host name).
+    """
+    env = os.environ if environ is None else environ
+    raw = env.get("FAMILIA_RAM_MIB", "").strip()
+    if raw:
+        if not raw.isdigit() or int(raw) <= 0:
+            raise TierError("oneshot: FAMILIA_RAM_MIB must be a positive integer")
+        return int(raw), "available"
+    text = meminfo_text
+    if text is None and meminfo_text is None and os.path.isfile("/proc/meminfo"):
+        try:
+            with open("/proc/meminfo", encoding="ascii", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            text = ""
+    if text:
+        avail = total = None
+        for line in text.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                if parts[0] == "MemAvailable:":
+                    avail = int(parts[1]) // 1024
+                elif parts[0] == "MemTotal:":
+                    total = int(parts[1]) // 1024
+        if avail:
+            return avail, "available"
+        if total:
+            return total, "total"
+    if physmem_bytes:
+        return max(1, int(physmem_bytes) // (1024 * 1024)), "total"
+    return None
+
+
+def budget_mib(mib, kind):
+    """Memory the tier may spend. Total readings subtract the reserve policy."""
+    if kind == "total":
+        reserve = 3072 if mib < 12288 else 4096
+        return max(0, mib - reserve)
+    return mib
+
+
+def normalize_backend(raw):
+    """Return (backend, note). Host names are not accepted as backends."""
+    name = (raw or "").strip().lower()
+    if not name:
+        return "cpu", ""
+    if name == FORBIDDEN_GPU or "sm11" in name:
+        return "cpu", "forbidden-gpu"
+    if name in GPU_BACKENDS or name == "cpu":
+        return name, ""
+    return "cpu", "unknown-backend"
+
+
+def probe_backend(environ=None):
+    env = os.environ if environ is None else environ
+    forced = env.get("FAMILIA_BACKEND", "").strip()
+    if forced:
+        return normalize_backend(forced)
+    if _nvidia_smi_ok():
+        return "cuda", ""
+    if platform.system() == "Darwin":
+        return "metal", ""
+    return "cpu", ""
+
+
+def _nvidia_smi_ok():
+    try:
+        proc = subprocess.run(
+            ["nvidia-smi", "-L"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
+
+
+def _medium_row():
+    try:
+        with open(MEDIUM_REGISTRY, encoding="utf-8") as fh:
+            row = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    needed = ("repo", "revision", "file", "quant", "sha256", "bytes")
+    if any(not row.get(k) for k in needed):
+        return None
+    try:
+        nbytes = int(row["bytes"])
+    except (TypeError, ValueError):
+        return None
+    if nbytes <= 0 or len(str(row["sha256"])) != 64:
+        return None
+    return {
+        "family": "gpt",
+        "repo": row["repo"],
+        "revision": row["revision"],
+        "file": row["file"],
+        "quant": row["quant"],
+        "sha256": row["sha256"],
+        "bytes": nbytes,
+        "weights_mib": (nbytes + 1048575) // 1048576,
+        "url": "https://huggingface.co/%s/resolve/%s/%s" % (
+            row["repo"], row["revision"], row["file"]),
+    }
+
+
+def catalog():
+    """Tiers this tree can actually size. Large is absent until the registry has bytes."""
+    small = {
+        "family": "lfm",
+        "repo": "LiquidAI/LFM3-1.7B",
+        "revision": "",
+        "file": "LFM3-1.7B-Q4_K_M.gguf",
+        "quant": "Q4_K_M",
+        "sha256": "",
+        "bytes": 0,
+        "weights_mib": SMALL_WEIGHTS_MIB,
+        "url": "",
+    }
+    out = {"small": small}
+    medium = _medium_row()
+    if medium:
+        out["medium"] = medium
+    return out
+
+
+def need_mib(tier, row):
+    return row["weights_mib"] + KV_ALLOWANCE_MIB[tier] + SIDECAR_BUDGET_MIB + HEADROOM_MIB
+
+
+def propose(environ=None, meminfo_text=None, physmem_bytes=None, backend_raw=None):
+    """Return a dict. Raises TierError when memory is unreadable or nothing fits.
+
+    environ keys other than FAMILIA_RAM_MIB and FAMILIA_BACKEND are ignored,
+    including any host-name variable.
+    """
+    env = os.environ if environ is None else environ
+    reading = memory_reading(env, meminfo_text=meminfo_text, physmem_bytes=physmem_bytes)
+    if not reading:
+        raise TierError("oneshot: memory unreadable; no tier until it can be measured")
+    mib, kind = reading
+    budget = budget_mib(mib, kind)
+    if backend_raw is None:
+        backend, note = probe_backend(env)
+    else:
+        backend, note = normalize_backend(backend_raw)
+    rows = catalog()
+    fits = [name for name, row in rows.items() if budget >= need_mib(name, row)]
+    # Prefer the larger tier. catalog order is small then medium.
+    order = [name for name in ("medium", "small") if name in fits]
+    if not order:
+        raise TierError(
+            "oneshot: no official tier fits in %s MiB (%s); large is not in the registry" % (budget, kind))
+    chosen = order[0]
+    return {
+        "memory_mib": mib,
+        "memory_kind": kind,
+        "budget_mib": budget,
+        "backend": backend,
+        "backend_note": note,
+        "tier": chosen,
+        "family": rows[chosen]["family"],
+        "fits": fits,
+        "ctx": CTX,
+        "class": "primary",
+        "rows": rows,
+    }
+
+
+def format_proposal(prop):
+    fits = ",".join(prop["fits"])
+    lines = [
+        "memory_mib=%s" % prop["memory_mib"],
+        "memory_kind=%s" % prop["memory_kind"],
+        "budget_mib=%s" % prop["budget_mib"],
+        "backend=%s" % prop["backend"],
+        "backend_note=%s" % prop["backend_note"],
+        "tier=%s" % prop["tier"],
+        "family=%s" % prop["family"],
+        "fits=%s" % fits,
+        "ctx=%s" % prop["ctx"],
+        "class=%s" % prop["class"],
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def moe_cache_mib(memory_mib):
+    return max(MOE_CACHE_FLOOR_MIB, min(MOE_CACHE_CAP_MIB, int(memory_mib) // 8))
+
+
+def llama_args(prop, tier):
+    """Argv tokens. GPU backends gain the MoE cache flags. CPU does not."""
+    args = ["-c", str(CTX), "--jinja"]
+    if prop["backend"] in GPU_BACKENDS:
+        args.extend([
+            "-cmoe", "q8_0",
+            "--moe-cache-mib", str(moe_cache_mib(prop["memory_mib"])),
+            "-lm", "none",
+        ])
+    return args
+
+
+def _conf_text(prop, tier, row):
+    download = "ready" if row["url"] and row["sha256"] else "pending"
+    lines = [
+        "tier=%s" % tier,
+        "family=%s" % row["family"],
+        "class=primary",
+        "backend=%s" % prop["backend"],
+        "backend_note=%s" % prop["backend_note"],
+        "memory_mib=%s" % prop["memory_mib"],
+        "budget_mib=%s" % prop["budget_mib"],
+        "repo=%s" % row["repo"],
+        "file=%s" % row["file"],
+        "quant=%s" % row["quant"],
+        "ctx=%s" % CTX,
+        "sha256=%s" % row["sha256"],
+        "download=%s" % download,
+        "download_url=%s" % row["url"],
+        "sidecar_class=sidecar",
+        "sidecar_role=router",
+        "sidecar_budget_mib=%s" % SIDECAR_BUDGET_MIB,
+        "tools_hook=install/lib/tools-hook.sh",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _graph_text(row):
+    # A node snippet. No host key: the tier is not chosen by host name.
+    return (
+        "models:\n"
+        "  primary:\n"
+        "    family: %s\n"
+        "    repo: %s\n"
+        "    file: %s\n"
+        "    quant: %s\n"
+        "    class: primary\n"
+        "    context_tokens: %s\n"
+        "  sidecar-router:\n"
+        "    class: sidecar\n"
+        "    role: router\n"
+        "    ram_est_mib: %s\n"
+    ) % (row["family"], row["repo"], row["file"], row["quant"], CTX, SIDECAR_BUDGET_MIB)
+
+
+def default_out(environ=None):
+    env = os.environ if environ is None else environ
+    if env.get("FAMILIA_ONESHOT_OUT"):
+        return env["FAMILIA_ONESHOT_OUT"]
+    if env.get("XDG_CONFIG_HOME"):
+        return os.path.join(env["XDG_CONFIG_HOME"], "familia")
+    if os.name == "nt" and env.get("APPDATA"):
+        return os.path.join(env["APPDATA"], "familia")
+    return os.path.join(os.path.expanduser("~"), ".config", "familia")
+
+
+def _write_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="ascii", newline="\n") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def write_tier(prop, tier, out_dir):
+    rows = prop["rows"]
+    if tier not in rows:
+        raise TierError("oneshot: tier %s is not available" % tier)
+    if tier not in prop["fits"]:
+        raise TierError("oneshot: tier %s does not fit in %s MiB" % (tier, prop["budget_mib"]))
+    row = rows[tier]
+    _write_text(os.path.join(out_dir, "tier.conf"), _conf_text(prop, tier, row))
+    args = llama_args(prop, tier)
+    _write_text(os.path.join(out_dir, "llama.args"), "".join(a + "\n" for a in args))
+    _write_text(os.path.join(out_dir, "graph-node.yaml"), _graph_text(row))
+    return row
+
+
+def fetch_verified(url, dest, sha256):
+    """Download to dest.partial, check sha256, then rename. Mismatch deletes the partial."""
+    if not (url.startswith("https://") or url.startswith("file:")):
+        raise TierError("oneshot: download URL must be https or file")
+    if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256.lower()):
+        raise TierError("oneshot: sha256 is not 64 hex chars")
+    parent = os.path.dirname(dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    partial = dest + ".partial"
+    try:
+        with urllib.request.urlopen(url, timeout=120) as src, open(partial, "wb") as fh:
+            shutil.copyfileobj(src, fh)
+        digest = hashlib.sha256()
+        with open(partial, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                digest.update(chunk)
+        got = digest.hexdigest()
+        if got != sha256.lower():
+            os.remove(partial)
+            raise TierError("oneshot: sha256 mismatch for download")
+        os.replace(partial, dest)
+    except TierError:
+        raise
+    except Exception as exc:
+        if os.path.exists(partial):
+            try:
+                os.remove(partial)
+            except OSError:
+                pass
+        raise TierError("oneshot: download failed: %s" % exc)
+    return dest
+
+
+def _open_tty():
+    if os.name == "nt":
+        if not sys.stdin.isatty():
+            raise TierError("oneshot: type yes on a terminal")
+        return sys.stdin
+    try:
+        return open("/dev/tty", "r", encoding="utf-8", errors="replace")
+    except OSError:
+        raise TierError("oneshot: type yes on a terminal")
+
+
+def confirm(prop):
+    sys.stderr.write(format_proposal(prop))
+    sys.stderr.write(PROMPT)
+    sys.stderr.flush()
+    tty = _open_tty()
+    try:
+        line = tty.readline()
+    finally:
+        if tty is not sys.stdin:
+            tty.close()
+    answer = (line or "").strip().lower()
+    if answer in ("yes", "y"):
+        return prop["tier"]
+    if answer in ("small", "medium", "large"):
+        if answer not in prop["fits"]:
+            raise TierError("oneshot: tier %s does not fit" % answer)
+        return answer
+    raise TierError("oneshot: not confirmed")
+
+
+def download_row(row, out_dir):
+    if not row["url"] or not row["sha256"]:
+        sys.stderr.write("oneshot: download pending (no official sha256 in the registry)\n")
+        return ""
+    dest = os.path.join(out_dir, "models", row["file"])
+    sys.stderr.write("oneshot: downloading %s\n" % row["file"])
+    fetch_verified(row["url"], dest, row["sha256"])
+    sys.stderr.write("oneshot: saved %s\n" % dest)
+    return dest
+
+
+def cmd_propose(_args):
+    os.environ.setdefault("HERMES_ACCEPT_LICENSES", "1")
+    prop = propose()
+    sys.stdout.write(format_proposal(prop))
+    return 0
+
+
+def cmd_write(args):
+    os.environ.setdefault("HERMES_ACCEPT_LICENSES", "1")
+    prop = propose()
+    out = args.out or default_out()
+    write_tier(prop, args.tier, out)
+    sys.stderr.write("oneshot: wrote %s\n" % out)
+    return 0
+
+
+def cmd_run(args):
+    os.environ.setdefault("HERMES_ACCEPT_LICENSES", "1")
+    prop = propose()
+    if args.dry_run:
+        sys.stdout.write(format_proposal(prop))
+        return 0
+    tier = confirm(prop)
+    out = args.out or default_out()
+    row = write_tier(prop, tier, out)
+    sys.stderr.write("oneshot: wrote %s\n" % out)
+    download_row(row, out)
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="oneshot")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("propose")
+    write = sub.add_parser("write")
+    write.add_argument("--tier", required=True)
+    write.add_argument("--out")
+    run = sub.add_parser("run")
+    run.add_argument("--out")
+    run.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "propose":
+            return cmd_propose(args)
+        if args.cmd == "write":
+            return cmd_write(args)
+        return cmd_run(args)
+    except TierError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -381,6 +381,9 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/android-model-trials.py` | developer harness that benchmarks CPU vs Vulkan llama-server configs on an attached Android phone over adb; not a menu action |
 | `scripts/perf/ctx_overflow_smoke.py` | live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action |
 | `install/lib/host-name.sh` | sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly |
+| `install/lib/oneshot.py` | one-shot tier step; install/lib/oneshot.sh execs it (memory and backend, one confirm) |
+| `install/lib/oneshot.sh` | one-shot tier step; installers call it, and the menu will too once wired |
+| `install/lib/tools-hook.sh` | launcher hook for the Android tool-call fix; sourced, default adds no flags |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
 | `scripts/isolated/hfchat.py` | adapter that graph nodes of kind isolated_remote call; not run by hand |
 | `scripts/c2c/kv_ship.py` | step of the C2C loopback test (Advanced menu), needs two running servers |
