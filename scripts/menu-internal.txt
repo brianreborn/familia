@@ -148,3 +148,4 @@ scripts/mailwake/tests/test_central_waiter.py|unit tests for the mail waiter; ru
 scripts/miryam_perf_seatbelts.py|Race seatbelts library (CPU-pack preference, soname-skew and fingerprint checks); imported by validate_graph/start_graph and called by serve.sh, not a menu action
 install/lib/preflight.sh|sourced by install.sh: tools, locale, disk and memory checks before anything changes
 install/lib/llama-runtime.sh|sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0)
+scripts/promoted_models.py|promoted-models registry reader; imported by install/lib/oneshot.py and the installers, not a menu action

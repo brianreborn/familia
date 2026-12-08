@@ -121,6 +121,19 @@ fi
 
 LOADED=$(resident_read)
 AVAIL=$(mem_avail_mib)
+# Vision switch (large/medium tiers): stop the text primary, start lfm3vl on the vision port.
+# Refused when the tier has no vision profile or the RAM budget does not fit.
+if [ "$KEY" = lfm3vl ]; then
+  VCHK=$(vision_switch_check "${AVAIL:-}" "$LOADED") || { say "$VCHK"; die "vision switch refused"; }
+  say "$VCHK"
+  VSTOP=$(printf '%s\n' "$VCHK" | sed -n 's/.* stop=\([^ ]*\).*/\1/p')
+  for k in $(printf '%s' "$VSTOP" | tr ',' ' '); do
+    stop_key "$k"
+    LOADED=$(printf '%s' " $LOADED " | sed "s/ $k / /g")
+  done
+  resident_write "$LOADED"
+  AVAIL=$(mem_avail_mib)
+fi
 PLAN=$(swap_plan "$KEY" "$LOADED" "${AVAIL:-}") || {
   say "$PLAN"
   die "cannot load $KEY"

@@ -47,6 +47,25 @@ Values are from `/workspace/reviews/lfm3-loops-20261207.md` and are written into
 | minicpm5 | `--jinja -ctk f16 -ctv f16` | Sampler and thinking unresearched. `--jinja` is set because the MiniCPM5 chat template is what formats tool calls. |
 | lfm25 | `-ctk f16 -ctv f16` only | Sampler, thinking, and jinja unresearched. Not invented here. Not a default serve script. |
 
+## Device tiers (install/lib/model-profiles.tsv, 2026-12-08)
+
+`device_tier` reads MemTotal: small under 4096 MiB, medium under 6656 MiB (Note9 class), large above (A57 class). `FW_DEVICE_TIER` overrides; setup.sh saves it. The tier's profile sets `-c -b -ub -t` and replaces the catalog `--reasoning` value. The catalog rows above stay as they are, for agent turns started outside the worker.
+
+| tier | key | ctx | batch/ubatch | threads | think | need MiB |
+|---|---|---|---|---|---|---|
+| small | minicpm5 (default text) | 16384 | 256/128 | 2 | off | 1297 |
+| small | lfm3 (review, swap-in) | 16384 | 256/128 | 2 | off | 1528 |
+| medium | lfm3 (default text) | 16384 | 512/256 | 2 | off | 1528 |
+| medium | minicpm5 (triage) | 16384 | 512/256 | 2 | off | 1297 |
+| medium | lfm3vl | 4096 | 512/256 | 2 | off | 1803 |
+| large | lfm3 (default text) | 16384 | 512/256 | 3 | off | 1528 |
+| large | minicpm5 (triage) | 16384 | 512/256 | 3 | off | 1297 |
+| large | lfm3vl | 8192 | 512/512 | 3 | off | 1851 |
+
+Thinking is off on the worker because both GGUF templates default to thinking and the swarm review, triage and chat probes passed with it off (galaxy2 LFM3, galaxy1 MiniCPM5). The off switch is `--reasoning off`. llama-server 1.1.1 on the phones has no `--reasoning-budget`. The default text key per tier is the promoted review model in `registry/promoted-models.yaml`.
+
+Vision switch: `sh ensure-role.sh lfm3vl` runs `vision_switch_check` first. It stops the text primary and starts the vision server on the vision port, and refuses (exit 1, nothing stopped) when the tier has no vision profile, when vision plus the other kept primaries exceed MemTotal minus the tier reserve (A57 5120) minus the sidecar budget, or when MemAvailable plus the stopped text is under `FW_VISION_MIN_AVAIL_MIB` (1024). `sh ensure-role.sh lfm3` switches back. The graph's opt-in lfm3-vision-chat nodes (ctx 128000) would need about 3255 MiB and do not fit an A57 budget of 2055.
+
 `write_serve` must not append `--reasoning-budget 0`. Server-side values must win. `scripts/swarm/swarm-pull` `model_http()` does not send a sampler override, `tools`, or `tool_choice`. A bare completion therefore never asks for a tool call. Llama Chat sends server tools only after the process is started with a tools grant (that is what enables agent mode).
 
 Text, vision, and audio keys get the full server tool set from `launch_flags` (including shell and write), baked into each serve script. Swapping LFM3 text in starts its own script and keeps the grant. Audio also passes `--no-jinja`. Enable MCP is on via `llama-chat.json`. The worker does not read `FAMILIA_NODE_TYPE`. `familia-start` grants the same full set on loopback when that variable is unset. decision, embed, and guardian types stay without the grant.

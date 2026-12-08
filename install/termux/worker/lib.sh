@@ -142,7 +142,13 @@ source_host() {
   . "$_sh"
 }
 
-source_libs() { source_tier; source_host; }
+source_libs() {
+  source_tier; source_host
+  # Device tier chosen by setup.sh (install/lib/model-profiles.tsv). An env value wins.
+  if [ -z "${FW_DEVICE_TIER:-}" ] && [ -s "$FW_STATE/device-tier" ]; then
+    FW_DEVICE_TIER=$(cat "$FW_STATE/device-tier"); export FW_DEVICE_TIER
+  fi
+}
 
 # Do not start (or kill) a port already reserved or already bound.
 fw_port_busy() {

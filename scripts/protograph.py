@@ -390,8 +390,18 @@ def load_system_prompt(root=None, override=None, ctx=8192, greeting=""):
         print(f"protograph: warning: {warning}", file=sys.stderr)
     return text, path, fallback
 
+# LFM3 (the promoted proto chat model) answers in its native tool-call shape,
+# <tool_call><function=RUN: ./familia bench summary>, instead of a bare RUN: line.
+# Only a function name that is itself a familia command line counts; it then goes
+# through the same vet_familia_command as a RUN: line.
+_FUNCTION_RUN = re.compile(r"<function=[ \t]*(?:RUN:[ \t]*)?((?:\./)?familia\b[^>\n]*?)[ \t]*>")
+
+_FUNCTION_RUN_PARAMS = re.compile(r"<function=[ \t]*(?:RUN|run|familia|\./familia)[ \t]*>(.*?)</function>", re.S)
+_PARAM_VALUE = re.compile(r"<parameter=[^>\n]*>(.*?)</parameter>", re.S)
+
+
 def parse_run_directives(text):
-    """RUN: lines and ```run fences, in order, capped at RUN_LIMIT."""
+    """RUN: lines, ```run fences and LFM3 <function=familia ...> calls, in order, capped at RUN_LIMIT."""
     found = []
     for match in _RUN_LINE.finditer(text or ""):
         found.append(match.group(1).strip())
@@ -402,6 +412,16 @@ def parse_run_directives(text):
                 line = line[4:].strip()
             if line:
                 found.append(line)
+    for match in _FUNCTION_RUN.finditer(text or ""):
+        found.append(match.group(1).strip())
+    # <function=RUN><parameter=subcommand>bench</parameter><parameter=args>summary</parameter>
+    for match in _FUNCTION_RUN_PARAMS.finditer(text or ""):
+        vals = [v.strip() for v in _PARAM_VALUE.findall(match.group(1)) if v.strip()]
+        if vals:
+            line = " ".join(vals)
+            if not line.split()[0] in ("./familia", "familia"):
+                line = "./familia " + line
+            found.append(line)
     return found[:RUN_LIMIT]
 
 

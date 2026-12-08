@@ -91,7 +91,10 @@ import json, os, sys, urllib.request
 sys.path.insert(0, os.environ["FAMILIA_SCRIPTS"]); import familia_auth
 url = sys.argv[1].rstrip("/") + "/v1/models"
 hint = (sys.argv[2] or "").strip()
-prefer = ["general-text", "general-text-speculator", "chat", "safe-build", "vulkan-igpu-decision"]
+# Promoted chat default first (registry/promoted-models.yaml: LFM3-1.7B, qualified for chat on
+# phones and laptops), then the older aliases.
+prefer = ["lfm3-proto", "LFM3-1.7B", "lfm3-17b", "general-text", "general-text-speculator", "chat",
+          "safe-build", "vulkan-igpu-decision"]
 try:
     with familia_auth.open_url(url, timeout=3) as r:
         data = json.load(r)
@@ -104,7 +107,7 @@ if hint and hint in ids:
     print(hint); sys.exit(0)
 for p in prefer:
     for i in ids:
-        if p in i:
+        if p.lower() in i.lower() and "-vl" not in i.lower() and "vision" not in i.lower():
             print(i); sys.exit(0)
 print(ids[0] if ids else "")
 PY
@@ -380,7 +383,9 @@ elif assist and tool:
 body = {
     "model": model,
     "messages": messages,
-    "temperature": 0.7,
+    # No client sampler: the server's flags (model card recipe) decide, as for every
+    # familia client (docs/hermes-clients.md). Proto is a quick role: thinking off.
+    "chat_template_kwargs": {"enable_thinking": False},
     "max_tokens": int(os.environ.get("FAMILIA_PROTO_MAX_TOKENS", "512")),
     "stream": False,
 }
@@ -402,6 +407,9 @@ if not choices:
     sys.exit(0)
 msg = choices[0].get("message") or {}
 content = (msg.get("content") or "").strip()
+# A small model can still write its reasoning before a bare </think>: show the answer.
+if "</think>" in content:
+    content = content.rsplit("</think>", 1)[1].strip()
 reasoning = (msg.get("reasoning_content") or "").strip()
 if not content and reasoning:
     content = f"[reasoning: {reasoning}]"
