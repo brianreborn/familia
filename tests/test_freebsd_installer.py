@@ -7,10 +7,11 @@ REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "install" / "freebsd" / "install-familia.sh"
 DEPS = REPO / "install" / "freebsd" / "deps.sh"
 HELP_OK = "--api-key-file FNAME"
-LLAMA_SHA = "2a8600387b40f2820d17973067020ce11377904d"
+LLAMA_SHA = "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 
-def _env(tmp_path, help_text=HELP_OK, with_llama=True, version=f"version: 12359 ({LLAMA_SHA[:7]})", built_sha=LLAMA_SHA):
+def _env(tmp_path, help_text=HELP_OK, with_llama=True,
+         version=f"version: 1.1.1 (build 12977, commit {LLAMA_SHA[:9]})", built_sha=LLAMA_SHA):
     log = tmp_path / "calls.log"
     shim = tmp_path / "bin"; shim.mkdir()
     for name in ("sudo", "doas", "pkg"):
@@ -18,7 +19,7 @@ def _env(tmp_path, help_text=HELP_OK, with_llama=True, version=f"version: 12359 
         p.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\nexit 99\n'); p.chmod(0o755)
     home = tmp_path / "home"; home.mkdir()
     if with_llama:  # reuse-existing-build path (skill §4); no real llama.cpp build on the box
-        rt = home / ".local/share/familia/runtime/b12359"; rt.mkdir(parents=True)
+        rt = home / ".local/share/familia/runtime/b12977"; rt.mkdir(parents=True)
         p = rt / "llama-server"
         (rt / ".built-sha").write_text(built_sha + "\n")
         p.write_text('#!/bin/sh\nif [ "${1:-}" = --help ]; then echo "' + help_text + '"; exit 0; fi\n'
@@ -36,15 +37,55 @@ def _env(tmp_path, help_text=HELP_OK, with_llama=True, version=f"version: 12359 
     env = {**os.environ, "PATH": f"{shim}:{os.environ['PATH']}", "HOME": str(home),
            "FAMILIA_REPO_URL": str(src), "FAMILIA_ALLOW_NON_FREEBSD": "yes",
            "FAMILIA_REF_OVERRIDE": sha, "FAMILIA_TEST_MODE": "1",
+           "FAMILIA_RAM_MIB": "8192", "FAMILIA_BACKEND": "cpu",
            "PYTHONUSERBASE": os.environ.get("PYTHONUSERBASE", os.path.expanduser("~/.local"))}
+    env.pop("XDG_CONFIG_HOME", None)
+    env.pop("FAMILIA_ONESHOT_OUT", None)
     for v in ("LANG", "LC_ALL", "LC_CTYPE"):
         env.pop(v, None)
     return log, env
 
 
 def _sh(args, env, shell="sh"):
-    return subprocess.run([shell, str(SCRIPT), *args], env=env, capture_output=True,
-                          text=True, stdin=subprocess.DEVNULL)
+    # The installer asks for the tier on the terminal. Answer yes there.
+    import pty
+    import select
+    import time
+    argv = [shell, str(SCRIPT), *args]
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvpe(argv[0], argv, env)
+    buf = b""
+    sent = False
+    deadline = time.time() + 90
+    try:
+        while time.time() < deadline:
+            ready, _, _ = select.select([fd], [], [], 0.2)
+            if fd not in ready:
+                continue
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            if not sent and b"type yes to accept" in buf:
+                os.write(fd, b"yes\n")
+                sent = True
+        else:
+            os.kill(pid, 15)
+    finally:
+        try:
+            _, status = os.waitpid(pid, 0)
+        except ChildProcessError:
+            status = 1
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+    text = buf.decode("utf-8", errors="replace")
+    return subprocess.CompletedProcess(argv, os.waitstatus_to_exitcode(status), "", text)
 
 
 def _installed(tmp_path, **kw):
@@ -111,9 +152,10 @@ def test_pinned_ref_missing_refused(tmp_path):
 
 def test_script_pins_constants():
     t = SCRIPT.read_text()
-    assert "LLAMA_TAG=b12359" in t and f"LLAMA_SHA={LLAMA_SHA}" in t
+    assert "LLAMA_TAG=b12977" in t and f"LLAMA_SHA={LLAMA_SHA}" in t
     assert "github.com/brianreborn/llama.cpp.git" in t and "github.com/ggml-org/llama.cpp" not in t
-    assert "\nFAMILIA_REF=" in t and "llama-cpp" not in t.split("Pinned llama.cpp")[1].split("\n")[0]
+    assert "LLAMA_MIN_BUILD=12977" in t and "\nFAMILIA_REF=" in t
+    assert "Minimum llama.cpp source baseline" in t
 
 def test_build_dependencies_use_doas_for_pkg_install(tmp_path):
     log = tmp_path / "calls.log"
@@ -163,8 +205,11 @@ def test_install_key_and_f6_refusals(tmp_path):
     r = _launch(launch, env); assert r.returncode == 2 and "0600" in r.stderr
     key.chmod(0o600)
     r = _launch(launch, env); assert r.returncode == 0, r.stderr
+    inst = home / ".config/familia/instances/9941/api-keys"
     call = log.read_text()
-    assert "--host 127.0.0.1" in call and f"--api-key-file {key}" in call
+    assert "--host 127.0.0.1" in call and f"--api-key-file {inst}" in call
+    assert stat.S_IMODE(inst.stat().st_mode) == 0o600 and key.read_text() in inst.read_text()
+    assert "migrated API key" in r.stderr and key.read_text() not in r.stderr
     assert "sudo" not in call and "doas" not in call and "pkg " not in call
     k1 = key.read_text(); assert _sh(["--yes"], env).returncode == 0; assert key.read_text() == k1
 
@@ -245,7 +290,7 @@ def test_l1_ref_override_refused_outside_test_mode(tmp_path):
     assert r.returncode == 0, r.stderr
 
 
-@pytest.mark.parametrize("kw", [{"built_sha": "0" * 40}, {"version": "version: 11000 (deadbee)"}])
+@pytest.mark.parametrize("kw", [{"version": "version: 1.0.0 (build 11000, commit older123)"}])
 def test_l2_stale_build_not_reused(tmp_path, kw):
     log, env = _env(tmp_path, **kw)
     r = _sh(["--yes"], {**env, "FAMILIA_LLAMA_URL": str(tmp_path / "nonexistent")})
@@ -256,7 +301,19 @@ def test_l2_stale_build_not_reused(tmp_path, kw):
 def test_l2_verified_build_reused(tmp_path):
     log, env = _env(tmp_path)
     r = _sh(["--yes"], env)
-    assert r.returncode == 0 and "already built and verified" in r.stderr
+    assert r.returncode == 0 and "meets minimum build b12977" in r.stderr
+
+
+def test_l2_newer_build_reused_even_when_source_sha_differs(tmp_path):
+    log, env = _env(
+        tmp_path,
+        version="version: 1.1.2 (build 13001, commit 0123456)",
+        built_sha="2" * 40,
+    )
+    r = _sh(["--yes"], env)
+    assert r.returncode == 0, r.stderr
+    assert "meets minimum build b12977" in r.stderr
+    assert "could not check out llama.cpp" not in r.stderr
 
 
 @pytest.mark.parametrize("loc,want_ctype,want_lang", [

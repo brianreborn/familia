@@ -67,13 +67,37 @@ def test_defaults_are_written_explicitly_and_listed():
     assert any("kv_type" in l and "recipe default" in l for l in plan)
 
 
+def test_explicit_memory_and_slot_fields_reach_graph():
+    r = recipe()
+    r["nodes"][0].update(load_mode="mmap", slot_save=True,
+                         spill_path="~/.cache/familia/slots/chat", swap_budget_mib=4096)
+    g, _ = protograph.build(r)
+    node = g["nodes"]["chat"]
+    for key in ("load_mode", "slot_save", "spill_path", "swap_budget_mib"):
+        assert node[key] == r["nodes"][0][key]
+
+
+def test_speculative_declaration_reaches_graph():
+    r = recipe()
+    r["runtime"]["spec_types"] = ["ngram-simple"]
+    r["speculative"] = {"chat-ngram": {"target": "chat", "mode": "ngram",
+                                    "spec_type": "ngram-simple", "status": "active",
+                                    "experimental": True}}
+    g, _ = protograph.build(r)
+    assert g["speculative"] == r["speculative"]
+    errs, _ = vg.validate(copy.deepcopy(g), check_files=False)
+    assert errs == []
+
+
 @pytest.mark.parametrize("mutate,msg", [
     (lambda r: r.pop("protograph"), "protograph: 1"),
     (lambda r: r["host"].pop("ram_mib"), "host: missing ram_mib"),
     (lambda r: r.update(nodes=[]), "at least one node"),
     (lambda r: r["nodes"].append(dict(r["nodes"][0])), "duplicate node"),
     (lambda r: r["nodes"][0].update(model="nope"), "not in models"),
-    (lambda r: r["nodes"][0].update(bind="0.0.0.0"), "not loopback"),
+    (lambda r: r["nodes"][0].update(bind="0.0.0.0", server_tools="all"), "requires allow_unauthenticated_tools"),
+    (lambda r: r["nodes"][0].update(bind="127.evil.example", server_tools=["read_file"]), "requires allow_unauthenticated_tools"),
+    (lambda r: r.update(gateway={"port": 8080, "bind": "gw.example"}), "gateway.bind"),
     (lambda r: r.update(bogus=1), "unknown recipe key"),
     (lambda r: r["models"]["mchat"].pop("sha256"), "missing sha256"),
 ])
@@ -171,4 +195,66 @@ def test_gateway_port_conflict_with_node_refused():
     r = recipe()
     r["gateway"] = {"port": r["nodes"][0]["port"]}
     with pytest.raises(protograph.RecipeError, match="gateway port .* conflicts with node port"):
+        protograph.build(r)
+
+
+# --- Keel P3 (#788): protograph and graph_types gate LAN tools the same way ----------
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "192.0.2.7", "::"])
+def test_off_loopback_node_without_tools_needs_no_tools_flag(bind):
+    r = recipe()
+    r["nodes"][0]["bind"] = bind
+    r["nodes"][0].pop("server_tools", None)
+    g, _ = protograph.build(r)
+    assert g["nodes"][r["nodes"][0].get("name") or r["nodes"][0]["role"]]["bind"] == bind
+    for opt_out in ([], "none", False):
+        r["nodes"][0]["server_tools"] = opt_out
+        protograph.build(copy.deepcopy(r))
+
+
+@pytest.mark.parametrize("bind", ["127.0.0.2", "LOCALHOST", "[::1]", "::ffff:127.0.0.1", "::1"])
+def test_shared_loopback_forms_need_no_flag_for_tools(bind):
+    r = recipe()
+    r["nodes"][0].update(bind=bind, server_tools="all")
+    protograph.build(r)                      # no RecipeError: the shared literal-loopback test
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "192.0.2.7"])
+def test_protograph_and_graph_types_agree_on_the_lan_tools_gate(bind):
+    import graph_types
+    for tools in (None, "all", ["read_file"], [], "none"):
+        r = recipe()
+        r["nodes"][0]["bind"] = bind
+        if tools is not None:
+            r["nodes"][0]["server_tools"] = tools
+        try:
+            g, _ = protograph.build(copy.deepcopy(r))
+            pg_refuses = False
+        except protograph.RecipeError:
+            pg_refuses = True
+        # the same node as a hand-written graph node, without the flag
+        base = protograph.build(recipe())[0]
+        key = next(iter(base["nodes"]))
+        base["nodes"][key]["bind"] = bind
+        base["nodes"][key].pop("allow_unauthenticated_tools", None)
+        if tools is not None:
+            base["nodes"][key]["server_tools"] = tools
+        gt_refuses = any("requires allow_unauthenticated_tools" in e for e in graph_types.validate_types(base))
+        assert pg_refuses == gt_refuses, (bind, tools, pg_refuses, gt_refuses)
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "::", "127.0.0.1", "::1", "10.1.2.3", "localhost"])
+def test_gateway_bind_literals_are_accepted(bind):
+    r = recipe()
+    r["gateway"] = {"port": 8080, "bind": bind}
+    g, _ = protograph.build(r)
+    assert g["gateways"]["gw"]["bind"] == bind
+    assert vg.validate(copy.deepcopy(g), check_files=False)[0] == []
+
+
+@pytest.mark.parametrize("bind", ["gw.example", "localhost.", "[::1]", "0.0.0.0:80", "1.2.3.4 ", " ::1", "", "bad bind", "999.1.1.1", "127.1"])
+def test_gateway_bind_garbage_is_refused(bind):
+    r = recipe()
+    r["gateway"] = {"port": 8080, "bind": bind}
+    with pytest.raises(protograph.RecipeError, match="gateway.bind"):
         protograph.build(r)

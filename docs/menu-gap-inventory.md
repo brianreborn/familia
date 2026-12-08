@@ -72,7 +72,7 @@ Already fixed relative to the #476 write-up (do not re-file):
 - Missing gum on a TTY now falls back instead of exiting 2 (`familia_home.sh` 115-120; `tests/test_home_menu.py` `test_missing_gum_falls_back_to_legacy_menu`).
 - Gum cancel (Esc / exit 1 after 0.2s) stays in the menu (`pick()` 196-199).
 - Action errors stay in the menu (`run_verb` 285-288, legacy `run_item` failure at `familia-menu.sh` 462).
-- Ctrl-C stays in the home menu (`on_int` / `note_interrupt`, lines 35-42 and 74-78).
+- Ctrl-C stays in the home menu (`on_int` / `note_interrupt`, lines 35-42 and 74-78). Update for current main (#767): at the home's main menu Ctrl-C, Esc and EOF exit 0; in a submenu they return to the main menu.
 - Ctrl-C stays in the legacy menu. `familia-menu.sh` installs a POSIX `INT` trap only while the interactive menu is running (including `--pipe`). ^C at a prompt, at a value prompt, or during a child action cancels that step, prints `Use the Exit option to quit`, and redraws. `q` / `exit` still exits 0. `HUP` and `TERM` are not trapped. Child commands reset `INT` / `HUP` / `TERM` to the default so the action itself can be killed. `--list`, `--run`, and `--search` do not install the trap. The harness sends ^C (`pexpect` `sendintr`) and asserts this.
 - Legacy EOF on a pipe exits 2, not 0 (`closed_input`; `test_legacy_eof_is_not_a_successful_quit`).
 - No menu timeout was found.

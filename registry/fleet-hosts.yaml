@@ -1,0 +1,160 @@
+# Familia fleet registry, keyed by canonical host ID (see scripts/fleet/hostid.py).
+#
+# ID format: <label-slug>-<fp8>; host_uuid: 128-bit RFC 4122 (version-4 layout) UUID,
+#   one line per host, like systemd's /etc/machine-id.
+#   d = sha256("familia-hostid-v1|<anchor_type>|<anchor>"); host_uuid = d[:32] with the
+#   v4 version/variant bits set; fp8 = first 8 hex of host_uuid (== the ID suffix).
+#   anchor_type state-uuid: host_uuid is a random v4 UUID pinned in this file (hosts
+#   with no readable hardware serial: galaxy1, galaxy2); fp8 = its first 8 hex.
+# The anchor is read on the device itself and is the same over every transport,
+# so USB, Wi-Fi and ethernet logins of one device resolve to one entry. Raw
+# serials / machine-ids are never stored here, only the salted 8-hex hash.
+# Labels and aliases (ssh aliases, legacy graph keys) are display/lookup names.
+# Addresses and Termux accounts stay in the untracked hosts.local.yaml overlay (#104).
+#
+# anchor_type hostname = weak ID (no readable hardware anchor yet). anchor_status
+# says why; when the anchor becomes readable, the entry moves to the new ID and
+# the old one goes under previous_ids.
+#
+# Get a host's ID:   sh scripts/fleet/hostid.sh   (or hostid.py / hostid.ps1)
+# Resolve a name:    python3 scripts/fleet/hostid.py resolve note9-usb
+# Validate:          python3 scripts/fleet/hostid.py check
+version: 1
+hosts:
+  miryam-372efeab:
+    label: miryam
+    fingerprint: 372efeab
+    host_uuid: 372efeab-1484-49be-bbc8-e48949c994a9
+    anchor_type: machine-id
+    graph_host: miryam
+    aliases: []
+    transports:
+      - {kind: local}
+
+  angel-5021f639:
+    label: angel
+    fingerprint: 5021f639
+    host_uuid: 5021f639-3263-4847-87f9-dd1aa288a3ff
+    anchor_type: machine-id
+    graph_host: angel
+    aliases: [gabriel]
+    transports:
+      - {kind: ethernet, ssh_alias: angel}
+
+  surface1-19e687ae:
+    label: surface1
+    fingerprint: 19e687ae
+    host_uuid: 19e687ae-05d2-4b87-a9b6-3f106f2aa270
+    anchor_type: machine-id
+    aliases: [surface7]
+    transports:
+      - {kind: wifi, ssh_alias: surface1}
+
+  box-06f5df8d:
+    label: box
+    fingerprint: 06f5df8d
+    host_uuid: 06f5df8d-e084-462a-8b94-39950b3bc946
+    anchor_type: machine-id
+    graph_host: box
+    # OS hostnames of box instances (graph.yaml hosts.box.local_names); current first
+    aliases: [grok-bot-vm-414137730, grok-bot-vm-414232872]
+    anchor_status: >-
+      Grok Bot box: machine-id is per box instance; a replaced box reports a new ID.
+      Move the old ID to previous_ids when that happens.
+    transports:
+      - {kind: local}
+
+  # Was two fleet members (note9 + note9-usb). Both logins report the same
+  # soc-serial anchor (checked 2026-11-23 over Wi-Fi and over the adb forward).
+  note9-7140b66c:
+    label: note9
+    fingerprint: 7140b66c
+    host_uuid: 7140b66c-1c5a-4802-9105-604ae9117889
+    anchor_type: soc-serial
+    aliases: [note9-usb]
+    transports:
+      - {kind: wifi, ssh_alias: note9}
+      - {kind: usb-adb-forward, ssh_alias: note9-usb, via: miryam}
+
+  # galaxy1 == legacy measured graph key phone7 (same A57, SM-A576U).
+  galaxy1-845f9d5a:
+    label: galaxy1
+    fingerprint: 845f9d5a
+    host_uuid: 845f9d5a-27b0-4cfe-a894-e9e93a5f4363
+    anchor_type: state-uuid
+    graph_host: galaxy1
+    aliases: [phone7]
+    previous_ids: [galaxy1-db07b41d]
+    anchor_status: >-
+      Random v4 UUID pinned here 2026-11-23 (owner approved): Android 16 Termux exposes
+      no serial/android_id/soc serial and the Wi-Fi MAC is randomized. Written to the
+      phone 2026-11-23 22:14 PT with `hostid.py --init --init-value <host_uuid>`
+      (~/.local/state/familia/host-uuid, mode 600); the phone now reports this ID.
+    transports:
+      - {kind: wifi, ssh_alias: galaxy1}
+
+  # galaxy2 == legacy measured graph key phone8.
+  galaxy2-bd0351ec:
+    label: galaxy2
+    fingerprint: bd0351ec
+    host_uuid: bd0351ec-3e61-40cb-b4a2-eafbe17e3887
+    anchor_type: state-uuid
+    graph_host: galaxy2
+    aliases: [phone8]
+    previous_ids: [galaxy2-2e567cbe]
+    anchor_status: >-
+      Random v4 UUID pinned here 2026-11-23 (owner approved); same limits as galaxy1.
+      Written to the phone 2026-11-23 22:14 PT the same way; the phone reports this ID.
+    transports:
+      - {kind: wifi, ssh_alias: galaxy2}
+
+  macmini-d60789b1:
+    label: macmini
+    fingerprint: d60789b1
+    host_uuid: d60789b1-21b9-47d9-b81c-b27334928cde
+    anchor_type: hostname
+    graph_host: macmini
+    aliases: [green-macmini, green-Macmini7-1]
+    anchor_status: pending (unreachable 2026-11-23)
+    transports:
+      - {kind: ethernet, ssh_alias: macmini}
+
+  qodesh-ff729b4e:
+    label: qodesh
+    fingerprint: ff729b4e
+    host_uuid: ff729b4e-572a-4d56-827d-a3586b57a019
+    anchor_type: hostname
+    graph_host: qodesh
+    aliases: []
+    anchor_status: pending (Windows MachineGuid; not reachable from the survey hosts 2026-11-23)
+    transports: []
+
+  shalom-c81c5c56:
+    label: shalom
+    fingerprint: c81c5c56
+    host_uuid: c81c5c56-0150-461e-88dc-0647c1a6f665
+    anchor_type: hostname
+    graph_host: shalom
+    aliases: []
+    anchor_status: pending (not reachable from the survey hosts 2026-11-23)
+    transports: []
+
+  godslove-23f43042:
+    label: godslove
+    fingerprint: 23f43042
+    host_uuid: 23f43042-7c33-4188-9929-4d669acda2ad
+    anchor_type: hostname
+    graph_host: godslove
+    aliases: []
+    anchor_status: pending (not reachable from the survey hosts 2026-11-23)
+    transports: []
+
+  centos10-bigram-620fe4b0:
+    label: centos10-bigram
+    fingerprint: 620fe4b0
+    host_uuid: 620fe4b0-4a41-4b72-8a2d-e02739021481
+    anchor_type: hostname
+    graph_host: centos10-bigram
+    aliases: []
+    anchor_status: pending (placeholder host name; not reachable 2026-11-23)
+    transports: []

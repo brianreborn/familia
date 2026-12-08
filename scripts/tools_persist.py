@@ -9,16 +9,24 @@ llama.cpp reads --tools only at process start. Two launch paths used to drop it:
 * start.sh prefers generated/graph-HOST.yaml. A stale copy that dropped
   server_tools launched without the flag even though graph.yaml still had it.
 
-familia-start saves a capped tool list (mode 0600) and reapplies it when a
-later start omits the flag. The saved list is never `all` and never a shell
-or write tool: those stay an explicit CLI grant for that one launch. A file
-that contains `all`, an unknown name, or garbage is refused (exit 2).
+familia-start saves the tool list (mode 0600) and reapplies it when a
+later start omits the flag. `all` is stored as the current full set
+(read_file, file_glob_search, grep_search, exec_shell_command, write_file,
+edit_file, get_info), not as the token `all`, so a later engine cannot widen
+it. Shell and write names in an explicit list are kept. An unknown name or
+garbage is refused (exit 2).
 
 The shell hook lives in the Linux, Termux, FreeBSD, and unix installers.
 Windows start.bat does not call this module (launcher_persists_tools is
 false there). The writer itself still avoids Unix-only calls on Windows:
 no fchmod, no directory fsync, and os.replace is retried when the dest is
 in use.
+
+With no flag and nothing saved, a loopback launch of a tool-capable model gets that
+full set. Unset, empty, and unknown FAMILIA_NODE_TYPE values get it, as do text, vision,
+audio, chat, coder, general, and reasoning. decision, embed, diffusion, guardian, pentest,
+and defender stay without it. `--tools none` opts out and is remembered. A tool server
+still requires its API key (H4).
 
 A non-matching bind never receives --tools. The bind allowlist is the same
 as familia_tools_check: 127.0.0.1, ::1, and localhost.
@@ -38,12 +46,32 @@ KNOWN_TOOLS = (
     "read_file", "file_glob_search", "grep_search",
     "exec_shell_command", "write_file", "edit_file", "get_info",
 )
-# Same list as validate_graph.READ_ONLY_TOOLS (H4). familia-start never
-# persists a wider grant.
+# File-only subset. Not the default grant.
 READ_ONLY_TOOLS = ("read_file", "file_glob_search", "grep_search", "get_info")
+# Default grant for a tool-capable model. Same names and order as KNOWN_TOOLS.
+DEFAULT_TOOLS = KNOWN_TOOLS
 _KNOWN = set(KNOWN_TOOLS)
-_READ_ONLY = set(READ_ONLY_TOOLS)
 _LAUNCHER_BINDS = {"127.0.0.1", "::1", "localhost"}
+
+
+# Known TYPEs that do not get the default full grant. Unset, empty, unknown, and every
+# other TYPE (including catalog roles text, vision, and audio) get it on a loopback bind.
+_NO_DEFAULT_TOOLS = frozenset({
+    "decision", "embed", "diffusion", "guardian", "pentest", "defender",
+})
+NODE_TYPE_ENV = "FAMILIA_NODE_TYPE"
+
+
+def default_node_type(env=None):
+    """TYPE of the model this launcher serves: FAMILIA_NODE_TYPE, lowercased (not casefolded:
+    casefold maps some non-ASCII letters onto ASCII ones). Unset or empty is ''."""
+    env = os.environ if env is None else env
+    return str(env.get(NODE_TYPE_ENV) or "").strip().lower()
+
+
+def default_tools_granted(env=None):
+    """True when a loopback launch with no flag and nothing saved gets the full tool set."""
+    return default_node_type(env) not in _NO_DEFAULT_TOOLS
 
 
 def launcher_persists_tools():
@@ -114,14 +142,14 @@ def _tools_ok(value):
     return True
 
 
-def _cap_read_only(token):
-    """Names from token that familia-start may persist. `all` becomes the
-    read-only list. Unknown names are refused. Write/shell names are dropped."""
-    if str(token).strip() == "all":
-        return list(READ_ONLY_TOOLS)
+def _persist_grant(token):
+    """Names familia-start may save. `all` becomes the current full set.
+    Unknown names are refused. Shell and write names are kept."""
+    if str(token).strip().lower() == "all":
+        return list(DEFAULT_TOOLS)
     if not _tools_ok(token):
         _refuse("saved --tools value %r is not a known tool list; refusing" % token)
-    return [n for n in _tool_names(token) if n in _READ_ONLY]
+    return _tool_names(token)
 
 
 def _is_opt_out(value):
@@ -149,12 +177,12 @@ def narrow_server_tools(current, fleet):
         return current
     if current is None:
         return fleet
-    if fleet is None or _is_opt_out(fleet):
-        if current == "all":
-            return list(READ_ONLY_TOOLS)
-        if _is_opt_out(fleet):
-            return []
+    # No fleet entry leaves an explicit grant as written, including shell and write.
+    # A narrower fleet list still wins below.
+    if fleet is None:
         return current
+    if _is_opt_out(fleet):
+        return []
     if current == "all":
         if fleet == "all":
             return "all"
@@ -460,15 +488,26 @@ def _decide_locked(bind, port, saw, value, env):
             return "clear", ""
         if not _launcher_bind(bind):
             _refuse("--tools (host-exec) is allowed only on a loopback bind; refusing")
-        capped = _cap_read_only(value)
-        _write_saved(port, ",".join(capped) if capped else "none", env)
+        granted = _persist_grant(value)
+        _write_saved(port, ",".join(granted) if granted else "none", env)
         return "keep", ""
     # Re-read while the lock is held so a concurrent writer cannot change
     # the file between the stat and the value we return.
     saved = _read_saved(port, env)
+    if saved is None:
+        # Nothing saved and no flag: the full tool set on a loopback bind by default, including
+        # an unset, empty, or unknown TYPE. Named non-tool TYPEs stay without a grant.
+        if _launcher_bind(bind):
+            if default_tools_granted(env):
+                return "append", ",".join(DEFAULT_TOOLS)
+            sys.stderr.write("familia-start: no tools granted: %s is a non-tool type "
+                             "(decision, embed, diffusion, guardian, pentest, defender). "
+                             "Other types, including unset, get the full tool set on loopback.\n"
+                             % NODE_TYPE_ENV)
+        return "keep", ""
     if not saved or saved == "none":
         return "keep", ""
-    capped = _cap_read_only(saved)
+    capped = _persist_grant(saved)
     if not capped:
         return "keep", ""
     if not _launcher_bind(bind):
@@ -480,7 +519,7 @@ def decide(bind, port, args, env=None):
     """Return ('keep', ''), ('clear', ''), or ('append', token).
 
     Held under the persist lock for the whole read or write. A --tools
-    token on this launch is saved, capped to READ_ONLY_TOOLS. '--tools none'
+    token on this launch is saved. `all` is stored as the full current set. '--tools none'
     clears the save. When this launch omits --tools, the saved list is
     re-read under the lock and appended if it is still allowed.
     """

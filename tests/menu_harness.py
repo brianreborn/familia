@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import re
 import shutil
 import signal
@@ -305,7 +306,8 @@ def _spawn(argv, env, timeout=20, dimensions=None):
 
 def _expect_choose(child, timeout=20):
     """Wait for a Choose prompt and return all output since the previous prompt."""
-    child.expect(r"Choose ", timeout=timeout)
+    # "Choose 1-": item labels such as "Choose the model tier" must not match the prompt.
+    child.expect(r"Choose 1-", timeout=timeout)
     text = (child.before or "") + (child.after or "")
     try:
         child.expect(r": ?", timeout=2)
@@ -346,7 +348,9 @@ def walk_legacy_numbers(tree, timeout=20):
     checks = []
     if not BASH:
         return [Check("number-walk", "legacy.complete", "SKIP", "bash is not installed")], None, ""
-    env = isolated_env()
+    # Line mode: main's arrow-key picker redraws its prompt asynchronously, which races the
+    # scripted sendline/expect walk. Arrow keys are covered by the T-5 checks below.
+    env = isolated_env(FAMILIA_MENU_ARROWS="0")
     argv = [BASH, MENU, "--pipe", "--dry-run"]
     child = None
     log = []
@@ -511,7 +515,9 @@ def check_legacy_exit_rules(timeout=15):
             Check("exit-rule", "legacy.invalid-input", "SKIP", "bash is not installed"),
         ]
     checks = []
-    env = isolated_env()
+    # Line mode: main's arrow-key picker redraws its prompt asynchronously, which races the
+    # scripted sendline/expect walk. Arrow keys are covered by the T-5 checks below.
+    env = isolated_env(FAMILIA_MENU_ARROWS="0")
     try:
         return _legacy_exit_rules(env, checks, timeout)
     finally:
@@ -606,7 +612,7 @@ def check_t5_key(key_id, seq, timeout=15):
         # Newline after the sequence so bash does not glue it to a later "q".
         child.send(seq + "\r")
         try:
-            child.expect(r"Choose |isn't one of the choices", timeout=5)
+            child.expect(r"Choose 1-|isn't one of the choices", timeout=5)
             blob = (child.before or "") + (child.after or "")
         except pexpect.TIMEOUT:
             blob = child.before or ""
@@ -671,7 +677,9 @@ def check_legacy_layout(timeout=20, columns=120, lines=40, lc_all=None, item="le
     if skip:
         skip.kind = "layout"
         return [skip]
-    env = isolated_env()
+    # Line mode: main's arrow-key picker redraws its prompt asynchronously, which races the
+    # scripted sendline/expect walk. Arrow keys are covered by the T-5 checks below.
+    env = isolated_env(FAMILIA_MENU_ARROWS="0")
     env["COLUMNS"] = str(columns)
     env["LINES"] = str(lines)
     if lc_all is not None:
@@ -937,7 +945,9 @@ def check_legacy_tty_eof(timeout=15):
     skip = _need_pexpect("legacy.tty-eof")
     if skip:
         return [skip]
-    env = isolated_env()
+    # Line mode: main's arrow-key picker redraws its prompt asynchronously, which races the
+    # scripted sendline/expect walk. Arrow keys are covered by the T-5 checks below.
+    env = isolated_env(FAMILIA_MENU_ARROWS="0")
     child = None
     try:
         child = _spawn([BASH, MENU, "--dry-run"], env, timeout=timeout)
@@ -991,7 +1001,16 @@ def check_legacy_ctrl_c(timeout=15):
     try:
         sleeper = os.path.join(env["_HARNESS_HOME"], "py-sleep")
         with open(sleeper, "w", encoding="ascii") as fh:
-            fh.write("#!/bin/sh\nsleep 30\n")
+            # Stand-in python for the child action only. The arrow-key reader (M1) also
+            # runs through $PY, so the picker is passed to the real python; anything
+            # else (skills.py) sleeps until Ctrl-C.
+            fh.write(
+                "#!/bin/sh\n"
+                'for a in "$@"; do\n'
+                '  case "$a" in *menu_keys.py) exec %s "$@" ;; esac\n'
+                "done\n"
+                "sleep 30\n" % shlex.quote(sys.executable)
+            )
         os.chmod(sleeper, 0o755)
         env["PYTHON"] = sleeper
         items, _groups = load_catalog()
@@ -1138,7 +1157,7 @@ def check_legacy_signal_defaults(timeout=10):
 
 
 def check_home_ctrl_c(timeout=15):
-    """Ctrl-C while stub gum is choosing stays in the home menu, then Quit exits 0."""
+    """Ctrl-C while stub gum is choosing at the home main menu exits 0 (main since #767)."""
     if pexpect is None:
         return [Check("exit-rule", "home.ctrl-c", "SKIP", "pexpect is not installed")]
     if not SH:
@@ -1152,10 +1171,11 @@ def check_home_ctrl_c(timeout=15):
         gum = os.path.join(bin_dir, "gum")
         # First choose sleeps so we can deliver ^C. Later chooses print Quit.
         # Kept under the temp HOME (not /sdcard, which is noexec on Termux).
+        # main uses gum only when it advertises --numbered (#746), so the stub does.
         script = r"""#!__SH__
 case "$1" in --version|-v) printf '%s\n' 'gum version 2.0.2'; exit 0 ;; esac
 if [ "$1" = choose ] && [ "$2" = --help ]; then
-  printf '%s\n' '--header' '--height'; exit 0
+  printf '%s\n' '--header' '--height' '--numbered'; exit 0
 fi
 if [ "$1" = choose ]; then
   if [ ! -f '__MARK__' ]; then
@@ -1178,19 +1198,21 @@ exit 0
         child.expect("GUM-WAITING", timeout=timeout)
         time.sleep(0.3)
         child.sendintr()
-        child.expect("interrupted", timeout=timeout)
+        # main since #767: at the home's main menu Ctrl-C exits 0 without a notice.
         # expect() only keeps the text since the previous match, so hold the notice.
         seen = (child.before or "") + (child.after or "")
         child.expect(pexpect.EOF, timeout=timeout)
         rc = child.wait()
         blob = seen + (child.before or "")
-        if rc == 0 and "interrupted" in blob:
+        # main since #767: at the home's main menu, Ctrl-C exits cleanly (0); in a
+        # submenu it returns to the main menu (tests/test_home_menu.py).
+        if rc == 0:
             return [
                 Check(
                     "exit-rule",
                     "home.ctrl-c",
                     "PASS",
-                    "Ctrl-C during gum stayed in the home menu; Quit exited 0",
+                    "Ctrl-C at the home main menu exited 0 (main since #767)",
                 )
             ]
         return [

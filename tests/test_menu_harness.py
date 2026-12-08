@@ -155,7 +155,7 @@ def test_legacy_hup_and_term_exit_and_list_has_no_int_trap():
 
 
 @pexpect_needed
-def test_home_ctrl_c_stays_until_quit():
+def test_home_ctrl_c_at_main_exits_0():
     checks = harness.check_home_ctrl_c()
     assert checks
     assert checks[0].status == "PASS", checks[0].detail
