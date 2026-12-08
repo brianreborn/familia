@@ -141,10 +141,11 @@ need_cdev(){
 }
 
 # on_dev: true if any whitespace-separated token on stdin is $DEV or one of its
-# partitions/slices (adaN, adaNp3, adaNs1b, adaNp2.eli), with or without /dev/.
+# partitions/slices and whole-disk providers (adaN, adaNp3, adaNs1b, adaNp2.eli, adaN.eli),
+# with or without /dev/.
 on_dev(){
   awk -v d="$DEV" '{ for (i = 1; i <= NF; i++) { t = $i; sub(/^\/dev\//, "", t)
-      if (t == d || t ~ ("^" d "[ps][0-9]")) f = 1 } } END { exit !f }'
+      if (t == d || t ~ ("^" d "([ps][0-9]|[.])")) f = 1 } } END { exit !f }'
 }
 
 if [ "$APPLY" -eq 1 ]; then
@@ -299,7 +300,8 @@ if [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then
   vdevs=$(printf '%s\n' "$pst" | awk -v p="$POOL" '
     $1 == "config:" { f = 1; next }
     f && $1 == "NAME" { next }
-    f && $1 ~ /^(errors:|cache|logs|spares|special|dedup)/ { f = 0 }
+    f && $1 ~ /^errors:/ { f = 0 }
+    f && $1 ~ /^(cache|logs|spares|special|dedup)$/ { sect = 1; print "SECTION:" $1; next }
     f && $1 != p && $2 ~ /^(ONLINE|DEGRADED|FAULTED|OFFLINE|UNAVAIL|REMOVED)$/ { print $1 }')
   nv=$(printf '%s\n' "$vdevs" | awk 'NF { n++ } END { print n + 0 }')
   [ "$nv" -eq 1 ] || die "pool $POOL has $nv vdevs, expected exactly one (this disk's hvv0); nothing was changed"
@@ -377,9 +379,31 @@ bridge_is_swap(){
 }
 bridge_is_swap || die "bridge $BRIDGE is not active swap (not listed by swapinfo); refusing"
 
+# S4 (Sentinel): swap on anything backed by $DEV other than the exact whole-disk entry is
+# refused. The exact /dev/$DEV entry is the expected raw swap that is turned off on purpose.
+other_swap=$(swapinfo | awk 'NR > 1 { print $1 }' | while read -r t; do
+  [ "$t" = "/dev/$DEV" ] && continue
+  if echo "$t" | on_dev; then echo "$t"; fi
+done)
+[ -z "$other_swap" ] || die "swap on $DEV other than the whole-disk entry: $other_swap; refusing"
+
+# S5 (Sentinel): content check before the wipe. Read-only fstyp and zdb -l on the target.
+# Refuse if a filesystem or ZFS label is found, or if the tools are missing or fail.
+CONTENT=""
+command -v fstyp >/dev/null 2>&1 || die "fstyp not found; cannot check the content of $DEV; refusing"
+fst=$(fstyp "/dev/$DEV" 2>/dev/null) || fst=""
+[ -z "$fst" ] || CONTENT="fstyp=$fst"
+if command -v zdb >/dev/null 2>&1; then
+  if zdb -l "/dev/$DEV" >/dev/null 2>&1; then CONTENT="$CONTENT zdb-label=present"; fi
+else
+  die "zdb not found; cannot check for ZFS labels on $DEV; refusing"
+fi
+[ -z "$CONTENT" ] || die "content found on $DEV ($CONTENT); refusing to wipe it"
+echo "content check: no filesystem or ZFS label found on /dev/$DEV"
+
 # --- typed confirmation ---
 if [ "$APPLY" -eq 1 ]; then
-  printf 'This ERASES %s (%s). Type WIPE %s: ' "/dev/$DEV" "$ALLOW_MODEL" "$ALLOW_SERIAL"; read -r reply
+  printf 'Content check on %s: none found. This ERASES %s (%s). Type WIPE %s: ' "/dev/$DEV" "/dev/$DEV" "$ALLOW_MODEL" "$ALLOW_SERIAL"; read -r reply
   [ "$reply" = "WIPE $ALLOW_SERIAL" ] || die "not confirmed"
 fi
 # identity re-check 1 of 2: right after the typed confirmation (a human wait), before any change

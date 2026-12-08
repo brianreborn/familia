@@ -58,6 +58,8 @@ STUBS = {
     "freebsd-version": "echo 15.1-RELEASE\n",
     "camcontrol": "exit 0\n",
     "smartctl": "exit 0\n",
+    "fstyp": '[ -f "$D/fstyp_out" ] && cat "$D/fstyp_out" && exit 0\nexit 1\n',
+    "zdb": '[ -f "$D/zdb_label" ] && exit 0\nexit 1\n',
 }
 for _name in ("swapon", "swapoff", "geli", "kldload", "dd", "cp", "fio", "sudo"):
     STUBS[_name] = BAD
@@ -687,3 +689,82 @@ def test_n3_rollback_table_changed_after_prompt_refused(env):
     assert p.returncode == 1, p.stdout + p.stderr
     assert "partitions not made by this script" in p.stderr
     assert "gpart destroy" not in calls and "zpool destroy" not in calls
+
+
+# --- Sentinel S3, S4, S5, S6 ---
+
+def test_s3_whole_disk_eli_mount_refused(env):
+    write(env, "mount_p", "/dev/ada0s1a / ufs rw 1 1\n/dev/ada1.eli /mnt ufs rw 2 2\n")
+    p, _ = run(env)
+    assert p.returncode == 1 and "has mounted filesystems" in p.stderr
+
+
+def test_s3_whole_disk_eli_pool_member_refused(env):
+    write(env, "zfs_loaded", "")
+    write(env, "zpools", "tank\n")
+    write(env, "zstatus_tank", "config:\n\ttank\tONLINE\n\t  /dev/ada1.eli\tONLINE\n")
+    p, _ = run(env)
+    assert p.returncode == 1 and "ada1 is a vdev of pool tank" in p.stderr
+
+
+def test_s4_swap_on_eli_of_target_refused(env):
+    write(env, "swapinfo",
+          "Device 1K-blocks Used Avail Capacity\n/dev/ada0s1b 100 1 99 1%\n/dev/ada1.eli 100 1 99 1%\n")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "swap on ada1 other than the whole-disk entry" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+
+
+def test_s4_swap_on_partition_of_target_refused(env):
+    write(env, "swapinfo",
+          "Device 1K-blocks Used Avail Capacity\n/dev/ada0s1b 100 1 99 1%\n/dev/ada1p2 100 1 99 1%\n")
+    p, _ = run(env)
+    assert p.returncode == 1 and "swap on ada1 other than the whole-disk entry" in p.stderr
+
+
+def test_s4_exact_whole_disk_swap_is_allowed(env):
+    p, _ = run(env)  # default scene: /dev/ada1 is the raw swap
+    assert p.returncode == 3, p.stdout + p.stderr
+
+
+def test_s5_filesystem_content_refused(env):
+    write(env, "fstyp_out", "ufs\n")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "content found on ada1" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+
+
+def test_s5_zfs_label_content_refused(env):
+    write(env, "zdb_label", "")
+    p, _ = run(env)
+    assert p.returncode == 1 and "zdb-label=present" in p.stderr
+
+
+def test_s5_missing_tool_refused(env):
+    (env["stubs"] / "zdb").unlink()
+    p, _ = run(env)
+    assert p.returncode == 1 and "zdb not found" in p.stderr
+
+
+def _rollback_with_status(env, extra):
+    _own_pool_scene(env)
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
+    write(env, "zstatus_hvv", "config:\n\n\tNAME STATE\n\thvv ONLINE\n\t  /dev/ada1p1 ONLINE\n" + extra + "\nerrors: No known data errors\n")
+
+
+def test_s6_special_vdev_refused(env):
+    _rollback_with_status(env, "\tspecial\n\t  /dev/ada2p1 ONLINE")
+    p, calls = run(env, "--rollback")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "expected exactly one" in p.stderr
+    assert "zpool destroy" not in p.stdout
+
+
+def test_s6_cache_log_dedup_vdevs_refused(env):
+    for extra in ("\tcache\n\t  /dev/ada2p1 ONLINE", "\tlogs\n\t  /dev/ada2p1 ONLINE", "\tdedup\n\t  /dev/ada2p1 ONLINE"):
+        _rollback_with_status(env, extra)
+        p, _ = run(env, "--rollback")
+        assert p.returncode == 1, (extra, p.stdout + p.stderr)
+        assert "expected exactly one" in p.stderr
