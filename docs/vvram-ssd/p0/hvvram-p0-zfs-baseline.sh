@@ -22,6 +22,36 @@
 set -eu
 umask 077
 
+# PATH is pinned: a real run never trusts the PATH it inherits.
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+
+# TEST-ONLY hook (documented here and in the README; there is no hidden bypass flag).
+# HVVRAM_P0_TEST_SHIM_DIR names a directory of stub tools for the Linux test suite. It is
+# honored only if the directory holds the marker file .hvvram-p0-test-shims, is owned by
+# the invoking uid, and is not group- or world-writable. When honored, a loud TEST-MODE
+# banner goes to stderr and only that directory is prepended to the pinned PATH. The same
+# gate lets tests move the fstab path (HVVRAM_P0_FSTAB) in a real-run (--apply) test.
+TESTMODE=0
+if [ -n "${HVVRAM_P0_TEST_SHIM_DIR:-}" ]; then
+  _sd=$HVVRAM_P0_TEST_SHIM_DIR
+  if [ -L "$_sd" ] || [ ! -d "$_sd" ] || [ ! -f "$_sd/.hvvram-p0-test-shims" ]; then
+    echo "ABORT: HVVRAM_P0_TEST_SHIM_DIR is not a test shim directory (missing marker .hvvram-p0-test-shims)" >&2; exit 1
+  fi
+  _own=$(stat -c %u "$_sd" 2>/dev/null || stat -f %u "$_sd" 2>/dev/null) || _own=""
+  _mode=$(stat -c %a "$_sd" 2>/dev/null || stat -f %Lp "$_sd" 2>/dev/null) || _mode=""
+  if [ "$_own" != "$(id -u)" ]; then
+    echo "ABORT: HVVRAM_P0_TEST_SHIM_DIR is not owned by the invoking user" >&2; exit 1
+  fi
+  case $_mode in
+    "") echo "ABORT: cannot read the mode of HVVRAM_P0_TEST_SHIM_DIR" >&2; exit 1 ;;
+    *[2367][0-7]|*[0-7][2367]) echo "ABORT: HVVRAM_P0_TEST_SHIM_DIR is group- or world-writable" >&2; exit 1 ;;
+  esac
+  PATH="$_sd:$PATH"
+  TESTMODE=1
+  echo "TEST-MODE: using stub tools from $_sd; this is not a real run" >&2
+fi
+
 ALLOW_SERIAL="__VERTEX2_SERIAL__"
 ALLOW_MODEL="OCZ-VERTEX2"
 POOL=hvv
@@ -41,6 +71,59 @@ for a in "$@"; do
 done
 
 die(){ echo "ABORT: $*" >&2; exit 1; }
+
+# stamp: a timestamp plus pid, unique enough for backup names
+stamp(){ date +%Y%m%d-%H%M%S; }
+
+# sync_file FILE: fsync one file (FreeBSD has no fsync(1); use python3 or perl if present,
+# otherwise sync(8), which flushes all filesystems)
+sync_file(){
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY)
+os.fsync(fd)
+os.close(fd)' "$1"
+  elif command -v perl >/dev/null 2>&1; then
+    perl -e 'open(my $f, "<", $ARGV[0]) or die; $f->sync or die' "$1" 2>/dev/null || sync
+  else
+    sync
+  fi
+}
+
+# backup_copy SRC DST: copy SRC to DST, refusing to overwrite anything that exists there
+backup_copy(){
+  [ ! -e "$2" ] && [ ! -L "$2" ] || die "backup $2 already exists; refusing to overwrite it"
+  cp -p "$1" "$2" || die "cannot write backup $2"
+}
+
+# fstab_meta FILE: "uid gid mode" of FILE (GNU stat, then BSD stat)
+fstab_meta(){
+  stat -c '%u %g %a' "$1" 2>/dev/null || stat -f '%u %g %Lp' "$1"
+}
+
+# restore_fstab: put the original fstab back without writing over /etc/fstab in place.
+# 1. keep a timestamped copy of the current fstab, 2. write the original to a fresh temp file
+# made by mktemp in the same directory, 3. give the temp file fstab's owner, group and mode,
+# 4. fsync it, 5. mv it into place (atomic rename on the same filesystem).
+restore_fstab(){
+  _dir=$(dirname "$FSTAB")
+  _bk="$FSTAB.hvvram-p0.pre-rollback.$(stamp).$$"
+  echo "+ save current $FSTAB as $_bk"
+  echo "+ mktemp $_dir/fstab.XXXXXX, copy $FSTAB_ORIG into it, copy owner/group/mode of $FSTAB, fsync, mv it over $FSTAB"
+  [ "$APPLY" -eq 1 ] || return 0
+  backup_copy "$FSTAB" "$_bk"
+  _meta=$(fstab_meta "$FSTAB") || die "cannot stat $FSTAB"
+  _uid=${_meta%% *}; _rest=${_meta#* }; _gid=${_rest%% *}; _mode=${_rest#* }
+  _tmp=$(mktemp "$_dir/fstab.XXXXXX") || die "cannot create temp file in $_dir"
+  cp "$FSTAB_ORIG" "$_tmp" || { rm -f "$_tmp"; die "cannot copy $FSTAB_ORIG"; }
+  chown "$_uid:$_gid" "$_tmp" 2>/dev/null || {
+    [ "$(id -u)" = "$_uid" ] || { rm -f "$_tmp"; die "cannot set owner of $_tmp"; }
+  }
+  chmod "$_mode" "$_tmp" || { rm -f "$_tmp"; die "cannot set mode of $_tmp"; }
+  cmp -s "$FSTAB_ORIG" "$_tmp" || { rm -f "$_tmp"; die "temp copy of $FSTAB_ORIG differs"; }
+  sync_file "$_tmp" || { rm -f "$_tmp"; die "cannot fsync $_tmp"; }
+  mv -f "$_tmp" "$FSTAB" || { rm -f "$_tmp"; die "cannot mv $_tmp to $FSTAB"; }
+}
 run(){ echo "+ $*"; if [ "$APPLY" -eq 1 ]; then "$@"; fi; }
 # need_cdev: a missing device node aborts a real run; a dry run reports it and goes on
 DRY_BLOCKERS=0
@@ -64,7 +147,7 @@ fi
 case "$ALLOW_SERIAL$BRIDGE_SERIAL" in *__*) die "serial placeholder present; use the private copy";; esac
 
 # The fstab paths can be changed for a dry run only (tests); a real run always uses /etc.
-if [ "$APPLY" -eq 0 ] && [ -n "${HVVRAM_P0_FSTAB:-}" ]; then
+if { [ "$APPLY" -eq 0 ] || [ "$TESTMODE" -eq 1 ]; } && [ -n "${HVVRAM_P0_FSTAB:-}" ]; then
   FSTAB=$HVVRAM_P0_FSTAB; FSTAB_ORIG=$FSTAB.hvvram-p0.orig
 fi
 # The original-fstab backup must be a plain, non-empty file and never a symlink. Checked
@@ -82,7 +165,7 @@ fi
 # Output dir: fresh and private (mktemp -d, mode 0700). A dry run removes it on exit;
 # a real run keeps it for the record. The base can be changed for a dry run only.
 OUTBASE=/var/tmp
-if [ "$APPLY" -eq 0 ] && [ -n "${HVVRAM_P0_OUTBASE:-}" ]; then OUTBASE=$HVVRAM_P0_OUTBASE; fi
+if { [ "$APPLY" -eq 0 ] || [ "$TESTMODE" -eq 1 ]; } && [ -n "${HVVRAM_P0_OUTBASE:-}" ]; then OUTBASE=$HVVRAM_P0_OUTBASE; fi
 OUT=$(mktemp -d "$OUTBASE/hvvram-p0.XXXXXX") || die "cannot create output dir"
 BENCH_FILE=""
 cleanup(){
@@ -112,6 +195,7 @@ find_target(){
 # verify_target: re-check that the device node $DEV still is the disk with that serial and
 # model, both by looking the serial up again and by reading $DEV's own ident. $1 says when.
 verify_target(){
+  echo "identity check ($1): serial $ALLOW_SERIAL on /dev/$DEV"
   find_target
   [ "$NFOUND" -eq 1 ] || die "identity re-check ($1): found $NFOUND disks with serial $ALLOW_SERIAL, expected exactly one; nothing further was changed"
   [ "$FOUND" = "$DEV" ] || die "identity re-check ($1): serial $ALLOW_SERIAL is now on $FOUND, not $DEV; nothing further was changed"
@@ -187,11 +271,11 @@ if [ "$MODE" = rollback ] && [ "$HASTABLE" -eq 1 ]; then
   [ -z "$bad" ] || die "partitions not made by this script on $DEV: $bad"
 fi
 
-# pool ownership: if a pool named $POOL exists, it must have exactly one vdev and that
-# vdev must be this disk's hvv0 partition: the GPT label gpt/hvv0, or the partition device
-# of $DEV that carries the label hvv0. Checked here, before the typed confirmation and
-# before anything is destroyed, so a pool of that name on another disk is never destroyed.
-if [ "$MODE" = rollback ] && [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then
+# check_pool_owned: if a pool named $POOL exists, it must have exactly one vdev and that
+# vdev must be this disk's hvv0 partition (GPT label gpt/hvv0 resolved through glabel, or the
+# partition device). Run before the typed confirmation and again right before zpool destroy.
+check_pool_owned(){
+if [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then
   pst=$(zpool status -LP "$POOL") || die "cannot read vdevs of pool $POOL"
   vdevs=$(printf '%s\n' "$pst" | awk -v p="$POOL" '
     $1 == "config:" { f = 1; next }
@@ -221,17 +305,23 @@ if [ "$MODE" = rollback ] && [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2
   fi
   [ "$ok" -eq 1 ] || die "pool $POOL is not backed by the hvv0 partition of $DEV (vdev: $vdev); nothing was changed"
 fi
+}
+
+if [ "$MODE" = rollback ]; then check_pool_owned; fi
 
 if [ "$MODE" = rollback ]; then
   echo "== ROLLBACK: destroy pool, restore fstab, re-enable swap on $DEV =="
   if [ "$APPLY" -eq 1 ]; then
-    printf 'Type ROLLBACK %s: ' "$ALLOW_SERIAL"; read -r r
+    printf 'Type ROLLBACK %s: \n' "$ALLOW_SERIAL"; read -r r
     [ "$r" = "ROLLBACK $ALLOW_SERIAL" ] || die "not confirmed"
   fi
+  # fresh checks after the typed prompt (a human wait), immediately before anything is destroyed
+  verify_target "after rollback prompt"
+  check_pool_owned
   if swapinfo | grep -q "zvol/$POOL/swap"; then run swapoff "/dev/zvol/$POOL/swap"; fi
   if [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then run zpool destroy "$POOL"; fi
   if [ "$HASTABLE" -eq 1 ]; then run gpart destroy -F "$DEV"; fi
-  run cp -p "$FSTAB_ORIG" "$FSTAB"
+  restore_fstab
   run sysctl vfs.zfs.arc.max=0 vfs.zfs.arc.min=0     # 0 = back to auto
   if swapinfo | grep -q "/dev/$BRIDGE.eli"; then run swapoff "/dev/$BRIDGE.eli"; fi
   run swapon "/dev/$DEV"
@@ -280,25 +370,46 @@ else
   echo "+ geli onetime -e AES-XTS -l 256 -d $BRIDGE && swapon /dev/$BRIDGE.eli"
 fi
 
+# identity re-check right before the first write to the disk
 # identity re-check: before the target swap is turned off and fstab is edited
 verify_target "before swap and fstab changes"
 # --- swap off + fstab (original backed up once) ---
 if swapinfo | awk '{ print $1 }' | grep -qx "/dev/$DEV"; then run swapoff "/dev/$DEV"; fi
-if [ -e "$FSTAB_ORIG" ]; then echo "keeping existing original backup $FSTAB_ORIG"
-else run cp -p "$FSTAB" "$FSTAB_ORIG"; fi
+if [ -e "$FSTAB_ORIG" ] || [ -L "$FSTAB_ORIG" ]; then
+  # an existing .orig is never renamed, overwritten or touched: the backup of the current
+  # fstab goes to a new timestamped name
+  FSTAB_BK="$FSTAB_ORIG.$(stamp).$$"
+  echo "+ existing $FSTAB_ORIG left untouched; save $FSTAB as $FSTAB_BK"
+else
+  FSTAB_BK=$FSTAB_ORIG
+  echo "+ save $FSTAB as $FSTAB_BK"
+fi
+if [ "$APPLY" -eq 1 ]; then backup_copy "$FSTAB" "$FSTAB_BK"; fi
 echo "+ edit $FSTAB: comment out /dev/$DEV swap, set /dev/$BRIDGE.eli swap"
 if [ "$APPLY" -eq 1 ]; then
   sed -i '' -e "s|^/dev/${DEV}[[:space:]].*swap.*|#&  # disabled by hvvram-p0|" -e "/^#*\/dev\/${BRIDGE}[[:space:]].*swap/d" "$FSTAB"
   grep -q "^/dev/$BRIDGE.eli" "$FSTAB" || echo "/dev/$BRIDGE.eli none swap sw 0 0" >> "$FSTAB"
 fi
 
-# identity re-check 2 of 2: right before the first write to the disk
 verify_target "before gpart create"
 run gpart create -s gpt "$DEV"
 run gpart add -t freebsd-zfs -a 1m -l hvv0 "$DEV"
+# F2 (Keel): never hand zpool create the label path /dev/gpt/hvv0, which GEOM can resolve to
+# another disk. Use the partition device on the identity-verified disk, and require that
+# glabel maps gpt/hvv0 to exactly that partition.
+PART="${DEV}p1"
+nlab=$(glabel status -s | awk '$1 == "gpt/hvv0" { n++ } END { print n + 0 }')
+comp=$(glabel status -s | awk '$1 == "gpt/hvv0" { print $3 }')
+if [ "$nlab" -eq 1 ] && [ "$comp" = "$PART" ]; then
+  echo "gpt/hvv0 maps to /dev/$PART"
+elif [ "$APPLY" -eq 0 ] && [ "$nlab" -eq 0 ]; then
+  echo "DRY RUN: gpt/hvv0 does not exist yet (the partition is only planned); a real run checks it after gpart add"
+else
+  die "gpt/hvv0 does not map to exactly /dev/$PART (glabel: ${comp:-none}); refusing zpool create"
+fi
 run zpool create -o ashift=12 -o autotrim=on -O atime=off -O xattr=sa -O compression=lz4 \
     -O checksum=fletcher4 -O redundant_metadata=most -O exec=off -O setuid=off -O devices=off \
-    "$POOL" /dev/gpt/hvv0
+    "$POOL" "/dev/$PART"
 run zfs create -o recordsize=1M -o compression=off -o primarycache=metadata -o secondarycache=none "$POOL/weights"
 for ds in kv:64K spill:1M; do
   n=${ds%%:*}; rs=${ds#*:}

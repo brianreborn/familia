@@ -78,6 +78,7 @@ def env():
             p = stubs / name
             p.write_text(STUB_HEAD + body)
             p.chmod(stat.S_IRWXU)
+        (stubs / ".hvvram-p0-test-shims").write_text("")
         text = SCRIPT.read_text()
         text = text.replace("__VERTEX2_SERIAL__", SERIAL).replace("__HDD_SERIAL__", HDD_SERIAL)
         script = work / "p0.sh"
@@ -104,6 +105,7 @@ def env():
 def run(env, *args, script=None):
     e = {
         "PATH": "%s:/usr/bin:/bin" % env["stubs"],
+        "HVVRAM_P0_TEST_SHIM_DIR": str(env["stubs"]),
         "STUB_DATA": str(env["data"]),
         "HVVRAM_P0_OUTBASE": str(env["out"]),
         "HVVRAM_P0_FSTAB": str(env["fs"] / "fstab"),
@@ -133,7 +135,7 @@ def test_dry_run_plans_without_changing_anything(env):
     assert "target: /dev/ada1 (OCZ-VERTEX2 %s)" % SERIAL in out
     for planned in (
         "+ swapoff /dev/ada1",
-        "+ cp -p %s/fstab %s/fstab.hvvram-p0.orig" % (env["fs"], env["fs"]),
+        "+ save %s/fstab as %s/fstab.hvvram-p0.orig" % (env["fs"], env["fs"]),
         "+ gpart create -s gpt ada1",
         "+ zpool create -o ashift=12",
         "zvol swap skipped (default)",
@@ -238,7 +240,8 @@ def test_rollback_dry_run_own_pool_only(env):
     (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
     p, _ = run(env, "--rollback")
     assert p.returncode == 0, p.stderr
-    assert "+ cp -p %s/fstab.hvvram-p0.orig %s/fstab" % (env["fs"], env["fs"]) in p.stdout
+    assert "mv it over %s/fstab" % env["fs"] in p.stdout
+    assert "+ save current %s/fstab as %s/fstab.hvvram-p0.pre-rollback." % (env["fs"], env["fs"]) in p.stdout
     assert "+ zpool destroy hvv" in p.stdout
     assert "+ gpart destroy -F ada1" in p.stdout
     assert "+ swapon /dev/ada1" in p.stdout
@@ -298,7 +301,7 @@ def test_rollback_apply_refuses_when_orig_missing_without_touching_anything(env)
     _own_pool_scene(env)
     for name, body in (("id", "echo 0\n"), ("uname", "echo FreeBSD\n")):
         (env["stubs"] / name).write_text(STUB_HEAD + body)
-    e = {"PATH": "%s:/usr/bin:/bin" % env["stubs"], "STUB_DATA": str(env["data"]),
+    e = {"PATH": "%s:/usr/bin:/bin" % env["stubs"], "HVVRAM_P0_TEST_SHIM_DIR": str(env["stubs"]), "STUB_DATA": str(env["data"]),
          "HVVRAM_P0_OUTBASE": str(env["out"]), "LC_ALL": "C"}
     p = subprocess.run(["sh", str(env["script"]), "--rollback", "--apply"], env=e, text=True,
                        capture_output=True, timeout=60, input="")
@@ -430,3 +433,185 @@ def test_identity_change_before_gpart_create_aborts_and_changes_nothing(env):
     assert "DESTRUCTIVE" not in calls
     assert "+ gpart create" not in p.stdout and "+ zpool create" not in p.stdout
     # swapoff of the target and the fstab edit come before this re-check (see report)
+
+
+# --- stubbed --apply tests (Sentinel/Proof/Keel follow-ups) -------------------------------------
+# Every stub logs its calls to $STUB_DATA/calls.log. cp/mv/sed are pass-through to the real
+# tools so the fstab file operations really happen inside the temp tree. No real disk is used.
+
+PASSTHRU = {
+    "cp": 'exec /bin/cp "$@"\n',
+    "mv": 'exec /bin/mv "$@"\n',
+    "sed": 'exec /bin/sed "$@"\n',
+}
+
+
+def _apply_fixture(env):
+    for name, body in (("id", "echo 0\n"), ("uname", "echo FreeBSD\n")):
+        p = env["stubs"] / name
+        p.write_text(STUB_HEAD + body)
+    for name, body in PASSTHRU.items():
+        p = env["stubs"] / name
+        p.write_text(STUB_HEAD + body)
+        p.chmod(0o700)
+
+
+def _apply_env(env):
+    return {
+        "PATH": "%s:/usr/bin:/bin" % env["stubs"],
+        "HVVRAM_P0_TEST_SHIM_DIR": str(env["stubs"]),
+        "STUB_DATA": str(env["data"]),
+        "HVVRAM_P0_OUTBASE": str(env["out"]),
+        "HVVRAM_P0_FSTAB": str(env["fs"] / "fstab"),
+        "LC_ALL": "C",
+    }
+
+
+def _apply(env, *args, reply=""):
+    p = subprocess.run(["sh", str(env["script"]), *args], env=_apply_env(env), text=True,
+                       capture_output=True, timeout=60, input=reply)
+    log = env["data"] / "calls.log"
+    return p, (log.read_text() if log.exists() else "")
+
+
+def _rollback_scene(env):
+    _own_pool_scene(env)
+    (env["fs"] / "fstab").write_text("/dev/ada1 none swap sw 0 0\n# edited by build\n")
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
+
+
+def test_apply_rollback_call_order_identity_prompt_identity_destroys(env):
+    # Proof (a): identity check, prompt, identity check again, zpool destroy, gpart destroy.
+    # The prompt and the identity markers are on the script's output; the destroys are logged
+    # by the stubs. Both streams are merged by ordering through one timeline: the script
+    # prints the markers, and run() prints "+ zpool destroy" before the stub runs.
+    _apply_fixture(env)
+    _rollback_scene(env)
+    p, calls = _apply(env, "--rollback", "--apply", reply="ROLLBACK %s\n" % SERIAL)
+    assert p.returncode == 0, p.stdout + p.stderr
+    out = p.stdout
+    out = p.stdout + p.stderr
+    i_first = out.index("target: /dev/ada1")  # the first serial lookup and identity check
+    i_prompt = out.index("Type ROLLBACK")
+    i_again = out.index("identity check (after rollback prompt)")
+    i_zp = out.index("+ zpool destroy hvv")
+    i_gp = out.index("+ gpart destroy -F ada1")
+    assert i_first < i_prompt < i_again < i_zp < i_gp, out
+    assert calls.index("zpool destroy hvv") < calls.index("gpart destroy -F ada1")
+
+
+def test_apply_rollback_serial_mismatch_after_prompt_refuses_without_destroy(env):
+    _apply_fixture(env)
+    _rollback_scene(env)
+    # scans: 1 initial lookup, 2 = re-check after the rollback prompt
+    _change_identity_at_scan(env, 2, "OTHERSERIAL")
+    p, calls = _apply(env, "--rollback", "--apply", reply="ROLLBACK %s\n" % SERIAL)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "identity re-check (after rollback prompt)" in p.stderr
+    assert "zpool destroy" not in calls and "gpart destroy" not in calls
+    assert "swapoff" not in calls and "swapon" not in calls
+
+
+def test_apply_rollback_pool_on_other_disk_refuses_without_destroy(env):
+    _apply_fixture(env)
+    _rollback_scene(env)
+    write(env, "zstatus_hvv", "config:\n\thvv\tONLINE\n\t  /dev/ada2p1\tONLINE\n")
+    p, calls = _apply(env, "--rollback", "--apply", reply="ROLLBACK %s\n" % SERIAL)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "not backed by the hvv0 partition of ada1" in p.stderr
+    assert "zpool destroy" not in calls and "gpart destroy" not in calls
+
+
+def test_apply_rollback_fstab_replace_is_atomic_and_backed_up(env):
+    _apply_fixture(env)
+    _rollback_scene(env)
+    fs = env["fs"]
+    before = (fs / "fstab").read_text()
+    orig = (fs / "fstab.hvvram-p0.orig").read_text()
+    os.chmod(fs / "fstab", 0o640)
+    # log mktemp and mv arguments through wrappers
+    for name in ("mktemp",):
+        (env["stubs"] / name).write_text(STUB_HEAD + 'exec /usr/bin/mktemp "$@"\n')
+        (env["stubs"] / name).chmod(0o700)
+    p, calls = _apply(env, "--rollback", "--apply", reply="ROLLBACK %s\n" % SERIAL)
+    assert p.returncode == 0, p.stdout + p.stderr
+    # target is byte-identical to .orig
+    assert (fs / "fstab").read_text() == orig
+    # timestamped backup of the current fstab exists and holds the pre-rollback content
+    bks = list(fs.glob("fstab.hvvram-p0.pre-rollback.*"))
+    assert len(bks) == 1 and bks[0].read_text() == before
+    # .orig itself untouched
+    assert (fs / "fstab.hvvram-p0.orig").read_text() == orig
+    # temp file was created by mktemp in the same directory as fstab
+    mk = [c for c in calls.splitlines() if c.startswith("mktemp ") and "fstab.XXXXXX" in c]
+    assert len(mk) == 1 and mk[0].split()[1] == "%s/fstab.XXXXXX" % fs, calls
+    # owner, group and mode copied from the fstab being replaced
+    st = os.stat(fs / "fstab")
+    assert stat.S_IMODE(st.st_mode) == 0o640
+    assert st.st_uid == os.getuid()
+    # no leftover temp file
+    assert not list(fs.glob("fstab.??????")) or all(
+        x.name.startswith("fstab.hvvram") for x in fs.glob("fstab.??????"))
+
+
+def test_build_never_renames_or_touches_existing_orig(env):
+    # Proof (b): a stale .orig from an earlier build stays byte-identical; the new backup goes
+    # to a new timestamped name.
+    fs = env["fs"]
+    stale = fs / "fstab.hvvram-p0.orig"
+    stale.write_text("STALE ORIGINAL\n")
+    st0 = stale.stat()
+    p, _ = run(env)
+    assert p.returncode == 3, p.stdout + p.stderr
+    assert stale.read_text() == "STALE ORIGINAL\n"
+    assert stale.stat().st_mtime_ns == st0.st_mtime_ns
+    assert "left untouched" in p.stdout
+
+
+def test_zpool_create_uses_verified_partition_node_not_label(env):
+    # Keel F2: the pool is created on the partition device of the identity-verified disk
+    # dry run: the partition is only planned, so the label does not exist yet
+    p, _ = run(env)
+    assert p.returncode == 3, p.stdout + p.stderr
+    line = [l for l in p.stdout.splitlines() if l.startswith("+ zpool create")][0]
+    assert line.endswith(' hvv "/dev/ada1p1"') or line.endswith(" hvv /dev/ada1p1"), line
+    assert "gpt/hvv0" not in line
+    assert "DRY RUN: gpt/hvv0 does not exist yet" in p.stdout
+
+
+def test_zpool_create_refused_when_label_maps_to_another_disk(env):
+    write(env, "glabel", "gpt/hvv0 N/A ada2p1\n")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "gpt/hvv0 does not map to exactly /dev/ada1p1" in p.stderr
+    assert "zpool create" not in calls
+
+
+def test_plain_run_ignores_inherited_path_and_uses_pinned_path(env):
+    # Sentinel (i): without the test hook, stubs earlier on PATH are not used
+    e = {"PATH": "%s:/usr/bin:/bin" % env["stubs"], "STUB_DATA": str(env["data"]),
+         "HVVRAM_P0_OUTBASE": str(env["out"]), "HVVRAM_P0_FSTAB": str(env["fs"] / "fstab"),
+         "LC_ALL": "C"}
+    p = subprocess.run(["sh", str(env["script"])], env=e, text=True, capture_output=True, timeout=60)
+    log = env["data"] / "calls.log"
+    assert not log.exists() or log.read_text() == ""
+    assert "TEST-MODE" not in p.stderr
+
+
+def test_shim_hook_requires_marker_owner_and_no_group_write(env):
+    marker = env["stubs"] / ".hvvram-p0-test-shims"
+    base = {"PATH": "%s:/usr/bin:/bin" % env["stubs"], "STUB_DATA": str(env["data"]),
+            "HVVRAM_P0_OUTBASE": str(env["out"]), "HVVRAM_P0_FSTAB": str(env["fs"] / "fstab"),
+            "HVVRAM_P0_TEST_SHIM_DIR": str(env["stubs"]), "LC_ALL": "C"}
+    # honored: banner on stderr
+    p = subprocess.run(["sh", str(env["script"])], env=base, text=True, capture_output=True, timeout=60)
+    assert "TEST-MODE: using stub tools" in p.stderr
+    # group-writable dir: refused
+    os.chmod(env["stubs"], 0o770)
+    p = subprocess.run(["sh", str(env["script"])], env=base, text=True, capture_output=True, timeout=60)
+    assert p.returncode == 1 and "group- or world-writable" in p.stderr
+    os.chmod(env["stubs"], 0o700)
+    # marker missing: refused
+    marker.unlink()
+    p = subprocess.run(["sh", str(env["script"])], env=base, text=True, capture_output=True, timeout=60)
+    assert p.returncode == 1 and "missing marker" in p.stderr
