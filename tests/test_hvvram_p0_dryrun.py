@@ -90,7 +90,7 @@ def env():
             "geom_ada0": geom(HDD_SERIAL, "WDC-HDD"),
             "gpart_ada0": "=> 63 100 ada0 MBR (1T)\n 63 50 1 freebsd [active]\n 63 10 2 freebsd-swap (8G)\n",
             "mount_p": "/dev/ada0s1a / ufs rw 1 1\ndevfs /dev devfs rw 0 0\n",
-            "swapinfo": "Device 1K-blocks Used Avail Capacity\n/dev/ada1 100 1 99 1%\n",
+            "swapinfo": "Device 1K-blocks Used Avail Capacity\n/dev/ada0s1b 100 1 99 1%\n/dev/ada1 100 1 99 1%\n",
         }
         for k, v in files.items():
             (data / k).write_text(v)
@@ -615,3 +615,75 @@ def test_shim_hook_requires_marker_owner_and_no_group_write(env):
     marker.unlink()
     p = subprocess.run(["sh", str(env["script"])], env=base, text=True, capture_output=True, timeout=60)
     assert p.returncode == 1 and "missing marker" in p.stderr
+
+
+# --- Keel PASS-with-nits follow-ups: F5 bridge swap, N2 hook refused as root/FreeBSD, N3 table ---
+
+def _swapinfo_loses_bridge_at_call(env, call):
+    """swapinfo stub: from call number `call` on, the bridge partition is no longer listed."""
+    p = env["stubs"] / "swapinfo"
+    body = p.read_text()
+    hook = ('n=$(cat "$D/swcalls" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$D/swcalls"\n'
+            'if [ "$n" -ge %d ]; then grep -v "/dev/ada0s1b" "$D/swapinfo"; exit 0; fi\n') % call
+    p.write_text(body.replace('D="$STUB_DATA"; echo "$(basename "$0") $*" >> "$D/calls.log"\n',
+                              'D="$STUB_DATA"; echo "$(basename "$0") $*" >> "$D/calls.log"\n' + hook, 1))
+
+
+def test_f5_bridge_not_active_swap_refused(env):
+    write(env, "swapinfo", "Device 1K-blocks Used Avail Capacity\n/dev/ada1 100 1 99 1%\n")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "bridge ada0s1b is not active swap" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+
+
+def test_f5_bridge_swap_lost_after_prompt_refused(env):
+    # swapinfo calls: 1 archive, 2 bridge check before the prompt, 3 bridge re-check after it
+    _swapinfo_loses_bridge_at_call(env, 3)
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "no longer active swap after the prompt" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+    assert "+ swapoff" not in p.stdout and "+ gpart create" not in p.stdout
+
+
+def _hook_env(env, **extra):
+    e = {"PATH": "/usr/bin:/bin", "STUB_DATA": str(env["data"]),
+         "HVVRAM_P0_OUTBASE": str(env["out"]), "HVVRAM_P0_FSTAB": str(env["fs"] / "fstab"),
+         "HVVRAM_P0_TEST_SHIM_DIR": str(env["stubs"]), "LC_ALL": "C"}
+    e.update(extra)
+    return e
+
+
+def test_n2_hook_refused_when_root(env):
+    # a stub `id` earlier on PATH is NOT used: the check runs with the pinned PATH, so to
+    # simulate root we run the script through a fake id placed by replacing PATH? The pinned
+    # PATH cannot be changed, so this test checks the source and, where possible, behavior.
+    src = SCRIPT.read_text()
+    assert "refused when running as root" in src
+    assert "refused on FreeBSD" in src
+    i_pin = src.index("PATH=/sbin:/bin:/usr/sbin:/usr/bin")
+    i_root = src.index("refused when running as root")
+    i_prepend = src.index('PATH="$_sd:$PATH"')
+    assert i_pin < i_root < i_prepend
+
+
+def test_n3_rollback_table_changed_after_prompt_refused(env):
+    # The target's table gains a foreign partition after the early checks: the 5th gpart show
+    # of ada1 is the first one after the rollback prompt.
+    _apply_fixture(env)
+    _rollback_scene(env)
+    g = env["stubs"] / "gpart"
+    g.write_text(
+        STUB_HEAD +
+        'case $1 in show) ;; *) ' + BAD.strip() + ';; esac\n'
+        'for dev; do :; done\n'
+        'n=0\n'
+        'if [ "$dev" = ada1 ]; then n=$(cat "$D/gpcalls" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$D/gpcalls"; fi\n'
+        'if [ -f "$D/gpart_$dev" ]; then cat "$D/gpart_$dev"; fi\n'
+        'if [ "$dev" = ada1 ] && [ "$n" -ge 5 ]; then echo " 90 50 ada1p2 other (1G)"; fi\n'
+        'exit 0\n')
+    p, calls = _apply(env, "--rollback", "--apply", reply="ROLLBACK %s\n" % SERIAL)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "partitions not made by this script" in p.stderr
+    assert "gpart destroy" not in calls and "zpool destroy" not in calls

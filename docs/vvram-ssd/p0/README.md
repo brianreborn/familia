@@ -15,5 +15,8 @@ See the header of the script.
   `.hvvram-p0-test-shims`, is owned by the invoking user, and is not group- or
   world-writable. Otherwise the script exits 1.
 - When honored it prints a `TEST-MODE` banner to stderr and prepends only that
-  directory to the pinned `PATH`. Under the same gate, `HVVRAM_P0_FSTAB` and
+  directory to the pinned `PATH`.
+- It is refused (exit 1, clear message) when the script runs as root (uid 0) or
+  on FreeBSD, so it can never be part of a real run. The refusal is decided with
+  the pinned `PATH`, before any shim directory is prepended. Under the same gate, `HVVRAM_P0_FSTAB` and
   `HVVRAM_P0_OUTBASE` may point at a temp tree in an `--apply` test.

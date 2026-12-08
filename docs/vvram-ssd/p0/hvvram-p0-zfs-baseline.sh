@@ -29,7 +29,8 @@ export PATH
 # TEST-ONLY hook (documented here and in the README; there is no hidden bypass flag).
 # HVVRAM_P0_TEST_SHIM_DIR names a directory of stub tools for the Linux test suite. It is
 # honored only if the directory holds the marker file .hvvram-p0-test-shims, is owned by
-# the invoking uid, and is not group- or world-writable. When honored, a loud TEST-MODE
+# the invoking uid, and is not group- or world-writable. It is also refused when running as
+# root (uid 0) or on FreeBSD, so it can never be used in a real run. When honored, a loud TEST-MODE
 # banner goes to stderr and only that directory is prepended to the pinned PATH. The same
 # gate lets tests move the fstab path (HVVRAM_P0_FSTAB) in a real-run (--apply) test.
 TESTMODE=0
@@ -47,6 +48,12 @@ if [ -n "${HVVRAM_P0_TEST_SHIM_DIR:-}" ]; then
     "") echo "ABORT: cannot read the mode of HVVRAM_P0_TEST_SHIM_DIR" >&2; exit 1 ;;
     *[2367][0-7]|*[0-7][2367]) echo "ABORT: HVVRAM_P0_TEST_SHIM_DIR is group- or world-writable" >&2; exit 1 ;;
   esac
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "ABORT: HVVRAM_P0_TEST_SHIM_DIR is a test-only hook and is refused when running as root" >&2; exit 1
+  fi
+  if [ "$(uname -s)" = FreeBSD ]; then
+    echo "ABORT: HVVRAM_P0_TEST_SHIM_DIR is a test-only hook and is refused on FreeBSD" >&2; exit 1
+  fi
   PATH="$_sd:$PATH"
   TESTMODE=1
   echo "TEST-MODE: using stub tools from $_sd; this is not a real run" >&2
@@ -271,6 +278,18 @@ if [ "$MODE" = rollback ] && [ "$HASTABLE" -eq 1 ]; then
   [ -z "$bad" ] || die "partitions not made by this script on $DEV: $bad"
 fi
 
+# check_rollback_table: re-read the partition table of the verified disk. If it has one, it
+# must hold only the expected hvv0 partition. Run after the rollback prompt, before
+# gpart destroy -F.
+check_rollback_table(){
+  if gpart show "$DEV" >/dev/null 2>&1; then
+    _bad=$(gpart show -l -p "$DEV" | awk '$1 != "=>" && NF >= 4 && $3 != "-" && $4 != "hvv0" { print $3 "(" $4 ")" }')
+    [ -z "$_bad" ] || die "partitions not made by this script on $DEV: $_bad; nothing was changed"
+    _nhvv=$(gpart show -l -p "$DEV" | awk '$1 != "=>" && NF >= 4 && $4 == "hvv0" { n++ } END { print n + 0 }')
+    [ "$_nhvv" -le 1 ] || die "more than one hvv0 partition on $DEV; nothing was changed"
+  fi
+}
+
 # check_pool_owned: if a pool named $POOL exists, it must have exactly one vdev and that
 # vdev must be this disk's hvv0 partition (GPT label gpt/hvv0 resolved through glabel, or the
 # partition device). Run before the typed confirmation and again right before zpool destroy.
@@ -318,6 +337,7 @@ if [ "$MODE" = rollback ]; then
   # fresh checks after the typed prompt (a human wait), immediately before anything is destroyed
   verify_target "after rollback prompt"
   check_pool_owned
+  check_rollback_table
   if swapinfo | grep -q "zvol/$POOL/swap"; then run swapoff "/dev/zvol/$POOL/swap"; fi
   if [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then run zpool destroy "$POOL"; fi
   if [ "$HASTABLE" -eq 1 ]; then run gpart destroy -F "$DEV"; fi
@@ -350,6 +370,13 @@ need_cdev "/dev/$BRIDGE"
 gpart show "$BD" | grep -q "freebsd-swap" || die "no freebsd-swap partition on $BD"
 if mount -p | awk '{ print $1 }' | grep -qx -e "/dev/$BRIDGE" -e "/dev/$BRIDGE.eli"; then die "$BRIDGE is mounted"; fi
 
+# F5 (Keel): the bridge partition must already be active swap (listed by swapinfo), so a
+# layout drift cannot make geli onetime overwrite a partition holding data.
+bridge_is_swap(){
+  swapinfo | awk '{ print $1 }' | grep -qx -e "/dev/$BRIDGE" -e "/dev/$BRIDGE.eli"
+}
+bridge_is_swap || die "bridge $BRIDGE is not active swap (not listed by swapinfo); refusing"
+
 # --- typed confirmation ---
 if [ "$APPLY" -eq 1 ]; then
   printf 'This ERASES %s (%s). Type WIPE %s: ' "/dev/$DEV" "$ALLOW_MODEL" "$ALLOW_SERIAL"; read -r reply
@@ -357,6 +384,7 @@ if [ "$APPLY" -eq 1 ]; then
 fi
 # identity re-check 1 of 2: right after the typed confirmation (a human wait), before any change
 verify_target "after confirmation"
+bridge_is_swap || die "bridge $BRIDGE is no longer active swap after the prompt; refusing"
 
 if [ "$APPLY" -eq 1 ]; then
   if [ ! -c "/dev/$BRIDGE.eli" ]; then
