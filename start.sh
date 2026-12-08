@@ -120,8 +120,10 @@ if [ "${1:-}" != "--bootstrap" ]; then
   if [ "$_enter_bootstrap" = 0 ]; then
   # Preflight before detaching: a port another process holds must fail here, on the
   # caller's terminal and exit code, not silently inside a detached log.
+  # Only a held port (exit 4) stops here; any other preflight result falls through to
+  # the launch below, which reports it exactly as before.
   _rc=0; python3 "$GRAPH_START" --check-ports "$@" || _rc=$?
-  if [ "$_rc" != 0 ]; then
+  if [ "$_rc" = 4 ]; then
     say "start stopped before launch (exit $_rc); see the message above"
     exit "$_rc"
   fi
