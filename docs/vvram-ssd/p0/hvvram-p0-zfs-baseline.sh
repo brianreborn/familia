@@ -94,17 +94,35 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 echo "mode=$MODE apply=$APPLY zvol_swap=$ZVOL_SWAP out=$OUT"
 
+# find_target: the one disk whose ident is ALLOW_SERIAL and whose model matches; sets FOUND.
+# Used for the first lookup and for every later re-check of the device identity.
+find_target(){
+  FOUND=""; _n=0
+  for _d in $(sysctl -n kern.disks); do
+    _ident=$(geom disk list "$_d" | awk '/ident:/{print $2}')
+    _descr=$(geom disk list "$_d" | sed -n 's/^ *descr: //p')
+    if [ "$_ident" = "$ALLOW_SERIAL" ]; then
+      [ "$_descr" = "$ALLOW_MODEL" ] || die "$_d serial matches but model '$_descr'"
+      FOUND=$_d; _n=$((_n + 1))
+    fi
+  done
+  NFOUND=$_n
+}
+
+# verify_target: re-check that the device node $DEV still is the disk with that serial and
+# model, both by looking the serial up again and by reading $DEV's own ident. $1 says when.
+verify_target(){
+  find_target
+  [ "$NFOUND" -eq 1 ] || die "identity re-check ($1): found $NFOUND disks with serial $ALLOW_SERIAL, expected exactly one; nothing further was changed"
+  [ "$FOUND" = "$DEV" ] || die "identity re-check ($1): serial $ALLOW_SERIAL is now on $FOUND, not $DEV; nothing further was changed"
+  _ident=$(geom disk list "$DEV" | awk '/ident:/{print $2}')
+  [ "$_ident" = "$ALLOW_SERIAL" ] || die "identity re-check ($1): /dev/$DEV no longer carries serial $ALLOW_SERIAL; nothing further was changed"
+}
+
 # --- resolve the disk by serial (never by adaN); exactly one match ---
-DEV=""; n=0
-for d in $(sysctl -n kern.disks); do
-  ident=$(geom disk list "$d" | awk '/ident:/{print $2}')
-  descr=$(geom disk list "$d" | sed -n 's/^ *descr: //p')
-  if [ "$ident" = "$ALLOW_SERIAL" ]; then
-    [ "$descr" = "$ALLOW_MODEL" ] || die "$d serial matches but model '$descr'"
-    DEV=$d; n=$((n + 1))
-  fi
-done
-[ "$n" -eq 1 ] || die "need exactly one disk with serial $ALLOW_SERIAL, found $n"
+find_target
+[ "$NFOUND" -eq 1 ] || die "need exactly one disk with serial $ALLOW_SERIAL, found $NFOUND"
+DEV=$FOUND
 case $DEV in *[!a-z0-9]*|[0-9]*) die "unexpected device name '$DEV'";; esac
 echo "target: /dev/$DEV ($ALLOW_MODEL $ALLOW_SERIAL)"
 
@@ -169,6 +187,41 @@ if [ "$MODE" = rollback ] && [ "$HASTABLE" -eq 1 ]; then
   [ -z "$bad" ] || die "partitions not made by this script on $DEV: $bad"
 fi
 
+# pool ownership: if a pool named $POOL exists, it must have exactly one vdev and that
+# vdev must be this disk's hvv0 partition: the GPT label gpt/hvv0, or the partition device
+# of $DEV that carries the label hvv0. Checked here, before the typed confirmation and
+# before anything is destroyed, so a pool of that name on another disk is never destroyed.
+if [ "$MODE" = rollback ] && [ "$ZFS" -eq 1 ] && zpool list "$POOL" >/dev/null 2>&1; then
+  pst=$(zpool status -LP "$POOL") || die "cannot read vdevs of pool $POOL"
+  vdevs=$(printf '%s\n' "$pst" | awk -v p="$POOL" '
+    $1 == "config:" { f = 1; next }
+    f && $1 == "NAME" { next }
+    f && $1 ~ /^(errors:|cache|logs|spares|special|dedup)/ { f = 0 }
+    f && $1 != p && $2 ~ /^(ONLINE|DEGRADED|FAULTED|OFFLINE|UNAVAIL|REMOVED)$/ { print $1 }')
+  nv=$(printf '%s\n' "$vdevs" | awk 'NF { n++ } END { print n + 0 }')
+  [ "$nv" -eq 1 ] || die "pool $POOL has $nv vdevs, expected exactly one (this disk's hvv0); nothing was changed"
+  vdev=$(printf '%s\n' "$vdevs" | awk 'NF { print $1; exit }')
+  # partition devices of $DEV labelled hvv0
+  mine=$(gpart show -l -p "$DEV" 2>/dev/null | awk '$1 != "=>" && NF >= 4 && $4 == "hvv0" { print $3 }')
+  ok=0
+  if [ "$vdev" = "gpt/hvv0" ] || [ "$vdev" = "/dev/gpt/hvv0" ]; then ok=1; fi
+  for m in $mine; do
+    if [ "$vdev" = "$m" ] || [ "$vdev" = "/dev/$m" ]; then ok=1; fi
+  done
+  if [ "$ok" -eq 1 ]; then
+    # if the vdev is the label, the label must resolve to a partition of $DEV
+    case $vdev in
+      gpt/hvv0|/dev/gpt/hvv0)
+        comp=$(glabel status -s | awk '$1 == "gpt/hvv0" { print $3 }')
+        ok=0
+        for m in $mine; do
+          if [ -n "$comp" ] && [ "$comp" = "$m" ]; then ok=1; fi
+        done ;;
+    esac
+  fi
+  [ "$ok" -eq 1 ] || die "pool $POOL is not backed by the hvv0 partition of $DEV (vdev: $vdev); nothing was changed"
+fi
+
 if [ "$MODE" = rollback ]; then
   echo "== ROLLBACK: destroy pool, restore fstab, re-enable swap on $DEV =="
   if [ "$APPLY" -eq 1 ]; then
@@ -212,6 +265,8 @@ if [ "$APPLY" -eq 1 ]; then
   printf 'This ERASES %s (%s). Type WIPE %s: ' "/dev/$DEV" "$ALLOW_MODEL" "$ALLOW_SERIAL"; read -r reply
   [ "$reply" = "WIPE $ALLOW_SERIAL" ] || die "not confirmed"
 fi
+# identity re-check 1 of 2: right after the typed confirmation (a human wait), before any change
+verify_target "after confirmation"
 
 if [ "$APPLY" -eq 1 ]; then
   if [ ! -c "/dev/$BRIDGE.eli" ]; then
@@ -225,6 +280,8 @@ else
   echo "+ geli onetime -e AES-XTS -l 256 -d $BRIDGE && swapon /dev/$BRIDGE.eli"
 fi
 
+# identity re-check: before the target swap is turned off and fstab is edited
+verify_target "before swap and fstab changes"
 # --- swap off + fstab (original backed up once) ---
 if swapinfo | awk '{ print $1 }' | grep -qx "/dev/$DEV"; then run swapoff "/dev/$DEV"; fi
 if [ -e "$FSTAB_ORIG" ]; then echo "keeping existing original backup $FSTAB_ORIG"
@@ -235,7 +292,8 @@ if [ "$APPLY" -eq 1 ]; then
   grep -q "^/dev/$BRIDGE.eli" "$FSTAB" || echo "/dev/$BRIDGE.eli none swap sw 0 0" >> "$FSTAB"
 fi
 
-# --- partition + pool (GPT label, never adaN) ---
+# identity re-check 2 of 2: right before the first write to the disk
+verify_target "before gpart create"
 run gpart create -s gpt "$DEV"
 run gpart add -t freebsd-zfs -a 1m -l hvv0 "$DEV"
 run zpool create -o ashift=12 -o autotrim=on -O atime=off -O xattr=sa -O compression=lz4 \

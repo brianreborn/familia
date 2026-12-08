@@ -327,3 +327,106 @@ def test_script_source_fixes():
     assert "grep -qw" not in src
     assert "left as is" not in src  # a rollback without the backup must refuse, not continue
     assert all(ord(c) < 128 for c in src)
+
+
+# --- Sentinel S1: identity re-checks; S2: rollback pool ownership ---
+
+def _fake_root_freebsd(env):
+    for name, body in (("id", "echo 0\n"), ("uname", "echo FreeBSD\n")):
+        (env["stubs"] / name).write_text(STUB_HEAD + body)
+
+
+def _apply_env(env):
+    return {"PATH": "%s:/usr/bin:/bin" % env["stubs"], "STUB_DATA": str(env["data"]),
+            "HVVRAM_P0_OUTBASE": str(env["out"]), "LC_ALL": "C"}
+
+
+def _calls(env):
+    log = env["data"] / "calls.log"
+    return log.read_text() if log.exists() else ""
+
+
+def _change_identity_at_scan(env, scan, new_serial):
+    """sysctl -n kern.disks is called once per identity scan (initial lookup, re-check 1,
+    re-check 2, re-check 3). From scan number `scan` on, ada1 reports `new_serial` instead of SERIAL."""
+    p = env["stubs"] / "sysctl"
+    body = p.read_text()
+    hook = 'if [ "$1 $2" = "-n kern.disks" ]; then n=$(cat "$D/scans" 2>/dev/null || echo 0); echo $((n + 1)) > "$D/scans"; fi\n'
+    p.write_text(body.replace('D="$STUB_DATA"; echo "$(basename "$0") $*" >> "$D/calls.log"\n',
+                              'D="$STUB_DATA"; echo "$(basename "$0") $*" >> "$D/calls.log"\n' + hook, 1))
+    g = env["stubs"] / "geom"
+    body = g.read_text()
+    hook = ('if [ "$3" = ada1 ] && [ "$(cat "$D/scans" 2>/dev/null || echo 0)" -ge %d ]; then\n'
+            '  sed "s/%s/%s/" "$D/geom_ada1"; exit 0\nfi\n') % (scan, SERIAL, new_serial)
+    g.write_text(body.replace('D="$STUB_DATA"; echo "$(basename "$0") $*" >> "$D/calls.log"\n',
+                              'D="$STUB_DATA"; echo "$(basename "$0") $*" >> "$D/calls.log"\n' + hook, 1))
+
+
+def test_identity_recheck_runs_after_confirmation_and_before_gpart(env):
+    p, calls = run(env)
+    assert p.returncode == 3, p.stdout + p.stderr
+    assert calls.count("geom disk list ada1") >= 3  # first lookup + two re-checks
+
+
+def test_rollback_refuses_pool_on_another_disk(env):
+    # Sentinel S2: pool named hvv whose vdev is ada2p1, target is ada1
+    _own_pool_scene(env)
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
+    write(env, "zstatus_hvv", "config:\n\thvv\tONLINE\n\t  /dev/ada2p1\tONLINE\n")
+    p, calls = run(env, "--rollback")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "not backed by the hvv0 partition of ada1" in p.stderr
+    assert "zpool destroy" not in p.stdout and "gpart destroy" not in p.stdout
+    assert "DESTRUCTIVE" not in calls
+
+
+def test_rollback_refuses_mirrored_pool(env):
+    _own_pool_scene(env)
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
+    write(env, "zstatus_hvv",
+          "config:\n\thvv\tONLINE\n\t  mirror-0\tONLINE\n\t    /dev/ada1p1\tONLINE\n\t    /dev/ada2p1\tONLINE\n")
+    p, _ = run(env, "--rollback")
+    assert p.returncode == 1 and "expected exactly one" in p.stderr
+    assert "zpool destroy" not in p.stdout
+
+
+def test_rollback_refuses_pool_by_label_pointing_elsewhere(env):
+    _own_pool_scene(env)
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
+    write(env, "zstatus_hvv", "config:\n\thvv\tONLINE\n\t  gpt/hvv0\tONLINE\n")
+    write(env, "glabel", "gpt/hvv0 N/A ada2p1\n")
+    p, _ = run(env, "--rollback")
+    assert p.returncode == 1 and "not backed by the hvv0 partition of ada1" in p.stderr
+    assert "zpool destroy" not in p.stdout
+
+
+def test_rollback_accepts_pool_by_gpt_label_on_this_disk(env):
+    _own_pool_scene(env)
+    (env["fs"] / "fstab.hvvram-p0.orig").write_text("/dev/ada1 none swap sw 0 0\n")
+    write(env, "zstatus_hvv", "config:\n\thvv\tONLINE\n\t  /dev/gpt/hvv0\tONLINE\n")
+    p, _ = run(env, "--rollback")
+    assert p.returncode == 0, p.stderr
+    assert "+ zpool destroy hvv" in p.stdout
+
+
+def test_identity_change_after_confirmation_aborts_and_changes_nothing(env):
+    # Sentinel S1: the disk behind ada1 is swapped between the first lookup and the re-check
+    # that follows the typed confirmation (scan 2)
+    _change_identity_at_scan(env, 2, "OTHERSERIAL")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "identity re-check (after confirmation)" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+    for planned in ("+ swapoff", "+ gpart create", "+ zpool create", "+ cp -p"):
+        assert planned not in p.stdout
+
+
+def test_identity_change_before_gpart_create_aborts_and_changes_nothing(env):
+    # scan 3 is the re-check right before gpart create
+    _change_identity_at_scan(env, 4, "OTHERSERIAL")
+    p, calls = run(env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "identity re-check (before gpart create)" in p.stderr
+    assert "DESTRUCTIVE" not in calls
+    assert "+ gpart create" not in p.stdout and "+ zpool create" not in p.stdout
+    # swapoff of the target and the fstab edit come before this re-check (see report)
