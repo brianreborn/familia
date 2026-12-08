@@ -1,0 +1,151 @@
+# registry/promoted-models.yaml: the promoted local models, by purpose and device size.
+# One file. The installer (install/lib/oneshot.py), the phone worker
+# (install/termux/worker/setup.sh) and the proto chat default all select from it through
+# scripts/promoted_models.py. Do not keep a second list.
+#
+# Selection (scripts/promoted_models.py select): for a purpose, walk `rank` in order and take
+# the first model that (1) lists that purpose, (2) lists the host's device size and kind,
+# (3) is not `never_for` that purpose, (4) fits the RAM budget (need_mib <= budget) and
+# (5) is present on disk or downloadable (pinned url + sha256). Nothing fits: no pick.
+#
+# Device size is from the host kind and total RAM (MiB), see `device_sizes`.
+# need_mib = weights + f16 KV at ctx + overhead_mib. kv_kib_per_token is computed from the
+# GGUF header (attention layers x KV heads x (key+value length) x 2 bytes; hybrid models count
+# only their full-attention layers). Headers were read 2026-12-08 from the pinned files.
+# Evidence: Steward model qualification 2026-12-08 (angel, surface1, miryam; galaxy1, galaxy2):
+# fixed review (off-by-one diff), triage (crash issue) and chat probes, thinking off, ctx 16384.
+version: 1
+
+overhead_mib: 256          # compute buffers + server; measured LFM3 at ctx 16384: RSS 1447 MiB = 1080 weights + 192 KV + 175
+ctx: 16384                 # prompt budget 8192 + max_tokens 8192 (the swarm sprint cap)
+
+device_sizes:
+  # first row whose kind matches and whose total RAM is below max_total_mib wins
+  phone:
+    - {size: small, max_total_mib: 4096}
+    - {size: medium, max_total_mib: 6656}    # Note9 class (5577 MiB)
+    - {size: large, max_total_mib: null}     # A57 class (7431 MiB)
+  default:                                   # desktop, laptop, anything not a phone
+    - {size: small, max_total_mib: 8192}     # miryam, surface1 class (7.1-7.5 GiB)
+    - {size: medium, max_total_mib: 20480}   # box class (16 GiB)
+    - {size: large, max_total_mib: null}     # angel class (24 GiB)
+
+rank:
+  review: [mimo-9b-q4km, gpt-oss-20b-mxfp4, huihui-qwen35-4b-q4km, qwen35-2b-q4km, lfm3-17b-q4km]
+  triage: [qwen25-coder-05b-q8, minicpm5-1b-q4km, lfm3-17b-q4km, qwen35-2b-q4km, huihui-qwen35-4b-q4km, mimo-9b-q4km, gpt-oss-20b-mxfp4]
+  chat: [mimo-9b-q4km, gpt-oss-20b-mxfp4, huihui-qwen35-4b-q4km, qwen35-2b-q4km, lfm3-17b-q4km, minicpm5-1b-q4km, qwen25-coder-05b-q8]
+
+models:
+  lfm3-17b-q4km:
+    repo: AtomicChat/LFM3-1.7B-Uncensored-GGUF
+    revision: 8851ef23eecf16f8d1bae46408cccd4249284bad
+    file: LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
+    quant: Q4_K_M
+    sha256: b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d
+    bytes: 1132208000
+    license: lfm-open-license-v1.0
+    arch: lfm3
+    kv_kib_per_token: 12       # 6 full-attention layers x 4 KV heads x 128 x 2 x 2 B; 5 SWA layers (window 256) are bounded
+    catalog_key: lfm3          # install/lib/models.tsv key (phone worker)
+    purposes: [review, triage, chat]
+    sizes: [small, medium, large]
+    kinds: [any]
+    thinking: off              # llama-server --reasoning off; the GGUF template defaults enable_thinking=true
+    evidence: "review PASS miryam (35 s), surface1 (rambling), galaxy2 (9.5 tok/s); triage+chat PASS on all three"
+  qwen35-2b-q4km:
+    repo: unsloth/Qwen3.5-2B-GGUF
+    revision: f6d5376be1edb4d416d56da11e5397a961aca8ae
+    file: Qwen3.5-2B-Q4_K_M.gguf
+    quant: Q4_K_M
+    sha256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+    bytes: 1280835840
+    license: apache-2.0
+    arch: qwen35
+    kv_kib_per_token: 12       # 6 of 24 layers full attention x 2 KV heads x 256 x 2 x 2 B
+    purposes: [review, triage, chat]
+    sizes: [small, medium]
+    kinds: [desktop, laptop]   # measured on x86 only; not qualified on a phone
+    thinking: off
+    evidence: "review PASS surface1 (28.6 tok/s, 8.5 s), PARTIAL miryam; triage+chat PASS"
+  huihui-qwen35-4b-q4km:
+    repo: mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF
+    revision: 9d3aebb998fcf084086a3d1c60c31035fcfbf8e1
+    file: Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf
+    quant: Q4_K_M
+    sha256: 423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c
+    bytes: 2707514688
+    license: apache-2.0
+    arch: qwen35
+    kv_kib_per_token: 32       # 8 of 32 layers full attention x 4 KV heads x 256 x 2 x 2 B
+    purposes: [review, triage, chat]
+    sizes: [large]
+    kinds: [desktop, laptop]
+    thinking: off
+    evidence: "review PASS angel (+1 bogus nit, 6.6 tok/s); triage+chat PASS"
+  mimo-9b-q4km:
+    repo: bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF
+    revision: 4371da10c84fb26da3592d4cf312d24aa82b7b65
+    file: MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.gguf
+    quant: Q4_K_M
+    sha256: 4bca6f18c73f72270c7a20c2ea2bea581de8246e318714277120369d34048c81
+    bytes: 5841049120
+    license: mit
+    arch: qwen35
+    kv_kib_per_token: 32       # 8 of 32 layers full attention x 4 KV heads x 256 x 2 x 2 B
+    purposes: [review, triage, chat]
+    sizes: [large]
+    kinds: [desktop, laptop]
+    thinking: off
+    evidence: "review PASS angel (concise, valid extras, 3.7 tok/s); triage+chat PASS"
+  gpt-oss-20b-mxfp4:
+    repo: ggml-org/gpt-oss-20b-GGUF
+    revision: 15dcfc7e7c608c6161507211ed43c5b590801b4b
+    file: gpt-oss-20b-MXFP4.gguf
+    quant: MXFP4
+    sha256: 27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901
+    bytes: 12109566624
+    license: apache-2.0
+    arch: gpt-oss
+    kv_kib_per_token: 24       # 12 full-attention layers x 8 KV heads x 64 x 2 x 2 B; 12 SWA layers (window 128) bounded
+    purposes: [review, triage, chat]
+    sizes: [large]
+    kinds: [desktop, laptop]
+    thinking: default          # harmony format; reasoning effort is the template's
+    evidence: "review PASS angel (122 s, 652 tok); triage+chat PASS"
+  minicpm5-1b-q4km:
+    repo: openbmb/MiniCPM5-1B-GGUF
+    revision: 195bf3e132f23992a3966fa716c4937f17f5d860
+    file: MiniCPM5-1B-Q4_K_M.gguf
+    quant: Q4_K_M
+    sha256: 81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa
+    bytes: 688065920
+    license: apache-2.0
+    arch: llama
+    kv_kib_per_token: 24       # 24 layers x 2 KV heads x 128 x 2 x 2 B
+    catalog_key: minicpm5
+    purposes: [triage, chat]
+    never_for: [review]
+    sizes: [small, medium, large]
+    kinds: [any]
+    thinking: off
+    evidence: "galaxy1: triage PASS (17 tok/s), review FAIL (missed the bug), chat ignored the length rule"
+  qwen25-coder-05b-q8:
+    repo: Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
+    revision: ebb2015119c907b064c512bf053e945850b5875f
+    file: qwen2.5-coder-0.5b-instruct-q8_0.gguf
+    quant: Q8_0
+    sha256: e1a77721fa97d412f121878223eec81fb4ae6f271e18f922d746711f67b344d1
+    bytes: 675710848
+    license: apache-2.0
+    arch: qwen2
+    kv_kib_per_token: 12       # 24 layers x 2 KV heads x 64 x 2 x 2 B
+    purposes: [triage, chat]
+    never_for: [review]
+    sizes: [small, medium, large]
+    kinds: [desktop, laptop]   # measured on x86 only
+    thinking: none
+    evidence: "surface1: triage PASS (77 tok/s, fastest), chat PASS, review FAIL ('No bugs found')"
+
+# Measured and not promoted for a purpose (kept so nobody re-qualifies them by accident).
+demoted:
+  qwen25-coder-3b-q4km: {never_for: [review], evidence: "angel review FAIL (kept the +2 bound); miryam load >7 min"}

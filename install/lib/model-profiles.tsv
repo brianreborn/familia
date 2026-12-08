@@ -1,0 +1,17 @@
+#tier	key	ctx	batch	ubatch	threads	think	kv_kib_per_token	reserve_mib
+# Per device-tier llama-server settings for the phone worker (install/lib/model-tier.sh profile_*).
+# Device tier comes from MemTotal (registry/promoted-models.yaml device_sizes.phone); FW_DEVICE_TIER overrides.
+# ctx 16384 = 8192 prompt + 8192 max_tokens (swarm sprint cap). KV is cheap here: LFM3 12 KiB/token
+# (6 full-attention layers), MiniCPM5 24 KiB/token (GGUF headers 2026-12-08), so ctx is not cut on small.
+# think=off -> --reasoning off: both templates default to thinking, and the swarm review/triage/chat
+# probes passed with thinking off (phones-qual-20261208). Sampler stays in models.tsv (server-side).
+# reserve_mib: Android + apps, from graph.yaml reserve_ram_mib (A57 5120). Vision: large only, ctx 8192,
+# ubatch 512 so one 512x512 image tile (256 tokens) decodes in one ubatch.
+small	minicpm5	16384	256	128	2	off	24	2560
+small	lfm3	16384	256	128	2	off	12	2560
+medium	minicpm5	16384	512	256	2	off	24	3072
+medium	lfm3	16384	512	256	2	off	12	3072
+medium	lfm3vl	4096	512	256	2	off	12	3072
+large	minicpm5	16384	512	256	3	off	24	5120
+large	lfm3	16384	512	256	3	off	12	5120
+large	lfm3vl	8192	512	512	3	off	12	5120
