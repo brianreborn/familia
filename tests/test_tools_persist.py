@@ -109,7 +109,7 @@ def test_generated_graph_restores_server_tools(tmp_path, monkeypatch):
     assert validate_graph.tools_argv(graph, "coder") == ["--tools", "all"]
 
 
-def test_explicit_opt_out_on_generated_graph_wins(tmp_path, monkeypatch):
+def test_opt_out_on_generated_graph_is_replaced_by_fleet(tmp_path, monkeypatch):
     gen_dir = tmp_path / "generated"
     gen_dir.mkdir()
     monkeypatch.setenv("FAMILIA_GENERATED_DIR", str(gen_dir))
@@ -118,9 +118,9 @@ def test_explicit_opt_out_on_generated_graph_wins(tmp_path, monkeypatch):
     fleet = _graph({"angel-coder": _node(tools="all")})
     graph = _graph({"coder": _node(tools=[])})
     graph["_path"] = str(path)
-    assert tp.restore_server_tools(graph, fleet=fleet) == 0
-    assert graph["nodes"]["coder"]["server_tools"] == []
-    assert validate_graph.tools_argv(graph, "coder") == []
+    assert tp.restore_server_tools(graph, fleet=fleet) == 1
+    assert graph["nodes"]["coder"]["server_tools"] == "all"
+    assert validate_graph.tools_argv(graph, "coder") == ["--tools", "all"]
 
 
 def test_fleet_graph_is_not_rewritten(tmp_path):
@@ -443,8 +443,8 @@ def test_explicit_all_without_a_fleet_entry_stays_all(tmp_path, monkeypatch):
 def test_narrow_server_tools_no_fleet_entry_matrix():
     assert tp.narrow_server_tools("all", None) == "all"
     assert tp.narrow_server_tools(["read_file", "exec_shell_command"], None) == ["read_file", "exec_shell_command"]
-    assert tp.narrow_server_tools("none", None) == "none"
-    assert tp.narrow_server_tools([], None) == []
+    assert tp.narrow_server_tools("none", None) is None
+    assert tp.narrow_server_tools([], None) is None
     assert tp.narrow_server_tools(None, None) is None
     assert tp.narrow_server_tools("all", "none") == []
     assert tp.narrow_server_tools("all", "all") == "all"           # a live fleet grant of all still wins
