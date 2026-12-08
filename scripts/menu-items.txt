@@ -8,6 +8,13 @@
 #   empty posix command = Windows only (hidden by familia-menu.sh)
 #   every user-facing script must appear here; internal-only ones are listed in scripts/menu-internal.txt
 #   every key also needs one row (its top-level category) in scripts/menu-categories.txt
+everyday.talk|Everyday|Talk to the model (starts it if it is not running)|sh scripts/proto_chat.sh|||
+everyday.start|Everyday|Start the model|PY scripts/home_catalog.py models start --apply|lic||python scripts\home_catalog.py models start --apply
+everyday.stop|Everyday|Stop the model|PY scripts/home_catalog.py models stop --apply|||python scripts\home_catalog.py models stop --apply
+everyday.status|Everyday|Status: what is running|PY scripts/home_catalog.py models status|||python scripts\home_catalog.py models status
+everyday.selftest|Everyday|Check that the model gives a real answer|PY scripts/selftest.py|||python scripts\selftest.py
+everyday.size|Everyday|Change model or size (memory tier)|sh install/lib/oneshot.sh|||python install\lib\oneshot.py run
+everyday.repair|Everyday|Update and repair this install (safe to repeat)|sh scripts/update_repair.sh|||
 setup.first-time|Set up|First-time setup on this machine (one-pass install)|sh scripts/setup_goals.sh first-time|||powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal first-time
 setup.termux-worker|Set up|Phone worker setup (same script as the Termux one-liner)|sh install/termux/worker/setup.sh|||
 setup.update|Set up|Update this checkout (git pull --ff-only, then sync pins)|PY scripts/sync_pins.py --update|lic||python scripts\sync_pins.py --update

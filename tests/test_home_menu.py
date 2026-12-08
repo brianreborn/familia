@@ -18,7 +18,7 @@ TITLES = ("Models", "Harnesses", "Agents", "MCP servers", "Tool sets", "App stor
 VERBS = "install, list, start, stop, status"
 AREAS = ("models", "harnesses", "agents", "mcp", "tools", "apps")
 LEGACY_GOALS = (
-    "Talk to the protomodel",
+    "Talk to the model",
     "Find more models",
     "List all models",
     "Configure all graphs",
@@ -77,42 +77,45 @@ def _numbered(text):
 
 
 def item_number(title):
+    """Keys that reach title from home: its number, or More's number then its number there."""
     r = run([sys.executable, CATALOG, "--items"])
     assert r.returncode == 0, r.stderr
     items = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
-    assert items[0] == "Talk to the protomodel", items
+    assert items[0] == "Talk to the model", items
     for i, name in enumerate(items, 1):
         if name == title:
-            return i
-    raise AssertionError(title + " not in " + repr(items))
+            return str(i)
+    more = run([sys.executable, CATALOG, "--more-items"])
+    assert more.returncode == 0, more.stderr
+    extra = [ln.strip() for ln in more.stdout.splitlines() if ln.strip()]
+    for i, name in enumerate(extra, 1):
+        if name == title:
+            return "%d\n%d" % (items.index("More") + 1, i)
+    raise AssertionError(title + " not in " + repr(items + extra))
 
 
 def test_list_goals_talk_is_first_and_exits_0():
+    # Brian 2026-12-08: the everyday paths come first with plain labels; the rest is under More.
     r = run(["sh", HOME, "--list-goals"])
     assert r.returncode == 0, r.stderr
     out = r.stdout
     assert "\x1b" not in out
     assert all(ord(ch) < 128 for ch in out)
     rows = _numbered(out)
-    assert rows, out
-    assert rows[0] == (1, "Talk to the protomodel"), rows[:4]
-    assert rows[1][1] == "Find more models"
-    assert rows[2][1].startswith("Search my X")
-    assert rows[-1][1] == "Legacy menu"
-    verb_rows = [(n, label) for n, label in rows if VERBS in label]
-    assert len(verb_rows) == 6, out
-    nums = []
-    for (n, label), title in zip(verb_rows, TITLES):
-        assert label.startswith(title), label
-        nums.append(n)
-    assert nums == list(range(nums[0], nums[0] + 6))
-    assert nums[0] == 4
+    assert [label for _, label in rows] == [
+        "Talk to the model", "Start the model", "Stop the model", "Status",
+        "Change model or size", "Update and repair", "More"], rows
+    more = out.split("More holds:", 1)[1]
+    assert more.index("Find more models") < more.index("Search my X")
+    verb_lines = [ln.strip() for ln in more.splitlines() if VERBS in ln]
+    assert [ln.split("  ")[0] for ln in verb_lines] == list(TITLES), verb_lines
+    assert more.index("Configure all graphs") < more.index("\n     Legacy menu\n")
     for goal in LEGACY_GOALS:
         assert goal in out, goal
     assert "q) Quit" in out
     listed = run(["sh", FAMILIA, "--list-goals"], input="")
     assert listed.returncode == 0, listed.stderr
-    assert _numbered(listed.stdout)[0][1] == "Talk to the protomodel"
+    assert _numbered(listed.stdout)[0][1] == "Talk to the model"
     assert "what do you want to do?" not in listed.stdout
 
 
@@ -348,7 +351,7 @@ def _gum_env(tmp_path, **kw):
 def test_home_status_error_stays_until_quit(tmp_path):
     env = _gum_env(tmp_path, FAMILIA_GRAPH="/no/such/graph.yaml")
     models = item_number("Models")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\n5\nq\n" % models).encode())
+    rc, out = _pty(["sh", HOME], env, feed=("%s\n5\nq\n" % models).encode())
     assert rc == 0, out
     assert "staying in the menu" in out.lower() or "Staying in the menu" in out
     assert "exited 1" in out
@@ -357,7 +360,7 @@ def test_home_status_error_stays_until_quit(tmp_path):
 def test_numbered_entry_selects_list_all_models(tmp_path):
     env = _gum_env(tmp_path)
     n = item_number("List all models")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\nq\n" % n).encode())
+    rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode())
     assert rc == 0, out
     assert "stories15m-fp32" in out
     assert "\x1b" not in out
@@ -366,17 +369,17 @@ def test_numbered_entry_selects_list_all_models(tmp_path):
 def test_arrows_move_the_highlight_and_digits_still_select(tmp_path):
     env = _gum_env(tmp_path)
     n = item_number("List all models")
-    feed = b"\x1b[B\x1b[A" + ("%d\nq\n" % n).encode()
+    feed = b"\x1b[B\x1b[A" + ("%s\nq\n" % n).encode()
     rc, out = _pty(["sh", HOME], env, feed=feed)
     assert rc == 0, out
-    assert ">  2) Find more models" in out
+    assert ">  2) Start the model" in out
     assert "stories15m-fp32" in out
 
 
 def test_invalid_number_stays_on_the_menu(tmp_path):
     env = _gum_env(tmp_path)
     n = item_number("List all models")
-    rc, out = _pty(["sh", HOME], env, feed=("99\n%d\nq\n" % n).encode())
+    rc, out = _pty(["sh", HOME], env, feed=("99\n%s\nq\n" % n).encode())
     assert rc == 0, out
     assert "not on the menu" in out
     assert "stories15m-fp32" in out
@@ -386,8 +389,8 @@ def test_ci_true_with_a_tty_stays_on_the_selectable_menu(tmp_path):
     env = _gum_env(tmp_path, CI="true")
     rc, out = _pty(["sh", HOME], env, feed=b"q\n")
     assert rc == 0, out
-    assert "Talk to the protomodel" in out
-    assert "NOT DONE YET" not in out
+    assert "Talk to the model" in out
+    assert "Everyday (1) has the common tasks" not in out
     assert "what do you want to do?" not in out
 
 
@@ -396,7 +399,7 @@ def test_familia_no_tty_on_a_real_tty_uses_the_legacy_menu(tmp_path):
     rc, out = _pty(["sh", HOME], env, feed=b"q\n")
     assert rc == 0, out
     assert "what do you want to do?" in out
-    assert "NOT DONE YET" in out
+    assert "Everyday (1) has the common tasks" in out
 
 
 def _pty_script(env, steps, timeout=20):
@@ -454,17 +457,17 @@ def test_esc_at_main_exits_and_esc_in_a_submenu_returns(tmp_path):
         ("write", b"\x1b"),
     ])
     assert rc == 0, out
-    assert "Talk to the protomodel" in out
+    assert "Talk to the model" in out
     assert "stories15m-fp32" not in out
     rc, out = _pty_script(env, [
-        ("write", ("%d\n" % models).encode()),
+        ("write", ("%s\n" % models).encode()),
         ("wait_new", b"1) install"),
         ("write", b"\x1b"),
-        ("wait_new", b"Talk first"),
+        ("wait_new", b"q quits"),
         ("write", b"q\n"),
     ])
     assert rc == 0, out
-    assert out.count("Talk to the protomodel") >= 2
+    assert out.count("Back returns home") >= 2
     assert "install" in out
 
 
@@ -476,16 +479,16 @@ def test_eof_at_main_exits_and_eof_in_a_submenu_returns(tmp_path):
         ("write", b"\x04"),
     ])
     assert rc == 0, out
-    assert "Talk to the protomodel" in out
+    assert "Talk to the model" in out
     rc, out = _pty_script(env, [
-        ("write", ("%d\n" % models).encode()),
+        ("write", ("%s\n" % models).encode()),
         ("wait_new", b"1) install"),
         ("write", b"\x04"),
-        ("wait_new", b"Talk first"),
+        ("wait_new", b"q quits"),
         ("write", b"q\n"),
     ])
     assert rc == 0, out
-    assert out.count("Talk first") >= 2
+    assert out.count("Back returns home") >= 2
     assert "install" in out
 
 
@@ -500,7 +503,7 @@ def test_ctrl_c_at_main_exits_and_ctrl_c_in_a_submenu_returns(tmp_path):
     os.close(slave)
     chunks = []
     text = _read_pty(master, proc, chunks, time.time() + 8)
-    assert b"Talk to the protomodel" in text
+    assert b"Talk to the model" in text
     os.killpg(proc.pid, signal.SIGINT)
     text = _read_pty(master, proc, chunks, time.time() + 8)
     if proc.poll() is None:
@@ -519,14 +522,14 @@ def test_ctrl_c_at_main_exits_and_ctrl_c_in_a_submenu_returns(tmp_path):
         close_fds=True, start_new_session=True,
     )
     os.close(slave)
-    os.write(master, ("%d\n" % models).encode())
+    os.write(master, ("%s\n" % models).encode())
     chunks = []
     text = _read_pty(master, proc, chunks, time.time() + 8)
     assert b"Esc goes back" in text
     os.killpg(proc.pid, signal.SIGINT)
     # Let the submenu return before typing q, so q is not eaten by the dying read.
     deadline = time.time() + 8
-    while time.time() < deadline and proc.poll() is None and text.count(b"Talk first") < 2:
+    while time.time() < deadline and proc.poll() is None and text.count(b"Back returns home") < 2:
         ready, _, _ = select.select([master], [], [], 0.2)
         if not ready:
             continue
@@ -548,7 +551,7 @@ def test_ctrl_c_at_main_exits_and_ctrl_c_in_a_submenu_returns(tmp_path):
     rc = proc.wait(timeout=5)
     out = text.decode("utf-8", "replace")
     assert rc == 0, out
-    assert out.count("Talk first") >= 2
+    assert out.count("Back returns home") >= 2
 
 
 def test_missing_gum_falls_back_to_legacy_menu():
@@ -562,7 +565,7 @@ def test_missing_gum_falls_back_to_legacy_menu():
     assert rc == 0, out
     assert "falling back to the legacy menu" in out
     assert "what do you want to do?" in out
-    assert "HOME:" in out
+    assert "Everyday (1) has the common tasks" in out
     assert out.count("six equal items") < 8
 
 
@@ -577,7 +580,7 @@ def test_gum_without_number_entry_uses_the_numeric_prompt(tmp_path):
         FAMILIA_SKIP_GUM_INSTALL="1",
     )
     n = item_number("List all models")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\nq\n" % n).encode(), timeout=20)
+    rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode(), timeout=20)
     assert rc == 0, out
     assert "stories15m-fp32" in out
     assert "falling back to the legacy menu" not in out
@@ -604,19 +607,19 @@ def test_no_tty_with_failing_gum_reads_the_legacy_menu(tmp_path):
 def test_list_all_models_returns_to_the_menu(tmp_path):
     env = _gum_env(tmp_path)
     n = item_number("List all models")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\nq\n" % n).encode(), timeout=20)
+    rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode(), timeout=20)
     assert rc == 0, out
     assert "stories15m-fp32" in out
-    assert out.count("Talk first") >= 2
+    assert out.count("Back returns home") >= 2
 
 
 def test_configure_graphs_returns_to_the_menu(tmp_path):
     env = _gum_env(tmp_path)
     n = item_number("Configure all graphs")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\nq\n" % n).encode(), timeout=30)
+    rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode(), timeout=30)
     assert rc == 0, out
     assert "Graphs you can configure" in out
-    assert out.count("Talk first") >= 2
+    assert out.count("Back returns home") >= 2
 
 
 def _scratch_tree(tmp_path, start_text):
@@ -649,7 +652,7 @@ def test_sigint_during_action_stays_until_quit(tmp_path):
     )
     os.close(slave)
     models = item_number("Models")
-    os.write(master, ("%d\n3\ny\nq\n" % models).encode())
+    os.write(master, ("%s\n3\ny\nq\n" % models).encode())
     chunks = []
     sent = False
     deadline = time.time() + 20
@@ -693,7 +696,7 @@ def test_sigint_during_action_stays_until_quit(tmp_path):
 def test_install_prompts_for_the_missing_argument(tmp_path):
     env = _gum_env(tmp_path)
     models = item_number("Models")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\n1\ny\n\nq\n" % models).encode(), timeout=15)
+    rc, out = _pty(["sh", HOME], env, feed=("%s\n1\ny\n\nq\n" % models).encode(), timeout=15)
     assert rc == 0, out
     assert "ORG/NAME" in out
     assert "not confirmed" in out
@@ -1186,9 +1189,9 @@ def test_bootstrap_reuse_writes_the_listener_pid(tmp_path):
 def test_cockpit_q_returns_to_the_menu(tmp_path):
     env = _gum_env(tmp_path)
     n = item_number("Open llama-ui web cockpit")
-    rc, out = _pty(["sh", HOME], env, feed=("%d\nq\nq\n" % n).encode(), timeout=25)
+    rc, out = _pty(["sh", HOME], env, feed=("%s\nq\nq\n" % n).encode(), timeout=25)
     assert rc == 0, out
-    assert out.count("Talk first") >= 2
+    assert out.count("Back returns home") >= 2
 
 
 def test_coarse_clock_needs_the_listening_port(monkeypatch, tmp_path, capsys):
