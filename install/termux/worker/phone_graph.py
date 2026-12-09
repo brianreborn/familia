@@ -7,7 +7,7 @@ usage: phone_graph.py --repo DIR --out FILE --role NAME --model GGUF --port N --
 
 --flags is the catalog flag string the worker used to pass (models.tsv launch flags, tier profile):
 temp/top-p/top-k/min-p/repeat/presence/frequency penalties become node.sampling, -ctk/-ctv the
-kv type, -t the threads, --tools a full tool grant (server_tools: all); every other flag
+kv type, -t the threads, --tools is carried as written (a list -> server_tools list, "all" -> all, none -> opt-out); every other flag
 (-b, -ub, --reasoning, --repeat-last-n, ...) goes to models.<name>.extra_args. Nothing is dropped.
 Prints the host name to give start_graph.py (--host).
 """
@@ -52,7 +52,7 @@ def num(v):
 
 def parse_flags(text):
     t = shlex.split(text or "")
-    out = {"sampling": {}, "extra": [], "threads": None, "kv": None, "tools": False}
+    out = {"sampling": {}, "extra": [], "threads": None, "kv": None, "tools": None}
     i = 0
     while i < len(t):
         a = t[i]
@@ -67,7 +67,7 @@ def parse_flags(text):
         elif a in ("-t", "--threads") and has_val:
             out["threads"] = int(nxt); i += 2
         elif a == "--tools" and has_val:
-            out["tools"] = True; i += 2
+            out["tools"] = nxt; i += 2
         elif a in ("-c", "--ctx-size", "-np", "--parallel", "-ngl", "--alias", "--host", "--port") and has_val:
             i += 2  # graph-owned; the role's own values are passed as options
         else:
@@ -134,8 +134,14 @@ def main(argv):
         node["sampling"] = f["sampling"]
         for k in f["sampling"]:
             node["override_reasons"][k] = "phone worker catalog sampler (models.tsv)"
-    if f["tools"]:
-        node["server_tools"] = "all"
+    if f["tools"] is not None:
+        t = f["tools"].strip()
+        if t.lower() == "all":
+            node["server_tools"] = "all"
+        elif t.lower() in ("", "none", "off", "false", "0"):
+            node["server_tools"] = "none"
+        else:
+            node["server_tools"] = [x for x in t.split(",") if x]
     nname = a.role
     g["hosts"] = {HOST: host}
     g["runtimes"] = {next(iter(g["runtimes"])): rt}
