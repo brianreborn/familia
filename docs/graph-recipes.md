@@ -113,6 +113,18 @@ mismatch -> 400; a graph alias to a planned or slash-only node -> 409 naming the
 `X-Familia-Route` and `X-Familia-Node`; chains add `X-Familia-Chain`, routers `X-Familia-Route-Label`.
 Timeouts: `FAMILIA_ROUTER_CONNECT_S` (3), `FAMILIA_ROUTER_TIMEOUT_S` (600). Binds 127.0.0.1 only.
 
+Upstream read timeout from the config file: set `options.router.upstream_timeout_s`
+in the host graph. start_graph copies it into the generated routes config as the
+top-level key `upstream_timeout_s`, which the router reads at startup. A routes
+config given to graph_router.py by hand can carry the same key. Precedence: the
+config key, then the deprecated environment variable `FAMILIA_ROUTER_TIMEOUT_S`,
+then 600 s. Slow hosts (for example a CPU-only thinking coder) can need 1800.
+
+    options:
+      router:
+        upstream_timeout_s: 1800
+
+
 ### Agentic nodes: `agent_loop` (server-side tool loop)
 
 A llama-server started with `--tools` only lists and runs its Server Tools; a plain client (curl,
