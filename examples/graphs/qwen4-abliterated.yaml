@@ -48,6 +48,7 @@ models:
     role: coder
     db: SC117--Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF--Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002
     notes: "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF@4c39dde13d1b3a25f31e68e5464f377631d808e3, IQ2_S shard 1"
+    extra_args: ["-ot", "per_layer_token_embd=CPU"]   # keep the PLE table in system RAM (both cards)
   qwen4-stock-lora:
     gguf: ~/.local/share/gguf/models/qwen4-stock/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf
     sha256: d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433
@@ -60,6 +61,7 @@ models:
         sha256: bd882a4729b672d2e96becee21d554a4661d319ae9b67c38b823aabf60af2281
         scale: 1.0
     notes: "unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M plus SC117/Qwen4-35B-A3B-abliterated-UD-GGUF P3 Rank-2 LoRA"
+    extra_args: ["-ot", "per_layer_token_embd=CPU"]   # keep the PLE table in system RAM (both cards)
 nodes:
   qwen4-direct:
     model: qwen4-direct

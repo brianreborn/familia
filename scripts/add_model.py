@@ -1093,6 +1093,13 @@ def build(args, env, interactive):
     entry["files"] = file_shas or None
     if aux_out:
         entry["aux"] = aux_out
+    if args.extra_arg:
+        import graph_types as _gt
+        for x in args.extra_arg:
+            owner = _gt.extra_args_owner(x)
+            if owner:
+                raise UsageError("--extra-arg %s: %s is owned by the graph (%s)" % (x, x.split("=", 1)[0], owner))
+        entry["extra_args"] = list(args.extra_arg)
     entry["inferred"] = {"role": "--role" if explicit else [{"role": e["role"], "weight": e["weight"], "source": e["source"]} for e in ev.items if e["role"] == role],
                          "quant": qsrc, "license": lsrc, "ctx": csrc, "by": "scripts/add_model.py"}
     for k in ("license", "ctx"):
@@ -1177,6 +1184,8 @@ def check_commands(args, tree, report):
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         report["warnings"].append("command-line check skipped: %s" % e)
         return None, False
+    if argv is None and getattr(args, "extra_arg", None):
+        argv = ["llama-server"]
     if argv is None:
         seen = ct.check_cmdline(tree["commands"], ["llama-server"])
         report["warnings"].append("command-line check: no generated args to compare (give --check-graph GRAPH --node NAME); "
@@ -1184,6 +1193,19 @@ def check_commands(args, tree, report):
                                   (", ".join(r["flag"] for r in seen["missing"]) or "none important"))
         return None, False
     res = ct.check_cmdline(tree["commands"], argv)
+    if getattr(args, "extra_arg", None):   # --extra-arg values count as generated args (graph models.<name>.extra_args)
+        import graph_types as _gt
+        for x in args.extra_arg:
+            owner = _gt.extra_args_owner(x)
+            if owner:
+                raise UsageError("--extra-arg %s: %s is owned by the graph (%s)" % (x, x.split("=", 1)[0], owner))
+        cov = ct.check_cmdline(tree["commands"], ["llama-server"] + list(args.extra_arg))
+        covered = {r["flag"] for r in cov["satisfied"] + cov["differs"]}
+        for key in ("missing", "missing_minor"):
+            keep = []
+            for r in res[key]:
+                (res.setdefault("covered_by_extra_args", []) if r["flag"] in covered else keep).append(r)
+            res[key] = keep
     if res["missing"]:
         report["warnings"].append("!!! command-line check: IMPORTANT card flags missing from the generated args: " +
                                   ", ".join("%s%s" % (r["flag"], " " + str(r["card_value"]) if r["card_value"] else "") for r in res["missing"]))
@@ -1478,6 +1500,8 @@ def parse_args(argv):
     ap.add_argument("--ctx", type=int, help="context length (overrides GGUF/config)")
     ap.add_argument("--aux", action="append", metavar="KIND=PATH", help="auxiliary model file (repeatable)")
     ap.add_argument("--lora", action="append", metavar="PATH[:SCALE]", help="LoRA adapter GGUF (repeatable; same as --aux lora=PATH[:SCALE])")
+    ap.add_argument("--extra-arg", action="append", metavar="ARG", help="extra llama-server argument for this model (repeatable; "
+                    "= graph models.<name>.extra_args; flags the graph owns are refused)")
     ap.add_argument("--pick", help="manifest pick (default: the existing entry's, else 'local'; "
                     "pick=default entries are fetched by fetch-models.sh)")
     ap.add_argument("--dir-field", dest="dir_field", metavar="DIR", help="manifest 'dir' (models-optional/...)")
@@ -1578,7 +1602,7 @@ def main(argv=None):
     tree = entry.pop("_tree", None)
     entry.pop("_commands", None)
     check, check_failed = (None, False)
-    if tree is not None or args.check_graph or args.check_args_file:
+    if tree is not None or args.check_graph or args.check_args_file or args.extra_arg:
         check, check_failed = check_commands(args, tree, report)
     if check_failed and args.strict:
         import card_tree as ct

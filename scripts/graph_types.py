@@ -231,6 +231,51 @@ def windows_unsafe_name(name):
 
 TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 
+# Flags the graph already sets itself; models.<name>.extra_args may not repeat them (fail closed).
+EXTRA_ARGS_OWNED = {
+    "model": ("-m", "--model", "-mu", "--model-url", "-hf", "-hfr", "--hf-repo", "-hff", "--hf-file", "--docker-repo"),
+    "bind": ("--host",),
+    "port": ("--port",),
+    "api_key": ("--api-key", "--api-key-file"),
+    "tools": ("--tools", "--no-tools", "--tools-runtime", "--agent", "--ui-mcp-proxy", "--webui-mcp-proxy",
+              "--allow-unauthenticated-tools"),
+    "lora": ("--lora", "--lora-scaled", "--lora-init-without-apply"),
+    "ple": ("--ple",),
+    "ctx": ("-c", "--ctx-size"),
+    "sampling": ("--temp", "--temperature", "--top-p", "--top-k", "--min-p", "--repeat-penalty", "--presence-penalty",
+                 "--frequency-penalty", "--xtc-probability", "--xtc-threshold", "--typical", "--typical-p", "--tfs",
+                 "--tfs-z", "--top-nsigma", "--top-n-sigma", "--mirostat", "--mirostat-lr", "--mirostat-ent",
+                 "--dynatemp-range", "--dynatemp-exponent", "--samplers", "--sampler-seq", "--seed", "-s"),
+}
+
+
+def extra_args_owner(arg):
+    """Owner name if `arg` (a flag token, possibly --flag=value) is a flag the graph owns, else None."""
+    flag = arg.split("=", 1)[0] if arg.startswith("-") else None
+    if not flag:
+        return None
+    for owner, flags in EXTRA_ARGS_OWNED.items():
+        if flag in flags:
+            return owner
+    return None
+
+
+def check_extra_args(name, m, errs):
+    """models.<name>.extra_args: list of strings; flags the graph owns are refused."""
+    extra = m.get("extra_args")
+    if extra is None:
+        return
+    if not isinstance(extra, list) or not extra or not all(isinstance(x, str) and x for x in extra):
+        errs.append(f"models.{name}.extra_args: expected a non-empty list of strings"); return
+    for i, x in enumerate(extra):
+        owner = extra_args_owner(x)
+        if owner:
+            errs.append(f"models.{name}.extra_args[{i}]: {x.split('=', 1)[0]} is owned by the graph ({owner}); "
+                        "remove it from extra_args and set it through the graph")
+        if "\n" in x or "\0" in x:
+            errs.append(f"models.{name}.extra_args[{i}]: newline or NUL in an argument")
+
+
 def check_loras(name, m, errs):
     """models.<name>.loras: list of {path, sha256?, scale?} LoRA adapters (llama-server --lora / --lora-scaled)."""
     loras = m.get("loras")
@@ -261,6 +306,7 @@ def check_model(g, name, m, errs):
     if "ple_sha256" in m and "ple" not in m:
         errs.append(f"models.{name}.ple_sha256: requires ple")
     check_loras(name, m, errs)
+    check_extra_args(name, m, errs)
     if "tags" in m:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import storage
@@ -774,6 +820,8 @@ TYPES = {
                  "ple": opt("str"), "ple_sha256": opt("sha"),
                  # any number of LoRA adapters: [{path, sha256?, scale?}] -> --lora PATH / --lora-scaled PATH:SCALE
                  "loras": opt("any"),
+                 # extra llama-server arguments appended in order: list of strings (e.g. ["-ot", "per_layer_token_embd=CPU"])
+                 "extra_args": opt("strlist"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
