@@ -389,6 +389,16 @@ def test_cmdline_check_sc117_ple_and_ot_satisfied_and_strict(tmp_path):
     (tmp_path / "a.txt").write_text("llama-server -m m.gguf --jinja")
     _, failed = add_model.check_commands(args, r, rep)
     assert failed and "IMPORTANT" in rep["warnings"][0]
+    args = argparse_ns(check_args_file=str(tmp_path / "a.txt"), check_graph=None, node=None,
+                       extra_arg=["-ot", "per_layer_token_embd=CPU", "--ple", "/x/ngram/Qwen4-35B-A3B-ngram-BF16.gguf"])
+    try:
+        add_model.check_commands(args, r, {"warnings": []})
+        assert False, "graph-owned --ple must be refused in --extra-arg"
+    except add_model.UsageError as e:
+        assert "owned by the graph" in str(e)
+    args.extra_arg = ["-ot", "per_layer_token_embd=CPU"]
+    check, failed = add_model.check_commands(args, r, {"warnings": []})
+    assert "-ot" in {x["flag"] for x in check["covered_by_extra_args"]} and "-ot" not in {x["flag"] for x in check["missing"]}
 
 
 def argparse_ns(**kw):

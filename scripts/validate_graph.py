@@ -21,6 +21,7 @@ Never guesses or inflates. Schema: scripts/graph_types.py, docs/graph-types.md.
 """
 import hashlib, json, os, re, struct, sys, unicodedata
 import yaml
+import graph_types as gt  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from graph_types import validate_types, TYPES, model_class, sidecar_budget_mib  # noqa: E402
 from loopback import is_loopback  # noqa: E402,F401
@@ -1133,6 +1134,12 @@ def server_args(graph, name):
     # MoE cache (VRAM hot experts, the rest on the host). No-op for a dense model,
     # a CPU node, or a build that does not have the flags.
     a += moe_cache_argv(graph, name, build, e)
+    extra = m.get("extra_args") or []
+    for i, x in enumerate(extra):   # models.<name>.extra_args, in order; graph-owned flags are refused (fail closed)
+        owner = gt.extra_args_owner(x)
+        if owner:
+            raise SystemExit(f"graph: ERROR: models.{n['model']}.extra_args[{i}]: {x.split('=', 1)[0]} is owned by the graph ({owner})")
+    a += [str(x) for x in extra]
     # #83 Race: prefer CPU pack for ngl==0; if stuck on Vulkan prebuilt, --no-op-offload.
     import miryam_perf_seatbelts as mps
     bin_path, _rt_used, _notes = mps.prefer_cpu_runtime_bin(graph, name)
