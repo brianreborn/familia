@@ -9,7 +9,8 @@
  "quant": "IQ2_S",
  "arch": "qwen4exp",
  "roles": [
-  "coder"
+  "coder",
+  "general"
  ],
  "license": "apache-2.0",
  "license_source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card license",
