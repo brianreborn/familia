@@ -33,7 +33,24 @@ import tool_loop  # noqa: E402
 SLASH_ONLY = {"guardian", "pentest", "defender"}
 KINDS = {"chat", "embedding"}
 CONNECT_S = float(os.environ.get("FAMILIA_ROUTER_CONNECT_S", "3"))
+# Upstream read timeout. Precedence: the routes config key `upstream_timeout_s`
+# (written by start_graph from the graph key options.router.upstream_timeout_s),
+# then the deprecated environment variable FAMILIA_ROUTER_TIMEOUT_S, then 600 s.
 READ_S = float(os.environ.get("FAMILIA_ROUTER_TIMEOUT_S", "600"))
+
+
+def apply_timeout_config(doc):
+    """Set the upstream read timeout from the routes config, if it has one."""
+    global READ_S
+    if not isinstance(doc, dict) or "upstream_timeout_s" not in doc:
+        return
+    v = doc["upstream_timeout_s"]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0 < v <= 86400):
+        raise ConfigError("upstream_timeout_s must be a number of seconds in (0, 86400]")
+    if "FAMILIA_ROUTER_TIMEOUT_S" in os.environ:
+        print("graph-router: upstream_timeout_s from the config file overrides the deprecated "
+              "environment variable FAMILIA_ROUTER_TIMEOUT_S", file=sys.stderr)
+    READ_S = float(v)
 BODY_LIMIT = 16 * 1024 * 1024
 # Per-connection socket timeout for the client side (idle keep-alive, slow-loris headers or body).
 CLIENT_TIMEOUT_S = float(os.environ.get("FAMILIA_ROUTER_CLIENT_TIMEOUT_S", "30"))
@@ -405,6 +422,7 @@ def load(path, here=None):
     import yaml
     with open(path, encoding="utf-8") as f:
         doc = yaml.safe_load(f) or {}
+    apply_timeout_config(doc)
     return compile_config(doc, os.path.dirname(os.path.abspath(path)), here=here)
 
 

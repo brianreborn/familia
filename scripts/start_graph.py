@@ -641,14 +641,27 @@ def _run_gate_and_sync(root, yes, graph_path=None):
     return env
 
 
-def gateway_command(host, gateway_name, gateway, aliases, green_roomz, omitted_aliases=None):
+def router_upstream_timeout(graph):
+    """options.router.upstream_timeout_s from the graph, or None (router default)."""
+    opts = (graph or {}).get("options") or {}
+    r = opts.get("router") if isinstance(opts, dict) else None
+    if isinstance(r, dict) and r.get("upstream_timeout_s") is not None:
+        return r["upstream_timeout_s"]
+    return None
+
+
+def gateway_command(host, gateway_name, gateway, aliases, green_roomz, omitted_aliases=None,
+                    upstream_timeout_s=None):
     """argv for one local gateway: green-roomz graph-proxy for plain one-node aliases, else
     scripts/graph_router.py (fallback lists, remote members) on the same port."""
     if needs_router(aliases, gateway):
         CACHE.mkdir(parents=True, exist_ok=True)
         path = CACHE / f"graph-router-{host}-{gateway_name}.json"
         tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(router_routes(aliases, omitted_aliases), indent=2) + "\n", encoding="utf-8")
+        routes_doc = router_routes(aliases, omitted_aliases)
+        if upstream_timeout_s is not None:
+            routes_doc["upstream_timeout_s"] = upstream_timeout_s
+        tmp.write_text(json.dumps(routes_doc, indent=2) + "\n", encoding="utf-8")
         os.replace(tmp, path)
         cmd = [sys.executable, str(SCRIPTS / "graph_router.py"), str(path), "--port", str(gateway["port"])]
         if gateway.get("bind"):
@@ -952,7 +965,8 @@ def run(args=None):
             for gateway_name, gateway, aliases in gateways:
                 child = subprocess.Popen(
                     gateway_command(host, gateway_name, gateway, aliases, green_roomz,
-                                    omitted_aliases=omitted_aliases),
+                                    omitted_aliases=omitted_aliases,
+                                    upstream_timeout_s=router_upstream_timeout(graph)),
                     cwd=ROOT,
                     env=node_launch_env(launch_env, "gateway-" + gateway_name, str(CACHE), str(CACHE)),
                     start_new_session=True,
