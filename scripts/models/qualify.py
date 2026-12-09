@@ -746,11 +746,49 @@ def bwrap_path():
     return shutil.which("bwrap")
 
 
+# FreeBSD: no bubblewrap. A root-owned pair of argument-free scripts, run
+# through sudo, creates and removes one fixed jail (scripts/models/jail/).
+JAIL_DIR = "/usr/local/libexec/familia-jail"
+JAIL_CREATE = JAIL_DIR + "/familia-jail-create"
+JAIL_REMOVE = JAIL_DIR + "/familia-jail-remove"
+JAIL_WORK = "/var/familia-qual/work"
+JAIL_PYTHON = "/usr/local/bin/python3"
+
+
+def jail_sandbox_available():
+    """(ok, why) for the FreeBSD jail sandbox: both scripts installed and
+    sudo -n allows them without a password and without arguments."""
+    if not sys.platform.startswith("freebsd"):
+        return False, "not FreeBSD"
+    for pth in (JAIL_CREATE, JAIL_REMOVE, JAIL_PYTHON):
+        if not os.access(pth, os.X_OK):
+            return False, "freebsd jail scripts not installed"
+    if not (os.path.isdir(JAIL_WORK) and not os.path.islink(JAIL_WORK) and os.access(JAIL_WORK, os.W_OK)):
+        return False, "freebsd jail work dir missing"
+    if not SANDBOX_RUNNER.is_file():
+        return False, "scripts/models/qual_code_sandbox.py missing"
+    for pth in (JAIL_CREATE, JAIL_REMOVE):
+        try:
+            p = subprocess.run(["sudo", "-n", "-l", pth], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            return False, "sudo probe failed"
+        if p.returncode != 0:
+            return False, "sudo does not allow the freebsd jail scripts"
+    return True, "freebsd jail"
+
+
 def code_sandbox_available():
     """(ok, why). The code purpose runs only inside bubblewrap with user and
-    network namespaces; without it the purpose is disabled (fail closed)."""
+    network namespaces, or on FreeBSD inside the fixed jail; without either
+    it is disabled (fail closed)."""
     bw = bwrap_path()
     if not bw:
+        ok, why = jail_sandbox_available()
+        if ok:
+            return True, why
+        if sys.platform.startswith("freebsd"):
+            return False, "bubblewrap (bwrap) not installed; %s" % why
         return False, "bubblewrap (bwrap) not installed"
     if not SANDBOX_RUNNER.is_file():
         return False, "scripts/models/qual_code_sandbox.py missing"
@@ -778,6 +816,91 @@ def _sandbox_cmd(bw, workdir):
             "/usr/bin/python3", "-I", "-S", "/work/qual_code_sandbox.py"]
 
 
+def _map_reason(reason):
+    """Fixed vocabulary for a failure reason from the supervisor."""
+    if reason.startswith("unit test failed: "):
+        exc = reason[len("unit test failed: "):]
+        return "unit test failed: %s" % (exc if _EXC_NAME.match(exc) else "error")
+    if reason.startswith("model code"):
+        return "unit test failed: model code did not load"
+    return "unit test failed: no valid result"
+
+
+def _jail_remove():
+    try:
+        subprocess.run(["sudo", "-n", JAIL_REMOVE], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def run_code_jailed(code, task, timeout=CODE_TIMEOUT_S):
+    """FreeBSD: only the worker (model code) runs in the jail, over stdin and
+    stdout of familia-jail-create. The unit tests and the verdict stay here,
+    outside the jail, so there is no token to steal. The job file holds just
+    the code and the entry name and is read-only inside the jail."""
+    import shutil
+    import threading
+    sys.path.insert(0, str(HERE))
+    import qual_code_sandbox as qs
+    job_path = os.path.join(JAIL_WORK, "job.json")
+    runner = os.path.join(JAIL_WORK, "qual_code_sandbox.py")
+    proc = None
+    timer = None
+    created = []
+    try:
+        try:
+            shutil.copyfile(str(SANDBOX_RUNNER), runner)
+            os.chmod(runner, 0o644)
+            created.append(runner)
+            if os.path.lexists(job_path):
+                os.unlink(job_path)   # stale file from a crashed run; swarm-pull holds the job lock
+            fd = os.open(job_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            created.append(job_path)
+            os.write(fd, json.dumps({"code": code, "entry": task["entry"]}).encode("ascii"))
+            os.close(fd)
+        except OSError:
+            return False, "unit test failed: no result from the sandbox"
+        proc = subprocess.Popen(["sudo", "-n", JAIL_CREATE], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+        timed_out = []
+
+        def _expire():
+            timed_out.append(1)
+            _jail_remove()
+
+        timer = threading.Timer(timeout, _expire)
+        timer.start()
+        try:
+            msg = qs.drive(task["entry"], list(task["tests"]), proc.stdin.fileno(), proc.stdout.fileno())
+        except (OSError, ValueError, EOFError):
+            msg = "model code exited before it was loaded"
+        if timed_out:
+            return False, "unit test timed out"
+        if msg is None:
+            return True, ""
+        return False, _map_reason(msg)
+    finally:
+        if timer is not None:
+            timer.cancel()
+        if proc is not None:
+            for f in (proc.stdin, proc.stdout):
+                try:
+                    f.close()
+                except OSError:
+                    pass
+            _jail_remove()
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                pass
+        for pth in created:
+            try:
+                os.unlink(pth)
+            except OSError:
+                pass
+
+
 def run_code_sandboxed(code, task, timeout=CODE_TIMEOUT_S):
     """Run one code task in the sandbox. Returns (passed, fixed-vocabulary reason).
     Pass only when the trusted supervisor wrote 'QUAL-PASS <token>' with the
@@ -789,6 +912,8 @@ def run_code_sandboxed(code, task, timeout=CODE_TIMEOUT_S):
     ok, why = code_sandbox_available()
     if not ok:
         return False, "code purpose disabled: %s" % why
+    if why == "freebsd jail":
+        return run_code_jailed(code, task, timeout)
     token = secrets.token_hex(16)
     old = os.umask(0o077)
     try:
@@ -818,12 +943,7 @@ def run_code_sandboxed(code, task, timeout=CODE_TIMEOUT_S):
         if line == "QUAL-PASS " + token:
             return True, ""
         if line.startswith("QUAL-FAIL "):
-            reason = line[len("QUAL-FAIL "):]
-            if reason.startswith("unit test failed: "):
-                exc = reason[len("unit test failed: "):]
-                return False, "unit test failed: %s" % (exc if _EXC_NAME.match(exc) else "error")
-            if reason.startswith("model code"):
-                return False, "unit test failed: model code did not load"
+            return False, _map_reason(line[len("QUAL-FAIL "):])
         return False, "unit test failed: no valid result"
     finally:
         if proc is not None:
