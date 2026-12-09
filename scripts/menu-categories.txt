@@ -54,6 +54,7 @@ adv.db-damp|models|Model database: add a repo without weights (damp)|item:adv.db
 adv.db-backfill|models|Model database: backfill entries for models in the manifest|item:adv.db-backfill
 adv.llama-flags|models|llama_flags: does a pinned llama.cpp build have a flag?|item:adv.llama-flags
 adv.scale-down|models|Scale-down (opt-in smaller models) ? apply|item:adv.scale-down
+adv.inference-opt|models|Inference optimisation: quick speed check of the running local server (pp and gen tok/s)|item:adv.inference-opt
 adv.licenses-json|models|All licenses as JSON (records nothing)|item:adv.licenses-json
 adv.registry-query|models|Benchmark records for one host|item:adv.registry-query
 adv.registry-match|models|Hardware profile that matches a host|item:adv.registry-match

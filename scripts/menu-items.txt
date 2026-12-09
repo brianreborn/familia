@@ -110,6 +110,7 @@ adv.db-damp|Advanced: models & graph|Model database: add a repo without weights 
 adv.db-backfill|Advanced: models & graph|Model database: backfill entries for models in the manifest|PY scripts/model_db.py backfill|||python scripts\model_db.py backfill
 adv.llama-flags|Advanced: models & graph|llama_flags: does a pinned llama.cpp build have a flag?|PY scripts/llama_flags.py show {BUILD:build name, e.g. b11374} {FLAG:flag, e.g. --jinja}|||python scripts\llama_flags.py show {BUILD:build name, e.g. b11374} {FLAG:flag, e.g. --jinja}
 adv.scale-down|Advanced: models & graph|Scale-down (opt-in smaller models) — apply|PY scripts/scale_down.py|||python scripts\scale_down.py
+adv.inference-opt|Advanced: models & graph|Inference optimisation: quick speed check of the running local server (pp and gen tok/s)|PY scripts/inference_opt.py|||python scripts\inference_opt.py
 adv.licenses-json|Advanced: models & graph|All licenses as JSON (records nothing)|PY scripts/licenses.py list --json|||python scripts\licenses.py list --json
 adv.skills-paths|Advanced: agents|Folders of the skills enabled for an agent|PY scripts/skills.py paths --agent {AGENT:agent name [hermes]}|||python scripts\skills.py paths --agent {AGENT:agent name [hermes]}
 adv.hermes-selftest|Advanced: agents|Hermes: check that context compaction keeps facts|scripts/hermes.sh --selftest-compaction|lic||

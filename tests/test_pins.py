@@ -55,5 +55,5 @@ def test_rejects_duplicate_pin_names_and_malformed_rows():
 
 def test_current_repository_pins_are_all_full_and_not_forbidden():
     pins = parse_pins((ROOT / "pins.txt").read_text(encoding="utf-8"))
-    assert len(pins) == 6
+    assert len(pins) == 7
     assert all(len(pin["revision"]) == 40 for pin in pins)
