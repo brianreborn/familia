@@ -151,6 +151,8 @@ scripts/miryam_perf_seatbelts.py|Race seatbelts library (CPU-pack preference, so
 install/lib/preflight.sh|sourced by install.sh: tools, locale, disk and memory checks before anything changes
 install/lib/llama-runtime.sh|sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0)
 scripts/promoted_models.py|promoted-models registry reader; imported by install/lib/oneshot.py and the installers, not a menu action
+scripts/models/qualify.py|model qualification harness and gate (docs/model-qualification.md); run by hand or by swarm-pull's gate, one model at a time, not a menu item
+scripts/models/qual_code_sandbox.py|sandbox runner for the code purpose of qualify.py (inside bubblewrap); started by qualify.py, not a menu item
 scripts/card_tree.py|Hugging Face card-tree walker and command-line check; imported by add_model.py (add-model.sh), also runnable as a viewer
 scripts/storage.py|storage.yaml roots by intent (detect/resolve/setup); imported by validate_graph, start_graph, add-model and the installers, not a menu action
 scripts/repair_download.py|chunk-level repair of a damaged Hugging Face (Xet) download; reached through scripts/add-model.sh --fetch ORG/NAME@REV --file NAME --repair
