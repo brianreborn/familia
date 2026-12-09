@@ -49,6 +49,12 @@ chmod 0755 "$ROOT/etc"
 printf '%s\n' 'nobody:*:65534:65534:Unprivileged user:/nonexistent:/usr/sbin/nologin' > "$ROOT/etc/passwd"
 printf '%s\n' 'nobody:*:65534:' > "$ROOT/etc/group"
 chmod 0444 "$ROOT/etc/passwd" "$ROOT/etc/group"
+# FreeBSD libc reads users from /etc/pwd.db, not the text file, so build the
+# database from the fixed text files (pwd_mkdb -d puts it in that directory).
+cp -f "$ROOT/etc/passwd" "$ROOT/etc/master.passwd" || die "cannot stage master.passwd"
+chmod 0600 "$ROOT/etc/master.passwd"
+pwd_mkdb -d "$ROOT/etc" -p "$ROOT/etc/master.passwd" || die "pwd_mkdb failed"
+chmod 0444 "$ROOT/etc/pwd.db"
 # Python needs the dynamic linker's hints file (host path /var/run). Copy it
 # into the root-owned root instead of adding a mount; refreshed on every run.
 mkdir -p "$ROOT/var/run" || die "cannot create $ROOT/var/run"
