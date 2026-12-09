@@ -213,8 +213,9 @@ else
   say "warning: host_measure.py unavailable; host not measured"
 fi
 [ -n "$MTMP" ] && rm -rf -- "$MTMP"
-_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
 # shellcheck disable=SC1091
+[ -f "$_tlib/call-oneshot.sh" ] || _tlib="$REPO/install/lib"  # standalone download: use the checkout
 . "$_tlib/call-oneshot.sh"
 call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh" || die "one-shot graph step failed"
 

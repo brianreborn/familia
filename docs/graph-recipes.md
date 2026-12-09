@@ -16,6 +16,7 @@ and preview what `familia start` would do with
 | Escalate light -> heavy | `escalation-chain.yaml` | `escalates_to` | escalation proxy falls back to the light node (tests/test_escalation_proxy.py) | unreachable targets are dropped; no target -> `decision: none` |
 | Remote node in an alias | `two-host.yaml` + `remote: true` | `aliases.<a>.remote: true`, `hosts.<h>.addr`, node `bind` not loopback | `scripts/graph_router.py` | opt-in only; without all three the alias is omitted |
 | Cascade council (A's reply -> B) | `councils.<c>: {mode: cascade, agents: [a, b]}` | each agent's `main` alias, in order | `scripts/graph_router.py` chain route named `<c>` | works when every agent's main alias is on the same local gateway, else `familia start` refuses |
+| Qwen4-35B-A3B abliterated (direct build, or stock UD + LoRA bolt-on) | `qwen4-abliterated.yaml` | `models.<m>.ple` (separate shard 2), `models.<m>.loras: [{path, sha256?, scale?}]` -> `--ple`, `--lora` / `--lora-scaled PATH:SCALE`; download steps in the file header | `validate_graph.server_args` / `familia start` | nodes ship `planned` until the files are fetched; no automatic fetch pick yet |
 | Classifier, chain, tool keys | `router/*.yaml` | graph_router routes file (below) | `scripts/graph_router.py` by hand | works; not expressible in graph.yaml yet |
 
 ## Gotchas the validator now warns about

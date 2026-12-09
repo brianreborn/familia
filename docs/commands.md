@@ -411,6 +411,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/mailwake/tests/test_central_waiter.py` | unit tests for the mail waiter; run by pytest |
 | `scripts/miryam_perf_seatbelts.py` | Race seatbelts library (CPU-pack preference, soname-skew and fingerprint checks); imported by validate_graph and start_graph, called by serve.sh; see docs/miryam-perf-race.md |
 | `scripts/promoted_models.py` | promoted-models registry reader (registry/promoted-models.yaml): select, picks, check; imported by install/lib/oneshot.py |
+| `scripts/card_tree.py` | Hugging Face card-tree walker and example-command check; imported by add_model.py, runnable as `card_tree.py ORG/NAME[@REV]` |
 | `scripts/swarm/forge.sh` | swarm forge adapter library; sourced by swarm scripts |
 | `scripts/swarm/forge/forgejo.sh` | Forgejo adapter stub sourced by scripts/swarm/forge.sh |
 | `scripts/swarm/forge/github.sh` | GitHub adapter sourced by scripts/swarm/forge.sh |

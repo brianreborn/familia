@@ -197,8 +197,11 @@ graph:
     ple_sha256:
       id: CFG-GRAPH-MODELS-017
       status: IMPLEMENTED
-    tags:
+    loras:
       id: CFG-GRAPH-MODELS-018
+      status: IMPLEMENTED
+    tags:
+      id: CFG-GRAPH-MODELS-019
       status: IMPLEMENTED
   nodes:
     model:

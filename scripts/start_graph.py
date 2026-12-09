@@ -507,6 +507,7 @@ def ensure_local_models(root, graph, nodes, env):
             paths.append(model["mmproj"])
         if model.get("ple"):
             paths.append(model["ple"])
+        paths += [l["path"] for l in model.get("loras") or []]
         if any(
             not (Path(path).expanduser() if Path(path).expanduser().is_absolute()
                  else root / Path(path).expanduser()).is_file()
@@ -532,6 +533,7 @@ def ensure_local_models(root, graph, nodes, env):
                 paths.append(model["mmproj"])
             if model.get("ple"):
                 paths.append(model["ple"])
+            paths += [l["path"] for l in model.get("loras") or []]
             for path in paths:
                 expanded = Path(path).expanduser()
                 if not (expanded if expanded.is_absolute() else root / expanded).is_file():

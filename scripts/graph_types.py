@@ -231,11 +231,36 @@ def windows_unsafe_name(name):
 
 TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 
+def check_loras(name, m, errs):
+    """models.<name>.loras: list of {path, sha256?, scale?} LoRA adapters (llama-server --lora / --lora-scaled)."""
+    loras = m.get("loras")
+    if loras is None:
+        return
+    if not isinstance(loras, list) or not loras:
+        errs.append(f"models.{name}.loras: expected a non-empty list of {{path, sha256?, scale?}}"); return
+    for i, l in enumerate(loras):
+        where = f"models.{name}.loras[{i}]"
+        if not isinstance(l, dict) or not isinstance(l.get("path"), str) or not l["path"]:
+            errs.append(f"{where}: expected a mapping with a non-empty path"); continue
+        for k in l:
+            if k not in ("path", "sha256", "scale"): errs.append(f"{where}.{k}: unknown key (path, sha256, scale)")
+        sha = l.get("sha256")
+        if sha is not None and not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha)):
+            errs.append(f"{where}.sha256: expected 64 lowercase hex characters")
+        sc = l.get("scale")
+        if sc is not None:
+            if not isinstance(sc, (int, float)) or isinstance(sc, bool) or sc != sc:
+                errs.append(f"{where}.scale: expected a number")
+            elif sc != 1 and any(c in l["path"] for c in ":,"):
+                errs.append(f"{where}.path: a scaled LoRA path cannot contain ':' or ',' (llama-server FNAME:SCALE syntax)")
+
+
 def check_model(g, name, m, errs):
     if "mmproj_sha256" in m and "mmproj" not in m:
         errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
     if "ple_sha256" in m and "ple" not in m:
         errs.append(f"models.{name}.ple_sha256: requires ple")
+    check_loras(name, m, errs)
     if "tags" in m:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import storage
@@ -747,6 +772,8 @@ TYPES = {
                  "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
                  # per-layer embedding (n-gram) table passed as --ple PATH (Qwen4 GSQ-RCO / UD shard 2); optional
                  "ple": opt("str"), "ple_sha256": opt("sha"),
+                 # any number of LoRA adapters: [{path, sha256?, scale?}] -> --lora PATH / --lora-scaled PATH:SCALE
+                 "loras": opt("any"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
