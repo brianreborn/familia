@@ -42,18 +42,48 @@ Graph or overlay section (addr, user, port come from the usual hosts overlay):
       lan: {angel: home, peer1: home}
       host_keys: {peer1: "ssh-ed25519 AAAA...", hubA: "ssh-ed25519 AAAA..."}
 
-Receiver: one key per peer, locked to enqueueing. Generate the line and append it to the receiving
-user's `authorized_keys`:
+Receiver: one key per submitting host, locked to enqueueing. The key id in the forced command is
+the submitter identity; it is never taken from the client's command or the job body. Generate the
+line and append it to the job account's root-owned authorized keys file:
 
-    python3 scripts/swarm_jobs.py authorized-key --peer angel --pubkey peer.pub --bin /path/to/scripts/familia-job
-    -> restrict,command="/path/to/scripts/familia-job submit --peer angel" ssh-ed25519 AAAA...
+    python3 scripts/swarm_jobs.py authorized-key --key-id peer1 --pubkey peer.pub --bin /path/to/scripts/familia-job [--from PATTERNS]
+    -> restrict,from="...",command="/path/to/scripts/familia-job submit --key-id peer1" ssh-ed25519 AAAA...
 
-`restrict` means no shell, no pty and no forwarding; `familia-job submit` ignores whatever command the
-client asks for, validates one job on stdin and writes it to the spool (queue capped at 200).
-sshd's forced command runs with a minimal PATH, so give an absolute `--bin` unless the script is on it.
+sshd's forced command runs with a minimal PATH, so give an absolute `--bin`. What `submit` does:
+
+* argv is exactly `submit --key-id K` (legacy `--peer K`); anything else is refused. The client's
+  requested command is ignored.
+* stdin is capped at 64 KiB in bytes before parsing; strict UTF-8 JSON with only `project`, `kind`,
+  `prompt`, `context_key`, `request_id`. Peers may send prompt jobs only; command jobs are refused.
+* The receiver assigns the job id and file name. Spool directories must be real directories owned by
+  the user (no symlinks), mode 0700; files are created O_EXCL|O_NOFOLLOW, 0600, fsync then rename.
+* `context_key` is stored as `<key id>/<key>`, so one submitter can never reach another's context.
+  Remote jobs carry `tools: none`; a worker refuses a remote job that asks for more.
+* Limits from `swarm-pull.conf`: `SWARM_JOBS_PER_SUBMITTER` pending jobs (default 20),
+  `SWARM_JOBS_BURST` / `SWARM_JOBS_PER_MIN` token bucket (default 10 / 10), global queue 200.
+* A repeated `request_id` from the same key within 24 hours returns the first job id (sender retries
+  never run twice).
+* Refusals are coarse: `refused: bad-request`, `refused: busy` (exit 3, retry later with jitter) or
+  `refused: policy`. Detail goes only to the local `<jobs dir>/submit.log`, which records key id,
+  job id, size and outcome, never the payload.
+
+Worker side: a claim is an atomic rename to `running/` plus host, pid and a claim epoch (fencing
+token). A job whose claiming pid is gone, or whose one-hour lease ran out, is requeued; after three
+attempts it fails. The result is written only if the claim epoch still matches, via temp + fsync +
+rename. A job id already in `done/` never runs again. Pending jobs are taken round-robin across
+submitters, at most one per remote submitter per pass.
+
+Nexus (jump host): use a separate nexus-only key, never the job key, so the job account keeps
+forwarding off:
+
+    python3 scripts/swarm_jobs.py nexus-key --pubkey peer.pub --permitopen TARGET:SSHPORT [--permitopen ...]
+    -> restrict,port-forwarding,permitopen="TARGET:SSHPORT",command="false" ssh-ed25519 AAAA...
+
+Revocation: remove the key from the graph and add it to the sshd `RevokedKeys` file so it stops at
+once. Rotation: add the new key with the same key id, switch the sender, remove the old line, revoke it.
 
 `python3 scripts/swarm_jobs.py smoke --to HOST` sends a cold then a hot job and prints both latencies.
 
-Next step (not built): a loopback job server on a forwarded Unix socket, so peers talk to a local
-daemon instead of starting a forced command per job. Near-term hardening: confine this transport with
-a per-bot SELinux policy (tracked as an issue).
+Final design and the deferred list: issue #952 (signed graph, per-key leases and host affinity, KV
+slot pinning and handoff, RAM-based admission, per-OS health signals, loopback job server over a
+forwarded Unix socket, Windows and Termux specifics, SELinux confinement).
