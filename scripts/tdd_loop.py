@@ -9,7 +9,7 @@ Runs where the model server is reachable (loopback PORT) and drives TARGET over 
 (BatchMode, nice 19). Works in a private scratch copy of the target's familia checkout
 (mktemp -d under umask 077, removed at the end); the real checkout is never edited.
 Loop: run the existing test (red/green target) -> if red, send the failure and the file
-to the model, which answers one exact replacement as JSON {"old": ..., "new": ...} ->
+to the model, which answers one line fix as JSON {"line": N, "new": "..."} ->
 apply it in the scratch copy -> rerun. Stops at green or after --max-iter attempts.
 --seed-bug first plants a known bug in FILE so the run starts red. Every iteration is
 appended to --log. Exit 0 green, 1 still red. No keys are printed or logged.
@@ -42,7 +42,7 @@ def ssh(target, script, timeout=300, stdin=None):
 
 def ask(base, key, prompt):
     body = {"model": "default", "temperature": 0.2, "max_tokens": 160, "chat_template_kwargs": {"enable_thinking": False}, "messages": [
-        {"role": "system", "content": "You fix bugs. Answer with ONLY a JSON object {\"old\": exact existing line(s), \"new\": replacement}. No prose."},
+        {"role": "system", "content": "You fix bugs. Answer with ONLY a JSON object {\"line\": line number, \"new\": the full corrected line, with its indentation}. No prose."},
         {"role": "user", "content": prompt}]}
     req = urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
@@ -58,14 +58,15 @@ def parse_edit(text):
         d = json.loads(m.group(0))
     except ValueError:
         return None
-    return (d["old"], d["new"]) if isinstance(d.get("old"), str) and isinstance(d.get("new"), str) and d["old"] else None
+    return (int(d["line"]), d["new"]) if isinstance(d.get("new"), str) and str(d.get("line", "")).isdigit() else None
 
 
 def apply_edit(target, scratch, path, old, new):
-    """Exact single replacement in the scratch copy; refuses when old is absent or not unique."""
-    code = ("import sys,json;p=sys.argv[1];o,n=json.load(sys.stdin);s=open(p).read();"
-            "sys.exit(3) if s.count(o)!=1 else open(p,'w').write(s.replace(o,n))")
-    rc, out = ssh(target, f"cd {scratch} && python3 -c {json.dumps(code)} {json.dumps(path)}",
+    """Replace one line (old = line number) or one exact unique snippet (old = text) in the scratch copy."""
+    code = ("import sys,json;p=sys.argv[1];o,n=json.load(sys.stdin);s=open(p).read()\n"
+            "if isinstance(o,int):\n L=s.split('\\n')\n if not 1<=o<=len(L): sys.exit(3)\n L[o-1]=n; open(p,'w').write('\\n'.join(L))\n"
+            "else:\n sys.exit(3) if s.count(o)!=1 else open(p,'w').write(s.replace(o,n))")
+    rc, out = ssh(target, f"cd {scratch} && python3 -c {shlex.quote(code)} {shlex.quote(path)}",
                   stdin=json.dumps([old, new]))
     return rc == 0
 
@@ -111,13 +112,13 @@ def main(argv=None):
                 break
             if i == a.max_iter:
                 break
-            _, src = ssh(a.target, f"cd {scratch} && cat {a.file}")
-            reply = ask(base, key, f"A test fails.\n--- test output ---\n{out[-900:]}\n--- {a.file} ---\n{src[-1500:]}\n"
-                        "Fix the bug. Reply only with JSON {\"old\": ..., \"new\": ...}. old must be ONE existing line of the file "
-                        "copied exactly (under 100 characters, no docstring); new is that line fixed.")
+            _, src = ssh(a.target, f"cd {scratch} && awk '{{printf \"%d: %s\\n\", NR, $0}}' {a.file} | tail -n 24")
+            reply = ask(base, key, f"A test fails.\n--- test output ---\n{out[-900:]}\n--- {a.file} (numbered lines) ---\n{src[-1800:]}\n"
+                        "Fix the bug. Reply only with JSON {\"line\": N, \"new\": \"...\"}. "
+                        "line is the number of the one line that is wrong; new is that whole line, fixed.")
             edit = parse_edit(reply)
             ok = bool(edit) and apply_edit(a.target, scratch, a.file, *edit)
-            note(event="edit", iter=i, parsed=bool(edit), applied=ok, old=edit[0][:200] if edit else "",
+            note(event="edit", iter=i, parsed=bool(edit), applied=ok, old=edit[0] if edit else "",
                  new=edit[1][:200] if edit else "", reply=reply[:300] if not edit else "")
     finally:
         ssh(a.target, f"rm -rf {scratch}")
