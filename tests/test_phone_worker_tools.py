@@ -431,5 +431,5 @@ def test_phone_role_graph_reproduces_worker_flags(tmp_path):
                         "--host", "phone", "--args", "text-lfm3"], capture_output=True, text=True, env=dict(os.environ, HOME=str(tmp_path)))
     argv = r.stdout.split()
     assert r.returncode == 0, r.stderr
-    for want in ("--repeat-last-n", "64", "--tools", "all", "-ub", "256", "--reasoning", "off", "--repeat-penalty", "1.1", "-t", "3", "--alias", "text-lfm3"):
+    for want in ("--repeat-last-n", "64", "--tools", "read_file,get_info", "-ub", "256", "--reasoning", "off", "--repeat-penalty", "1.1", "-t", "3", "--alias", "text-lfm3"):
         assert want in argv, want
