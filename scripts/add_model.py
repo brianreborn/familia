@@ -1388,7 +1388,8 @@ def fetch(spec, args):
         sel = [s for s in ggufs if not classify_gguf_name(s["rfilename"]) and (quant_of(s["rfilename"]) or "").upper() == args.quant.upper()]
     else:
         sel = [s for s in ggufs if not classify_gguf_name(s["rfilename"])]
-    sel = [s for s in sel if not SPLIT_RE.match(os.path.basename(s["rfilename"])) or "-00001-of-" in s["rfilename"]]
+    if not args.file:   # an explicitly named file may be a later shard (e.g. a PLE table, see --fetch-only)
+        sel = [s for s in sel if not SPLIT_RE.match(os.path.basename(s["rfilename"])) or "-00001-of-" in s["rfilename"]]
     if len(sel) != 1:
         listing = ", ".join("%s (%d MB)" % (s["rfilename"], (s.get("size") or 0) // 1000000) for s in ggufs) or "none"
         raise UsageError("--fetch %s@%s: choose one GGUF with --quant or --file (repo GGUFs: %s)" % (repo, sha[:10], listing))
@@ -1516,6 +1517,9 @@ def parse_args(argv):
     import hf_fetch as hf
     hf.add_mode_args(ap, "print the plan, the entry and the preset change; write nothing (with --fetch: every repo file, "
                          "size, sha and status, and the license; no download)")
+    ap.add_argument("--fetch-only", dest="fetch_only", action="store_true",
+                    help="with --fetch --file: download (license prompt included) and print the file path; register nothing "
+                         "(use it for an auxiliary file such as a PLE table, then add-model --aux ple=PATH)")
     ap.add_argument("--accept-licenses", "--yes", dest="accept_licenses", action="store_true",
                     help="accept the model's license without a prompt (the summary is still printed); also FAMILIA_ACCEPT_LICENSES=yes")
     ap.add_argument("--no-card-tree", action="store_true", help="do not walk the Hugging Face card tree (base_model chain)")
@@ -1590,6 +1594,9 @@ def main(argv=None):
             return 0
         if args.fetch:
             args.inputs = [fetch(args.fetch, args)]
+            if args.fetch_only:
+                print(os.path.join(args.inputs[0], os.path.basename(args._fetch_main)))
+                return 0
         resolve_inputs(args, env.roles())
         entry, report, main_path, matches = build(args, env, interactive)
     except UsageError as e:
