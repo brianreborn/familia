@@ -41,7 +41,7 @@ def ssh(target, script, timeout=300, stdin=None):
 
 
 def ask(base, key, prompt):
-    body = {"model": "default", "temperature": 0.2, "max_tokens": 600, "messages": [
+    body = {"model": "default", "temperature": 0.2, "max_tokens": 400, "chat_template_kwargs": {"enable_thinking": False}, "messages": [
         {"role": "system", "content": "You fix bugs. Answer with ONLY a JSON object {\"old\": exact existing line(s), \"new\": replacement}. No prose."},
         {"role": "user", "content": prompt}]}
     req = urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(body).encode(),
