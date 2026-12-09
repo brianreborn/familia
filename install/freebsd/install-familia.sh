@@ -189,7 +189,18 @@ case "\${LC_ALL:-}" in C|POSIX) unset LC_ALL ;; esac
 # environment, which would bypass the F-6 argv check; scrub them all.
 unset LLAMA_API_KEY
 for _v in \$(env | sed -n 's/^\\(LLAMA_ARG_[A-Za-z0-9_]*\\)=.*/\\1/p'); do unset "\$_v"; done
-: "\${FAMILIA_MODEL:?set FAMILIA_MODEL to a GGUF path or a name in $PREFIX/models}"
+# Default: the host graph is the input. Model, port, tools grant, UI config and API key come from
+# generated/graph-HOST.yaml in the pinned repo via scripts/start_graph.py. Fail-closed roles, graph
+# opt-outs, loopback-only tools and the key requirement are enforced there. FAMILIA_MODEL is an
+# optional one-off override (a bare llama-server on that model), never required.
+if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  [ "\$#" -eq 0 ] && [ -z "\${FAMILIA_EXTRA:-}" ] || { echo "familia-start: graph mode takes no extra arguments; set them on the graph node (or set FAMILIA_MODEL for a one-off server)" >&2; exit 2; }
+  _R="$PREFIX/repo"
+  [ -f "\$_R/scripts/start_graph.py" ] || { echo "familia-start: \$_R/scripts/start_graph.py missing; re-run install-familia.sh" >&2; exit 2; }
+  _h="\${FAMILIA_HOST:-}"; [ -n "\$_h" ] || _h=\$($PY "\$_R/scripts/hostname_pin.py" resolve 2>/dev/null) || _h=""
+  [ -n "\$_h" ] || { echo "familia-start: no host name; set FAMILIA_HOST or run: scripts/hostname_pin.py set NAME" >&2; exit 2; }
+  exec $PY "\$_R/scripts/start_graph.py" --host "\$_h"
+fi
 M="\$FAMILIA_MODEL"
 # B4: a bare name under models/, or an absolute existing file; never "..".
 case "/\$M/" in */../*) echo "familia-start: FAMILIA_MODEL must not contain .." >&2; exit 2 ;; esac
@@ -351,5 +362,5 @@ exec "\$B" -m "\$M" --host "\$H" --port "\$_port" --api-key-file "\$KF" -c "\${F
 EOS
   chmod 0755 "$LAUNCH.tmp.$$" && mv "$LAUNCH.tmp.$$" "$LAUNCH"
 fi
-say "done. Put models in $PREFIX/models; start: FAMILIA_MODEL=x.gguf $LAUNCH"
-say "autostart (optional, rootless): crontab -e, add: @reboot FAMILIA_MODEL=x.gguf $LAUNCH"
+say "done. start: $LAUNCH (reads the host graph; FAMILIA_MODEL=x.gguf is an optional one-off override)"
+say "autostart (optional, rootless): crontab -e, add: @reboot $LAUNCH"
