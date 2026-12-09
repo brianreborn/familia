@@ -5169,7 +5169,7 @@ def run_job(obj):
 
 JOB_LEASE_SEC = 3600
 JOB_MAX_ATTEMPTS = 3
-CLAIM_FIELDS = ("claimed_by", "claimed_at", "claimed_pid", "claim_epoch", "claimed_ts")
+CLAIM_FIELDS = ("claimed_by", "claimed_at", "claimed_pid", "claim_epoch", "claimed_ts", "key_epoch")
 
 
 def _pid_alive(pid):
@@ -5201,6 +5201,107 @@ def _job_write_text(path, text):
     os.replace(str(tmp), str(path))
 
 
+# ---- per-key lease with fencing token (#952 K1) ---------------------------
+# One lease per namespaced context_key in <jobs dir>/.leases. Acquiring bumps
+# the key's epoch (fencing token); a result is written only while the job
+# still holds the current epoch, so a worker whose lease ran out and whose
+# key was taken over cannot overwrite the newer holder's work. Releasing
+# keeps the epoch counter so tokens never go backwards.
+
+
+def _lease_path(base, key):
+    d = base / ".leases"
+    d.mkdir(exist_ok=True, mode=0o700)
+    st = os.lstat(str(d))
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise OSError("unsafe lease dir")
+    return d / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:32] + ".lease")
+
+
+def _lease_read(path):
+    try:
+        if path.is_symlink():
+            return {}
+        obj = json.loads(path.read_text())
+        return obj if isinstance(obj, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+class _LeaseLock(object):
+    """Serialise lease updates between workers on one host (flock where it exists)."""
+    def __init__(self, path):
+        self.path, self.fd = path.with_name(path.name + ".lock"), None
+
+    def __enter__(self):
+        self.fd = os.open(str(self.path), os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            import fcntl
+            fcntl.flock(self.fd, fcntl.LOCK_EX)
+        except ImportError:
+            pass
+        return self
+
+    def __exit__(self, *exc):
+        os.close(self.fd)
+
+
+def key_lease_acquire(base, key, holder, now=None, ttl=None):
+    """Take the lease on `key` for `holder`; return the new epoch, or None
+    while another holder's lease is unexpired."""
+    now = time.time() if now is None else now
+    ttl = JOB_LEASE_SEC if ttl is None else ttl
+    path = _lease_path(base, key)
+    with _LeaseLock(path):
+        cur = _lease_read(path)
+        if cur.get("holder") and cur.get("holder") != holder and float(cur.get("expires") or 0) > now:
+            return None
+        epoch = int(cur.get("epoch") or 0) + 1
+        _job_write_text(path, json.dumps({"holder": holder, "epoch": epoch, "expires": now + ttl}) + "\n")
+        return epoch
+
+
+def key_lease_valid(base, key, epoch):
+    """Fencing check on result write: only the current epoch may write."""
+    cur = _lease_read(_lease_path(base, key))
+    return epoch is not None and int(cur.get("epoch") or 0) == epoch
+
+
+def key_lease_release(base, key, epoch):
+    """Free the key (it is idle) if `epoch` still holds it; keep the counter."""
+    path = _lease_path(base, key)
+    with _LeaseLock(path):
+        cur = _lease_read(path)
+        if int(cur.get("epoch") or 0) != epoch:
+            return False
+        _job_write_text(path, json.dumps({"holder": "", "epoch": epoch, "expires": 0}) + "\n")
+        return True
+
+
+def _requeue_or_fail(base, run, name, obj, why):
+    """Put a claimed job back in pending with attempts+1, or fail it with a
+    reason once JOB_MAX_ATTEMPTS is reached. Returns True when requeued."""
+    tries = int(obj.get("attempts") or 0) + 1
+    if obj.get("context_key") and obj.get("key_epoch"):
+        try:
+            key_lease_release(base, obj["context_key"], obj["key_epoch"])
+        except OSError:
+            pass
+    if tries >= JOB_MAX_ATTEMPTS:
+        _job_fail(base, run, name, "%s; failed after %d attempts" % (why, tries))
+        return False
+    for k in CLAIM_FIELDS:
+        obj.pop(k, None)
+    obj.update(status="pending", attempts=tries)
+    _job_write(run, obj)
+    try:
+        os.rename(str(run), str(base / "pending" / name))
+    except OSError:
+        return False
+    log("job %s requeued (attempt %d): %s" % (name, tries, why))
+    return True
+
+
 def requeue_stale_jobs(base):
     """A job this host claimed whose worker pid is gone, or whose lease ran out,
     goes back to pending (attempts+1); after JOB_MAX_ATTEMPTS it fails."""
@@ -5215,23 +5316,14 @@ def requeue_stale_jobs(base):
             continue
         if not isinstance(obj, dict) or obj.get("claimed_by") != me:
             continue
-        stale = not _pid_alive(obj.get("claimed_pid")) or time.time() - float(obj.get("claimed_ts") or 0) > JOB_LEASE_SEC
-        if not stale:
+        if not _pid_alive(obj.get("claimed_pid")):
+            why = "worker pid gone"
+        elif time.time() - float(obj.get("claimed_ts") or 0) > JOB_LEASE_SEC:
+            why = "lease timeout"
+        else:
             continue
-        tries = int(obj.get("attempts") or 0) + 1
-        if tries >= JOB_MAX_ATTEMPTS:
-            _job_fail(base, run, name, "abandoned after %d attempts" % tries)
-            continue
-        for k in CLAIM_FIELDS:
-            obj.pop(k, None)
-        obj.update(status="pending", attempts=tries)
-        _job_write(run, obj)
-        try:
-            os.rename(str(run), str(base / "pending" / name))
+        if _requeue_or_fail(base, run, name, obj, why):
             n += 1
-            log("job %s requeued (attempt %d)" % (name, tries))
-        except OSError:
-            pass
     return n
 
 
@@ -5304,10 +5396,18 @@ def run_local_jobs(limit=3):
                 os.rename(str(src), str(run))  # atomic claim: one worker wins
             except OSError:
                 continue
+            ckey, kepoch = obj.get("context_key"), None
+            if ckey:
+                kepoch = key_lease_acquire(base, ckey, "%s:%d" % (runner_name(), os.getpid()))
+                if kepoch is None:  # key leased by another worker: leave the job for it
+                    os.rename(str(run), str(src))
+                    continue
             epoch = _next_epoch(base)
             obj.update({"status": "running", "claimed_by": runner_name(), "claimed_pid": os.getpid(),
                         "claim_epoch": epoch, "claimed_ts": time.time(),
                         "claimed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+            if kepoch is not None:
+                obj["key_epoch"] = kepoch
             _job_write(run, obj)
             ran += 1
             if who:
@@ -5321,15 +5421,22 @@ def run_local_jobs(limit=3):
                 if cur.get("claim_epoch") != epoch:
                     log("job %s lost its claim; result dropped" % name)
                     continue
+                if ckey and not key_lease_valid(base, ckey, kepoch):
+                    _requeue_or_fail(base, run, name, obj, "stale key epoch; result dropped")
+                    continue
                 obj["status"] = "done"
                 _job_write_text(base / "done" / (name[:-4] + ".result"), result + "\n")
                 _job_write(run, obj)
                 os.rename(str(run), str(base / "done" / name))
+                if ckey:
+                    key_lease_release(base, ckey, kepoch)
                 log("job %s done" % name)
             except Exception as e:
                 obj["status"] = "failed"
                 _job_write(run, obj)
                 _job_fail(base, run, name, "%s: %s" % (type(e).__name__, e))
+                if ckey:
+                    key_lease_release(base, ckey, kepoch)
         except Exception as e:
             log("job %s crashed: %s" % (name, cap_text(redact(str(e)), 120)))
     return ran
