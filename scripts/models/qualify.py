@@ -207,9 +207,29 @@ def _listen_inodes(port):
     return inodes
 
 
+def _sockstat_pid(port):
+    """PID listening on a loopback port via sockstat (FreeBSD has no /proc/net/tcp)."""
+    import shutil
+    ss = shutil.which("sockstat")
+    if not ss:
+        return None
+    try:
+        out = subprocess.run([ss, "-4", "-l", "-P", "tcp", "-p", str(port)], capture_output=True,
+                             text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for ln in out.splitlines()[1:]:
+        f = ln.split()
+        if len(f) >= 6 and f[2].isdigit() and f[5].rsplit(":", 1)[-1] == str(port):
+            return int(f[2])
+    return None
+
+
 def server_pid_for_port(port):
     """PID of the process listening on a loopback port, if this user can see
-    its fds (Linux only). None otherwise."""
+    it: /proc fds on Linux, sockstat where there is no /proc/net/tcp."""
+    if not os.path.exists("/proc/net/tcp"):
+        return _sockstat_pid(port)
     inodes = _listen_inodes(port)
     if not inodes:
         return None
@@ -230,8 +250,21 @@ def server_pid_for_port(port):
 
 
 def pid_argv(pid):
-    raw = Path("/proc/%d/cmdline" % pid).read_bytes()
-    return [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+    try:
+        raw = Path("/proc/%d/cmdline" % pid).read_bytes()
+    except OSError:
+        raw = b""
+    argv = [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+    if argv:
+        return argv
+    # FreeBSD procfs shows an empty cmdline: ask ps for the measured argv.
+    import shlex
+    try:
+        out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=10).stdout.strip()
+        return shlex.split(out)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
 
 
 def pid_rss_mib(pid):
@@ -319,6 +352,27 @@ def identity_from_argv(argv):
     }
 
 
+def _router_node_url(pid, env):
+    """When the process is scripts/graph_router.py, the loopback url of the node
+    its route (SWARM_MODEL_NAME, else coder) points at; None for anything else."""
+    try:
+        argv = pid_argv(pid)
+    except OSError:
+        return None
+    if not any(a.endswith("graph_router.py") for a in argv):
+        return None
+    routes = next((a for a in argv if a.endswith(".json")), None)
+    if not routes:
+        raise QualError("graph router has no routes file in its argv")
+    obj = json.loads(Path(routes).read_text(encoding="utf-8"))
+    name = (env.get("SWARM_MODEL_NAME") or "coder").strip()
+    node = (obj.get("routes") or {}).get(name)
+    nurl = ((obj.get("nodes") or {}).get(node) or {}).get("url") if node else None
+    if not nurl:
+        raise QualError("graph router has no route %r" % name)
+    return nurl
+
+
 def identity_for_url(url, env=None):
     """Identity of the server behind a loopback URL. Prefer the live process
     argv (/proc); else SWARM_MODEL_FILE plus SWARM_MODEL_SERVER_ARGS (a shell
@@ -332,6 +386,11 @@ def identity_for_url(url, env=None):
     port = u.port or (443 if u.scheme == "https" else 80)
     pid = server_pid_for_port(port)
     if pid:
+        node_url = _router_node_url(pid, env)
+        if node_url:  # a graph router: judge the server behind its route
+            ident = identity_for_url(node_url, env)
+            ident["via_router"] = url
+            return ident
         # A visible server is judged only by its own measured argv (S3).
         try:
             ident = identity_from_argv(pid_argv(pid))
@@ -371,7 +430,12 @@ def serving_profile(purpose, host, path=None):
     over = ((obj.get("hosts") or {}).get(host) or {}).get(purpose) or {}
     prof = {"server_args": list(over.get("server_args", base["server_args"])),
             "client": dict(over.get("client", base.get("client") or {})),
-            "think_lead": bool(over.get("think_lead", base.get("think_lead", True)))}
+            "think_lead": bool(over.get("think_lead", base.get("think_lead", True))),
+            # per-host room for slow CPUs: only max_latency_s and max_tokens, only upward
+            "limits": dict(over.get("limits", base.get("limits") or {}))}
+    for k, v in prof["limits"].items():
+        if k not in ("max_latency_s", "max_tokens") or not isinstance(v, int) or isinstance(v, bool) or v < 1:
+            raise QualError("serving profile %s: limits may only set max_latency_s and max_tokens (positive ints)" % purpose)
     for a in prof["server_args"]:
         if not isinstance(a, str) or a.split("=", 1)[0] in _DROP_WITH_VALUE:
             raise QualError("serving profile %s may not set %r (bind, port, model and key are not profile flags)"
@@ -902,9 +966,12 @@ def score_task(purpose, spec, task, content, finish, prompt, diff, wall):
 
 
 def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None, client=None,
-                think_lead=True):
+                think_lead=True, limits=None):
     tasks = tasks or load_tasks()
     spec = dict(tasks["purposes"][purpose])
+    for k, v in (limits or {}).items():
+        if v > spec[k]:  # a host can get more room, never less
+            spec[k] = v
     if not think_lead:
         spec["think_lead"] = False
     chat_fn = chat_fn or chat
@@ -1003,12 +1070,12 @@ def _purposes(arg):
 
 
 def qualify_url(url, purposes, host, ident, key="", registry=None, out=None, pid=None, client=None,
-                think_lead=True):
+                think_lead=True, limits=None):
     reg = load_registry(registry)
     records = []
     for purpose in purposes:
         log("%s: %s on %s" % (ident["model"], purpose, host))
-        results = run_purpose(url, purpose, key=key, client=client, think_lead=think_lead)
+        results = run_purpose(url, purpose, key=key, client=client, think_lead=think_lead, limits=limits)
         rss = pid_rss_mib(pid)[1] if pid else None
         rec = make_record(host, purpose, ident, results, rss=rss, client=client, think_lead=think_lead)
         records.append(rec)
@@ -1198,10 +1265,24 @@ def main(argv=None):
             pid = server_pid_for_port(urllib.parse.urlparse(a.url).port or 80)
         if not pid:
             raise SystemExit("cannot find the server process; pass --server-pid")
-        ident = identity_from_argv(pid_argv(pid))
-        recs = qualify_url(a.url, _purposes(a.purpose), a.host or host_id(), ident,
-                           key=read_key(a.key_file), registry=a.registry or None, out=a.out or None, pid=pid,
-                           client=_client(a.client), think_lead=not a.no_think_lead)
+        if not a.server_pid:  # RSS of the real server behind a router, not the router
+            try:
+                pid = identity_for_url(a.url).get("pid") or pid
+            except QualError as e:
+                raise SystemExit("qualify: %s" % e)
+        host = a.host or host_id()
+        ident = identity_for_url(a.url) if not a.server_pid else identity_from_argv(pid_argv(pid))
+        recs = []
+        for purpose in _purposes(a.purpose):
+            # Qualify exactly what the gate will check: the host's serving profile.
+            prof = serving_profile(purpose, host)
+            client = prof["client"] if not a.client else _client(a.client)
+            recs += qualify_url(a.url, [purpose], host, ident,
+                                key=read_key(a.key_file), registry=a.registry or None, pid=pid,
+                                client=client, think_lead=prof["think_lead"] and not a.no_think_lead,
+                                limits=prof["limits"])
+        if a.out:
+            Path(a.out).write_text(json.dumps(recs, indent=2) + "\n")
     elif a.cmd == "serve":
         extra = [x for x in a.server_args if x != "--"]
         host = a.host or host_id()

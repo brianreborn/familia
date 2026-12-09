@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The one source of llama-server flags and request fields per purpose. scripts/swarm/swarm-model-server.sh starts the server from it, swarm-pull sends its client fields, and scripts/models/qualify.py qualifies with it. The gate refuses a server whose flags differ from this file. hosts.<host>.<purpose> overrides server_args or client for one host. think_lead false: swarm-pull sends no 'think step by step' lead; with reasoning off on the server the lead made LFM3 reason aloud and re-quote the prompt (the box echo, 2026-12-08).",
+  "about": "The one source of llama-server flags and request fields per purpose. scripts/swarm/swarm-model-server.sh starts the server from it, swarm-pull sends its client fields, and scripts/models/qualify.py qualifies with it. The gate refuses a server whose flags differ from this file. hosts.<host>.<purpose> overrides server_args or client for one host. think_lead false: swarm-pull sends no 'think step by step' lead; with reasoning off on the server the lead made LFM3 reason aloud and re-quote the prompt (the box echo, 2026-12-08). hosts.<host>.<purpose> may also set limits {max_latency_s, max_tokens} (only upward from the suite values) for slow CPUs; host keys are graph host ids. A host entry here copies that host's live coder flags, so the gate checks the host against its own server.",
   "profiles": {
     "pr-review": {
       "server_args": [
@@ -67,5 +67,122 @@
       "think_lead": false
     }
   },
-  "hosts": {}
+  "hosts": {
+    "angel": {
+      "code": {
+        "server_args": [
+          "-c",
+          "65536",
+          "-np",
+          "1",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0",
+          "-ngl",
+          "0",
+          "--jinja",
+          "-fa",
+          "on",
+          "-t",
+          "2",
+          "-lm",
+          "mmap",
+          "--cache-ram",
+          "256",
+          "--context-shift",
+          "--keep",
+          "512",
+          "--cache-reuse",
+          "256",
+          "--tools",
+          "all",
+          "--ui-config-file",
+          "/home/green/.config/familia/instances/18200/llama-chat.json",
+          "--temp",
+          "1.0",
+          "--top-p",
+          "1.0",
+          "--top-k",
+          "20",
+          "--min-p",
+          "0.0",
+          "--presence-penalty",
+          "2.0",
+          "--repeat-penalty",
+          "1.0",
+          "--no-repack"
+        ],
+        "client": {
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        },
+        "think_lead": false,
+        "limits": {
+          "max_latency_s": 900,
+          "max_tokens": 2048
+        }
+      }
+    },
+    "surface1": {
+      "code": {
+        "server_args": [
+          "-c",
+          "65536",
+          "-np",
+          "1",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0",
+          "-ngl",
+          "0",
+          "--jinja",
+          "-fa",
+          "on",
+          "-t",
+          "3",
+          "-lm",
+          "none",
+          "--cache-ram",
+          "256",
+          "--context-shift",
+          "--keep",
+          "512",
+          "--cache-reuse",
+          "256",
+          "--tools",
+          "read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info",
+          "--ui-config-file",
+          "/home/green/.config/familia/instances/9941/llama-chat.json",
+          "--temp",
+          "1.0",
+          "--top-p",
+          "1.0",
+          "--top-k",
+          "20",
+          "--min-p",
+          "0.0",
+          "--presence-penalty",
+          "2.0",
+          "--repeat-penalty",
+          "1.0",
+          "--spec-type",
+          "ngram-simple",
+          "--no-repack"
+        ],
+        "client": {
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        },
+        "think_lead": false,
+        "limits": {
+          "max_latency_s": 900,
+          "max_tokens": 2048
+        }
+      }
+    }
+  }
 }
