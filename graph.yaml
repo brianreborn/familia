@@ -536,7 +536,7 @@ models:
     arch: llama                  # GGUF general.architecture; in the pinned b12977 arch list
     trained_ctx: 131072          # GGUF llama.context_length
     role: chat
-    notes: "opt-in text; 688065920 bytes; apache-2.0. Phone worker: default text on the small tier only (install/lib/model-tier.sh default_text_key); medium/large default LFM3. Evidence (registry/promoted-models.yaml): galaxy1 triage PASS, review FAIL."
+    notes: "opt-in text; 688065920 bytes; apache-2.0. Phone worker: option on every tier; LFM3 is the default text on small, medium and large (Brian 2026-12-09, install/lib/model-tier.sh default_text_key). Evidence (registry/promoted-models.yaml): galaxy1 triage PASS, review FAIL."
 
 nodes:
 

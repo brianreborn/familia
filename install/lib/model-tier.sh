@@ -8,7 +8,7 @@
 #     DESIGN.md MODELS_MAX, docs/research/small-models-research.md). Issue backdrop: graph
 #     residency was TBD in docs/configuration-graph.md; live load of an unloaded model is
 #     proto_chat.sh. Escalation swap-in/swap-back is #39 (session stuck), a different path.
-#   - graph selection: default|fallback (scripts/graph_types.py). MiniCPM5 is default text.
+#   - graph selection: default|fallback (scripts/graph_types.py). LFM3 is default text.
 # Because VL/audio need their own --mmproj, the phone worker applies the same models-max
 # / LRU rules across separate loopback llama-server processes (see ensure-role.sh).
 #
@@ -20,9 +20,9 @@
 #             counted as primaries. Never evicted by a primary swap.
 # sidecar-router is reserved in the catalog even if no weights ship on the phones yet.
 #
-# Default text/coding model is MiniCPM5 (text_default=yes): LFM3 tends to loop, so
-# bigger phones (Note9) also default to MiniCPM5. LFM3 text is swapped in only on
-# an explicit ask. VL and audio are LFM3 companions loaded on demand. If
+# Default text/coding model is LFM3 (text_default=yes) on every tier, small included
+# (Brian 2026-12-09). MiniCPM5 is an option, swapped in on an explicit ask
+# (FW_TEXT_KEY=minicpm5 or setup.sh --model minicpm5). VL and audio are LFM3 companions loaded on demand. If
 # MemAvailable allows several primaries, they stay resident side by side.
 #
 # Overrides: FW_MEM_AVAIL_MIB, FW_STACK_HEADROOM_MIB, FW_SIDECAR_BUDGET_MIB, FW_TIER (test).
@@ -103,13 +103,14 @@ model_has_file() {
 
 default_text_key() {
   [ -n "${FW_TEXT_KEY:-}" ] && { echo "$FW_TEXT_KEY"; return; }
-  # An explicit device tier (setup.sh writes it) picks the tier's text key: LFM3 on
-  # medium/large (registry/promoted-models.yaml review+chat), MiniCPM5 on small.
-  case "${FW_DEVICE_TIER:-}" in medium|large) echo lfm3; return ;; small) echo minicpm5; return ;; esac
+  # An explicit device tier (setup.sh writes it) picks the tier's text key: LFM3 on every
+  # tier (Brian 2026-12-09: LFM3 is the small-tier default too; note9 head-to-head showed
+  # MiniCPM5 is not better than LFM3). MiniCPM5 stays selectable (FW_TEXT_KEY, --model minicpm5).
+  case "${FW_DEVICE_TIER:-}" in small|medium|large) echo lfm3; return ;; esac
   awk -F'\t' '
     /^#/ || NF<16 {next}
     $16=="yes" && $2=="text" { print $1; found=1; exit }
-    END { if (!found) print "minicpm5" }
+    END { if (!found) print "lfm3" }
   ' "$MODEL_CATALOG"
 }
 
@@ -309,7 +310,7 @@ tools_flags() {
 
 launch_flags() {
   # Sampler/think/KV from the catalog, then the read-only tools grant when the role gets one.
-  # Both text serve scripts (default MiniCPM5 and the LFM3 swap) call this, so a swap does
+  # Both text serve scripts (default LFM3 and the MiniCPM5 swap) call this, so a swap does
   # not drop the grant. Never adds --reasoning-budget.
   _s=$(sampler_flags "$1")
   _t=$(tools_flags "$1")
@@ -406,12 +407,12 @@ profile_field() {
 
 has_profile() { profile_field "$1" "$2" ctx >/dev/null 2>&1; }
 
-# Text key the worker serves by default on this tier: LFM3 (review+chat PASS on galaxy2,
-# miryam, surface1) on medium/large; MiniCPM5 on small, where LFM3 is swapped in only if it fits.
+# Text key the worker serves by default on this tier: LFM3 on small, medium and large
+# (review+chat PASS on galaxy2, miryam, surface1; Brian 2026-12-09 for small).
 # FW_TEXT_KEY still wins (default_text_key).
 tier_text_key() {
   [ -n "${FW_TEXT_KEY:-}" ] && { echo "$FW_TEXT_KEY"; return; }
-  case "$(device_tier)" in medium|large) echo lfm3 ;; *) echo minicpm5 ;; esac
+  echo lfm3
 }
 
 # profile_apply TIER KEY FLAGS: rewrite catalog launch flags for the tier. The tier's think

@@ -185,8 +185,8 @@ def test_setup_writes_tool_grants_for_both_text_scripts_without_a_name(tmp_path)
     argv = ["sh", str(SETUP), "--no-pkg", "--no-model", "--no-start", "--cpu"]
     env["FAMILIA_RAM_MIB"] = "8192"
     env["FAMILIA_BACKEND"] = "cpu"
-    # Small device tier: MiniCPM5 stays the default text link (the large tier's LFM3 default
-    # is run in tests/test_tier_models.py). Without this the box's own MemTotal picks the tier.
+    # Small device tier: LFM3 is the default text link too (Brian 2026-12-09). Without this
+    # the box's own MemTotal picks the tier.
     env["FW_DEVICE_TIER"] = "small"
     env.pop("XDG_CONFIG_HOME", None)
     env.pop("FAMILIA_ONESHOT_OUT", None)
@@ -209,7 +209,7 @@ def test_setup_writes_tool_grants_for_both_text_scripts_without_a_name(tmp_path)
         assert "enableMcp" in (swarm / "llama-chat.json").read_text(encoding="utf-8")
     link = swarm / "serve-text.sh"
     assert link.is_symlink()
-    assert link.resolve() == (swarm / "serve-text-minicpm5.sh").resolve()
+    assert link.resolve() == (swarm / "serve-text-lfm3.sh").resolve()
     # A saved name exists after a nameless setup, so the next start does not ask.
     assert (home / ".config" / "familia-worker" / "name").is_file()
 

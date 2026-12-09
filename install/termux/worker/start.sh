@@ -130,7 +130,7 @@ stop_key() {
   rm -f "$_pidf"
 }
 
-# Default text (MiniCPM5) first; then companions listed in preload. LFM3 text is
+# Default text (LFM3 on every tier) first; then companions listed in preload. LFM3 text is
 # not preloaded. Sidecars are not started here (no weights yet); their budget is
 # already reserved.
 TEXT_OK=0
