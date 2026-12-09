@@ -60,6 +60,16 @@ class MultiProjectJobs(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (jobs / "failed").glob("*.job")),
                              ["broken.job", "unknown-key.job"])
             self.assertEqual(list((jobs / "pending").glob("*.job")), [])
+            # fair round-robin across submitters; a dead claimer's job is requeued
+            order = sp.fair_order([("a1", {"origin": "a"}), ("a2", {"origin": "a"}), ("b1", {"origin": "b"})])
+            self.assertEqual([n for n, _ in order], ["a1", "b1", "a2"])
+            stale = {"project": "familia", "kind": "prompt", "prompt": "p", "status": "running",
+                     "created": "2026-12-09T12:00:00-0800", "claimed_by": sp.runner_name(), "claimed_pid": 2 ** 22 + 7,
+                     "claim_epoch": 1, "claimed_ts": 0}
+            (jobs / "running" / "stale.job").write_text(json.dumps(stale))
+            self.assertEqual(sp.requeue_stale_jobs(jobs), 1)
+            back = json.loads((jobs / "pending" / "stale.job").read_text())
+            self.assertEqual((back["status"], back["attempts"], sp.validate_job(back)), ("pending", 1, ""))
 
     def test_peer_submit_is_enqueue_only(self):
         with tempfile.TemporaryDirectory() as td:
