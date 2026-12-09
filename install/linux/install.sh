@@ -311,8 +311,12 @@ else
   fi
 fi
 # shellcheck disable=SC1091
-. "$SCRIPT_DIR/../lib/call-oneshot.sh"
-call_oneshot "$DRY" "$SCRIPT_DIR/../lib/oneshot.sh" "$REPO/install/lib/oneshot.sh" || die "one-shot graph step failed"
+# Standalone download (curl ... install/linux/install.sh): no install/lib beside
+# the script, so use the checkout that was just cloned or updated.
+_node_lib="$SCRIPT_DIR/../lib"
+[ -f "$_node_lib/call-oneshot.sh" ] || _node_lib="$REPO/install/lib"
+. "$_node_lib/call-oneshot.sh"
+call_oneshot "$DRY" "$_node_lib/oneshot.sh" "$REPO/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
 # 4. launcher + optional systemd --user unit (not enabled until a model is set)
 # F-10: an API key is required on every bind, loopback included (other local users/processes
