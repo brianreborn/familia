@@ -159,3 +159,6 @@ home find-models|home.find-models
 home search-x|home.search-x
 proto-chat|raw|sh scripts/proto_chat.sh||||interactive protomodel REPL
 proving-grounds|raw|sh scripts/proving_grounds.sh||||graded: fleet + nexus + bt proving grounds
+swarm list|raw|PY scripts/swarm_jobs.py list||python scripts\swarm_jobs.py list|swarm job queue: counts of pending, running, done and failed jobs
+swarm|raw|PY scripts/swarm_jobs.py prompt||python scripts\swarm_jobs.py prompt|queue a prompt for the swarm workers: [--project NAME] PROMPT...; prints where the result will appear
+remote|raw|PY scripts/swarm_jobs.py command||python scripts\swarm_jobs.py command|queue a command for the swarm workers (they must opt in): [--project NAME] COMMAND...; prints where the result will appear
