@@ -403,9 +403,12 @@ VK="$VK"; NGL=\${FW_NGL:-$NGL}
 FLAGS="$_samp $_rest"
 IDLE_NICE="$(case "$(uname -s)" in Linux) echo 19 ;; *) echo 20 ;; esac)"
 ION=""; command -v ionice >/dev/null 2>&1 && ION="ionice -c3"
-_R="$REPO"; _GD="$SWARM_DIR/generated/$_role"
-if [ -f "\$_R/scripts/start_graph.py" ] && mkdir -p "\$_GD" \\
-   && _h=\$(python3 "\$_R/install/termux/worker/phone_graph.py" --repo "\$_R" --out "\$_GD/graph-phone.yaml" --role "$_role" --key "$_key" \\
+# The graph runs from a full checkout (scripts/ and registry/): the sparse overlay has neither.
+_R=""; for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$REPO"; do
+  [ -f "\$_c/scripts/start_graph.py" ] && [ -d "\$_c/registry/models" ] && { _R="\$_c"; break; }; done
+_GD="$SWARM_DIR/generated/$_role"
+if [ -n "\$_R" ] && mkdir -p "\$_GD" \\
+   && _h=\$(python3 "$FW_DIR/phone_graph.py" --repo "\$_R" --out "\$_GD/graph-phone.yaml" --role "$_role" --key "$_key" \\
         --model "$_gg" $_mmarg --port $_port --ctx \${FW_CTX:-$_pctx} --ngl "\$NGL" --bin "\$(command -v llama-server)" --flags "\$FLAGS"); then
   FAMILIA_GENERATED_DIR="\$_GD"; export FAMILIA_GENERATED_DIR
   exec \$ION nice -n "\$IDLE_NICE" python3 "\$_R/scripts/start_graph.py" --graph "\$_GD/graph-phone.yaml" --host "\$_h"
