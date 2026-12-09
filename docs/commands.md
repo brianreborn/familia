@@ -411,6 +411,10 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/swarm/swarm-model-server.sh` | opt-in restart supervisor for the swarm loop's local llama-server (loopback, CPU, key file required); plain loop or the user unit packaging/systemd-user/familia-swarm-model.service; not installed by anything; see docs/swarm-model-server.md |
 | `scripts/models/qualify.py` | model qualification: run fixed tasks per purpose (pr-review, triage, chat, code) against a loopback llama-server, record PASS/FAIL per host+model+purpose in config/qualified-models.json; `gate` is the fail-closed check swarm-pull uses; `profile` prints the server args from config/model-serving.json; see docs/model-qualification.md |
 | `scripts/models/qual_code_sandbox.py` | sandbox runner for the code purpose of qualify.py (inside bubblewrap: namespaces, seccomp, trusted supervisor checks a per-run token); started by qualify.py, not run by hand |
+| `scripts/models/jail/familia-jail-create` | FreeBSD only: runs the code worker in the fixed jail, no arguments; sudo-allowed, run by qualify.py, not by hand |
+| `scripts/models/jail/familia-jail-remove` | FreeBSD only: removes the fixed jail and unmounts, no arguments; sudo-allowed, run by qualify.py, not by hand |
+| `scripts/models/jail/familia-jail-lib.sh` | sourced by the two familia-jail scripts; fixed names and paths |
+| `scripts/models/jail/install-familia-jail.sh` | FreeBSD only: root installer for the jail scripts (`sh install-familia-jail.sh USER`); never edits sudoers |
 | `scripts/mailwake/central_waiter.py` | fleet mail waiter run by the crew waiter service; not a menu action; see scripts/mailwake/README.md |
 | `scripts/mailwake/tests/test_central_waiter.py` | unit tests for the mail waiter; run by pytest |
 | `scripts/miryam_perf_seatbelts.py` | Race seatbelts library (CPU-pack preference, soname-skew and fingerprint checks); imported by validate_graph and start_graph, called by serve.sh; see docs/miryam-perf-race.md |

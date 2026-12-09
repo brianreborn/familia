@@ -92,6 +92,21 @@ in its own session and the whole process group is killed on timeout (20 s)
 and at the end. Failure reasons use a fixed vocabulary (exception class
 names); model output is not stored in the registry.
 
+### FreeBSD jail sandbox
+
+FreeBSD has no bubblewrap. There the code purpose uses one fixed jail, made by
+two root-owned scripts that take no arguments (`scripts/models/jail/`):
+`familia-jail-create` runs the code worker in the foreground inside the jail
+and `familia-jail-remove` removes the jail and unmounts. Names, paths and
+parameters are fixed in the scripts: no ip, no children, securelevel 3, not
+persistent, runs as nobody, no exec hooks. The jail sees read-only nullfs
+mounts of the system and python directories, a private devfs, and the work
+directory read-only. Only the model code and the entry name go in; the unit
+tests and the verdict stay outside in qualify.py, which talks to the worker
+over stdin and stdout, so there is no token to steal. The gate uses the jail
+only when bwrap is absent and `sudo -n` allows both scripts. See
+`scripts/models/jail/README.md` for the install and the sudoers line.
+
 On Linux the gate reads the live server argv from /proc for the loopback port,
 so a server restarted with other flags goes stale by itself.
 

@@ -1,0 +1,59 @@
+#!/bin/sh
+# familia-jail-create: run the qualification code worker inside the fixed
+# jail "familia-qual", in the foreground, on the caller's stdin and stdout.
+# Takes NO arguments. Every name, path and parameter is fixed in this file
+# and in familia-jail-lib.sh. Install root:wheel 0755 in a root-owned
+# directory (see scripts/models/jail/README.md); allow it in sudoers with an
+# empty argument list.
+#
+# The jail: no network (ip4 and ip6 disabled), no children, securelevel 3,
+# not persistent, runs as nobody, sees only read-only system directories, a
+# private devfs and the work directory mounted read-only. No exec.prestart,
+# exec.poststart, exec.start or any other hook is used. The jail ends when
+# the worker exits; the EXIT trap removes it again and unmounts everything.
+LIB=/usr/local/libexec/familia-jail/familia-jail-lib.sh
+[ -f "$LIB" ] || { echo "familia-jail-create: missing $LIB" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$LIB"
+
+[ $# -eq 0 ] || { echo "familia-jail-create: takes no arguments" >&2; exit 64; }
+[ "$(id -u)" = 0 ] || die "must run as root through sudo"
+LOCKD=$BASE/lock.d
+check_layout
+
+# One run at a time: an atomic mkdir lock; a lock whose pid is gone is stale.
+if ! mkdir "$LOCKD" 2>/dev/null; then
+    old=$(cat "$LOCKD/pid" 2>/dev/null)
+    if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then
+        die "another run is active"
+    fi
+    rm -rf "$LOCKD"
+    mkdir "$LOCKD" || die "cannot take the lock"
+fi
+echo $$ > "$LOCKD/pid"
+
+trap 'jail_cleanup; rm -rf "$LOCKD"' EXIT
+trap 'exit 143' HUP INT TERM
+
+jail_cleanup
+
+for m in $RO_MOUNTS; do
+    mkdir -p "$ROOT$m" || die "cannot create $ROOT$m"
+    mount -t nullfs -o ro,nosuid "$m" "$ROOT$m" || die "cannot mount $m"
+done
+mkdir -p "$ROOT/work" "$ROOT/dev" || die "cannot create mount points"
+mount -t nullfs -o ro,nosuid,noexec "$WORK" "$ROOT/work" || die "cannot mount the work directory"
+
+# The dynamic linker has no hints file inside the jail.
+LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/lib
+export LD_LIBRARY_PATH
+
+timeout -k 5 60 jail -c \
+    name=familia-qual \
+    path=/var/familia-qual/root \
+    host.hostname=familia-qual \
+    ip4=disable ip6=disable \
+    mount.devfs devfs_ruleset=4 \
+    securelevel=3 children.max=0 enforce_statfs=2 \
+    exec.jail_user=nobody \
+    command=/usr/local/bin/python3 -I -S /work/qual_code_sandbox.py --jail-worker

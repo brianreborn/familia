@@ -13,6 +13,8 @@ registry, no /proc). This process is the trusted supervisor:
   - the supervisor runs the unit tests itself, with the entry function
     replaced by a proxy that asks the worker for each result. The expected
     values and the asserts never enter the worker;
+  - on FreeBSD the same worker runs alone inside a jail (--jail-worker) and
+    the tests run outside it, in qualify.py (see docs/model-qualification.md);
   - only after every test passed does the supervisor write the token to
     /work/result; the seccomp filter denies open/openat in the worker, so the
     model code cannot write that file (bwrap closes inherited fds above 2
@@ -123,15 +125,19 @@ def recv(fd):
 
 # ---------- worker: loads the model code, answers calls ----------
 
-def worker(code, entry, in_fd, out_fd):
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(devnull, 1)
-    os.dup2(devnull, 2)
+def worker(code, entry, in_fd, out_fd, jailed=False):
+    """jailed=True: the FreeBSD jail is the boundary (no seccomp); the caller
+    already moved fds 0-2 to /dev/null and holds the protocol fds."""
+    if not jailed:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, 1)
+        os.dup2(devnull, 2)
     resource.setrlimit(resource.RLIMIT_CPU, (WORKER_CPU_S, WORKER_CPU_S))
     resource.setrlimit(resource.RLIMIT_AS, (WORKER_AS, WORKER_AS))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     resource.setrlimit(resource.RLIMIT_NOFILE, (16, 16))
-    install_seccomp()
+    if not jailed:
+        install_seccomp()
     sys.addaudithook(_audit)
     ns = {"__name__": "model_code"}
     try:
@@ -181,12 +187,22 @@ def supervisor():
             os._exit(0)
     os.close(req_r)
     os.close(rep_w)
+    msg = drive(entry, job["tests"], req_w, rep_r)
+    if msg is not None:
+        return fail(msg)
+    write_result("QUAL-PASS " + token)
+    return 0
+
+
+def drive(entry, tests, req_w, rep_r):
+    """Trusted side: run the unit-test lines against a worker over two fds.
+    Returns None when every test passed, else a fixed-vocabulary reason."""
     try:
         first = recv(rep_r)
     except (EOFError, ValueError, OSError):
-        return fail("model code exited before it was loaded")
+        return "model code exited before it was loaded"
     if not first.get("ready"):
-        return fail("model code did not define %s (%s)" % (entry, first.get("error", "not callable")))
+        return "model code did not define %s (%s)" % (entry, first.get("error", "not callable"))
 
     errors = []
 
@@ -203,17 +219,36 @@ def supervisor():
 
     g = {"__name__": "qual_tests", entry: proxy}
     try:
-        for line in job["tests"]:
+        for line in tests:
             exec(compile(line, "<test>", "exec"), g, g)
     except AssertionError:
-        return fail("unit test failed: AssertionError")
+        return "unit test failed: AssertionError"
     except WorkerError as e:
         if errors:
-            return fail("unit test failed: %s" % errors[-1])
-        return fail("unit test failed: %s" % e)
+            return "unit test failed: %s" % errors[-1]
+        return "unit test failed: %s" % e
     except BaseException as e:  # noqa: BLE001
-        return fail("unit test failed: %s" % type(e).__name__)
-    write_result("QUAL-PASS " + token)
+        return "unit test failed: %s" % type(e).__name__
+    return None
+
+
+def jail_worker(job_path=JOB_FILE):
+    """Entry point inside the FreeBSD jail (familia-jail-create runs it).
+    The job file is on a read-only mount and holds only the model code and
+    the entry name; the tests and the verdict stay outside the jail. The
+    protocol runs on the original stdin and stdout."""
+    with open(job_path, "rb") as f:
+        job = json.loads(f.read().decode("ascii"))
+    in_fd = os.dup(0)
+    out_fd = os.dup(1)
+    dn_r = os.open(os.devnull, os.O_RDONLY)
+    dn_w = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(dn_r, 0)
+    os.dup2(dn_w, 1)
+    os.dup2(dn_w, 2)
+    os.close(dn_r)
+    os.close(dn_w)
+    worker(job["code"], job["entry"], in_fd, out_fd, jailed=True)
     return 0
 
 
@@ -232,4 +267,6 @@ def fail(msg):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--jail-worker":
+        sys.exit(jail_worker(*sys.argv[2:3]))
     sys.exit(supervisor())
