@@ -501,6 +501,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/termux/worker/doctor.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/ensure-role.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/guard.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/phone_graph.py` | Termux worker internals; writes the one-node role graph for the serve scripts |
 | `install/termux/worker/lib.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/start.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/stop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
