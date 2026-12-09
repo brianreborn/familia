@@ -404,3 +404,32 @@ def test_cmdline_check_sc117_ple_and_ot_satisfied_and_strict(tmp_path):
 def argparse_ns(**kw):
     import argparse
     return argparse.Namespace(**kw)
+
+
+# ---- --repair (scripts/repair_download.py): offline parts of the chunk-level repair
+def test_repair_hash_hex_roundtrip_and_shard_parse():
+    import struct
+    import repair_download as rd
+    h = bytes(range(32))
+    assert rd.hash_to_hex(h)[:16] == "0706050403020100"
+    assert rd.hex_to_hash(rd.hash_to_hex(h)) == h
+    xorb, c1, c2, key = b"\x11" * 32, b"\x22" * 32, b"\x33" * 32, b"\x44" * 32
+    body = rd.BOOKEND + b"\0" * 16                                   # empty file info section
+    body += xorb + struct.pack("<IIII", 0, 2, 300, 200)              # CAS block header
+    body += c1 + struct.pack("<IIII", 0, 100, 0, 0) + c2 + struct.pack("<IIII", 100, 200, 0, 0)
+    body += rd.BOOKEND + b"\0" * 16
+    footer = struct.pack("<9Q", 1, 48, 96, 0, 0, 0, 0, 0, 0) + key + b"\0" * (200 - 72 - 32)
+    shard = b"\0" * 32 + struct.pack("<QQ", 2, len(footer)) + body + footer
+    k, cas = rd.parse_shard(shard)
+    assert k == key and cas == {xorb: [(c1, 100), (c2, 200)]}
+
+
+def test_repair_cdc_bounds(tmp_path):
+    import random
+    import repair_download as rd
+    p = tmp_path / "data.bin"
+    p.write_bytes(random.Random(7).randbytes(1 << 20) + b"\0" * (300 * 1024))
+    lens = rd.cdc_lengths(str(p), str(tmp_path))
+    assert sum(lens) == p.stat().st_size
+    assert all(rd.MIN_CHUNK <= n <= rd.MAX_CHUNK for n in lens[:-1])
+    assert lens[-3] == rd.MAX_CHUNK                                  # the zero run is cut at the max size
