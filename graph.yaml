@@ -526,6 +526,18 @@ models:
     notes: "opt-in audio; mmproj-LFM3-Audio-2B-Q8_0.gguf sha256 26601e904245a85bd8f3cf320a629e897cfc01c1d09369e8b4fd951f13024d3e. PARTIAL TESTED: loads, audio reply untested."
     db: LiquidAI--LFM3-Audio-2B-GGUF--LFM3-Audio-2B-Q4_K_M
 
+  # Optional text model (Brian 2026-12-08): MiniCPM5 is an option, not a platform default.
+  # LFM3 stays the default; MiniCPM5 becomes a platform default only after a head-to-head on
+  # that platform shows it clearly better than LFM3 (quality on the existing smoke/eval, tok/s, RAM).
+  # Same file as catalog key minicpm5 in install/lib/models.tsv (phone worker).
+  minicpm5-1b-q4km:
+    gguf: ~/.local/share/gguf/models/general/MiniCPM5-1B-Q4_K_M.gguf
+    sha256: 81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa   # openbmb/MiniCPM5-1B-GGUF@195bf3e
+    arch: llama                  # GGUF general.architecture; in the pinned b12977 arch list
+    trained_ctx: 131072          # GGUF llama.context_length
+    role: chat
+    notes: "opt-in text; 688065920 bytes; apache-2.0. Phone worker: default text on the small tier only (install/lib/model-tier.sh default_text_key); medium/large default LFM3. Evidence (registry/promoted-models.yaml): galaxy1 triage PASS, review FAIL."
+
 nodes:
 
   vulkan-igpu-decision:

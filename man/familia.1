@@ -175,6 +175,11 @@ LFM3 family: download an optional LFM3 model (lfm3 lfm3\-qad lfm3\-vl lfm3\-omni
 .br
 Runs: \fBsh code\-bootstraps\-llama.cpp/scripts/fetch\-models.sh \-\-pick <PICK>\fR
 .TP
+\fBminicpm5\fR
+MiniCPM5\-1B: download the optional MiniCPM5 text model (option, not a platform default; LFM3 stays the default).
+.br
+Runs: \fBscripts/add\-model.sh \-\-fetch openbmb/MiniCPM5\-1B\-GGUF@195bf3e132f23992a3966fa716c4937f17f5d860 \-\-file MiniCPM5\-1B\-Q4_K_M.gguf\fR
+.TP
 \fBmodel fetch\fR \fI<REPO>\fR \fI<QUANT>\fR
 Download and add a model from Hugging Face (asks you to accept its license).
 .br

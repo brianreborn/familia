@@ -19,6 +19,7 @@ setup.logon-task|models|Windows: start the model server at logon (registers the 
 models.list-all|models|List every graph model, unplaced option, and model-database entry|item:models.list-all
 models.add|models|Add a model from a Hugging Face folder or a .gguf|item:models.add
 models.lfm3|models|LFM3 family: download an optional LFM3 model (lfm3 lfm3-qad lfm3-vl lfm3-omni lfm3-audio; vision/audio use --mmproj; media picks Linux/macOS only for now)|item:models.lfm3
+models.minicpm5|models|MiniCPM5-1B: download the optional MiniCPM5 text model (option, not a platform default; LFM3 stays the default)|item:models.minicpm5
 models.fetch|models|Download and add a model from Hugging Face (asks you to accept its license)|item:models.fetch
 models.cards|models|Fetch only a model's card, config and license (no weights)|item:models.cards
 models.license|models|Show one model's license and what it obliges you to|item:models.license
