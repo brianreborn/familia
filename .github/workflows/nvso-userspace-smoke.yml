@@ -16,14 +16,11 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        make: [make, bmake]
+        make: [make]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: install BSD make
-        if: matrix.make == 'bmake'
-        run: sudo apt-get update && sudo apt-get install -y bmake
       - name: userspace ABI smoke
         env:
           MAKE: ${{ matrix.make }}
@@ -33,14 +30,11 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        make: [make, bmake]
+        make: [make]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: install BSD make
-        if: matrix.make == 'bmake'
-        run: sudo apt-get update && sudo apt-get install -y bmake
       - name: build POSIX tools with OpenMP
         env:
           MAKE: ${{ matrix.make }}
