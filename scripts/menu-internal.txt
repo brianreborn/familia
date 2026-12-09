@@ -158,3 +158,5 @@ scripts/storage.py|storage.yaml roots by intent (detect/resolve/setup); imported
 scripts/repair_download.py|chunk-level repair of a damaged Hugging Face (Xet) download; reached through scripts/add-model.sh --fetch ORG/NAME@REV --file NAME --repair
 scripts/inference_opt_agent.py|agent loop: a tool-enabled local model runs the inference-optimisation skill steps on another host over ssh; run by hand
 scripts/tdd_loop.py|TDD loop: a tool-enabled local model fixes a failing existing test on another host over ssh; run by hand beside adv.inference-opt
+scripts/swarm_jobs.py|queue a job for the swarm workers; reached as familia swarm, familia remote and familia swarm list
+scripts/familia-job|sshd forced command for the swarm job transport (enqueues one job, nothing else)

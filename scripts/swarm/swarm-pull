@@ -1007,7 +1007,8 @@ def approval_labels():
 
 def allowed_repos():
     raw = env("SWARM_REPOS", env("SWARM_PIN_REPO", default_repo()))
-    return set(x.strip() for x in raw.split(",") if x.strip())
+    got = set(x.strip() for x in raw.split(",") if x.strip())
+    return got | set(r for r, _ in project_entries())
 
 
 def _actor_from(obj):
@@ -2463,8 +2464,83 @@ def work_issue(repo, number, gen=None, force_dry=False, claim=None):
 
 
 def default_repo():
+    ents = project_entries()
+    if ents:
+        return ents[0][0]
+    if conf_value("SWARM_PROJECTS"):
+        return ""  # a list was set and none of it is valid: fail closed
     repos = env("SWARM_REPOS", "brianreborn/familia")
     return repos.split(",")[0].strip()
+
+
+# ---- multi-project config (swarm-pull.conf) -------------------------------
+# swarm-pull.conf stays a sh-sourceable KEY=VALUE file. Two keys, read from
+# the file itself (no environment variable):
+#   SWARM_PROJECTS=owner/name[:branch],owner/name[:branch]...   first = default
+#   SWARM_JOBS_DIR=/path   local job spool (default <swarm home>/jobs)
+# SWARM_PROJECTS unset keeps the old single-repo behavior (familia only).
+PROJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+(:[A-Za-z0-9][A-Za-z0-9._/-]*)?$")
+_RR = 0
+
+
+def conf_value(key, default=""):
+    """Last `KEY=VALUE` (optionally `export KEY=VALUE`) in swarm-pull.conf."""
+    p = home_dir() / "swarm-pull.conf"
+    try:
+        if os.path.islink(str(p)) or not p.is_file():
+            return default
+        found = default
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("export "):
+                line = line[7:].strip()
+            if line.startswith(key + "="):
+                found = line[len(key) + 1:].strip().strip("'\"")
+        return found
+    except OSError:
+        return default
+
+
+def project_entries():
+    """[(owner/name, branch)] from SWARM_PROJECTS. Bad entries are dropped
+    (logged); empty list when unset."""
+    raw = conf_value("SWARM_PROJECTS")
+    out = []
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if not PROJECT_RE.match(item):
+            log("SWARM_PROJECTS: dropping malformed entry %r" % item[:60])
+            continue
+        repo, _, br = item.partition(":")
+        if repo not in [r for r, _b in out]:
+            out.append((repo, br or env("SWARM_PR_BASE", "main")))
+    return out
+
+
+def pr_base(repo=None):
+    for r, b in project_entries():
+        if r == repo:
+            return b
+    return env("SWARM_PR_BASE", "main")
+
+
+def pick_next_any(repo):
+    """Round-robin pick_next across SWARM_PROJECTS. Returns (repo, n, claim)."""
+    global _RR
+    repos = [r for r, _ in project_entries()] or [repo]
+    k = _RR % len(repos)
+    _RR += 1
+    for r in repos[k:] + repos[:k]:
+        try:
+            n, c = pick_next(r)
+        except ForgeError as e:
+            log("pick %s: %s" % (r, e))
+            continue
+        if n:
+            return r, n, c
+    return repo, None, None
 
 
 def pin_issue():
@@ -3571,7 +3647,17 @@ def git_ident():
             "-c", "commit.gpgsign=false"]
 
 
-def repo_dir():
+def repo_dir(repo=None):
+    """The default repo keeps its checkout (SWARM_REPO_DIR or ~/familia); any
+    other project is cloned once under <swarm home>/repos/."""
+    if repo and repo != default_repo():
+        d = home_dir() / "repos" / repo.replace("/", "__")
+        if not (d / ".git").exists():
+            d.parent.mkdir(parents=True, exist_ok=True)
+            rc, _o, err = run_cmd(["git", "clone", "--quiet", "https://github.com/%s.git" % repo, str(d)], timeout=900)
+            if rc != 0:
+                raise ForgeError("clone %s failed: %s" % (repo, cap_text(err.strip(), 200)))
+        return d
     return Path(env("SWARM_REPO_DIR", str(Path.home() / "familia"))).expanduser()
 
 
@@ -3611,10 +3697,10 @@ def build_doc(repo, number, issue, report, draft, how, body_sha=""):
 def deliver(repo, number, issue, doc, gate_check=None):
     """Commit doc on swarm/<runner>/<issue> in a worktree from origin/<base>,
     push directly from this host (no force), open or reuse a PR."""
-    base = env("SWARM_PR_BASE", "main")
+    base = pr_base(repo)
     if base == "development":
         raise ForgeError("refusing base development; 0.3.0 work targets main")
-    rd = repo_dir()
+    rd = repo_dir(repo)
     br = branch_name(number)
     # Swarm output may only push swarm/<runner>/<issue> and open a draft PR
     # for review. No merges, no edits to main, no closing or relabeling
@@ -3629,7 +3715,7 @@ def deliver(repo, number, issue, doc, gate_check=None):
         return {"branch": br, "head": "", "pr": "", "new_pr": False, "path": "", "dry": True}
     if note_has_identifying_fields(doc):
         raise ForgeError("refusing to commit a note that still has identifying stamp fields")
-    wt = home_dir() / "work" / "wt" / str(number)
+    wt = home_dir() / "work" / "wt" / (str(number) if repo == default_repo() else "%s-%s" % (repo.replace("/", "__"), number))
     git(["fetch", "--quiet", "origin", base], rd, timeout=300)
     rc, out, _ = run_cmd(["git", "ls-remote", "--heads", "origin", br], timeout=60, cwd=str(rd))
     remote_has = rc == 0 and out.strip() != ""
@@ -3992,7 +4078,7 @@ def job(repo, number, gen, claim=None):
         if d.get("new_pr"):
             recheck_gate(repo, number, expected_sha)
             post_comment(repo, number, stamp_line() + "\nFirst pass pushed from %s: branch `%s` @ %s, draft PR %s (base %s).\n\n-- swarm/%s\n" % (
-                runner_name(), d["branch"], d["head"][:9], d["pr"], env("SWARM_PR_BASE", "main"), runner_name()))
+                runner_name(), d["branch"], d["head"][:9], d["pr"], pr_base(repo), runner_name()))
             log("posted signed issue comment linking PR")
         d["ok"] = True
         d["version"] = DELIVER_VERSION
@@ -4978,6 +5064,155 @@ def lease_left_min(claim, now=None):
         return -1
 
 
+# ---- local job spool ----------------------------------------------------
+# Jobs that are not GitHub issues: one JSON file per job in
+#   <jobs dir>/pending/<id>.job   (written by `familia swarm` / `familia remote`)
+# A worker claims one with an atomic rename to running/, runs it, then moves
+# it to done/ with <id>.result beside it. Anything malformed goes to failed/
+# with <id>.err; it is never run. Jobs dir: SWARM_JOBS_DIR in swarm-pull.conf.
+# kind=command runs only when swarm-pull.conf has SWARM_JOBS_ALLOW_COMMAND=1.
+JOB_KEYS = {"project", "kind", "prompt", "command", "created", "status", "origin"}
+JOB_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.job$")
+JOB_MAX_BYTES = 65536
+
+
+def jobs_dir():
+    raw = conf_value("SWARM_JOBS_DIR")
+    return Path(raw).expanduser() if raw else home_dir() / "jobs"
+
+
+def _job_dirs():
+    base = jobs_dir()
+    for sub in ("pending", "running", "done", "failed"):
+        (base / sub).mkdir(parents=True, exist_ok=True, mode=0o700)
+    return base
+
+
+def job_project_ok(project):
+    """A worker serves a job when its project is one of SWARM_PROJECTS (full
+    owner/name or the bare name) or `any`; with no list, familia only."""
+    ents = [r for r, _ in project_entries()] or [default_repo()]
+    names = set(ents) | set(r.split("/", 1)[1] for r in ents if "/" in r)
+    return project == "any" or project in names
+
+
+def validate_job(obj):
+    """Return '' when the job is well formed, else the reason (fail closed)."""
+    if not isinstance(obj, dict):
+        return "not a JSON object"
+    extra = set(obj) - JOB_KEYS
+    if extra:
+        return "unknown keys: " + ",".join(sorted(str(k) for k in extra)[:5])
+    project = obj.get("project")
+    if not isinstance(project, str) or not re.match(r"^[A-Za-z0-9._/-]{1,100}$", project):
+        return "bad project"
+    kind = obj.get("kind")
+    if kind not in ("prompt", "command"):
+        return "bad kind"
+    field = "prompt" if kind == "prompt" else "command"
+    text = obj.get(field)
+    if not isinstance(text, str) or not text.strip() or len(text) > 8000:
+        return "bad or missing " + field
+    if not parse_iso(obj.get("created") or ""):
+        return "bad created"
+    if "origin" in obj and not (isinstance(obj["origin"], str) and re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$", obj["origin"])):
+        return "bad origin"
+    if obj.get("status") != "pending":
+        return "status is not pending"
+    return ""
+
+
+def _job_write(path, obj):
+    tmp = path.with_name(".%s.%s.tmp" % (path.name, secrets.token_hex(4)))
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(obj, indent=2, sort_keys=True) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(str(tmp), str(path))
+
+
+def _job_fail(base, src, name, why):
+    dst = base / "failed" / name
+    try:
+        os.rename(str(src), str(dst))
+    except OSError:
+        return
+    (base / "failed" / (name[:-4] + ".err")).write_text(redact(why)[:2000] + "\n")
+    log("job %s failed: %s" % (name, cap_text(redact(why), 120)))
+
+
+def run_job(obj):
+    """Execute a validated job; return the result text. Raises on failure."""
+    if obj["kind"] == "prompt":
+        text, _how = model_draft(obj["prompt"], max_tokens=int(env("SWARM_JOB_MAX_TOKENS", "700") or "700"))
+        return text
+    if conf_value("SWARM_JOBS_ALLOW_COMMAND") != "1":
+        raise ForgeError("command jobs are off (SWARM_JOBS_ALLOW_COMMAND=1 in swarm-pull.conf enables them)")
+    import shlex
+    argv = shlex.split(obj["command"])
+    if not argv:
+        raise ForgeError("empty command")
+    rc, out, err = run_cmd(argv, timeout=600, cwd=str(home_dir()))
+    return "exit %s\n%s%s" % (rc, out, ("\n--- stderr ---\n" + err) if err else "")
+
+
+def run_local_jobs(limit=3):
+    """Claim and run up to `limit` pending jobs. Never raises."""
+    try:
+        base = _job_dirs()
+        names = sorted(n for n in os.listdir(str(base / "pending")) if not n.startswith("."))
+    except OSError as e:
+        log("jobs dir unusable: %s" % e)
+        return 0
+    ran = 0
+    for name in names:
+        if ran >= limit:
+            break
+        src = base / "pending" / name
+        try:
+            st = os.lstat(str(src))
+            if not JOB_NAME_RE.match(name) or not stat.S_ISREG(st.st_mode) or st.st_size > JOB_MAX_BYTES:
+                _job_fail(base, src, name, "bad file name, type or size")
+                continue
+            try:
+                obj = json.loads(src.read_text())
+            except Exception as e:
+                _job_fail(base, src, name, "unreadable JSON: %s" % e)
+                continue
+            why = validate_job(obj)
+            if why:
+                _job_fail(base, src, name, why)
+                continue
+            if not job_project_ok(obj["project"]):
+                continue  # another worker's project; leave it pending
+            if load_gate():
+                log("load gate; local jobs deferred")
+                break
+            run = base / "running" / name
+            try:
+                os.rename(str(src), str(run))  # atomic claim: one worker wins
+            except OSError:
+                continue
+            obj.update({"status": "running", "claimed_by": runner_name(), "claimed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+            _job_write(run, obj)
+            ran += 1
+            try:
+                result = redact(run_job(obj))[:60000]
+                obj["status"] = "done"
+                (base / "done" / (name[:-4] + ".result")).write_text(result + "\n")
+                _job_write(run, obj)
+                os.rename(str(run), str(base / "done" / name))
+                log("job %s done" % name)
+            except Exception as e:
+                obj["status"] = "failed"
+                _job_write(run, obj)
+                _job_fail(base, run, name, "%s: %s" % (type(e).__name__, e))
+        except Exception as e:
+            log("job %s crashed: %s" % (name, cap_text(redact(str(e)), 120)))
+    return ran
+
+
 def cmd_loop():
     """claim -> work -> deliver -> keep lease; retries every poll; no
     external signal needed. touch ~/swarm/disarmed to stop.
@@ -5002,14 +5237,17 @@ def cmd_loop():
         reset_api_budget()
         state = load_state()
         number = state.get("number") if "number" in state else pin_issue()
+        if state.get("number") and state.get("repo") in allowed_repos():
+            repo = state["repo"]  # a held claim stays with its own project
         sleep = poll
         try:
             if mode() != "live":
                 log("dry-run loop idle (no claim, no push)")
                 raise StopIteration
             flush_outbox()
+            run_local_jobs()
             if not number:
-                n2, c2 = pick_next(repo)
+                repo, n2, c2 = pick_next_any(repo)
                 if not n2:
                     log("no pickable issue; idle")
                     raise StopIteration
@@ -5034,9 +5272,9 @@ def cmd_loop():
                 state = {"repo": repo, "runner": runner_name(), "done": done[-50:], "number": None}
                 save_state(state)
                 number = None
-                n2, c2 = pick_next(repo)
+                repo, n2, c2 = pick_next_any(repo)
                 if n2:
-                    state.update({"number": n2, "claim": c2})
+                    state.update({"repo": repo, "number": n2, "claim": c2})
                     save_state(state)
                 raise StopIteration
             if not (claim.get("ok") and claim.get("gen")):
@@ -5112,7 +5350,7 @@ def cmd_loop():
                 release_issue(repo, number, "delivered %s" % (dl.get("pr") or ""), claim=claim)
                 done = state.get("done") or []
                 done.append({"number": number, "pr": dl.get("pr"), "at": dl.get("at")})
-                n2, c2 = pick_next(repo)
+                repo, n2, c2 = pick_next_any(repo)
                 state = {"repo": repo, "runner": runner_name(), "done": done[-50:]}
                 if n2:
                     state.update({"number": n2, "claim": c2})

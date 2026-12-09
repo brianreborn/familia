@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Smoke: multi-project list from swarm-pull.conf, and the local job spool
+(enqueue via scripts/swarm_jobs.py, claim, result, fail closed on a bad file)."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_swarm_pull(home):
+    os.environ.update({"SWARM_HOME": str(home), "SWARM_RUNNER": "box", "SWARM_MODE": "live"})
+    loader = importlib.machinery.SourceFileLoader("swarm_pull_mp", str(ROOT / "scripts/swarm/swarm-pull"))
+    spec = importlib.util.spec_from_loader("swarm_pull_mp", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+class MultiProjectJobs(unittest.TestCase):
+    def test_projects_and_job_spool(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / "swarm-pull.conf").write_text(
+                "SWARM_PROJECTS=brianreborn/familia:main,brianreborn/polyglos:main,"
+                "brianreborn/UMAssisted:beta,bad entry\nSWARM_JOBS_ALLOW_COMMAND=1\n")
+            sp = load_swarm_pull(home)
+            self.assertEqual(sp.project_entries(), [
+                ("brianreborn/familia", "main"), ("brianreborn/polyglos", "main"),
+                ("brianreborn/UMAssisted", "beta")])
+            self.assertEqual(sp.pr_base("brianreborn/UMAssisted"), "beta")
+            self.assertIn("brianreborn/polyglos", sp.allowed_repos())
+            # round robin starts one repo later each call
+            seen = []
+            sp.pick_next = lambda r: (seen.append(r), (None, None))[1]
+            sp.pick_next_any("brianreborn/familia")
+            sp.pick_next_any("brianreborn/familia")
+            self.assertEqual(seen[0], "brianreborn/familia")
+            self.assertEqual(seen[3], "brianreborn/polyglos")
+
+            env = dict(os.environ, SWARM_HOME=str(home))
+            out = subprocess.run([sys.executable, str(ROOT / "scripts/swarm_jobs.py"), "command",
+                                  "--project", "polyglos", "echo", "hello-swarm"],
+                                 env=env, capture_output=True, text=True, check=True).stdout
+            self.assertIn("result will appear at:", out)
+            jobs = home / "jobs"
+            (jobs / "pending" / "broken.job").write_text("{not json")
+            (jobs / "pending" / "unknown-key.job").write_text(json.dumps({"x": 1}))
+            self.assertEqual(sp.run_local_jobs(), 1)
+            done = list((jobs / "done").glob("*.result"))
+            self.assertEqual(len(done), 1)
+            self.assertIn("hello-swarm", done[0].read_text())
+            self.assertEqual(json.loads(next((jobs / "done").glob("*.job")).read_text())["status"], "done")
+            self.assertEqual(sorted(p.name for p in (jobs / "failed").glob("*.job")),
+                             ["broken.job", "unknown-key.job"])
+            self.assertEqual(list((jobs / "pending").glob("*.job")), [])
+
+    def test_peer_submit_is_enqueue_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            env = dict(os.environ, SWARM_HOME=td)
+            tool = [sys.executable, str(ROOT / "scripts/swarm_jobs.py")]
+            pub = Path(td) / "k.pub"
+            pub.write_text("ssh-ed25519 AAAAC3Nza test\n")
+            line = subprocess.run(tool + ["authorized-key", "--peer", "angel", "--pubkey", str(pub)],
+                                  env=env, capture_output=True, text=True, check=True).stdout
+            self.assertTrue(line.startswith('restrict,command="familia-job submit --peer angel" ssh-ed25519'))
+            ok = subprocess.run(tool + ["submit", "--peer", "angel"], env=env, capture_output=True, text=True,
+                                input=json.dumps({"project": "familia", "kind": "prompt", "prompt": "hi"}))
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            job = json.loads(next((Path(td) / "jobs" / "pending").glob("*.job")).read_text())
+            self.assertEqual((job["origin"], job["status"]), ("angel", "pending"))
+            for bad in ({"project": "familia", "kind": "command", "command": "x", "status": "done"}, {"kind": "shell"}):
+                r = subprocess.run(tool + ["submit"], env=env, capture_output=True, text=True, input=json.dumps(bad))
+                self.assertEqual(r.returncode, 2)
+            self.assertEqual(len(list((Path(td) / "jobs" / "pending").glob("*.job"))), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
