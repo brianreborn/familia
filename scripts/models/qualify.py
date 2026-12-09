@@ -370,7 +370,7 @@ def _router_node_url(pid, env):
     nurl = ((obj.get("nodes") or {}).get(node) or {}).get("url") if node else None
     if not nurl:
         raise QualError("graph router has no route %r" % name)
-    return nurl
+    return nurl, name
 
 
 def identity_for_url(url, env=None):
@@ -386,10 +386,10 @@ def identity_for_url(url, env=None):
     port = u.port or (443 if u.scheme == "https" else 80)
     pid = server_pid_for_port(port)
     if pid:
-        node_url = _router_node_url(pid, env)
-        if node_url:  # a graph router: judge the server behind its route
-            ident = identity_for_url(node_url, env)
-            ident["via_router"] = url
+        hop = _router_node_url(pid, env)
+        if hop:  # a graph router: judge the server behind its route
+            ident = identity_for_url(hop[0], env)
+            ident["via_router"], ident["route"] = url, hop[1]
             return ident
         # A visible server is judged only by its own measured argv (S3).
         try:
@@ -882,11 +882,11 @@ _NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect)
 RESPONSE_CAP = 4 << 20
 
 
-def chat(url, prompt, max_tokens, key="", timeout=900, client=None):
+def chat(url, prompt, max_tokens, key="", timeout=900, client=None, model="local"):
     """One request shaped like swarm-pull model_http: no tools, and only the
     client fields given (the serving profile's, else none).
     Returns (content, finish, completion_tokens, timings, wall_s, reasoning_chars)."""
-    payload = {"model": "local", "messages": [{"role": "user", "content": prompt}],
+    payload = {"model": model, "messages": [{"role": "user", "content": prompt}],
                "max_tokens": max_tokens}
     for k, v in (client or {}).items():
         if k not in ("model", "messages", "max_tokens", "tools", "stream"):
@@ -966,7 +966,7 @@ def score_task(purpose, spec, task, content, finish, prompt, diff, wall):
 
 
 def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None, client=None,
-                think_lead=True, limits=None):
+                think_lead=True, limits=None, model=None):
     tasks = tasks or load_tasks()
     spec = dict(tasks["purposes"][purpose])
     for k, v in (limits or {}).items():
@@ -982,6 +982,8 @@ def run_purpose(url, purpose, key="", tasks=None, server_pid=None, chat_fn=None,
             kw = {"timeout": spec["max_latency_s"] + 60}
             if client:
                 kw["client"] = client
+            if model:
+                kw["model"] = model  # a graph router picks its route by this name
             content, finish, ntok, timings, wall, rchars = chat_fn(url, prompt, spec["max_tokens"], key, **kw)
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, ValueError) as e:
             results.append({"id": task["id"], "pass": False, "fails": ["request failed: %s" % type(e).__name__]})
@@ -1070,12 +1072,12 @@ def _purposes(arg):
 
 
 def qualify_url(url, purposes, host, ident, key="", registry=None, out=None, pid=None, client=None,
-                think_lead=True, limits=None):
+                think_lead=True, limits=None, model=None):
     reg = load_registry(registry)
     records = []
     for purpose in purposes:
         log("%s: %s on %s" % (ident["model"], purpose, host))
-        results = run_purpose(url, purpose, key=key, client=client, think_lead=think_lead, limits=limits)
+        results = run_purpose(url, purpose, key=key, client=client, think_lead=think_lead, limits=limits, model=model)
         rss = pid_rss_mib(pid)[1] if pid else None
         rec = make_record(host, purpose, ident, results, rss=rss, client=client, think_lead=think_lead)
         records.append(rec)
@@ -1280,7 +1282,7 @@ def main(argv=None):
             recs += qualify_url(a.url, [purpose], host, ident,
                                 key=read_key(a.key_file), registry=a.registry or None, pid=pid,
                                 client=client, think_lead=prof["think_lead"] and not a.no_think_lead,
-                                limits=prof["limits"])
+                                limits=prof["limits"], model=ident.get("route"))
         if a.out:
             Path(a.out).write_text(json.dumps(recs, indent=2) + "\n")
     elif a.cmd == "serve":
