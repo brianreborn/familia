@@ -69,16 +69,24 @@ class MultiProjectJobs(unittest.TestCase):
             pub.write_text("ssh-ed25519 AAAAC3Nza test\n")
             line = subprocess.run(tool + ["authorized-key", "--peer", "angel", "--pubkey", str(pub)],
                                   env=env, capture_output=True, text=True, check=True).stdout
-            self.assertTrue(line.startswith('restrict,command="familia-job submit --peer angel" ssh-ed25519'))
-            ok = subprocess.run(tool + ["submit", "--peer", "angel"], env=env, capture_output=True, text=True,
-                                input=json.dumps({"project": "familia", "kind": "prompt", "prompt": "hi"}))
+            self.assertTrue(line.startswith('restrict,command="familia-job submit --key-id angel" ssh-ed25519'))
+            req = {"project": "familia", "kind": "prompt", "prompt": "hi", "context_key": "i/1", "request_id": "r1"}
+            ok = subprocess.run(tool + ["submit", "--key-id", "angel"], env=env, capture_output=True, text=True,
+                                input=json.dumps(req))
             self.assertEqual(ok.returncode, 0, ok.stderr)
+            again = subprocess.run(tool + ["submit", "--key-id", "angel"], env=env, capture_output=True, text=True,
+                                   input=json.dumps(req))
+            self.assertEqual(again.stdout, ok.stdout)  # sender retry is deduped, never queued twice
             job = json.loads(next((Path(td) / "jobs" / "pending").glob("*.job")).read_text())
-            self.assertEqual((job["origin"], job["status"]), ("angel", "pending"))
-            for bad in ({"project": "familia", "kind": "command", "command": "x", "status": "done"}, {"kind": "shell"}):
-                r = subprocess.run(tool + ["submit"], env=env, capture_output=True, text=True, input=json.dumps(bad))
-                self.assertEqual(r.returncode, 2)
+            self.assertEqual((job["origin"], job["status"], job["tools"], job["context_key"]),
+                             ("angel", "pending", "none", "angel/i/1"))
+            for argv, bad, code in ((["--key-id", "angel"], {"project": "familia", "kind": "command", "command": "x"}, "policy"),
+                                    (["--key-id", "angel"], {"kind": "shell"}, "bad-request"),
+                                    ([], {"project": "familia", "kind": "prompt", "prompt": "hi"}, "policy")):
+                r = subprocess.run(tool + ["submit"] + argv, env=env, capture_output=True, text=True, input=json.dumps(bad))
+                self.assertEqual((r.returncode, r.stderr.strip()), (2, "submit: refused: " + code))
             self.assertEqual(len(list((Path(td) / "jobs" / "pending").glob("*.job"))), 1)
+            self.assertNotIn("hi", (Path(td) / "jobs" / "submit.log").read_text())
 
 
 if __name__ == "__main__":
