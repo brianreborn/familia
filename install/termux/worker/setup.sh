@@ -409,11 +409,13 @@ _R=""; for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$REPO"; do
 _GD="$SWARM_DIR/generated/$_role"
 if [ -n "\$_R" ] && mkdir -p "\$_GD" \\
    && _h=\$(python3 "$FW_DIR/phone_graph.py" --repo "\$_R" --out "\$_GD/graph-phone.yaml" --role "$_role" --key "$_key" \\
-        --model "$_gg" $_mmarg --port $_port --ctx \${FW_CTX:-$_pctx} --ngl "\$NGL" --bin "\$(command -v llama-server)" --flags "\$FLAGS"); then
+        --model "$_gg" $_mmarg --port $_port --ctx \${FW_CTX:-$_pctx} --ngl "\$NGL" --bin "\$(command -v llama-server)" --flags "\$FLAGS") \\
+   && python3 "\$_R/scripts/licenses.py" check --quiet --graph "\$_GD/graph-phone.yaml" >/dev/null 2>&1; then
   FAMILIA_GENERATED_DIR="\$_GD"; export FAMILIA_GENERATED_DIR
   exec \$ION nice -n "\$IDLE_NICE" python3 "\$_R/scripts/start_graph.py" --graph "\$_GD/graph-phone.yaml" --host "\$_h"
 fi
-echo "serve-$_role: deprecated: no graph for key $_key; building the llama-server command line here, removed in 0.7.0" >&2
+# No graph, or its licenses are not accepted yet (a person accepts them at a terminal: scripts/licenses.py review --graph FILE).
+echo "serve-$_role: deprecated: no usable graph for key $_key (or licenses not accepted); building the llama-server command line here, removed in 0.7.0" >&2
 EXTRA="$_samp"
 exec \$ION nice -n "\$IDLE_NICE" llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
   --alias $_role --api-key-file "$_kf" --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
