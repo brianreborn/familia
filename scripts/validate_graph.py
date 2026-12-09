@@ -241,7 +241,8 @@ def validate(graph, check_files=True, host=None):
             continue
         path = os.path.expanduser(m["gguf"])
         if not os.path.isfile(path):
-            errs.append(f"nodes.{name}: model file not found: {path}"); continue
+            dangling = _storage_module().dangling_link_error(path)
+            errs.append(f"nodes.{name}: " + (dangling or f"model file not found: {path}")); continue
         mmproj_path = os.path.expanduser(m["mmproj"]) if m.get("mmproj") else None
         mmproj_mib = 0.0
         if mmproj_path:
@@ -561,17 +562,39 @@ def explain(graph, name):
     return out
 
 
-def slot_save_dir(n, name):
-    """Directory for llama-server --slot-save-path: node.spill_path or ~/.cache/familia/slots/<node>."""
+_NODE_TAGS = {}  # node name -> model tags, filled by server_args (storage.yaml tag matching)
+
+
+def _storage_module():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import storage
+    return storage
+
+
+def slot_save_dir(n, name, model_tags=None):
+    """Directory for llama-server --slot-save-path: node.spill_path (per-node override), else the
+    storage.yaml slots dir ~/.config/familia/storage.yaml resolves for this node's model tags
+    (only when storage.yaml exists), else ~/.cache/familia/slots/<node>."""
+    if not n.get("spill_path"):
+        st = _storage_module()
+        if st.has_config():
+            try:
+                d, notes = st.resolve("slots", model_tags, create=False)
+                for x in notes:
+                    print(f"graph: WARNING: {x}", file=sys.stderr)
+                return os.path.join(d, name)
+            except st.StorageError as e:
+                print(f"graph: WARNING: {e}", file=sys.stderr)
     raw = n.get("spill_path") or f"~/.cache/familia/slots/{name}"
     return os.path.expanduser(raw)
 
 def ensure_private_slot_dir(n, name):
     """Create the slot-save dir owner-only (0700); tighten it if it already exists (CC-R4).
     For the default ~/.cache/familia/slots/<node>, ~/.cache/familia and slots/ get 0700 too."""
-    d = slot_save_dir(n, name)
+    d = slot_save_dir(n, name, _NODE_TAGS.get(name))
     os.makedirs(d, mode=0o700, exist_ok=True)
-    top = d if n.get("spill_path") else os.path.expanduser("~/.cache/familia")
+    legacy = os.path.expanduser("~/.cache/familia")
+    top = legacy if os.path.abspath(d).startswith(os.path.abspath(legacy) + os.sep) else d
     p, stop = os.path.abspath(d), os.path.abspath(top)
     while True:
         if os.path.islink(p):  # os.chmod follows links; never retarget a symlink's target
@@ -1058,6 +1081,7 @@ def server_args(graph, name):
     if kind != "llama-server":
         raise SystemExit(f"graph: ERROR: runtime kind {kind!r} is not a llama-server; it has no server args (LittleBit has no serving runtime yet)")
     m = graph["models"][n["model"]]
+    _NODE_TAGS[name] = list(m.get("tags") or [])
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
          "-c", str(n["ctx"]), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
@@ -1236,9 +1260,26 @@ def main(argv):
         import registry as _reg
         for w in _reg.graph_warnings(graph): print(f"graph: WARNING: {w}", file=sys.stderr)
     except Exception as e: print(f"graph: WARNING: registry check skipped: {e}", file=sys.stderr)
+    print_storage_dirs(graph, o["host"])
     est = ", ".join(f"{h} est. {t:.0f} MiB" for h, t in totals.items()) or "file checks skipped"
     print(f"graph: OK ({len(graph['nodes'])} node(s); {est})")
     return 0
+
+
+def print_storage_dirs(graph, host=None):
+    """Resolved storage dirs per node (scripts/storage.py, ~/.config/familia/storage.yaml)."""
+    st = _storage_module()
+    cfg = st.config_path()
+    print(f"graph: storage: {cfg} ({'present' if st.has_config() else 'missing or empty: default fallback only'})")
+    for name, n in (graph.get("nodes") or {}).items():
+        if host is not None and n.get("host") != host:
+            continue
+        dirs, notes, _ = st.node_dirs(graph, name, create=False)
+        for x in notes:
+            print(f"graph: WARNING: {x}")
+        tags = ((graph.get("models") or {}).get(n.get("model")) or {}).get("tags") or []
+        extra = f" tags={','.join(tags)}" if tags else ""
+        print(f"graph: storage: node {name}{extra}: " + " ".join(f"{k}={v}" for k, v in dirs.items()))
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

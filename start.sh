@@ -235,6 +235,7 @@ if [ -f "$ROOT/scripts/sync_pins.py" ]; then
 fi
 
 BACKEND_START="$ROOT/code-bootstraps-llama.cpp/start.sh"
+[ "${FAMILIA_DEPRECATION_WARNED:-}" = 1 ] || say "deprecated: the single-node code-bootstraps launcher builds its own llama-server command line; it is removed in 0.7.0. Use the graph path (scripts/start_graph.py), which builds every llama-server command line."
 if [ ! -f "$BACKEND_START" ] && [ -f "$ROOT/../code-bootstraps-llama.cpp/start.sh" ]; then
   BACKEND_START="$ROOT/../code-bootstraps-llama.cpp/start.sh"
 fi

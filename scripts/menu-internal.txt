@@ -151,3 +151,4 @@ install/lib/preflight.sh|sourced by install.sh: tools, locale, disk and memory c
 install/lib/llama-runtime.sh|sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0)
 scripts/promoted_models.py|promoted-models registry reader; imported by install/lib/oneshot.py and the installers, not a menu action
 scripts/card_tree.py|Hugging Face card-tree walker and command-line check; imported by add_model.py (add-model.sh), also runnable as a viewer
+scripts/storage.py|storage.yaml roots by intent (detect/resolve/setup); imported by validate_graph, start_graph, add-model and the installers, not a menu action
