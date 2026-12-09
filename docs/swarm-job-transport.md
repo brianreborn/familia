@@ -94,6 +94,14 @@ preferred host returns. On the worker, a job with a context_key also takes that 
 while the job still holds the current epoch; a stale epoch drops the result and requeues the job.
 A lease timeout or a dead worker pid requeues the job; the third attempt fails it with the reason.
 
+RAM-based admission. Before each claim the worker checks measured MemAvailable against one slot's
+KV cache plus headroom. KV per slot is the context per slot (`-c` / `-np`) at the K and V cache
+types (`-ctk`, `-ctv`; f16 when unset or unknown), all read from the purpose's serving profile in
+config/model-serving.json. Set the served model's measured f16 K+V size as SWARM_KV_MIB_PER_1K
+(MiB per 1024 tokens, default 128) and the free margin as SWARM_ADMIT_HEADROOM_MIB (default 512) in
+swarm-pull.conf. A job that does not fit stays pending. Where MemAvailable cannot be read, a fixed
+cap of one job per pass applies.
+
 Final design and the deferred list: issue #952 (signed graph, per-key sequence numbers, KV
-slot pinning and handoff, RAM-based admission, per-OS health signals, loopback job server over a
+slot pinning and handoff, per-OS health signals, loopback job server over a
 forwarded Unix socket, Windows and Termux specifics, SELinux confinement).

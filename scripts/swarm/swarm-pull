@@ -5345,6 +5345,87 @@ def fair_order(cands):
     return out
 
 
+# ---- RAM-based admission (#952 K4) ------------------------------------------
+# A job is claimed only when measured MemAvailable covers one slot's KV cache
+# plus headroom. KV per slot = f(ctx per slot, cache type); ctx per slot =
+# -c / -np. Both come from the serving profile in config/model-serving.json,
+# the one source of server args. SWARM_KV_MIB_PER_1K (swarm-pull.conf) is the
+# served model's measured f16 K+V MiB per 1024 tokens; SWARM_ADMIT_HEADROOM_MIB
+# is kept free on top. Where MemAvailable is unreadable, a fixed cap of one
+# job per pass applies.
+KV_BITS = {"f32": 32.0, "f16": 16.0, "bf16": 16.0, "q8_0": 8.5, "q5_1": 6.0, "q5_0": 5.5,
+           "q4_1": 5.0, "q4_0": 4.5, "iq4_nl": 4.5}
+ADMIT_KV_MIB_PER_1K = 128.0
+ADMIT_HEADROOM_MIB = 512.0
+
+
+def server_slot_args(args):
+    """(ctx, n_parallel, cache_type_k, cache_type_v) from llama-server argv;
+    llama-server defaults where a flag is absent (np 1, f16 caches)."""
+    vals = {}
+    names = {"-c": "c", "--ctx-size": "c", "-np": "np", "--parallel": "np",
+             "-ctk": "ctk", "--cache-type-k": "ctk", "-ctv": "ctv", "--cache-type-v": "ctv"}
+    i = 0
+    while i < len(args):
+        a = str(args[i])
+        k, eq, v = a.partition("=")
+        if k in names:
+            if not eq:
+                v = str(args[i + 1]) if i + 1 < len(args) else ""
+                i += 1
+            vals[names[k]] = v
+        i += 1
+    try:
+        ctx = max(0, int(vals.get("c") or 0))
+        np_ = max(1, int(vals.get("np") or 1))
+    except ValueError:
+        raise ValueError("bad -c or -np in server args")
+    return ctx, np_, (vals.get("ctk") or "f16").lower(), (vals.get("ctv") or "f16").lower()
+
+
+def kv_mib_per_slot(args, mib_per_1k_f16=ADMIT_KV_MIB_PER_1K):
+    """KV MiB one slot needs: (ctx / np) tokens at the K and V cache types.
+    An unknown cache type counts as f16 (never smaller than measured)."""
+    ctx, np_, ctk, ctv = server_slot_args(args)
+    per_slot = ctx // np_
+    fk, fv = KV_BITS.get(ctk, 16.0) / 16.0, KV_BITS.get(ctv, 16.0) / 16.0
+    return per_slot / 1024.0 * mib_per_1k_f16 * (fk + fv) / 2.0
+
+
+def _conf_float(key, default):
+    try:
+        return float(conf_value(key) or env(key) or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def serving_server_args(purpose):
+    """server_args of the purpose's serving profile; [] when none can be read."""
+    try:
+        mod = _qualify_module()
+        if mod is None:
+            return []
+        return list(mod.serving_profile(purpose, mod.host_id())["server_args"])
+    except Exception:
+        return []
+
+
+def admission(args, mem_mib, kv_per_1k=None, headroom=None):
+    """'' when a job may be admitted, else the local reason. mem_mib None =
+    unreadable (the caller applies the fixed cap)."""
+    kv_per_1k = _conf_float("SWARM_KV_MIB_PER_1K", ADMIT_KV_MIB_PER_1K) if kv_per_1k is None else kv_per_1k
+    headroom = _conf_float("SWARM_ADMIT_HEADROOM_MIB", ADMIT_HEADROOM_MIB) if headroom is None else headroom
+    if mem_mib is None:
+        return ""
+    try:
+        need = kv_mib_per_slot(args, kv_per_1k) + headroom
+    except ValueError as e:
+        return str(e)
+    if mem_mib < need:
+        return "MemAvailable %d MiB < %d MiB (KV per slot + headroom)" % (mem_mib, need)
+    return ""
+
+
 def run_local_jobs(limit=3):
     """Requeue stale claims, then claim and run up to `limit` pending jobs,
     round-robin across submitters, at most one per remote submitter per pass.
@@ -5390,6 +5471,13 @@ def run_local_jobs(limit=3):
         try:
             if load_gate():
                 log("load gate; local jobs deferred")
+                break
+            gib = mem_available_gib()
+            if gib is None and ran >= 1:
+                break  # RAM unreadable: fixed cap of one job per pass
+            why = admission(serving_server_args(_MODEL_PURPOSE), None if gib is None else gib * 1024.0)
+            if why:
+                log("admission: %s; local jobs deferred" % why)
                 break
             src, run = base / "pending" / name, base / "running" / name
             try:
