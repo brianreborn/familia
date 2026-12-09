@@ -29,7 +29,7 @@ CARD_FILES = ("README.md", "config.json", "generation_config.json", "tokenizer_c
 NESTED_KEYS = ("base_model", "card_defaults", "card_defaults_source", "card_sampling_modes",
                "card_commands", "card_notes", "chat_template", "stop", "rope", "files", "aux",
                "parts", "inferred", "unknown", "deviations", "override_reasons", "repo_files", "base_repo_files",
-               "required", "blockers")
+               "required", "blockers", "card_tree")
 FTYPES = {0: "F32", 1: "F16", 2: "Q4_0", 3: "Q4_1", 7: "Q8_0", 8: "Q5_0", 9: "Q5_1", 10: "Q2_K",
           11: "Q3_K_S", 12: "Q3_K_M", 13: "Q3_K_L", 14: "Q4_K_S", 15: "Q4_K_M", 16: "Q5_K_S",
           17: "Q5_K_M", 18: "Q6_K", 19: "IQ2_XXS", 20: "IQ2_XS", 21: "Q2_K_S", 22: "IQ3_XS",
@@ -1096,9 +1096,86 @@ def build(args, env, interactive):
         report["unknown"].append("config.json")
     unknown = [u for u in report["unknown"]]
     entry["unknown"] = unknown or None
+    tree = None
+    if repo and not getattr(args, "no_card_tree", False):
+        tree = walk_card_tree(args, repo, revision, entry, report)
+    entry["_tree"] = tree
     if "note" not in m_entry and args.note:
         entry["note"] = args.note
     return entry, report, main, matches
+
+
+CARD_TREE_SOURCE = None     # tests set a factory returning a card_tree source (no live network in CI)
+
+
+def walk_card_tree(args, repo, revision, entry, report):
+    """Walk base_model links to the root; fill gaps in the entry (nearest card wins; ancestors
+    only add what the nearer cards leave open) and store the result with provenance."""
+    import card_tree as ct
+    try:
+        if getattr(args, "card_tree_fixtures", None):
+            src = ct.FixtureSource(args.card_tree_fixtures)
+        else:
+            src = CARD_TREE_SOURCE() if CARD_TREE_SOURCE else ct.AutoSource()
+        res = ct.resolve(ct.walk(repo, revision, src))
+    except Exception as e:                    # never a crash: a warning and no tree
+        report["warnings"].append("card tree not walked: %s" % e)
+        return None
+    for w in res["warnings"]:
+        report["warnings"].append("card tree: " + w)
+    if not res["chain"]:
+        return None
+    entry["card_tree"] = ct.entry_record(res)
+    f = res["fields"]
+    if f.get("min_llama_cpp"):
+        entry["min_llama_cpp"] = f["min_llama_cpp"]["value"]
+    if not entry.get("card_defaults") and f.get("sampling_by_param"):
+        entry["card_defaults"] = {k: v["value"] for k, v in f["sampling_by_param"].items()}
+        entry["card_defaults_source"] = "card tree: " + "; ".join(sorted({v["source"] for v in f["sampling_by_param"].values()}))
+        report["inferred"].append("card_defaults from the card tree (%s)" % entry["card_defaults_source"])
+    if not entry.get("card_ctx") and f.get("ctx"):
+        entry["card_ctx"], entry["card_ctx_source"] = f["ctx"]["value"], "card tree: " + f["ctx"]["source"]
+    for line in ct.summary(res):
+        report["inferred"].append(line) if line.startswith(("card tree", "  REQUIRES", "  companion")) else None
+    entry["_commands"] = res["commands"]
+    return res
+
+
+def check_commands(args, tree, report):
+    """The final safety check: card example command lines vs the generated args. -> (rows or None, failed)"""
+    import card_tree as ct
+    if not tree or not tree["commands"]:
+        report["warnings"].append("command-line check: no llama.cpp example command found in the card tree")
+        return None, False
+    argv = None
+    try:
+        if args.check_args_file:
+            import shlex
+            with open(args.check_args_file, encoding="utf-8") as f:
+                argv = shlex.split(f.read())
+        elif args.check_graph:
+            import shlex
+            if not args.node:
+                raise UsageError("--check-graph needs --node NAME")
+            out = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate_graph.py"),
+                                  "--graph", args.check_graph, "--args", args.node], capture_output=True, text=True, timeout=120)
+            if out.returncode:
+                raise OSError("validate_graph --args failed: %s" % (out.stderr.strip().splitlines() or ["?"])[-1])
+            argv = shlex.split(out.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        report["warnings"].append("command-line check skipped: %s" % e)
+        return None, False
+    if argv is None:
+        seen = ct.check_cmdline(tree["commands"], ["llama-server"])
+        report["warnings"].append("command-line check: no generated args to compare (give --check-graph GRAPH --node NAME); "
+                                  "flags the cards use that the graph must cover: " +
+                                  (", ".join(r["flag"] for r in seen["missing"]) or "none important"))
+        return None, False
+    res = ct.check_cmdline(tree["commands"], argv)
+    if res["missing"]:
+        report["warnings"].append("!!! command-line check: IMPORTANT card flags missing from the generated args: " +
+                                  ", ".join("%s%s" % (r["flag"], " " + str(r["card_value"]) if r["card_value"] else "") for r in res["missing"]))
+    return res, bool(res["missing"])
 
 
 # ---------------------------------------------------------------- writing
@@ -1399,6 +1476,13 @@ def parse_args(argv):
                          "size, sha and status, and the license; no download)")
     ap.add_argument("--accept-licenses", "--yes", dest="accept_licenses", action="store_true",
                     help="accept the model's license without a prompt (the summary is still printed); also FAMILIA_ACCEPT_LICENSES=yes")
+    ap.add_argument("--no-card-tree", action="store_true", help="do not walk the Hugging Face card tree (base_model chain)")
+    ap.add_argument("--card-tree-fixtures", help=argparse.SUPPRESS)
+    ap.add_argument("--check-graph", metavar="GRAPH.yaml", help="compare the cards' llama.cpp example command lines with the args "
+                    "familia generates for --node of this graph (validate_graph.py --args)")
+    ap.add_argument("--node", help="graph node for --check-graph")
+    ap.add_argument("--check-args-file", help="file holding a generated argv, instead of --check-graph")
+    ap.add_argument("--strict", action="store_true", help="exit 3 when an important card flag is missing from the generated args")
     ap.add_argument("--json", action="store_true", help="print only the entry as JSON on stdout")
     return ap.parse_args(argv)
 
@@ -1471,6 +1555,16 @@ def main(argv=None):
         log("add-model: error: %s" % e)
         return 1
 
+    tree = entry.pop("_tree", None)
+    entry.pop("_commands", None)
+    check, check_failed = (None, False)
+    if tree is not None or args.check_graph or args.check_args_file:
+        check, check_failed = check_commands(args, tree, report)
+    if check_failed and args.strict:
+        import card_tree as ct
+        log("\n".join(ct.format_check(check)))
+        log("add-model: --strict: important card flags are missing from the generated args; nothing written")
+        return 3
     data = env.data or {"candidates": []}
     action, idx = upsert(data, entry, explicit_role=bool(args.role), warnings=report["warnings"])
     final = data["candidates"][idx]
@@ -1521,6 +1615,9 @@ def main(argv=None):
             print("unknown:  " + s)
         for s in report["warnings"]:
             print("warning:  " + s)
+        if check:
+            import card_tree as ct
+            print("\n".join(ct.format_check(check)))
         if preset_changes:
             print("preset [%s]: %s" % (final["role"], ", ".join("%s = %s" % kv for kv in preset_changes.items())))
     if args.dry_run:

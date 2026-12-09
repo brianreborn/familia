@@ -6,6 +6,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import add_model  # noqa: E402
 
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "card_tree")
+SC117 = ("SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF", "4c39dde13d1b3a25f31e68e5464f377631d808e3")
+
+
+@pytest.fixture(autouse=True)
+def _no_network_card_tree(monkeypatch, tmp_path):
+    """Card-tree walks read recorded fixtures (or nothing), never the live Hub."""
+    import card_tree
+    monkeypatch.setattr(add_model, "CARD_TREE_SOURCE", lambda: card_tree.FixtureSource(str(tmp_path / "none")))
+
+
 MANIFEST = {"_comment": "test manifest", "llama_cpp": {"tag": "b1"}, "candidates": [
     {"role": "general", "pick": "default", "repo": "org/General-GGUF", "revision": "a" * 40,
      "file": "General-Q4_K_M.gguf", "quant": "Q4_K_M", "bytes": 1, "sha256": "0" * 64,
@@ -327,3 +338,50 @@ def test_no_args_not_a_tty(env, monkeypatch, capsys):
 def test_wrapper_help():
     r = subprocess.run(["bash", os.path.join(ROOT, "scripts", "add-model.sh"), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "--aux KIND=PATH" in r.stdout and "ROLE FILE.gguf" in r.stdout
+
+
+def _walk(repo, rev):
+    import card_tree
+    return card_tree.resolve(card_tree.walk(repo, rev, card_tree.FixtureSource(FIXTURES)))
+
+
+def test_card_tree_chain_and_fields_sc117():
+    r = _walk(*SC117)
+    assert [h["repo"] for h in r["chain"]] == [SC117[0], "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", "Qwen/Qwen4-35B-A3B"]
+    assert r["root"] == "Qwen/Qwen4-35B-A3B" and r["chain"][0]["relation"]
+    assert all(h["license"].get("license") == "apache-2.0" for h in r["chain"])
+    f = r["fields"]
+    assert f["min_llama_cpp"]["value"] == "b12971" and f["min_llama_cpp"]["source"].startswith(SC117[0] + "@4c39dde")
+    assert f["sampling"]["value"]["top-k"] == 20 and "@" in f["sampling"]["source"]      # ancestor fills the gap
+    assert any(x["kind"] == "ple" and x.get("sha256") for x in r["companions"])
+    assert any(x["kind"] == "ple" for x in r["required"])
+    assert not r["warnings"]
+
+
+def test_card_tree_network_failure_is_a_warning_and_cycles_stop():
+    import card_tree
+    r = card_tree.walk("org/missing", None, card_tree.FixtureSource(FIXTURES))
+    assert r["chain"] == [] and "not read" in r["warnings"][0]
+    assert card_tree.resolve(r)["root"] is None
+
+
+def test_cmdline_check_sc117_ple_and_ot_satisfied_and_strict(tmp_path):
+    import card_tree
+    r = _walk(*SC117)
+    ours = ["llama-server", "-m", "m.gguf", "--host", "127.0.0.1", "--port", "9", "-c", "16384", "-ngl", "0", "--jinja",
+            "--ple", "/x/ngram/Qwen4-35B-A3B-ngram-BF16.gguf", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "3"]
+    ok = card_tree.check_cmdline(r["commands"], ours)
+    assert {"--ple", "-ot"} <= {x["flag"] for x in ok["satisfied"]}
+    assert not ok["missing"] and {"--host", "-ngl"} <= {x["flag"] for x in ok["host"]}
+    bad = card_tree.check_cmdline(r["commands"], ["llama-server", "-m", "m.gguf", "--jinja"])
+    assert {"--ple", "-ot"} <= {x["flag"] for x in bad["missing"]}
+    rep = {"warnings": [], "inferred": [], "unknown": []}
+    args = argparse_ns(check_args_file=str(tmp_path / "a.txt"), check_graph=None, node=None)
+    (tmp_path / "a.txt").write_text("llama-server -m m.gguf --jinja")
+    _, failed = add_model.check_commands(args, r, rep)
+    assert failed and "IMPORTANT" in rep["warnings"][0]
+
+
+def argparse_ns(**kw):
+    import argparse
+    return argparse.Namespace(**kw)
