@@ -43,7 +43,11 @@ if [ "$ALLP" -eq 1 ]; then
 	rc=0
 	for item in $(echo "$list" | tr ',' ' '); do
 		r=${item%%:*}; b=main; case "$item" in *:*) b=${item#*:} ;; esac
-		sh "$0" --official="$r" --official-branch="$b" --role="$ROLE" $( [ "$DRY" -eq 1 ] && echo --dry-run ) || rc=1
+		if [ "$DRY" -eq 1 ]; then
+			sh "$0" --official="$r" --official-branch="$b" --role="$ROLE" --dry-run || rc=1
+		else
+			sh "$0" --official="$r" --official-branch="$b" --role="$ROLE" || rc=1
+		fi
 	done
 	exit $rc
 fi
