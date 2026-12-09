@@ -1398,7 +1398,11 @@ def fetch(spec, args):
                     raise UsageError("--fetch %s: license not accepted; %s was not downloaded (--damp-run fetches the metadata only)"
                                      % (spec, main_sib["rfilename"]))
                 log("downloading %s ..." % main_sib["rfilename"])
-                hf.download(repo, sha, main_sib, dest)
+                import storage
+                _write, _link = storage.place_new_download(dest, log=log)
+                hf.download(repo, sha, main_sib, _write)
+                if _link:
+                    storage.link_normal(_write, _link, log=log)
         except hf.HFError as e:
             raise UsageError("--fetch %s: %s" % (spec, e))
     args.repo = args.repo or repo
