@@ -35,4 +35,5 @@ def test_host_profile_limits_and_router_identity(tmp_path, monkeypatch):
     monkeypatch.setattr(q, "pid_argv", lambda pid: argv[pid])
     monkeypatch.setattr(q, "llama_env_overrides", lambda pid: [])
     ident = q.identity_for_url("http://127.0.0.1:18080", env={})
+    assert ident["route"] == "coder"
     assert ident["args"] == ["-c", "65536"] and ident["pid"] == 222 and ident["via_router"].endswith(":18080")
