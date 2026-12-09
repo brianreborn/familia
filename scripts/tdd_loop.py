@@ -41,7 +41,7 @@ def ssh(target, script, timeout=300, stdin=None):
 
 
 def ask(base, key, prompt):
-    body = {"model": "default", "temperature": 0.2, "max_tokens": 400, "chat_template_kwargs": {"enable_thinking": False}, "messages": [
+    body = {"model": "default", "temperature": 0.2, "max_tokens": 160, "chat_template_kwargs": {"enable_thinking": False}, "messages": [
         {"role": "system", "content": "You fix bugs. Answer with ONLY a JSON object {\"old\": exact existing line(s), \"new\": replacement}. No prose."},
         {"role": "user", "content": prompt}]}
     req = urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(body).encode(),
@@ -112,9 +112,9 @@ def main(argv=None):
             if i == a.max_iter:
                 break
             _, src = ssh(a.target, f"cd {scratch} && cat {a.file}")
-            reply = ask(base, key, f"A test fails.\n--- test output ---\n{out[-1800:]}\n--- {a.file} ---\n{src[-3500:]}\n"
-                        "Fix the bug in this file. Reply only with JSON {\"old\": ..., \"new\": ...}: one exact "
-                        "existing snippet and its replacement.")
+            reply = ask(base, key, f"A test fails.\n--- test output ---\n{out[-900:]}\n--- {a.file} ---\n{src[-1500:]}\n"
+                        "Fix the bug. Reply only with JSON {\"old\": ..., \"new\": ...}. old must be ONE existing line of the file "
+                        "copied exactly (under 100 characters, no docstring); new is that line fixed.")
             edit = parse_edit(reply)
             ok = bool(edit) and apply_edit(a.target, scratch, a.file, *edit)
             note(event="edit", iter=i, parsed=bool(edit), applied=ok, old=edit[0][:200] if edit else "",
