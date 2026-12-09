@@ -922,6 +922,11 @@ def quantized_v_needs_fa(n):
 # warning is logged when the argv is built.
 NON_SHIFTABLE_ARCH = {"qwen35", "qwen35moe", "qwen3next", "mamba", "mamba2", "rwkv6", "rwkv7", "jamba",
                       "falcon-h1", "lfm2", "lfm3", "gemma3n", "granitehybrid", "nemotron_h"}
+# Archs whose server build never honors the shift flags AND where the cache-reuse/shift pair does nothing but
+# log warnings: no default flags at all (an explicit node.context_shift true/N still passes them).
+# qwen4exp (hybrid linear + sparse attention): b12977 logs "KV cache shifting is not supported" and
+# "cache_reuse is not supported" and disables both.
+NO_SHIFT_FLAGS_ARCH = {"qwen4exp"}
 DEFAULT_KEEP = 512
 
 
@@ -949,6 +954,8 @@ def context_shift_argv(graph, name):
     if want is False or n.get("embeddings"):
         return []
     arch = str((graph["models"].get(n.get("model")) or {}).get("arch") or "").casefold()
+    if want is None and arch in NO_SHIFT_FLAGS_ARCH:
+        return []
     if want is None:
         want = True
     keep = DEFAULT_KEEP if want is True else int(want)
