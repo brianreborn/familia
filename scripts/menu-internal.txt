@@ -131,6 +131,7 @@ install/lib/host-name.sh|sourced host-name resolver (saved name, device model or
 install/lib/model-tier.sh|sourced lib (model picker, primary/sidecar budgets); not run directly
 install/lib/call-oneshot.sh|sourced helper the installers use to run install/lib/oneshot.sh
 install/lib/tools-hook.sh|launcher hook for the Android tool-call fix; sourced, default adds no flags
+install/lib/host-graph.py|helper the generated familia-start runs to write the host graph before start_graph.py; not run directly
 scripts/model_pick.py|catalog browser; the menu runs install/lib/oneshot.sh instead
 install/termux/bootstrap.sh|Termux phone bootstrap you download and run before familia is on disk
 install/termux/boot/familia-worker.sh|Termux:Boot hook; started by the phone at boot
