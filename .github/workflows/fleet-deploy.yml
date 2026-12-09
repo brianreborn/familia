@@ -1,8 +1,10 @@
 name: Fleet deploy
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  # No pull_request_target trigger: GitHub blocks that event by default in public
+  # repos since Dec 2, 2026, so every PR produced a startup_failure run. The job
+  # never ran on it anyway (its if only accepts workflow_dispatch or a
+  # successful tests run on main).
   workflow_run:
     workflows: [tests]
     types: [completed]
