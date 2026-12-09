@@ -118,7 +118,9 @@ printf '%s\n' 'nobody:*:65534:' > "$ROOT/etc/group"
 chmod 0444 "$ROOT/etc/passwd" "$ROOT/etc/group"
 # FreeBSD libc reads users from /etc/pwd.db, not the text file, so build the
 # database from the fixed text files (pwd_mkdb -d puts it in that directory).
-cp -f "$ROOT/etc/passwd" "$ROOT/etc/master.passwd" || die "cannot stage master.passwd"
+# master.passwd format has ten fields (class, change and expire between gid
+# and gecos); the seven-field passwd format is rejected as "corrupted entry".
+printf '%s\n' 'nobody:*:65534:65534::0:0:Unprivileged user:/nonexistent:/usr/sbin/nologin' > "$ROOT/etc/master.passwd"
 chmod 0600 "$ROOT/etc/master.passwd"
 pwd_mkdb -d "$ROOT/etc" -p "$ROOT/etc/master.passwd" || die "pwd_mkdb failed"
 chmod 0444 "$ROOT/etc/pwd.db"
