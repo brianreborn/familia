@@ -42,13 +42,27 @@ for m in $RO_MOUNTS; do
     mount -t nullfs -o ro,nosuid "$m" "$ROOT$m" || die "cannot mount $m"
 done
 mkdir -p "$ROOT/work" "$ROOT/dev" || die "cannot create mount points"
+# The jail looks up exec.jail_user in the jail's own /etc/passwd, so put a
+# fixed minimal one in the root-owned root (no mount of the host /etc).
+mkdir -p "$ROOT/etc" || die "cannot create $ROOT/etc"
+chmod 0755 "$ROOT/etc"
+printf '%s\n' 'nobody:*:65534:65534:Unprivileged user:/nonexistent:/usr/sbin/nologin' > "$ROOT/etc/passwd"
+printf '%s\n' 'nobody:*:65534:' > "$ROOT/etc/group"
+chmod 0444 "$ROOT/etc/passwd" "$ROOT/etc/group"
+# Python needs the dynamic linker's hints file (host path /var/run). Copy it
+# into the root-owned root instead of adding a mount; refreshed on every run.
+mkdir -p "$ROOT/var/run" || die "cannot create $ROOT/var/run"
+cp -f /var/run/ld-elf.so.hints "$ROOT/var/run/ld-elf.so.hints" || die "cannot copy ld-elf.so.hints"
+chmod 0444 "$ROOT/var/run/ld-elf.so.hints"
+mkdir -p "$ROOT/usr/libexec" || die "cannot create $ROOT/usr/libexec"
+ln -sf ../../libexec/ld-elf.so.1 "$ROOT/usr/libexec/ld-elf.so.1"
 mount -t nullfs -o ro,nosuid,noexec "$WORK" "$ROOT/work" || die "cannot mount the work directory"
 
 # The dynamic linker has no hints file inside the jail.
 LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/lib
 export LD_LIBRARY_PATH
 
-timeout -k 5 60 jail -c \
+timeout -k 5 900 jail -c \
     name=familia-qual \
     path=/var/familia-qual/root \
     host.hostname=familia-qual \

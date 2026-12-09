@@ -7,6 +7,7 @@
   swarm_jobs.py list                          pending, running, done, failed counts
 
   familia swarm --to HOST ...                 send the job to a peer worker over ssh (see docs/swarm-job-transport.md)
+  familia swarm --to auto --context KEY ...   pick the peer by rendezvous hashing of the namespaced key
   swarm_jobs.py submit --key-id NAME          receiver side: read one job on stdin, enqueue it (forced command)
   swarm_jobs.py nexus-key --pubkey FILE --permitopen HOST:PORT   nexus-only jump key line
   swarm_jobs.py authorized-key --key-id NAME --pubkey FILE [--bin CMD] [--from PATTERNS]   print the locked-down authorized_keys line
@@ -15,6 +16,7 @@ One file per job in <jobs dir>/pending; the worker's result appears beside it in
 <jobs dir>/done/<id>.result. Jobs dir: SWARM_JOBS_DIR in ~/swarm/swarm-pull.conf
 (default ~/swarm/jobs). Project defaults to familia; `any` lets any worker take it.
 """
+import hashlib
 import json
 import os
 import re
@@ -359,6 +361,85 @@ def write_known_hosts(g, cfg, ctl, names):
     os.chmod(str(p), 0o600)
 
 
+# ---- host affinity (#952 K1) -------------------------------------------------
+AFFINITY_IDLE_SEC = 900
+
+
+def hrw_rank(key, hosts):
+    """Rendezvous (highest random weight) order of `hosts` for `key`: each
+    host scores sha256(host, key); highest first. A join or leave moves only
+    the keys whose top host changed, about 1/N of them."""
+    def score(h):
+        return hashlib.sha256(("%s\n%s" % (h, key)).encode("utf-8")).digest()
+    return sorted(set(hosts), key=lambda h: (score(h), h), reverse=True)
+
+
+def eligible_hosts(cfg, me):
+    """Peers that take jobs: swarm_jobs.workers, else every pinned host that is
+    not a nexus; never this host."""
+    hosts = cfg.get("workers")
+    if not hosts:
+        nexus = set(cfg.get("nexus") or [])
+        hosts = [h for h in (cfg.get("host_keys") or {}) if h not in nexus]
+    return sorted(h for h in hosts if h != me and PEER_RE.match(str(h)))
+
+
+def affinity_order(key, hosts, sticky=None, now=None, idle=AFFINITY_IDLE_SEC):
+    """Hosts to try for `key`. A key that last went to a host still in
+    `hosts` within `idle` seconds stays there (a key on a fallback host stays
+    until idle even if its preferred host returns); else rendezvous order."""
+    now = time.time() if now is None else now
+    order = hrw_rank(key, hosts)
+    last = (sticky or {}).get(key) or {}
+    if last.get("host") in order and now - float(last.get("ts") or 0) < idle:
+        order.remove(last["host"])
+        order.insert(0, last["host"])
+    return order
+
+
+def _affinity_load(path):
+    try:
+        if path.is_file() and not path.is_symlink():
+            obj = json.loads(path.read_text())
+            return obj if isinstance(obj, dict) else {}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def send_auto(cmd, text, project, graph, ckey):
+    """--to auto: rendezvous host for <me>/<context key>; fall back down the
+    order when a peer is unreachable (not when it refuses)."""
+    _g, cfg = _graph_cfg(graph)
+    me = cfg.get("me") or os.environ.get("FAMILIA_HOST_ID") or "local"
+    if not ckey:
+        sys.stderr.write("swarm_jobs: --to auto needs --context KEY\n")
+        return 2
+    hosts = eligible_hosts(cfg, me)
+    if not hosts:
+        sys.stderr.write("swarm_jobs: no eligible hosts in swarm_jobs (workers or host_keys)\n")
+        return 2
+    key = "%s/%s" % (me, ckey)
+    base = Path(os.path.expanduser(cfg.get("control_dir") or "~/.ssh/familia-ctl"))
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = base / "affinity.json"
+    sticky = _affinity_load(path)
+    idle = _conf_int("SWARM_JOBS_AFFINITY_IDLE_SEC", AFFINITY_IDLE_SEC)
+    rc = 1
+    for host in affinity_order(key, hosts, sticky, idle=idle):
+        LAST.pop("unreachable", None)
+        rc = send(host, cmd, text, project, graph, ckey)
+        if rc == 0:
+            now = time.time()
+            sticky = {k: v for k, v in sticky.items() if now - float((v or {}).get("ts") or 0) < idle}
+            sticky[key] = {"host": host, "ts": now}
+            _write_new(path, json.dumps(sticky, sort_keys=True) + "\n")
+            return 0
+        if not LAST.get("unreachable"):
+            break
+    return rc
+
+
 LAST = {}
 
 
@@ -396,6 +477,8 @@ def send(to, kind, text, project, graph, context_key=None):
         last = (p.stderr or "").strip()[-300:]
         if p.returncode != 255:  # the peer answered and refused: do not retry elsewhere
             break
+    else:
+        LAST["unreachable"] = True  # every route failed to connect; the peer never answered
     sys.stderr.write("swarm_jobs: send to %s failed: %s\n" % (to, last))
     return 1
 
@@ -461,6 +544,8 @@ def main(argv):
     if not text:
         sys.stderr.write("swarm_jobs: nothing to queue; give the %s text\n" % cmd)
         return 2
+    if to == "auto":
+        return send_auto(cmd, text, project, graph, ckey)
     if to:
         return send(to, cmd, text, project, graph, ckey)
     jid, result = enqueue(cmd, text, project)
