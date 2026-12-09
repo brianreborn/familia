@@ -405,7 +405,7 @@ IDLE_NICE="$(case "$(uname -s)" in Linux) echo 19 ;; *) echo 20 ;; esac)"
 ION=""; command -v ionice >/dev/null 2>&1 && ION="ionice -c3"
 # The graph runs from a full checkout (scripts/ and registry/): the sparse overlay has neither.
 _R=""; for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$REPO"; do
-  [ -f "\$_c/scripts/start_graph.py" ] && [ -d "\$_c/registry/models" ] && { _R="\$_c"; break; }; done
+  [ -f "\$_c/scripts/start_graph.py" ] && [ -f "\$_c/generated/graph-minimal.yaml" ] && { _R="\$_c"; break; }; done
 _GD="$SWARM_DIR/generated/$_role"
 if [ -n "\$_R" ] && mkdir -p "\$_GD" \\
    && _h=\$(python3 "$FW_DIR/phone_graph.py" --repo "\$_R" --out "\$_GD/graph-phone.yaml" --role "$_role" --key "$_key" \\
