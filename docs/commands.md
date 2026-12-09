@@ -429,6 +429,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/perf/ctx_overflow_smoke.py` | live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action |
 | `install/lib/host-name.sh` | sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly |
 | `install/lib/call-oneshot.sh` | sourced helper the installers use to run install/lib/oneshot.sh |
+| `install/lib/host-graph.py` | helper the generated familia-start runs to write the host graph before start_graph.py; not run directly |
 | `install/lib/tools-hook.sh` | launcher hook for the Android tool-call fix; sourced, default adds no flags |
 | `scripts/model_pick.py` | catalog browser; the menu runs install/lib/oneshot.sh instead |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
