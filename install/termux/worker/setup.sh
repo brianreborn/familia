@@ -8,7 +8,7 @@
 # from the device model (note9, a57, …), and persisted to the hostname_pin path.
 # Internet-only: models from pinned Hugging Face revisions (sha256 checked);
 # familia checkout from GitHub; worker talks to GitHub and local llama servers on loopback.
-# Memory policy (install/lib/model-tier.sh): MiniCPM5 is the default text/coding model.
+# Memory policy (install/lib/model-tier.sh): LFM3 is the default text/coding model on every tier.
 # LFM3 text, VL and audio stay available and swap in on demand (llama.cpp --models-max
 # LRU across loopback servers). Sidecars reserve a small budget first and are never evicted.
 # Never resets or deletes local git work (dirty tree is stashed, never popped, and reported).
@@ -95,7 +95,7 @@ if [ -n "$MODEL_PIN" ]; then
   model_field "$MODEL_PIN" file >/dev/null || die "unknown model '$MODEL_PIN'"
   case "$MODEL_PIN" in
     minicpm5) FW_TEXT_KEY=minicpm5; export FW_TEXT_KEY ;;
-    lfm3) warn "LFM3 text is not the default (it tends to loop); it will be installed and swapped in on an explicit ask. Use FW_TEXT_KEY=lfm3 only to override." ;;
+    lfm3) : ;;  # LFM3 is the default text on every tier (Brian 2026-12-09).
     lfm25) warn "lfm25 is an optional text model, not part of the default stack; it will be installed if requested" ;;
     sidecar-*) die "sidecar '$MODEL_PIN' has no weights to install (reserved slot)" ;;
   esac
@@ -376,7 +376,8 @@ write_serve() {
   _kf=$(key_file_for "$_port")
   _script="$SWARM_DIR/serve-${_role}.sh"
   _mmflag=""
-  [ -n "$_mm" ] && _mmflag="--mmproj \"$_mm\""
+  _mmarg=""
+  [ -n "$_mm" ] && _mmflag="--mmproj \"$_mm\"" && _mmarg="--mmproj \"$_mm\""
   # launch_flags bakes sampler flags and, for text/coding keys, the read-only
   # --tools grant. Each role gets its own script, so swapping LFM3 in for MiniCPM5
   # starts a script that still has the grant. Does not read FAMILIA_NODE_TYPE.
@@ -394,13 +395,28 @@ write_serve() {
 VK="$VK"; NGL=\${FW_NGL:-$NGL}
 [ "\$(cat "$FW_STATE/backend" 2>/dev/null)" = cpu ] && NGL=0
 [ "\$NGL" != 0 ] && [ -d "\$VK" ] && export LD_LIBRARY_PATH="\$VK\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
-# Sampler/think/KV and the read-only server-tools grant come from launch_flags
-# (models.tsv plus the catalog-role grant). Do not force a zero reasoning budget;
-# LFM3 text keeps thinking on for agent turns. The grant turns Llama Chat agent
-# mode on. Enable MCP is the llama-chat.json file beside this script.
-EXTRA="$_samp"
+# scripts/start_graph.py is the one place that builds the llama-server command line: this script
+# only sets the environment and priority, writes this role's one-node graph, and execs it.
+# Sampler/think/KV and the tool grant come from the catalog flags below (models.tsv plus the
+# catalog-role grant): sampling and kv go to the node, the rest to models.<name>.extra_args.
+# Enable MCP and the key come from the graph launch (llama-chat.json beside the key file).
+FLAGS="$_samp $_rest"
 IDLE_NICE="$(case "$(uname -s)" in Linux) echo 19 ;; *) echo 20 ;; esac)"
 ION=""; command -v ionice >/dev/null 2>&1 && ION="ionice -c3"
+# The graph runs from a full checkout (scripts/ and registry/): the sparse overlay has neither.
+_R=""; for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$REPO"; do
+  [ -f "\$_c/scripts/start_graph.py" ] && [ -f "\$_c/generated/graph-minimal.yaml" ] && { _R="\$_c"; break; }; done
+_GD="$SWARM_DIR/generated/$_role"
+if [ -n "\$_R" ] && mkdir -p "\$_GD" \\
+   && _h=\$(python3 "$FW_DIR/phone_graph.py" --repo "\$_R" --out "\$_GD/graph-phone.yaml" --role "$_role" --key "$_key" \\
+        --model "$_gg" $_mmarg --port $_port --ctx \${FW_CTX:-$_pctx} --ngl "\$NGL" --bin "\$(command -v llama-server)" --flags "\$FLAGS") \\
+   && python3 "\$_R/scripts/licenses.py" check --quiet --graph "\$_GD/graph-phone.yaml" >/dev/null 2>&1; then
+  FAMILIA_GENERATED_DIR="\$_GD"; export FAMILIA_GENERATED_DIR
+  exec \$ION nice -n "\$IDLE_NICE" python3 "\$_R/scripts/start_graph.py" --graph "\$_GD/graph-phone.yaml" --host "\$_h"
+fi
+# No graph, or its licenses are not accepted yet (a person accepts them at a terminal: scripts/licenses.py review --graph FILE).
+echo "serve-$_role: deprecated: no usable graph for key $_key (or licenses not accepted); building the llama-server command line here, removed in 0.7.0" >&2
+EXTRA="$_samp"
 exec \$ION nice -n "\$IDLE_NICE" llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
   --alias $_role --api-key-file "$_kf" --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
 EOS
@@ -420,7 +436,7 @@ write_serve text-lfm3 lfm3 "$TEXT_PORT"
 write_serve vision lfm3vl "$VIS_PORT"
 write_serve audio lfm3audio "$AUD_PORT"
 say "server-side sampler flags come from models.tsv and must win. Text, vision, and audio servers get the full --tools grant and Enable MCP. swarm-pull sends that tool list and no sampler override."
-# Default text server is MiniCPM5. LFM3 text is swapped in only on an explicit ask.
+# Default text server is the tier default (LFM3 on every tier). MiniCPM5 is swapped in on an explicit ask.
 if [ "$DRY" = 0 ]; then
   ln -sfn "$SWARM_DIR/serve-text-$(default_text_key).sh" "$SWARM_DIR/serve-text.sh"
   ln -sfn "$SWARM_DIR/serve-text.sh" "$SWARM_DIR/serve-llama.sh"

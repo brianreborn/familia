@@ -1,0 +1,111 @@
+# Example graph: Qwen4-35B-A3B abliterated, two ways. Placeholder host; copy, then adjust ram_mib/threads/paths.
+# Validate: python3 scripts/validate_graph.py examples/graphs/qwen4-abliterated.yaml --no-files
+# Needs a llama.cpp with Qwen4 / --ple support (b12971 or newer per the cards below). Nothing here is fetched
+# automatically: download the files first (hf = huggingface-cli / hf download), same layout as the paths below.
+#
+# 1) PRIMARY / direct: qwen4-direct. Abliteration is baked into the GGUF; no LoRA. Port 18210.
+#    hf download SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002.gguf \
+#       --revision 4c39dde13d1b3a25f31e68e5464f377631d808e3 --local-dir ~/.local/share/gguf/models/qwen4
+#      (13,386,391,840 bytes). The second shard is Unsloth's 11.52 GB IQ4_NL one, passed with --ple (the card verifies it):
+#    hf download unsloth/Qwen4-35B-A3B-GGUF UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf --local-dir ~/.local/share/gguf/models/qwen4-ple
+#      (11,520,258,240 bytes).
+# 2) Stock base + LoRA bolt-on: qwen4-stock-lora. Unsloth UD-Q4_K_M plus SC117's Rank-2 LoRA (verified on this tier per its card).
+#    The LoRA costs throughput (card: roughly 70-80 percent lower decode); scale defaults to 1.0. Port 18211.
+#    hf download unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_M/*" --local-dir ~/.local/share/gguf/models/qwen4-stock
+#      (shard 1 23,664,328,800 + shard 2 11,520,258,240 bytes; shard 2 loads as the split's second file, no --ple needed)
+#    hf download SC117/Qwen4-35B-A3B-abliterated-UD-GGUF Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf --local-dir ~/.local/share/gguf/models/qwen4-lora
+#      (69,074,656 bytes). Do not add this LoRA to model 1: it is already edited.
+# Further adapters: add more entries to models.<name>.loras ({path, sha256?, scale?}); each becomes --lora PATH or
+# --lora-scaled PATH:SCALE.
+version: 2
+hosts:
+  h1:
+    kind: desktop
+    measured: true
+    os: linux
+    cpu: x
+    threads: 8
+    ram_mib: 65536
+    reserve_ram_mib: 4096
+    gpus: []
+runtimes:
+  rt:
+    kind: llama-server
+    build: b1
+    commit: abcdef1
+    hosts: [h1]
+    supported_archs: [qwen4exp]
+    backends: [cpu]
+    spec_types: []
+models:
+  qwen4-direct:
+    gguf: ~/.local/share/gguf/models/qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002.gguf
+    sha256: e3a5937bda38d3fed42c6897b32abb40c56faf837e9403c5be98881319bd0c38
+    ple: ~/.local/share/gguf/models/qwen4-ple/UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf
+    ple_sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+    arch: qwen4exp
+    trained_ctx: 1048576
+    role: coder
+    db: SC117--Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF--Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002
+    notes: "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF@4c39dde13d1b3a25f31e68e5464f377631d808e3, IQ2_S shard 1"
+    extra_args: ["-ot", "per_layer_token_embd=CPU", "--reasoning-format", "deepseek"]   # PLE table in system RAM (both cards); reasoning_content per the Qwen card
+  qwen4-stock-lora:
+    gguf: ~/.local/share/gguf/models/qwen4-stock/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf
+    sha256: d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433
+    arch: qwen4exp
+    trained_ctx: 1048576
+    role: coder
+    db: unsloth--Qwen4-35B-A3B-GGUF--Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002
+    loras:
+      - path: ~/.local/share/gguf/models/qwen4-lora/Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf
+        sha256: bd882a4729b672d2e96becee21d554a4661d319ae9b67c38b823aabf60af2281
+        scale: 1.0
+    notes: "unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M plus SC117/Qwen4-35B-A3B-abliterated-UD-GGUF P3 Rank-2 LoRA"
+    extra_args: ["-ot", "per_layer_token_embd=CPU", "--reasoning-format", "deepseek"]   # PLE table in system RAM (both cards); reasoning_content per the Qwen card
+nodes:
+  qwen4-direct:
+    model: qwen4-direct
+    host: h1
+    runtime: rt
+    ctx: 16384
+    parallel: 1
+    kv_type: q8_0
+    flash_attn: true
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18210
+    cache_ram_mib: 0
+    server_tools: all
+    sampling: {min-p: 0.0}     # the Qwen card says min_p 0.0 (llama.cpp defaults to 0.05); the ISTA card lists no min-p
+    override_reasons:
+      ctx: "16k working context to keep KV small on CPU; the card's 1M is not needed here"
+    status: planned   # flip to active once the files below are fetched
+  qwen4-stock-lora:
+    model: qwen4-stock-lora
+    host: h1
+    runtime: rt
+    ctx: 16384
+    parallel: 1
+    kv_type: q8_0
+    flash_attn: true
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18211
+    cache_ram_mib: 0
+    server_tools: all
+    sampling: {min-p: 0.0}     # the Qwen card says min_p 0.0 (llama.cpp defaults to 0.05); the ISTA card lists no min-p
+    override_reasons:
+      ctx: "16k working context to keep KV small on CPU; the card's 1M is not needed here"
+    status: planned
+gateways:
+  gw: {kind: green-roomz, host: h1, port: 8080}
+aliases:
+  qwen4: {node: qwen4-direct, gateway: gw}
+  qwen4-lora: {node: qwen4-stock-lora, gateway: gw}
+agents:
+  ag:
+    kind: hermes-agent
+    host: h1
+    min_ctx: 1024
+    context_length: 16384
+    aliases: {main: qwen4, auxiliary: qwen4}

@@ -444,6 +444,10 @@ def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety
             if model_path and not model_path.is_absolute():
                 model_path = ROOT / model_path
             if model_path and not model_path.is_file():
+                import storage as _storage
+                _dangling = _storage.dangling_link_error(str(model_path))
+                if _dangling:
+                    raise StartupError(f"model for node {name}: {_dangling}")
                 raise StartupError(
                     f"model for node {name} is missing: {model_arg}. "
                     f"Next step: place the GGUF at that path, or fetch with "
@@ -501,6 +505,9 @@ def ensure_local_models(root, graph, nodes, env):
         paths = [model["gguf"]]
         if model.get("mmproj"):
             paths.append(model["mmproj"])
+        if model.get("ple"):
+            paths.append(model["ple"])
+        paths += [l["path"] for l in model.get("loras") or []]
         if any(
             not (Path(path).expanduser() if Path(path).expanduser().is_absolute()
                  else root / Path(path).expanduser()).is_file()
@@ -524,6 +531,9 @@ def ensure_local_models(root, graph, nodes, env):
             paths = [model["gguf"]]
             if model.get("mmproj"):
                 paths.append(model["mmproj"])
+            if model.get("ple"):
+                paths.append(model["ple"])
+            paths += [l["path"] for l in model.get("loras") or []]
             for path in paths:
                 expanded = Path(path).expanduser()
                 if not (expanded if expanded.is_absolute() else root / expanded).is_file():

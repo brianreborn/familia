@@ -132,10 +132,10 @@ models:
 
 nodes:
   # Text, vision and audio are separate loopback llama servers (class: primary).
-  # start.sh preloads what the primary budget allows (MiniCPM5 default text first);
+  # start.sh preloads what the primary budget allows (LFM3 default text first);
   # ensure-role.sh swaps other primaries with llama.cpp --models-max / LRU semantics.
   # status: planned in the live graph until Release Engineer ports these; the worker starts them itself.
-  # selection: default = MiniCPM5 text; fallback = LFM3 text (explicit ask).
+  # selection: default = LFM3 text; fallback = MiniCPM5 text (explicit ask).
   lfm3-text-1:
     class: primary
     selection: fallback

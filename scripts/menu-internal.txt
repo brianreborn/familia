@@ -131,12 +131,14 @@ install/lib/host-name.sh|sourced host-name resolver (saved name, device model or
 install/lib/model-tier.sh|sourced lib (model picker, primary/sidecar budgets); not run directly
 install/lib/call-oneshot.sh|sourced helper the installers use to run install/lib/oneshot.sh
 install/lib/tools-hook.sh|launcher hook for the Android tool-call fix; sourced, default adds no flags
+install/lib/host-graph.py|helper the generated familia-start runs to write the host graph before start_graph.py; not run directly
 scripts/model_pick.py|catalog browser; the menu runs install/lib/oneshot.sh instead
 install/termux/bootstrap.sh|Termux phone bootstrap you download and run before familia is on disk
 install/termux/boot/familia-worker.sh|Termux:Boot hook; started by the phone at boot
 install/termux/worker/doctor.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/ensure-role.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/guard.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
+install/termux/worker/phone_graph.py|Termux worker internals; writes the one-node role graph for the serve scripts
 install/termux/worker/lib.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/start.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
 install/termux/worker/stop.sh|Termux worker internals; driven by bootstrap.sh/setup.sh
@@ -151,3 +153,8 @@ install/lib/llama-runtime.sh|sourced by install.sh and start.sh: refuses a known
 scripts/promoted_models.py|promoted-models registry reader; imported by install/lib/oneshot.py and the installers, not a menu action
 scripts/models/qualify.py|model qualification harness and gate (docs/model-qualification.md); run by hand or by swarm-pull's gate, one model at a time, not a menu item
 scripts/models/qual_code_sandbox.py|sandbox runner for the code purpose of qualify.py (inside bubblewrap); started by qualify.py, not a menu item
+scripts/card_tree.py|Hugging Face card-tree walker and command-line check; imported by add_model.py (add-model.sh), also runnable as a viewer
+scripts/storage.py|storage.yaml roots by intent (detect/resolve/setup); imported by validate_graph, start_graph, add-model and the installers, not a menu action
+scripts/repair_download.py|chunk-level repair of a damaged Hugging Face (Xet) download; reached through scripts/add-model.sh --fetch ORG/NAME@REV --file NAME --repair
+scripts/inference_opt_agent.py|agent loop: a tool-enabled local model runs the inference-optimisation skill steps on another host over ssh; run by hand
+scripts/tdd_loop.py|TDD loop: a tool-enabled local model fixes a failing existing test on another host over ssh; run by hand beside adv.inference-opt

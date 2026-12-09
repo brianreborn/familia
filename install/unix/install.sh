@@ -115,8 +115,10 @@ if [ "$DRY" = 1 ]; then
   say "[dry-run] would setup Hermes agent and measure host into graph.yaml"
   [ "$NOPATH" = 1 ] || say "[dry-run] would put familia on PATH: sh scripts/install-cli.sh"
   [ "$NO_START" = 1 ] || say "[dry-run] would start: $PREFIX/bin/familia-start"
-  _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+  _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
   # shellcheck disable=SC1091
+  [ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$PREFIX/src/familia/install/lib"  # standalone download
+  [ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$PREFIX/install/lib"
   . "$_unix_lib/call-oneshot.sh"
   call_oneshot 1 "$_unix_lib/oneshot.sh" || die "one-shot graph step failed"
   exit 0
@@ -430,10 +432,27 @@ try:
 except Exception:
     pass
 ' 2>/dev/null || true)
+      if [ -z "$SEL" ]; then
+        case "$PLATFORM/$ARCH" in
+          linux/x86_64) _an="llama-$BUILD-bin-ubuntu-x64.tar.gz" ;;
+          linux/aarch64) _an="llama-$BUILD-bin-ubuntu-arm64.tar.gz" ;;
+          *) _an="" ;;
+        esac
+        [ -z "$_an" ] || SEL="$BUILD $_an https://github.com/ggml-org/llama.cpp/releases/download/$BUILD/$_an"
+      fi
+      [ -n "$SEL" ] || say "warning: no llama.cpp asset for $BUILD on $PLATFORM/$ARCH"
       if [ -n "$SEL" ]; then
         set -- $SEL
         _tag=$1; ANAME=$2; AURL=$3; SHA=${4:-}
         : "$_tag"
+        _pf="$REPO_DIR/registry/llama-runtime-pins.tsv"
+        [ -f "$_pf" ] || _pf="$(dirname "$0")/../../registry/llama-runtime-pins.tsv"
+        _pin=$(awk -v n="$ANAME" '$1==n{print $2}' "$_pf" 2>/dev/null)
+        if [ -n "$_pin" ]; then
+          [ -z "$SHA" ] || [ "$SHA" = "$_pin" ] || die "sha256 for $ANAME differs from the registry pin"
+          SHA=$_pin
+        fi
+        [ -n "$SHA" ] || die "no sha256 for $ANAME (no registry pin, no release digest); refusing to run it"
         TMP=$(umask 077; mktemp -d "${TMPDIR:-/tmp}/llama-bin.XXXXXX") || die "mktemp failed"
         if curl -fL --retry 3 -o "$TMP/$ANAME" "$AURL" 2>/dev/null; then
           if [ -n "$SHA" ]; then
@@ -447,7 +466,11 @@ except Exception:
           esac
           S=$(find "$TMP/ext" -name llama-server -type f | head -n 1)
           if [ -n "$S" ]; then
-            cp "$S" "$BIN_DIR/llama-server"
+            _rt="$PREFIX/runtime/$BUILD"
+            rm -rf -- "$_rt"; mkdir -p "$_rt"
+            cp -R "$(dirname "$S")"/. "$_rt"/
+            rm -f -- "$BIN_DIR/llama-server"
+            printf '#!/bin/sh\nLD_LIBRARY_PATH="%s${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "%s/llama-server" "$@"\n' "$_rt" "$_rt" > "$BIN_DIR/llama-server"
             chmod 755 "$BIN_DIR/llama-server"
             say "llama-server binary installed to $BIN_DIR/llama-server"
           fi
@@ -543,8 +566,9 @@ if [ -f "$REPO_DIR/scripts/host_measure.py" ]; then
     say "warning: host measurement failed; no measured graph record was written"
   fi
 fi
-_unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+_unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
 # shellcheck disable=SC1091
+[ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$REPO_DIR/install/lib"  # standalone download: use the checkout
 . "$_unix_lib/call-oneshot.sh"
 call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
@@ -553,15 +577,27 @@ cat > "$LAUNCHER" <<EOS
 #!/bin/sh
 # familia-start: unified node launcher ($PREFIX)
 set -eu
-: "\${FAMILIA_MODEL:?set FAMILIA_MODEL to a GGUF file path or a model name in $MODELS_DIR}"
-M="\$FAMILIA_MODEL"
-[ -f "\$M" ] || M="$MODELS_DIR/\$FAMILIA_MODEL"
-
 B="$BIN_DIR/llama-server"
 if [ ! -x "\$B" ]; then
   B=\$(command -v llama-server 2>/dev/null || true)
 fi
 [ -n "\$B" ] && [ -x "\$B" ] || { echo "familia-start: llama-server executable not found" >&2; exit 2; }
+
+# Default: the host graph is the input. Model, port, tools grant, UI config and API key come from it
+# (scripts/start_graph.py, same path as every graph host); nothing is set by hand. Fail-closed roles,
+# graph opt-outs, loopback-only tools and the key requirement are enforced there.
+# FAMILIA_MODEL is an optional one-off override (a bare llama-server on that model), never required.
+if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  [ "\$#" -eq 0 ] && [ -z "\${FAMILIA_EXTRA:-}" ] || { echo "familia-start: graph mode takes no extra arguments; set them on the graph node (or set FAMILIA_MODEL for a one-off server)" >&2; exit 2; }
+  _R="$REPO_DIR"; _O="\${XDG_CONFIG_HOME:-\$HOME/.config}/familia/generated"
+  [ -f "\$_R/scripts/start_graph.py" ] || { echo "familia-start: \$_R/scripts/start_graph.py missing; re-run the installer" >&2; exit 2; }
+  _s=\$(python3 "\$_R/install/lib/host-graph.py" --repo "\$_R" --bin "\$B" --out "\$_O") || { echo "familia-start: could not write the host graph (needs python3 with PyYAML); re-run the installer" >&2; exit 2; }
+  FAMILIA_GENERATED_DIR="\$_O"; export FAMILIA_GENERATED_DIR
+  exec python3 "\$_R/scripts/start_graph.py" --graph "\$_O/graph-\$_s.yaml" --host "\$_s"
+fi
+echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
+M="\$FAMILIA_MODEL"
+[ -f "\$M" ] || M="$MODELS_DIR/\$FAMILIA_MODEL"
 
 echo "familia-start: logs to stdout/stderr" >&2
 
@@ -694,7 +730,14 @@ case "\$H" in
       esac
     done
     if [ "\$_mcp" = 1 ]; then
-      set -- "\$@" --ui-config '{"enableMcp":true}'
+      _uk=\$(grep -v '^#' "\${FAMILIA_KF:-/nonexistent}" 2>/dev/null | tail -n 1)
+      if [ -n "\$_uk" ]; then
+        _uc="\$(dirname "\$FAMILIA_KF")/llama-chat.json"
+        ( umask 077; printf '{"enableMcp":true,"apiKey":"%s"}\n' "\$_uk" > "\$_uc" ) && chmod 600 "\$_uc"
+        set -- "\$@" --ui-config-file "\$_uc"
+      else
+        set -- "\$@" --ui-config '{"enableMcp":true}'
+      fi
     fi
     ;;
 esac
@@ -799,11 +842,21 @@ EOS
     ;;
 esac
 
+# Storage roots (~/.config/familia/storage.yaml, scripts/storage.py): written once, never overwritten.
+_st_repo="$REPO_DIR"
+if [ -f "$_st_repo/scripts/storage.py" ]; then
+  if [ "${DRY:-0}" = 1 ]; then
+    python3 "$_st_repo/scripts/storage.py" setup --dry-run || true
+  else
+    python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
+  fi
+fi
+
 say "installation completed successfully."
 say "prefix root: $PREFIX"
 say "active symlink: $SYMLINK_PREFIX"
 if [ "$NO_START" = 1 ]; then
-  say "stopped after setup (--no-start). Start with: FAMILIA_MODEL=model.gguf $LAUNCHER"
+  say "stopped after setup (--no-start). Start with: $LAUNCHER (reads the host graph; FAMILIA_MODEL=model.gguf is an optional one-off override)"
 elif [ -f "$PREFIX/start.sh" ]; then
   say "starting FAMILIA..."
   exec sh "$PREFIX/start.sh"

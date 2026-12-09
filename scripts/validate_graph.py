@@ -21,6 +21,7 @@ Never guesses or inflates. Schema: scripts/graph_types.py, docs/graph-types.md.
 """
 import hashlib, json, os, re, struct, sys, unicodedata
 import yaml
+import graph_types as gt  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from graph_types import validate_types, TYPES, model_class, sidecar_budget_mib  # noqa: E402
 from loopback import is_loopback  # noqa: E402,F401
@@ -241,7 +242,8 @@ def validate(graph, check_files=True, host=None):
             continue
         path = os.path.expanduser(m["gguf"])
         if not os.path.isfile(path):
-            errs.append(f"nodes.{name}: model file not found: {path}"); continue
+            dangling = _storage_module().dangling_link_error(path)
+            errs.append(f"nodes.{name}: " + (dangling or f"model file not found: {path}")); continue
         mmproj_path = os.path.expanduser(m["mmproj"]) if m.get("mmproj") else None
         mmproj_mib = 0.0
         if mmproj_path:
@@ -255,6 +257,27 @@ def validate(graph, check_files=True, host=None):
                         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
                     if h.hexdigest() != m["mmproj_sha256"]:
                         errs.append(f"models.{n['model']}: mmproj sha256 mismatch ({h.hexdigest()})")
+        if m.get("ple"):
+            ple_path = os.path.expanduser(m["ple"])
+            if not os.path.isfile(ple_path):
+                errs.append(f"nodes.{name}: ple file not found: {ple_path}")
+            elif m.get("ple_sha256") and "--verify-sha" in sys.argv:
+                h = hashlib.sha256()
+                with open(ple_path, "rb") as f:
+                    for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+                if h.hexdigest() != m["ple_sha256"]:
+                    errs.append(f"models.{n['model']}: ple sha256 mismatch ({h.hexdigest()})")
+        for l in m.get("loras") or []:
+            lp = os.path.expanduser(l["path"]) if isinstance(l, dict) and isinstance(l.get("path"), str) else None
+            if lp is None: continue
+            if not os.path.isfile(lp):
+                errs.append(f"nodes.{name}: lora file not found: {lp}")
+            elif l.get("sha256") and "--verify-sha" in sys.argv:
+                h = hashlib.sha256()
+                with open(lp, "rb") as f:
+                    for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+                if h.hexdigest() != l["sha256"]:
+                    errs.append(f"models.{n['model']}: lora {os.path.basename(lp)} sha256 mismatch ({h.hexdigest()})")
         try: meta = gguf_meta(path)
         except Exception as e: errs.append(f"nodes.{name}: cannot read GGUF: {e}"); continue
         arch = meta.get("general.architecture")
@@ -540,17 +563,39 @@ def explain(graph, name):
     return out
 
 
-def slot_save_dir(n, name):
-    """Directory for llama-server --slot-save-path: node.spill_path or ~/.cache/familia/slots/<node>."""
+_NODE_TAGS = {}  # node name -> model tags, filled by server_args (storage.yaml tag matching)
+
+
+def _storage_module():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import storage
+    return storage
+
+
+def slot_save_dir(n, name, model_tags=None):
+    """Directory for llama-server --slot-save-path: node.spill_path (per-node override), else the
+    storage.yaml slots dir ~/.config/familia/storage.yaml resolves for this node's model tags
+    (only when storage.yaml exists), else ~/.cache/familia/slots/<node>."""
+    if not n.get("spill_path"):
+        st = _storage_module()
+        if st.has_config():
+            try:
+                d, notes = st.resolve("slots", model_tags, create=False)
+                for x in notes:
+                    print(f"graph: WARNING: {x}", file=sys.stderr)
+                return os.path.join(d, name)
+            except st.StorageError as e:
+                print(f"graph: WARNING: {e}", file=sys.stderr)
     raw = n.get("spill_path") or f"~/.cache/familia/slots/{name}"
     return os.path.expanduser(raw)
 
 def ensure_private_slot_dir(n, name):
     """Create the slot-save dir owner-only (0700); tighten it if it already exists (CC-R4).
     For the default ~/.cache/familia/slots/<node>, ~/.cache/familia and slots/ get 0700 too."""
-    d = slot_save_dir(n, name)
+    d = slot_save_dir(n, name, _NODE_TAGS.get(name))
     os.makedirs(d, mode=0o700, exist_ok=True)
-    top = d if n.get("spill_path") else os.path.expanduser("~/.cache/familia")
+    legacy = os.path.expanduser("~/.cache/familia")
+    top = legacy if os.path.abspath(d).startswith(os.path.abspath(legacy) + os.sep) else d
     p, stop = os.path.abspath(d), os.path.abspath(top)
     while True:
         if os.path.islink(p):  # os.chmod follows links; never retarget a symlink's target
@@ -835,13 +880,32 @@ def launch_auth_argv(graph, name, env=None):
 LLAMA_CHAT_MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
 
 
+def llama_chat_ui_argv(key_path):
+    import json
+    try:
+        with open(key_path, encoding="utf-8") as f:
+            keys = [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
+    except OSError:
+        keys = []
+    if not keys:
+        return list(LLAMA_CHAT_MCP_ARGV)
+    path = os.path.join(os.path.dirname(key_path), "llama-chat.json")
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"enableMcp": True, "apiKey": keys[-1]}, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    return ["--ui-config-file", path]
+
+
 def launch_tools_argv(graph, name):
     """--tools plus, on every tool-enabled server, Enable MCP and --api-key-file (H4): llama-server
     then requires the per-instance key on every endpoint, /tools included. The key FILE is passed,
     never the key, so it does not show in argv/ps. No-tools launches still get the key
     from server_args via launch_auth_argv."""
     ta = tools_argv(graph, name)
-    return ta + LLAMA_CHAT_MCP_ARGV + launch_auth_argv(graph, name) if ta else []
+    return ta + llama_chat_ui_argv(tool_key_path(graph["nodes"][name])) + launch_auth_argv(graph, name) if ta else []
 
 
 def quantized_v_needs_fa(n):
@@ -858,6 +922,11 @@ def quantized_v_needs_fa(n):
 # warning is logged when the argv is built.
 NON_SHIFTABLE_ARCH = {"qwen35", "qwen35moe", "qwen3next", "mamba", "mamba2", "rwkv6", "rwkv7", "jamba",
                       "falcon-h1", "lfm2", "lfm3", "gemma3n", "granitehybrid", "nemotron_h"}
+# Archs whose server build never honors the shift flags AND where the cache-reuse/shift pair does nothing but
+# log warnings: no default flags at all (an explicit node.context_shift true/N still passes them).
+# qwen4exp (hybrid linear + sparse attention): b12977 logs "KV cache shifting is not supported" and
+# "cache_reuse is not supported" and disables both.
+NO_SHIFT_FLAGS_ARCH = {"qwen4exp"}
 DEFAULT_KEEP = 512
 
 
@@ -885,6 +954,8 @@ def context_shift_argv(graph, name):
     if want is False or n.get("embeddings"):
         return []
     arch = str((graph["models"].get(n.get("model")) or {}).get("arch") or "").casefold()
+    if want is None and arch in NO_SHIFT_FLAGS_ARCH:
+        return []
     if want is None:
         want = True
     keep = DEFAULT_KEEP if want is True else int(want)
@@ -1018,11 +1089,18 @@ def server_args(graph, name):
     if kind != "llama-server":
         raise SystemExit(f"graph: ERROR: runtime kind {kind!r} is not a llama-server; it has no server args (LittleBit has no serving runtime yet)")
     m = graph["models"][n["model"]]
+    _NODE_TAGS[name] = list(m.get("tags") or [])
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
          "-c", str(n["ctx"]), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
     if m.get("mmproj"):
         a += ["--mmproj", os.path.expanduser(m["mmproj"])]
+    if m.get("ple"):
+        a += ["--ple", os.path.expanduser(m["ple"])]
+    for l in m.get("loras") or []:
+        lp = os.path.expanduser(l["path"])
+        sc = l.get("scale")
+        a += ["--lora", lp] if sc is None or sc == 1 else ["--lora-scaled", f"{lp}:{sc:g}"]
     if n["offload"]["ngl"]: a += ["-sm", n["offload"]["split"], "-mg", str(n["offload"]["main_gpu"])]
     if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")
@@ -1087,6 +1165,12 @@ def server_args(graph, name):
     # MoE cache (VRAM hot experts, the rest on the host). No-op for a dense model,
     # a CPU node, or a build that does not have the flags.
     a += moe_cache_argv(graph, name, build, e)
+    extra = m.get("extra_args") or []
+    for i, x in enumerate(extra):   # models.<name>.extra_args, in order; graph-owned flags are refused (fail closed)
+        owner = gt.extra_args_owner(x)
+        if owner:
+            raise SystemExit(f"graph: ERROR: models.{n['model']}.extra_args[{i}]: {x.split('=', 1)[0]} is owned by the graph ({owner})")
+    a += [str(x) for x in extra]
     # #83 Race: prefer CPU pack for ngl==0; if stuck on Vulkan prebuilt, --no-op-offload.
     import miryam_perf_seatbelts as mps
     bin_path, _rt_used, _notes = mps.prefer_cpu_runtime_bin(graph, name)
@@ -1190,9 +1274,26 @@ def main(argv):
         import registry as _reg
         for w in _reg.graph_warnings(graph): print(f"graph: WARNING: {w}", file=sys.stderr)
     except Exception as e: print(f"graph: WARNING: registry check skipped: {e}", file=sys.stderr)
+    print_storage_dirs(graph, o["host"])
     est = ", ".join(f"{h} est. {t:.0f} MiB" for h, t in totals.items()) or "file checks skipped"
     print(f"graph: OK ({len(graph['nodes'])} node(s); {est})")
     return 0
+
+
+def print_storage_dirs(graph, host=None):
+    """Resolved storage dirs per node (scripts/storage.py, ~/.config/familia/storage.yaml)."""
+    st = _storage_module()
+    cfg = st.config_path()
+    print(f"graph: storage: {cfg} ({'present' if st.has_config() else 'missing or empty: default fallback only'})")
+    for name, n in (graph.get("nodes") or {}).items():
+        if host is not None and n.get("host") != host:
+            continue
+        dirs, notes, _ = st.node_dirs(graph, name, create=False)
+        for x in notes:
+            print(f"graph: WARNING: {x}")
+        tags = ((graph.get("models") or {}).get(n.get("model")) or {}).get("tags") or []
+        extra = f" tags={','.join(tags)}" if tags else ""
+        print(f"graph: storage: node {name}{extra}: " + " ".join(f"{k}={v}" for k, v in dirs.items()))
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

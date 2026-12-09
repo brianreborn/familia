@@ -19,7 +19,7 @@ Run with --help for every flag.
 import argparse, hashlib, json, os, re, shutil, struct, subprocess, sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AUX_KINDS = ("draft", "mmproj", "embed", "reranker", "tokenizer", "vocoder", "mtp", "lora")
+AUX_KINDS = ("draft", "mmproj", "embed", "reranker", "tokenizer", "vocoder", "mtp", "lora", "ple")
 BASE_ROLES = ("general", "coder", "decision", "embed")
 CARD_FILES = ("README.md", "config.json", "generation_config.json", "tokenizer_config.json",
               "chat_template.jinja", "chat_template.json", "special_tokens_map.json", "LICENSE",
@@ -29,7 +29,7 @@ CARD_FILES = ("README.md", "config.json", "generation_config.json", "tokenizer_c
 NESTED_KEYS = ("base_model", "card_defaults", "card_defaults_source", "card_sampling_modes",
                "card_commands", "card_notes", "chat_template", "stop", "rope", "files", "aux",
                "parts", "inferred", "unknown", "deviations", "override_reasons", "repo_files", "base_repo_files",
-               "required", "blockers")
+               "required", "blockers", "card_tree")
 FTYPES = {0: "F32", 1: "F16", 2: "Q4_0", 3: "Q4_1", 7: "Q8_0", 8: "Q5_0", 9: "Q5_1", 10: "Q2_K",
           11: "Q3_K_S", 12: "Q3_K_M", 13: "Q3_K_L", 14: "Q4_K_S", 15: "Q4_K_M", 16: "Q5_K_S",
           17: "Q5_K_M", 18: "Q6_K", 19: "IQ2_XXS", 20: "IQ2_XS", 21: "Q2_K_S", 22: "IQ3_XS",
@@ -601,6 +601,8 @@ def classify_gguf_name(fn):
         return "vocoder"
     if "lora" in n:
         return "lora"
+    if re.search(r"(^|[-_.])(ngram|ple)([-_.]|$)", n):
+        return "ple"
     return None
 
 
@@ -847,11 +849,21 @@ def build(args, env, interactive):
         k, p = spec.split("=", 1)
         if k not in AUX_KINDS:
             raise UsageError("--aux kind %r is not one of %s" % (k, ", ".join(AUX_KINDS)))
+        scale = None
+        if k == "lora" and not os.path.isfile(p) and ":" in p:   # lora=PATH:SCALE
+            p, _, sc = p.rpartition(":")
+            try:
+                scale = float(sc)
+            except ValueError:
+                raise UsageError("--aux %s: scale %r is not a number" % (spec, sc))
         if not os.path.isfile(p):
             raise UsageError("--aux %s: file not found" % spec)
         p = os.path.abspath(p)
-        aux = [a for a in aux if os.path.abspath(a["path"]) != p]
-        aux.append({"kind": k, "path": p, "source": "--aux"})
+        if k == "lora":   # several LoRAs are fine; only the same file again replaces
+            aux = [a for a in aux if not (a["kind"] == "lora" and os.path.abspath(a["path"]) == p)]
+        else:
+            aux = [a for a in aux if os.path.abspath(a["path"]) != p]
+        aux.append({"kind": k, "path": p, "source": "--aux", **({"scale": scale} if scale is not None else {})})
 
     # ---- read everything
     meta = {}
@@ -1035,6 +1047,8 @@ def build(args, env, interactive):
             rec["sha256"] = sha256_file(a["path"], progress=True)
         else:
             report["unknown"].append("aux %s %s: not on disk" % (a["kind"], a.get("ref")))
+        if a.get("scale") is not None:
+            rec["scale"] = a["scale"]
         rec["source"] = a["source"]
         rec["linked_to"] = fname
         aux_out.append(rec)
@@ -1079,6 +1093,13 @@ def build(args, env, interactive):
     entry["files"] = file_shas or None
     if aux_out:
         entry["aux"] = aux_out
+    if args.extra_arg:
+        import graph_types as _gt
+        for x in args.extra_arg:
+            owner = _gt.extra_args_owner(x)
+            if owner:
+                raise UsageError("--extra-arg %s: %s is owned by the graph (%s)" % (x, x.split("=", 1)[0], owner))
+        entry["extra_args"] = list(args.extra_arg)
     entry["inferred"] = {"role": "--role" if explicit else [{"role": e["role"], "weight": e["weight"], "source": e["source"]} for e in ev.items if e["role"] == role],
                          "quant": qsrc, "license": lsrc, "ctx": csrc, "by": "scripts/add_model.py"}
     for k in ("license", "ctx"):
@@ -1094,9 +1115,101 @@ def build(args, env, interactive):
         report["unknown"].append("config.json")
     unknown = [u for u in report["unknown"]]
     entry["unknown"] = unknown or None
+    tree = None
+    if repo and not getattr(args, "no_card_tree", False):
+        tree = walk_card_tree(args, repo, revision, entry, report)
+    entry["_tree"] = tree
     if "note" not in m_entry and args.note:
         entry["note"] = args.note
     return entry, report, main, matches
+
+
+CARD_TREE_SOURCE = None     # tests set a factory returning a card_tree source (no live network in CI)
+
+
+def walk_card_tree(args, repo, revision, entry, report):
+    """Walk base_model links to the root; fill gaps in the entry (nearest card wins; ancestors
+    only add what the nearer cards leave open) and store the result with provenance."""
+    import card_tree as ct
+    try:
+        if getattr(args, "card_tree_fixtures", None):
+            src = ct.FixtureSource(args.card_tree_fixtures)
+        else:
+            src = CARD_TREE_SOURCE() if CARD_TREE_SOURCE else ct.AutoSource()
+        res = ct.resolve(ct.walk(repo, revision, src))
+    except Exception as e:                    # never a crash: a warning and no tree
+        report["warnings"].append("card tree not walked: %s" % e)
+        return None
+    for w in res["warnings"]:
+        report["warnings"].append("card tree: " + w)
+    if not res["chain"]:
+        return None
+    entry["card_tree"] = ct.entry_record(res)
+    f = res["fields"]
+    if f.get("min_llama_cpp"):
+        entry["min_llama_cpp"] = f["min_llama_cpp"]["value"]
+    if not entry.get("card_defaults") and f.get("sampling_by_param"):
+        entry["card_defaults"] = {k: v["value"] for k, v in f["sampling_by_param"].items()}
+        entry["card_defaults_source"] = "card tree: " + "; ".join(sorted({v["source"] for v in f["sampling_by_param"].values()}))
+        report["inferred"].append("card_defaults from the card tree (%s)" % entry["card_defaults_source"])
+    if not entry.get("card_ctx") and f.get("ctx"):
+        entry["card_ctx"], entry["card_ctx_source"] = f["ctx"]["value"], "card tree: " + f["ctx"]["source"]
+    for line in ct.summary(res):
+        report["inferred"].append(line) if line.startswith(("card tree", "  REQUIRES", "  companion")) else None
+    entry["_commands"] = res["commands"]
+    return res
+
+
+def check_commands(args, tree, report):
+    """The final safety check: card example command lines vs the generated args. -> (rows or None, failed)"""
+    import card_tree as ct
+    if not tree or not tree["commands"]:
+        report["warnings"].append("command-line check: no llama.cpp example command found in the card tree")
+        return None, False
+    argv = None
+    try:
+        if args.check_args_file:
+            import shlex
+            with open(args.check_args_file, encoding="utf-8") as f:
+                argv = shlex.split(f.read())
+        elif args.check_graph:
+            import shlex
+            if not args.node:
+                raise UsageError("--check-graph needs --node NAME")
+            out = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate_graph.py"),
+                                  "--graph", args.check_graph, "--args", args.node], capture_output=True, text=True, timeout=120)
+            if out.returncode:
+                raise OSError("validate_graph --args failed: %s" % (out.stderr.strip().splitlines() or ["?"])[-1])
+            argv = shlex.split(out.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        report["warnings"].append("command-line check skipped: %s" % e)
+        return None, False
+    if argv is None and getattr(args, "extra_arg", None):
+        argv = ["llama-server"]
+    if argv is None:
+        seen = ct.check_cmdline(tree["commands"], ["llama-server"])
+        report["warnings"].append("command-line check: no generated args to compare (give --check-graph GRAPH --node NAME); "
+                                  "flags the cards use that the graph must cover: " +
+                                  (", ".join(r["flag"] for r in seen["missing"]) or "none important"))
+        return None, False
+    res = ct.check_cmdline(tree["commands"], argv)
+    if getattr(args, "extra_arg", None):   # --extra-arg values count as generated args (graph models.<name>.extra_args)
+        import graph_types as _gt
+        for x in args.extra_arg:
+            owner = _gt.extra_args_owner(x)
+            if owner:
+                raise UsageError("--extra-arg %s: %s is owned by the graph (%s)" % (x, x.split("=", 1)[0], owner))
+        cov = ct.check_cmdline(tree["commands"], ["llama-server"] + list(args.extra_arg))
+        covered = {r["flag"] for r in cov["satisfied"] + cov["differs"]}
+        for key in ("missing", "missing_minor"):
+            keep = []
+            for r in res[key]:
+                (res.setdefault("covered_by_extra_args", []) if r["flag"] in covered else keep).append(r)
+            res[key] = keep
+    if res["missing"]:
+        report["warnings"].append("!!! command-line check: IMPORTANT card flags missing from the generated args: " +
+                                  ", ".join("%s%s" % (r["flag"], " " + str(r["card_value"]) if r["card_value"] else "") for r in res["missing"]))
+    return res, bool(res["missing"])
 
 
 # ---------------------------------------------------------------- writing
@@ -1275,7 +1388,8 @@ def fetch(spec, args):
         sel = [s for s in ggufs if not classify_gguf_name(s["rfilename"]) and (quant_of(s["rfilename"]) or "").upper() == args.quant.upper()]
     else:
         sel = [s for s in ggufs if not classify_gguf_name(s["rfilename"])]
-    sel = [s for s in sel if not SPLIT_RE.match(os.path.basename(s["rfilename"])) or "-00001-of-" in s["rfilename"]]
+    if not args.file:   # an explicitly named file may be a later shard (e.g. a PLE table, see --fetch-only)
+        sel = [s for s in sel if not SPLIT_RE.match(os.path.basename(s["rfilename"])) or "-00001-of-" in s["rfilename"]]
     if len(sel) != 1:
         listing = ", ".join("%s (%d MB)" % (s["rfilename"], (s.get("size") or 0) // 1000000) for s in ggufs) or "none"
         raise UsageError("--fetch %s@%s: choose one GGUF with --quant or --file (repo GGUFs: %s)" % (repo, sha[:10], listing))
@@ -1307,7 +1421,11 @@ def fetch(spec, args):
                     raise UsageError("--fetch %s: license not accepted; %s was not downloaded (--damp-run fetches the metadata only)"
                                      % (spec, main_sib["rfilename"]))
                 log("downloading %s ..." % main_sib["rfilename"])
-                hf.download(repo, sha, main_sib, dest)
+                import storage
+                _write, _link = storage.place_new_download(dest, log=log)
+                hf.download(repo, sha, main_sib, _write)
+                if _link:
+                    storage.link_normal(_write, _link, log=log)
         except hf.HFError as e:
             raise UsageError("--fetch %s: %s" % (spec, e))
     args.repo = args.repo or repo
@@ -1316,6 +1434,34 @@ def fetch(spec, args):
     args._fetched = (repo, sha, main_sib["rfilename"])
     args._fetch_main = main_sib["rfilename"]
     return d
+
+
+def repair(args):
+    """--repair: chunk-level repair of an already downloaded --fetch file (see scripts/repair_download.py)."""
+    import hf_fetch as hf
+    import repair_download
+    if not (args.fetch and args.file):
+        raise UsageError("--repair needs --fetch ORG/NAME[@REV] and --file NAME")
+    repo, _, rev = args.fetch.partition("@")
+    try:
+        sha = hf.repo_info(repo, rev or "main")["sha"]
+    except hf.HFError as e:
+        raise UsageError("--fetch %s: %s" % (args.fetch, e))
+    local = os.path.join(hf.meta_root(), repo.replace("/", "--"), sha, args.file)
+    if not os.path.isfile(local):
+        raise UsageError("--repair: %s is not downloaded (use --fetch)" % local)
+    out = args.repair_out
+    if not out and not os.path.islink(local):
+        import storage
+        probe = local + ".familia-repair"
+        w, link = storage.place_new_download(probe, log=log)
+        if link:
+            out = w[:-len(".familia-repair")]
+    av = ["--repo", repo, "--revision", sha, "--file", args.file, "--local", local]
+    av += ["--out", out] if out else []
+    av += ["--check-only"] if args.repair_check else []
+    av += ["--swap"] if args.repair_swap else []
+    return repair_download.main(av)
 
 
 # ---------------------------------------------------------------- CLI
@@ -1340,7 +1486,8 @@ role / type:
   printed. Still ambiguous: asks on a TTY, otherwise exits 2 asking for --role.
 
 auxiliary models:
-  --aux KIND=PATH (repeatable; KIND: %s). mmproj-*, *draft*,
+  --aux KIND=PATH (repeatable; KIND: %s). LoRA adapters: --aux lora=PATH[:SCALE] or --lora
+  PATH[:SCALE], any number; the scale is recorded (llama-server --lora-scaled PATH:SCALE). mmproj-*, *draft*,
   *mtp* GGUFs in DIR and -md/--model-draft/-hfd references in the card's commands are found
   automatically. They are recorded in the entry's "aux" list, linked to the main file.
 
@@ -1381,6 +1528,9 @@ def parse_args(argv):
     ap.add_argument("--license", help="license string (overrides the card)")
     ap.add_argument("--ctx", type=int, help="context length (overrides GGUF/config)")
     ap.add_argument("--aux", action="append", metavar="KIND=PATH", help="auxiliary model file (repeatable)")
+    ap.add_argument("--lora", action="append", metavar="PATH[:SCALE]", help="LoRA adapter GGUF (repeatable; same as --aux lora=PATH[:SCALE])")
+    ap.add_argument("--extra-arg", action="append", metavar="ARG", help="extra llama-server argument for this model (repeatable; "
+                    "= graph models.<name>.extra_args; flags the graph owns are refused)")
     ap.add_argument("--pick", help="manifest pick (default: the existing entry's, else 'local'; "
                     "pick=default entries are fetched by fetch-models.sh)")
     ap.add_argument("--dir-field", dest="dir_field", metavar="DIR", help="manifest 'dir' (models-optional/...)")
@@ -1395,10 +1545,30 @@ def parse_args(argv):
     import hf_fetch as hf
     hf.add_mode_args(ap, "print the plan, the entry and the preset change; write nothing (with --fetch: every repo file, "
                          "size, sha and status, and the license; no download)")
+    ap.add_argument("--fetch-only", dest="fetch_only", action="store_true",
+                    help="with --fetch --file: download (license prompt included) and print the file path; register nothing "
+                         "(use it for an auxiliary file such as a PLE table, then add-model --aux ple=PATH)")
+    ap.add_argument("--repair", action="store_true",
+                    help="with --fetch ORG/NAME@REV --file NAME: repair a downloaded file whose sha256 does not match by "
+                         "re-fetching only the Xet chunks that differ (scripts/repair_download.py); registers nothing")
+    ap.add_argument("--repair-out", dest="repair_out", metavar="PATH",
+                    help="--repair output (default: the models storage root mirror of the file, else FILE.repair)")
+    ap.add_argument("--repair-check", dest="repair_check", action="store_true", help="--repair: report bad ranges only")
+    ap.add_argument("--repair-swap", dest="repair_swap", action="store_true",
+                    help="--repair: once the sha256 matches, replace the damaged file (or link it to the repaired copy)")
     ap.add_argument("--accept-licenses", "--yes", dest="accept_licenses", action="store_true",
                     help="accept the model's license without a prompt (the summary is still printed); also FAMILIA_ACCEPT_LICENSES=yes")
+    ap.add_argument("--no-card-tree", action="store_true", help="do not walk the Hugging Face card tree (base_model chain)")
+    ap.add_argument("--card-tree-fixtures", help=argparse.SUPPRESS)
+    ap.add_argument("--check-graph", metavar="GRAPH.yaml", help="compare the cards' llama.cpp example command lines with the args "
+                    "familia generates for --node of this graph (validate_graph.py --args)")
+    ap.add_argument("--node", help="graph node for --check-graph")
+    ap.add_argument("--check-args-file", help="file holding a generated argv, instead of --check-graph")
+    ap.add_argument("--strict", action="store_true", help="exit 3 when an important card flag is missing from the generated args")
     ap.add_argument("--json", action="store_true", help="print only the entry as JSON on stdout")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    args.aux = (args.aux or []) + ["lora=" + x for x in args.lora or []]
+    return args
 
 
 def resolve_inputs(args, roles_hint):
@@ -1435,6 +1605,8 @@ def main(argv=None):
         # flag combinations are checked before anything touches the environment (manifest, terminal)
         if args.damp_run and not args.fetch:
             raise UsageError("--damp-run needs --fetch ORG/NAME[@REV] (a local DIR has nothing to fetch)")
+        if args.repair:
+            return repair(args)
         if not argv:
             if not interactive:
                 raise UsageError("no arguments. Usage: add-model.sh DIR | FILE.gguf | ROLE FILE.gguf | --fetch ORG/NAME (see --help)")
@@ -1460,6 +1632,9 @@ def main(argv=None):
             return 0
         if args.fetch:
             args.inputs = [fetch(args.fetch, args)]
+            if args.fetch_only:
+                print(os.path.join(args.inputs[0], os.path.basename(args._fetch_main)))
+                return 0
         resolve_inputs(args, env.roles())
         entry, report, main_path, matches = build(args, env, interactive)
     except UsageError as e:
@@ -1469,6 +1644,16 @@ def main(argv=None):
         log("add-model: error: %s" % e)
         return 1
 
+    tree = entry.pop("_tree", None)
+    entry.pop("_commands", None)
+    check, check_failed = (None, False)
+    if tree is not None or args.check_graph or args.check_args_file or args.extra_arg:
+        check, check_failed = check_commands(args, tree, report)
+    if check_failed and args.strict:
+        import card_tree as ct
+        log("\n".join(ct.format_check(check)))
+        log("add-model: --strict: important card flags are missing from the generated args; nothing written")
+        return 3
     data = env.data or {"candidates": []}
     action, idx = upsert(data, entry, explicit_role=bool(args.role), warnings=report["warnings"])
     final = data["candidates"][idx]
@@ -1519,6 +1704,9 @@ def main(argv=None):
             print("unknown:  " + s)
         for s in report["warnings"]:
             print("warning:  " + s)
+        if check:
+            import card_tree as ct
+            print("\n".join(ct.format_check(check)))
         if preset_changes:
             print("preset [%s]: %s" % (final["role"], ", ".join("%s = %s" % kv for kv in preset_changes.items())))
     if args.dry_run:

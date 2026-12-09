@@ -213,8 +213,9 @@ else
   say "warning: host_measure.py unavailable; host not measured"
 fi
 [ -n "$MTMP" ] && rm -rf -- "$MTMP"
-_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
 # shellcheck disable=SC1091
+[ -f "$_tlib/call-oneshot.sh" ] || _tlib="$REPO/install/lib"  # standalone download: use the checkout
 . "$_tlib/call-oneshot.sh"
 call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
@@ -248,6 +249,7 @@ fi
 if [ -z "\${FAMILIA_MODEL:-}" ]; then
   exec sh "$REPO/start.sh" "\$@"
 fi
+echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
 M="\$FAMILIA_MODEL"; [ -f "\$M" ] || M="$PREFIX_DIR/models/\$FAMILIA_MODEL"
 # Loopback by default. A key file (0600) is required on EVERY bind, loopback included (other
 # Termux apps / adb on the same phone can reach 127.0.0.1).
@@ -574,5 +576,15 @@ if [ -f "$REPO/scripts/install-gum.sh" ]; then
     sh "$REPO/scripts/install-gum.sh" --yes || say "warning: gum not installed; retry: sh $REPO/scripts/install-gum.sh"
   fi
 fi
+# Storage roots (~/.config/familia/storage.yaml, scripts/storage.py): written once, never overwritten.
+_st_repo="$REPO"
+if [ -f "$_st_repo/scripts/storage.py" ]; then
+  if [ "${DRY:-0}" = 1 ]; then
+    python3 "$_st_repo/scripts/storage.py" setup --dry-run || true
+  else
+    python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
+  fi
+fi
+
 say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server; loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"

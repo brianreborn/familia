@@ -24,7 +24,7 @@ PREFIX=${FAMILIA_PREFIX:-$HOME/.local/share/familia}
 BIN_DIR=${FAMILIA_BIN_DIR:-$HOME/.local/bin}
 REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 # Pinned familia release commit; bump together with this file's published SHA256.
-FAMILIA_REF=1c5cba46e6f3b4cc1f010e72dbe6fc9a11ab51b2
+FAMILIA_REF=eb55043d7467bd549b628ef6a310f9ce40225d43
 REF=$FAMILIA_REF
 # Minimum llama.cpp source baseline from the brianreborn tracking fork.
 # Newer builds are acceptable; this baseline is built only when no suitable runtime exists.
@@ -40,6 +40,16 @@ say() { printf 'familia-install: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
 run() { if [ "$DRY" = 1 ]; then say "[dry-run] $*"; else "$@"; fi; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# Resolve this machine to a graph host with the same code start_graph.py uses (OS hostname, local_names,
+# stale-pin check). Prints the host name, or exits with the message that says how to fix it. Never guesses.
+HOSTRES='import sys
+r = sys.argv[1]
+sys.path.insert(0, r + "/scripts")
+try:
+    import start_graph as s, validate_graph as v
+    print(s.select_host(v.load(r + "/graph.yaml")))
+except Exception as e:
+    sys.exit("familia: cannot resolve this machine to a graph host: " + str(e))'
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -76,7 +86,9 @@ if [ "$OS" != FreeBSD ]; then
   say "note: $OS is not FreeBSD; continuing (dry-run/test mode)"
 fi
 [ "$(id -u)" != 0 ] || die "do not run as root; this is a user-scope installer (use --auto-deps for pkg)"
-_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
+# Standalone download (fetch/curl of this file): no install/lib beside it; use an existing checkout.
+[ -f "$_flib/call-oneshot.sh" ] || _flib="$PREFIX/repo/install/lib"
 # shellcheck disable=SC1091
 . "$_flib/call-oneshot.sh"
 call_oneshot "$DRY" "$_flib/oneshot.sh" || die "one-shot graph step failed"
@@ -164,6 +176,34 @@ if [ "$DRY" != 1 ]; then
   "$LS" --help 2>&1 | grep -q -- '--api-key-file' || die "$LS lacks --api-key-file; refusing"
 fi
 
+# 2c. the graph path checks that the llama libraries sit next to the binary; link them there.
+link_llama_libs() {
+  [ -d "$RT/src/build/bin" ] || return 0
+  for _l in "$RT/src/build/bin"/lib*.so*; do
+    [ -e "$_l" ] || continue
+    _b=${_l##*/}
+    [ -e "$RT/$_b" ] || [ -L "$RT/$_b" ] || ln -s "src/build/bin/$_b" "$RT/$_b" || die "could not link $RT/$_b"
+  done
+}
+[ "$DRY" = 1 ] || link_llama_libs
+
+# 2d. license review at the installer's real prompt (same gate, sync, gate that start_graph.py runs).
+# Never auto-accepted: with no terminal it is skipped and familia-start asks again.
+if [ "$DRY" = 1 ]; then say "[dry-run] license review: scripts/licenses.py gate on the host graph (asks on the terminal)"
+elif _h=$("$PY" -c "$HOSTRES" "$PREFIX/repo"); then
+  _g="$PREFIX/repo/graph.yaml"
+  for _f in "$PREFIX/repo/generated/graph-$_h.local.yaml" "$PREFIX/repo/generated/graph-$_h.yaml"; do
+    [ -f "$_f" ] && { _g=$_f; break; }
+  done
+  say "license review for host $_h"
+  ( cd "$PREFIX/repo" && FAMILIA_GRAPH="$_g" "$PY" scripts/licenses.py gate --graph "$_g" &&
+    FAMILIA_GRAPH="$_g" "$PY" scripts/sync_pins.py --auto &&
+    FAMILIA_GRAPH="$_g" "$PY" scripts/licenses.py gate --graph "$_g" ) ||
+    say "warning: license review not completed; familia-start will not start until it is accepted (run: $PY $PREFIX/repo/scripts/licenses.py review)"
+else
+  say "warning: license review skipped: host not resolved (see above); fix that, then re-run this installer"
+fi
+
 # 3. API key: required on every bind (Brian 2026-11-02). 0600, never overwritten.
 if [ -e "$KEY" ] || [ -L "$KEY" ]; then say "API key exists: $KEY"
 elif [ "$DRY" = 1 ]; then say "[dry-run] generate $KEY (0600)"
@@ -189,7 +229,19 @@ case "\${LC_ALL:-}" in C|POSIX) unset LC_ALL ;; esac
 # environment, which would bypass the F-6 argv check; scrub them all.
 unset LLAMA_API_KEY
 for _v in \$(env | sed -n 's/^\\(LLAMA_ARG_[A-Za-z0-9_]*\\)=.*/\\1/p'); do unset "\$_v"; done
-: "\${FAMILIA_MODEL:?set FAMILIA_MODEL to a GGUF path or a name in $PREFIX/models}"
+# Default: the host graph is the input. Model, port, tools grant, UI config and API key come from
+# generated/graph-HOST.yaml in the pinned repo via scripts/start_graph.py. Fail-closed roles, graph
+# opt-outs, loopback-only tools and the key requirement are enforced there. FAMILIA_MODEL is an
+# optional one-off override (a bare llama-server on that model), never required.
+if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  [ "\$#" -eq 0 ] && [ -z "\${FAMILIA_EXTRA:-}" ] || { echo "familia-start: graph mode takes no extra arguments; set them on the graph node (or set FAMILIA_MODEL for a one-off server)" >&2; exit 2; }
+  _R="$PREFIX/repo"
+  [ -f "\$_R/scripts/start_graph.py" ] || { echo "familia-start: \$_R/scripts/start_graph.py missing; re-run install-familia.sh" >&2; exit 2; }
+  _h="\${FAMILIA_HOST:-}"
+  [ -n "\$_h" ] || _h=\$($PY -c '$HOSTRES' "\$_R") || exit 2
+  exec $PY "\$_R/scripts/start_graph.py" --host "\$_h"
+fi
+echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
 M="\$FAMILIA_MODEL"
 # B4: a bare name under models/, or an absolute existing file; never "..".
 case "/\$M/" in */../*) echo "familia-start: FAMILIA_MODEL must not contain .." >&2; exit 2 ;; esac
@@ -330,7 +382,14 @@ case "\$H" in
       esac
     done
     if [ "\$_mcp" = 1 ]; then
-      set -- "\$@" --ui-config '{"enableMcp":true}'
+      _uk=\$(grep -v '^#' "\${KF:-/nonexistent}" 2>/dev/null | tail -n 1)
+      if [ -n "\$_uk" ]; then
+        _uc="\$(dirname "\$KF")/llama-chat.json"
+        ( umask 077; printf '{"enableMcp":true,"apiKey":"%s"}\n' "\$_uk" > "\$_uc" ) && chmod 600 "\$_uc"
+        set -- "\$@" --ui-config-file "\$_uc"
+      else
+        set -- "\$@" --ui-config '{"enableMcp":true}'
+      fi
     fi
     ;;
 esac
@@ -344,5 +403,15 @@ exec "\$B" -m "\$M" --host "\$H" --port "\$_port" --api-key-file "\$KF" -c "\${F
 EOS
   chmod 0755 "$LAUNCH.tmp.$$" && mv "$LAUNCH.tmp.$$" "$LAUNCH"
 fi
-say "done. Put models in $PREFIX/models; start: FAMILIA_MODEL=x.gguf $LAUNCH"
-say "autostart (optional, rootless): crontab -e, add: @reboot FAMILIA_MODEL=x.gguf $LAUNCH"
+# Storage roots (~/.config/familia/storage.yaml, scripts/storage.py): written once, never overwritten.
+_st_repo="$PREFIX/repo"
+if [ -f "$_st_repo/scripts/storage.py" ]; then
+  if [ "${DRY:-0}" = 1 ]; then
+    python3 "$_st_repo/scripts/storage.py" setup --dry-run || true
+  else
+    python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
+  fi
+fi
+
+say "done. start: $LAUNCH (reads the host graph; FAMILIA_MODEL=x.gguf is an optional one-off override)"
+say "autostart (optional, rootless): crontab -e, add: @reboot $LAUNCH"

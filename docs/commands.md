@@ -128,6 +128,7 @@ Default front door is the home (`./familia`): the everyday tasks first, everythi
 | `models.add` | Add a model from a Hugging Face folder or a .gguf | `scripts/add-model.sh <PATH>` | `python scripts\add_model.py <PATH>` |
 | `models.fetch` | Download and add a model from Hugging Face (asks you to accept its license) | `scripts/add-model.sh --fetch <REPO> --quant <QUANT>` | `python scripts\add_model.py --fetch <REPO> --quant <QUANT>` |
 | `models.lfm3` | LFM3 family: download an optional LFM3 model (lfm3, lfm3-qad, lfm3-vl, lfm3-omni, lfm3-audio; vision/audio served with --mmproj; `lfm3-vl`/`lfm3-omni`/`lfm3-audio` are Linux/macOS only for now, Windows TODO #190) | `sh code-bootstraps-llama.cpp/scripts/fetch-models.sh --pick <PICK>` | `powershell -File code-bootstraps-llama.cpp\scripts\fetch-models.ps1 -Pick <PICK>` |
+| `models.minicpm5` | MiniCPM5-1B: download the optional MiniCPM5 text model (option, not a platform default; LFM3 stays the default) | `scripts/add-model.sh --fetch openbmb/MiniCPM5-1B-GGUF@195bf3e132f23992a3966fa716c4937f17f5d860 --file MiniCPM5-1B-Q4_K_M.gguf` | -- |
 | `models.cards` | Fetch only a model's card, config and license (no weights) | `python3 scripts/hf_fetch.py <REPO> --damp-run` | `python scripts\hf_fetch.py <REPO> --damp-run` |
 | `models.license` | Show one model's license and what it obliges you to | `python3 scripts/model_license.py show <ID>` | `python scripts\model_license.py show <ID>` |
 | `models.pick` | Choose the model tier (memory and backend) and write parameters | `sh install/lib/oneshot.sh` | `python install\lib\oneshot.py run` |
@@ -251,6 +252,7 @@ The virtual app store (#397): `scripts/app_catalog.py`. It lists every app famil
 | `adv.db-backfill` | Model database: backfill entries for models in the manifest | `python3 scripts/model_db.py backfill` | `python scripts\model_db.py backfill` |
 | `adv.llama-flags` | llama_flags: does a pinned llama.cpp build have a flag? | `python3 scripts/llama_flags.py show <BUILD> <FLAG>` | `python scripts\llama_flags.py show <BUILD> <FLAG>` |
 | `adv.scale-down` | Scale-down (opt-in smaller models) — apply | `python3 scripts/scale_down.py` | `python scripts\scale_down.py` |
+| `adv.inference-opt` | Inference optimisation: quick speed check of the running local server (pp and gen tok/s) | `python3 scripts/inference_opt.py` | `python scripts\inference_opt.py` |
 | `adv.licenses-json` | All licenses as JSON (records nothing) | `python3 scripts/licenses.py list --json` | `python scripts\licenses.py list --json` |
 
 ### Advanced: agents
@@ -413,6 +415,8 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/mailwake/tests/test_central_waiter.py` | unit tests for the mail waiter; run by pytest |
 | `scripts/miryam_perf_seatbelts.py` | Race seatbelts library (CPU-pack preference, soname-skew and fingerprint checks); imported by validate_graph and start_graph, called by serve.sh; see docs/miryam-perf-race.md |
 | `scripts/promoted_models.py` | promoted-models registry reader (registry/promoted-models.yaml): select, picks, check; imported by install/lib/oneshot.py |
+| `scripts/card_tree.py` | Hugging Face card-tree walker and example-command check; imported by add_model.py, runnable as `card_tree.py ORG/NAME[@REV]` |
+| `scripts/repair_download.py` | chunk-level repair of a damaged Hugging Face (Xet) download; reached through `scripts/add-model.sh --fetch ORG/NAME@REV --file NAME --repair` |
 | `scripts/swarm/forge.sh` | swarm forge adapter library; sourced by swarm scripts |
 | `scripts/swarm/forge/forgejo.sh` | Forgejo adapter stub sourced by scripts/swarm/forge.sh |
 | `scripts/swarm/forge/github.sh` | GitHub adapter sourced by scripts/swarm/forge.sh |
@@ -431,6 +435,8 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `scripts/perf/ctx_overflow_smoke.py` | live smoke for context-overflow handling (throwaway llama-server behind graph_router); developer harness, not a menu action |
 | `install/lib/host-name.sh` | sourced host-name resolver (saved name, device model or hostname, else fresh); sourced by install/{unix,linux,termux}/install.sh, not run directly |
 | `install/lib/call-oneshot.sh` | sourced helper the installers use to run install/lib/oneshot.sh |
+| `install/lib/host-graph.py` | helper the generated familia-start runs to write the host graph before start_graph.py; not run directly |
+| `scripts/storage.py` | storage roots by intent (`~/.config/familia/storage.yaml`): `detect`, `resolve`, installer `setup`; see docs/storage.md |
 | `install/lib/tools-hook.sh` | launcher hook for the Android tool-call fix; sourced, default adds no flags |
 | `scripts/model_pick.py` | catalog browser; the menu runs install/lib/oneshot.sh instead |
 | `scripts/retry_wrapper.py` | library for agent model calls; its main is only a self-demo |
@@ -500,11 +506,14 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/termux/worker/doctor.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/ensure-role.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/guard.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
+| `install/termux/worker/phone_graph.py` | Termux worker internals; writes the one-node role graph for the serve scripts |
 | `install/termux/worker/lib.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/start.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/stop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `scripts/menu_input.py` | key input layer (#733 M2) the arrow-key menu imports; probe/decode subcommands are for the menu and tests |
+| `scripts/inference_opt_agent.py` | agent loop: a tool-enabled local model runs the inference-optimisation skill steps on another host over ssh; run by hand |
+| `scripts/tdd_loop.py` | TDD loop: a tool-enabled local model fixes a failing existing test on another host over ssh; run by hand beside adv.inference-opt |
 | `install/lib/preflight.sh` | sourced by install.sh: tools, locale, disk and memory checks before anything changes |
 | `install/lib/llama-runtime.sh` | sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0) |

@@ -191,6 +191,21 @@ graph:
     class:
       id: CFG-GRAPH-MODELS-015
       status: IMPLEMENTED
+    ple:
+      id: CFG-GRAPH-MODELS-016
+      status: IMPLEMENTED
+    ple_sha256:
+      id: CFG-GRAPH-MODELS-017
+      status: IMPLEMENTED
+    loras:
+      id: CFG-GRAPH-MODELS-018
+      status: IMPLEMENTED
+    extra_args:
+      id: CFG-GRAPH-MODELS-020
+      status: IMPLEMENTED
+    tags:
+      id: CFG-GRAPH-MODELS-019
+      status: IMPLEMENTED
   nodes:
     model:
       id: CFG-GRAPH-NODES-001
@@ -656,8 +671,6 @@ other:
     status: IMPLEMENTED
   CFG-GRAPH-HOSTS-107:
     status: IMPLEMENTED
-  # Planned is required for known unsupported host/model placements; status active is a
-  # deployment assertion, not a model-download or graph-schema default.
   CFG-GRAPH-NODES-101:
     status: IMPLEMENTED
   CFG-GRAPH-NODES-102:

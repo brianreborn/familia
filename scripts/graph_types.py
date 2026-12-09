@@ -8,6 +8,7 @@ See docs/graph-types.md.
 import ipaddress
 import os
 import re
+import sys
 from box_archetypes import HOST_KINDS, OBSOLETE_HOST_KINDS  # noqa: E402
 
 # ---- field specs -----------------------------------------------------------
@@ -230,9 +231,86 @@ def windows_unsafe_name(name):
 
 TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 
+# Flags the graph already sets itself; models.<name>.extra_args may not repeat them (fail closed).
+EXTRA_ARGS_OWNED = {
+    "model": ("-m", "--model", "-mu", "--model-url", "-hf", "-hfr", "--hf-repo", "-hff", "--hf-file", "--docker-repo"),
+    "bind": ("--host",),
+    "port": ("--port",),
+    "api_key": ("--api-key", "--api-key-file"),
+    "tools": ("--tools", "--no-tools", "--tools-runtime", "--agent", "--ui-mcp-proxy", "--webui-mcp-proxy",
+              "--allow-unauthenticated-tools"),
+    "lora": ("--lora", "--lora-scaled", "--lora-init-without-apply"),
+    "ple": ("--ple",),
+    "ctx": ("-c", "--ctx-size"),
+    "sampling": ("--temp", "--temperature", "--top-p", "--top-k", "--min-p", "--repeat-penalty", "--presence-penalty",
+                 "--frequency-penalty", "--xtc-probability", "--xtc-threshold", "--typical", "--typical-p", "--tfs",
+                 "--tfs-z", "--top-nsigma", "--top-n-sigma", "--mirostat", "--mirostat-lr", "--mirostat-ent",
+                 "--dynatemp-range", "--dynatemp-exponent", "--samplers", "--sampler-seq", "--seed", "-s"),
+}
+
+
+def extra_args_owner(arg):
+    """Owner name if `arg` (a flag token, possibly --flag=value) is a flag the graph owns, else None."""
+    flag = arg.split("=", 1)[0] if arg.startswith("-") else None
+    if not flag:
+        return None
+    for owner, flags in EXTRA_ARGS_OWNED.items():
+        if flag in flags:
+            return owner
+    return None
+
+
+def check_extra_args(name, m, errs):
+    """models.<name>.extra_args: list of strings; flags the graph owns are refused."""
+    extra = m.get("extra_args")
+    if extra is None:
+        return
+    if not isinstance(extra, list) or not extra or not all(isinstance(x, str) and x for x in extra):
+        errs.append(f"models.{name}.extra_args: expected a non-empty list of strings"); return
+    for i, x in enumerate(extra):
+        owner = extra_args_owner(x)
+        if owner:
+            errs.append(f"models.{name}.extra_args[{i}]: {x.split('=', 1)[0]} is owned by the graph ({owner}); "
+                        "remove it from extra_args and set it through the graph")
+        if "\n" in x or "\0" in x:
+            errs.append(f"models.{name}.extra_args[{i}]: newline or NUL in an argument")
+
+
+def check_loras(name, m, errs):
+    """models.<name>.loras: list of {path, sha256?, scale?} LoRA adapters (llama-server --lora / --lora-scaled)."""
+    loras = m.get("loras")
+    if loras is None:
+        return
+    if not isinstance(loras, list) or not loras:
+        errs.append(f"models.{name}.loras: expected a non-empty list of {{path, sha256?, scale?}}"); return
+    for i, l in enumerate(loras):
+        where = f"models.{name}.loras[{i}]"
+        if not isinstance(l, dict) or not isinstance(l.get("path"), str) or not l["path"]:
+            errs.append(f"{where}: expected a mapping with a non-empty path"); continue
+        for k in l:
+            if k not in ("path", "sha256", "scale"): errs.append(f"{where}.{k}: unknown key (path, sha256, scale)")
+        sha = l.get("sha256")
+        if sha is not None and not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha)):
+            errs.append(f"{where}.sha256: expected 64 lowercase hex characters")
+        sc = l.get("scale")
+        if sc is not None:
+            if not isinstance(sc, (int, float)) or isinstance(sc, bool) or sc != sc:
+                errs.append(f"{where}.scale: expected a number")
+            elif sc != 1 and any(c in l["path"] for c in ":,"):
+                errs.append(f"{where}.path: a scaled LoRA path cannot contain ':' or ',' (llama-server FNAME:SCALE syntax)")
+
+
 def check_model(g, name, m, errs):
     if "mmproj_sha256" in m and "mmproj" not in m:
         errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
+    if "ple_sha256" in m and "ple" not in m:
+        errs.append(f"models.{name}.ple_sha256: requires ple")
+    check_loras(name, m, errs)
+    check_extra_args(name, m, errs)
+    if "tags" in m:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import storage
+        errs += storage.check_tags(m.get("tags"), f"models.{name}")
     pick = m.get("fetch_pick")
     if pick is not None and (not isinstance(pick, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", pick)):
         errs.append(f"models.{name}.fetch_pick: expected a lowercase model-pick name")
@@ -738,11 +816,19 @@ TYPES = {
                 "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian"}),
                  "derived_from": opt("any"),
                  "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
+                 # per-layer embedding (n-gram) table passed as --ple PATH (Qwen4 GSQ-RCO / UD shard 2); optional
+                 "ple": opt("str"), "ple_sha256": opt("sha"),
+                 # any number of LoRA adapters: [{path, sha256?, scale?}] -> --lora PATH / --lora-scaled PATH:SCALE
+                 "loras": opt("any"),
+                 # extra llama-server arguments appended in order: list of strings (e.g. ["-ot", "per_layer_token_embd=CPU"])
+                 "extra_args": opt("strlist"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
                  "class": opt("enum", choices=set(MODEL_CLASSES)),  # primary (default) | sidecar: see MODEL_CLASSES
-                 "text_roles": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
+                 "text_roles": opt("strlist"),
+                 # free-form lowercase [a-z0-9-] tags matched against storage.yaml root tags (scripts/storage.py)
+                 "tags": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
     "nodes": T({"model": req("ref", ref="models"), "host": req("ref", ref="hosts"), "runtime": req("ref", ref="runtimes"),
                 "ctx": req("int", min=1), "parallel": req("int", min=1),
                 "kv_type": req("enum", choices={"f16", "bf16", "q8_0", "q4_0", "f32"}), "flash_attn": req("bool"),

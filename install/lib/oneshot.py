@@ -88,6 +88,14 @@ def memory_reading(environ=None, meminfo_text=None, physmem_bytes=None):
             return avail, "available"
         if total:
             return total, "total"
+    if not physmem_bytes and meminfo_text is None:
+        # No /proc/meminfo (FreeBSD, macOS): ask the kernel for total memory in bytes.
+        try:
+            raw = subprocess.run(["sysctl", "-n", "hw.physmem"], capture_output=True, text=True,
+                                 timeout=5, check=False).stdout.strip()
+            physmem_bytes = int(raw) if raw.isdigit() else None
+        except (OSError, subprocess.TimeoutExpired):
+            physmem_bytes = None
     if physmem_bytes:
         return max(1, int(physmem_bytes) // (1024 * 1024)), "total"
     return None
@@ -472,7 +480,16 @@ def download_row(row, out_dir):
         return ""
     dest = os.path.join(out_dir, "models", row["file"])
     sys.stderr.write("oneshot: downloading %s\n" % row["file"])
+    _link = None
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts"))
+        import storage
+        dest, _link = storage.place_new_download(dest)
+    except Exception as exc:  # storage.yaml problems never block the tier download
+        sys.stderr.write("oneshot: storage roots not used: %s\n" % exc)
     fetch_verified(row["url"], dest, row["sha256"])
+    if _link:
+        storage.link_normal(dest, _link)
     sys.stderr.write("oneshot: saved %s\n" % dest)
     return dest
 

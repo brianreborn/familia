@@ -112,3 +112,19 @@ code-bootstraps applies the same rule to `config/models-preset.ini` with
 `scripts/check-card-defaults.py` (run by `scripts/check-manifests.sh`): `; override KEY: reason`
 and `; card-set: LABEL` comments in the section; keys the preset leaves unset are compared at
 llama.cpp's defaults.
+
+## Repairing a damaged download (`add-model.sh --repair`)
+
+When a downloaded GGUF is the right size but its sha256 no longer matches (for example
+after a disk wrote some blocks wrongly), repair it instead of downloading it again:
+
+    scripts/add-model.sh --fetch ORG/NAME@REV --file NAME.gguf --repair --repair-check   # report only
+    scripts/add-model.sh --fetch ORG/NAME@REV --file NAME.gguf --repair --repair-swap
+
+`scripts/repair_download.py` works for Xet-stored files. It chunks the local copy the way
+Xet does, compares each chunk's keyed blake3 hash with the chunk hashes in the Hugging Face
+dedup shards (a xorb no shard describes is checked whole against its xorb hash), and
+re-fetches only the chunks that differ with HTTP range requests. The repaired copy is
+written to a separate file (the models storage root when storage.yaml sets one) and must
+match the LFS sha256 before `--repair-swap` puts it in place; the damaged copy is removed
+only after the swapped file verifies again. Needs the `blake3` Python module.

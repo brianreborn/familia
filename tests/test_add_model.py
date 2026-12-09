@@ -6,6 +6,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import add_model  # noqa: E402
 
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "card_tree")
+SC117 = ("SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF", "4c39dde13d1b3a25f31e68e5464f377631d808e3")
+
+
+@pytest.fixture(autouse=True)
+def _no_network_card_tree(monkeypatch, tmp_path):
+    """Card-tree walks read recorded fixtures (or nothing), never the live Hub."""
+    import card_tree
+    monkeypatch.setattr(add_model, "CARD_TREE_SOURCE", lambda: card_tree.FixtureSource(str(tmp_path / "none")))
+
+
 MANIFEST = {"_comment": "test manifest", "llama_cpp": {"tag": "b1"}, "candidates": [
     {"role": "general", "pick": "default", "repo": "org/General-GGUF", "revision": "a" * 40,
      "file": "General-Q4_K_M.gguf", "quant": "Q4_K_M", "bytes": 1, "sha256": "0" * 64,
@@ -294,6 +305,15 @@ def test_hf_cache_snapshot_and_flags(env, tmp_path):
     e = manifest(env)["candidates"][-1]
     assert e["role"] == "coder" and e["repo"] == "org/X-GGUF" and e["aux"][0]["kind"] == "tokenizer"
     assert run(env, f, "--aux", "bogus=%s" % aux, "--dry-run") == 2
+    # repeatable LoRA adapters with an optional :SCALE
+    l1, l2 = tmp_path / "a-LoRA.gguf", tmp_path / "b-LoRA.gguf"
+    for l in (l1, l2):
+        write_gguf(l, {"general.architecture": "llama"})
+    assert run(env, "--repo", "org/X-GGUF", "--revision", "e" * 40, "--file", f, "--card", card,
+               "--lora", "%s:1.8" % l1, "--aux", "lora=%s" % l2, "--no-preset") == 0
+    loras = [a for a in manifest(env)["candidates"][-1]["aux"] if a["kind"] == "lora"]
+    by = {a["file"]: a for a in loras}
+    assert sorted(by) == ["a-LoRA.gguf", "b-LoRA.gguf"] and by["a-LoRA.gguf"]["scale"] == 1.8 and "scale" not in by["b-LoRA.gguf"]
 
 
 def test_hf_local_dir_metadata(env, tmp_path):
@@ -327,3 +347,89 @@ def test_no_args_not_a_tty(env, monkeypatch, capsys):
 def test_wrapper_help():
     r = subprocess.run(["bash", os.path.join(ROOT, "scripts", "add-model.sh"), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "--aux KIND=PATH" in r.stdout and "ROLE FILE.gguf" in r.stdout
+
+
+def _walk(repo, rev):
+    import card_tree
+    return card_tree.resolve(card_tree.walk(repo, rev, card_tree.FixtureSource(FIXTURES)))
+
+
+def test_card_tree_chain_and_fields_sc117():
+    r = _walk(*SC117)
+    assert [h["repo"] for h in r["chain"]] == [SC117[0], "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", "Qwen/Qwen4-35B-A3B"]
+    assert r["root"] == "Qwen/Qwen4-35B-A3B" and r["chain"][0]["relation"]
+    assert all(h["license"].get("license") == "apache-2.0" for h in r["chain"])
+    f = r["fields"]
+    assert f["min_llama_cpp"]["value"] == "b12971" and f["min_llama_cpp"]["source"].startswith(SC117[0] + "@4c39dde")
+    assert f["sampling"]["value"]["top-k"] == 20 and "@" in f["sampling"]["source"]      # ancestor fills the gap
+    assert any(x["kind"] == "ple" and x.get("sha256") for x in r["companions"])
+    assert any(x["kind"] == "ple" for x in r["required"])
+    assert not r["warnings"]
+
+
+def test_card_tree_network_failure_is_a_warning_and_cycles_stop():
+    import card_tree
+    r = card_tree.walk("org/missing", None, card_tree.FixtureSource(FIXTURES))
+    assert r["chain"] == [] and "not read" in r["warnings"][0]
+    assert card_tree.resolve(r)["root"] is None
+
+
+def test_cmdline_check_sc117_ple_and_ot_satisfied_and_strict(tmp_path):
+    import card_tree
+    r = _walk(*SC117)
+    ours = ["llama-server", "-m", "m.gguf", "--host", "127.0.0.1", "--port", "9", "-c", "16384", "-ngl", "0", "--jinja",
+            "--ple", "/x/ngram/Qwen4-35B-A3B-ngram-BF16.gguf", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "3"]
+    ok = card_tree.check_cmdline(r["commands"], ours)
+    assert {"--ple", "-ot"} <= {x["flag"] for x in ok["satisfied"]}
+    assert not ok["missing"] and {"--host", "-ngl"} <= {x["flag"] for x in ok["host"]}
+    bad = card_tree.check_cmdline(r["commands"], ["llama-server", "-m", "m.gguf", "--jinja"])
+    assert {"--ple", "-ot"} <= {x["flag"] for x in bad["missing"]}
+    rep = {"warnings": [], "inferred": [], "unknown": []}
+    args = argparse_ns(check_args_file=str(tmp_path / "a.txt"), check_graph=None, node=None)
+    (tmp_path / "a.txt").write_text("llama-server -m m.gguf --jinja")
+    _, failed = add_model.check_commands(args, r, rep)
+    assert failed and "IMPORTANT" in rep["warnings"][0]
+    args = argparse_ns(check_args_file=str(tmp_path / "a.txt"), check_graph=None, node=None,
+                       extra_arg=["-ot", "per_layer_token_embd=CPU", "--ple", "/x/ngram/Qwen4-35B-A3B-ngram-BF16.gguf"])
+    try:
+        add_model.check_commands(args, r, {"warnings": []})
+        assert False, "graph-owned --ple must be refused in --extra-arg"
+    except add_model.UsageError as e:
+        assert "owned by the graph" in str(e)
+    args.extra_arg = ["-ot", "per_layer_token_embd=CPU"]
+    check, failed = add_model.check_commands(args, r, {"warnings": []})
+    assert "-ot" in {x["flag"] for x in check["covered_by_extra_args"]} and "-ot" not in {x["flag"] for x in check["missing"]}
+
+
+def argparse_ns(**kw):
+    import argparse
+    return argparse.Namespace(**kw)
+
+
+# ---- --repair (scripts/repair_download.py): offline parts of the chunk-level repair
+def test_repair_hash_hex_roundtrip_and_shard_parse():
+    import struct
+    import repair_download as rd
+    h = bytes(range(32))
+    assert rd.hash_to_hex(h)[:16] == "0706050403020100"
+    assert rd.hex_to_hash(rd.hash_to_hex(h)) == h
+    xorb, c1, c2, key = b"\x11" * 32, b"\x22" * 32, b"\x33" * 32, b"\x44" * 32
+    body = rd.BOOKEND + b"\0" * 16                                   # empty file info section
+    body += xorb + struct.pack("<IIII", 0, 2, 300, 200)              # CAS block header
+    body += c1 + struct.pack("<IIII", 0, 100, 0, 0) + c2 + struct.pack("<IIII", 100, 200, 0, 0)
+    body += rd.BOOKEND + b"\0" * 16
+    footer = struct.pack("<9Q", 1, 48, 96, 0, 0, 0, 0, 0, 0) + key + b"\0" * (200 - 72 - 32)
+    shard = b"\0" * 32 + struct.pack("<QQ", 2, len(footer)) + body + footer
+    k, cas = rd.parse_shard(shard)
+    assert k == key and cas == {xorb: [(c1, 100), (c2, 200)]}
+
+
+def test_repair_cdc_bounds(tmp_path):
+    import random
+    import repair_download as rd
+    p = tmp_path / "data.bin"
+    p.write_bytes(random.Random(7).randbytes(1 << 20) + b"\0" * (300 * 1024))
+    lens = rd.cdc_lengths(str(p), str(tmp_path))
+    assert sum(lens) == p.stat().st_size
+    assert all(rd.MIN_CHUNK <= n <= rd.MAX_CHUNK for n in lens[:-1])
+    assert lens[-3] == rd.MAX_CHUNK                                  # the zero run is cut at the max size
