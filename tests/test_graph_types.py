@@ -609,6 +609,17 @@ def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
     has(x, "mmproj_sha256: requires mmproj")
 
 
+def test_model_extra_args_pass_through_and_refuse_owned_flags():
+    x = g()
+    name = x["nodes"]["lfm3-vision-chat-1"]["model"]
+    x["models"][name]["extra_args"] = ["-ot", "per_layer_token_embd=CPU"]
+    assert validate_graph.server_args(x, "lfm3-vision-chat-1")[-2:] == ["-ot", "per_layer_token_embd=CPU"]
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    x["models"][name]["extra_args"] = ["--port=9", "--api-key", "k", "--tools", "all", "-m", "x", "--temp", "1"]
+    errs = validate_graph.validate(x, check_files=False)[0]
+    assert sum("is owned by the graph" in e for e in errs) == 5
+
+
 def test_model_loras_validate_and_emit_server_args():
     x = g()
     name = x["nodes"]["lfm3-vision-chat-1"]["model"]
