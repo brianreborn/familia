@@ -4,7 +4,7 @@ The live policy is `install/lib/model-tier.sh` (catalog: `install/lib/models.tsv
 
 ## Memory policy (on-demand swap, not drop-tiers)
 
-MiniCPM5-1B is the default text/coding model on every phone (`text_default=yes`). LFM3 text tends to loop, so the Note9 (and any larger-RAM Termux host) also defaults to MiniCPM5. LFM3 text, VL, and audio stay on disk and are swapped in for vision/audio requests or an explicit LFM3 ask.
+LFM3 is the default text/coding model on every phone tier, small included (`text_default=yes`; Brian 2026-12-09). MiniCPM5-1B is an option, swapped in on an explicit ask. VL and audio stay on disk and are swapped in for vision/audio requests.
 
 Classes (`models.tsv` `class` column):
 
@@ -53,8 +53,8 @@ Values are from `/workspace/reviews/lfm3-loops-20261207.md` and are written into
 
 | tier | key | ctx | batch/ubatch | threads | think | need MiB |
 |---|---|---|---|---|---|---|
-| small | minicpm5 (default text) | 16384 | 256/128 | 2 | off | 1297 |
-| small | lfm3 (review, swap-in) | 16384 | 256/128 | 2 | off | 1528 |
+| small | minicpm5 (option) | 16384 | 256/128 | 2 | off | 1297 |
+| small | lfm3 (default text) | 16384 | 256/128 | 2 | off | 1528 |
 | medium | lfm3 (default text) | 16384 | 512/256 | 2 | off | 1528 |
 | medium | minicpm5 (triage) | 16384 | 512/256 | 2 | off | 1297 |
 | medium | lfm3vl | 4096 | 512/256 | 2 | off | 1803 |

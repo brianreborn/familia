@@ -116,7 +116,7 @@ _res=$(cfg_get resident "")
 printf 'MemAvailable now: %s MiB (last pick: %s MiB)\n' "${AVAIL:--}" "${MEM:--}"
 printf 'headroom: %s MiB | sidecar budget: %s MiB (reserved first, always resident, never evicted by a primary swap)\n'   "$(stack_headroom_mib)" "$_side"
 printf 'primary budget: %s MiB | models-max: %s | preload: %s | resident: %s\n'   "$_pbud" "$_mmax" "${_preload:--}" "${_res:--}"
-printf 'default text: %s (class primary). LFM3 text is swapped in only on an explicit ask.\n' "$(default_text_key)"
+printf 'default text: %s (class primary). MiniCPM5 text is swapped in only on an explicit ask.\n' "$(default_text_key)"
 [ -n "$TIER" ] && ok "active label: $TIER  text=$TEXT_KEY vision=$VISION audio=$AUDIO  models-max=$_mmax" || wn "no start label recorded (run start.sh)"
 [ -n "$REASON" ] && printf '      why: %s\n' "$REASON"
 # reserved sidecar slot
@@ -143,8 +143,8 @@ report_model() {
 }
 
 hd "models on disk"
-report_model minicpm5 "default-text"
-report_model lfm3 "lfm3-text"
+report_model lfm3 "default-text"
+report_model minicpm5 "optional-text"
 report_model lfm3vl vision
 report_model lfm3audio audio
 
@@ -174,7 +174,7 @@ report_server() {
 }
 
 hd "servers (loopback)"
-report_server text "$TEXT_PORT" "$FW_STATE/llama.pid" on "${TEXT_KEY:-minicpm5}"
+report_server text "$TEXT_PORT" "$FW_STATE/llama.pid" on "${TEXT_KEY:-$(default_text_key)}"
 report_server vision "$VIS_PORT" "$FW_STATE/vision.pid" "$VISION" lfm3vl
 report_server audio "$AUD_PORT" "$FW_STATE/audio.pid" "$AUDIO" lfm3audio
 _kf=$(key_file_for "$TEXT_PORT")

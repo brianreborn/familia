@@ -157,7 +157,7 @@ if [ -n "$LOAD" ]; then
 fi
 resident_write "$NEW"
 # refresh flags
-TEXT_KEY=$(cfg_get text-model minicpm5)
+TEXT_KEY=$(cfg_get text-model "$(default_text_key)")
 case " $NEW " in
   *" lfm3 "*) TEXT_KEY=lfm3 ;;
   *" minicpm5 "*) TEXT_KEY=minicpm5 ;;

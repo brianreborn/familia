@@ -34,7 +34,7 @@ if ! have curl || ! have git || ! have tar; then
 fi
 
 say "overlay: $ARCHIVE"
-say "default text/coding model is MiniCPM5-1B. LFM3 text, VL and audio stay on disk and swap in on demand."
+say "default text/coding model is LFM3 on every tier. MiniCPM5-1B is an option (--model minicpm5); VL and audio stay on disk and swap in on demand."
 say "sidecars (router/etc.) are a reserved always-resident budget, subtracted before the primary swap pool."
 say "setup prints sizes and MemAvailable before any download, and will also shallow-clone familia from GitHub."
 
