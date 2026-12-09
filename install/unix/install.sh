@@ -574,15 +574,26 @@ cat > "$LAUNCHER" <<EOS
 #!/bin/sh
 # familia-start: unified node launcher ($PREFIX)
 set -eu
-: "\${FAMILIA_MODEL:?set FAMILIA_MODEL to a GGUF file path or a model name in $MODELS_DIR}"
-M="\$FAMILIA_MODEL"
-[ -f "\$M" ] || M="$MODELS_DIR/\$FAMILIA_MODEL"
-
 B="$BIN_DIR/llama-server"
 if [ ! -x "\$B" ]; then
   B=\$(command -v llama-server 2>/dev/null || true)
 fi
 [ -n "\$B" ] && [ -x "\$B" ] || { echo "familia-start: llama-server executable not found" >&2; exit 2; }
+
+# Default: the host graph is the input. Model, port, tools grant, UI config and API key come from it
+# (scripts/start_graph.py, same path as every graph host); nothing is set by hand. Fail-closed roles,
+# graph opt-outs, loopback-only tools and the key requirement are enforced there.
+# FAMILIA_MODEL is an optional one-off override (a bare llama-server on that model), never required.
+if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  [ "\$#" -eq 0 ] && [ -z "\${FAMILIA_EXTRA:-}" ] || { echo "familia-start: graph mode takes no extra arguments; set them on the graph node (or set FAMILIA_MODEL for a one-off server)" >&2; exit 2; }
+  _R="$REPO_DIR"; _O="\${XDG_CONFIG_HOME:-\$HOME/.config}/familia/generated"
+  [ -f "\$_R/scripts/start_graph.py" ] || { echo "familia-start: \$_R/scripts/start_graph.py missing; re-run the installer" >&2; exit 2; }
+  _s=\$(python3 "\$_R/install/lib/host-graph.py" --repo "\$_R" --bin "\$B" --out "\$_O") || { echo "familia-start: could not write the host graph (needs python3 with PyYAML); re-run the installer" >&2; exit 2; }
+  FAMILIA_GENERATED_DIR="\$_O"; export FAMILIA_GENERATED_DIR
+  exec python3 "\$_R/scripts/start_graph.py" --graph "\$_O/graph-\$_s.yaml" --host "\$_s"
+fi
+M="\$FAMILIA_MODEL"
+[ -f "\$M" ] || M="$MODELS_DIR/\$FAMILIA_MODEL"
 
 echo "familia-start: logs to stdout/stderr" >&2
 
@@ -831,7 +842,7 @@ say "installation completed successfully."
 say "prefix root: $PREFIX"
 say "active symlink: $SYMLINK_PREFIX"
 if [ "$NO_START" = 1 ]; then
-  say "stopped after setup (--no-start). Start with: FAMILIA_MODEL=model.gguf $LAUNCHER"
+  say "stopped after setup (--no-start). Start with: $LAUNCHER (reads the host graph; FAMILIA_MODEL=model.gguf is an optional one-off override)"
 elif [ -f "$PREFIX/start.sh" ]; then
   say "starting FAMILIA..."
   exec sh "$PREFIX/start.sh"
