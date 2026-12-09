@@ -24,7 +24,7 @@ PREFIX=${FAMILIA_PREFIX:-$HOME/.local/share/familia}
 BIN_DIR=${FAMILIA_BIN_DIR:-$HOME/.local/bin}
 REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 # Pinned familia release commit; bump together with this file's published SHA256.
-FAMILIA_REF=1c5cba46e6f3b4cc1f010e72dbe6fc9a11ab51b2
+FAMILIA_REF=6684eb70c9beeadba6ceb3a1b6b61e18e876eb76
 REF=$FAMILIA_REF
 # Minimum llama.cpp source baseline from the brianreborn tracking fork.
 # Newer builds are acceptable; this baseline is built only when no suitable runtime exists.
