@@ -345,6 +345,7 @@ if [ -z "\${FAMILIA_MODEL:-}" ]; then
   FAMILIA_GENERATED_DIR="\$_O"; export FAMILIA_GENERATED_DIR
   exec python3 "\$_R/scripts/start_graph.py" --graph "\$_O/graph-\$_s.yaml" --host "\$_s"
 fi
+echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
 M="\$FAMILIA_MODEL"; [ -f "\$M" ] || M="$PREFIX/models/\$FAMILIA_MODEL"
 echo "familia-start: logs: this terminal (stdout/stderr; under systemd: journalctl --user -u familia-node)" >&2
 # F-6 + Boundary Reviewer items: FAMILIA_EXTRA (whitespace-split) and the launcher's own argv ("\$@") are checked
@@ -626,5 +627,15 @@ if [ -f "$GUM_SH" ]; then
     XDG_BIN_HOME=$BIN_DIR sh "$GUM_SH" $GF || say "warning: gum not installed; retry: sh $GUM_SH  (legacy: ./familia --legacy-menu)"
   fi
 fi
+# Storage roots (~/.config/familia/storage.yaml, scripts/storage.py): written once, never overwritten.
+_st_repo="$REPO"
+if [ -f "$_st_repo/scripts/storage.py" ]; then
+  if [ "${DRY:-0}" = 1 ]; then
+    python3 "$_st_repo/scripts/storage.py" setup --dry-run || true
+  else
+    python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
+  fi
+fi
+
 say "done. start with: familia-start (reads the host graph in ~/.config/familia/generated; FAMILIA_MODEL=x.gguf is an optional one-off override; loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
 say "what now: run $PREFIX/repo/familia for the Charm/gum home (Talk to the protomodel). Quick start: $PREFIX/repo/QUICKSTART.md"

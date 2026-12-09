@@ -239,6 +239,7 @@ if [ -z "\${FAMILIA_MODEL:-}" ]; then
   [ -n "\$_h" ] || _h=\$($PY -c '$HOSTRES' "\$_R") || exit 2
   exec $PY "\$_R/scripts/start_graph.py" --host "\$_h"
 fi
+echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
 M="\$FAMILIA_MODEL"
 # B4: a bare name under models/, or an absolute existing file; never "..".
 case "/\$M/" in */../*) echo "familia-start: FAMILIA_MODEL must not contain .." >&2; exit 2 ;; esac
@@ -400,5 +401,15 @@ exec "\$B" -m "\$M" --host "\$H" --port "\$_port" --api-key-file "\$KF" -c "\${F
 EOS
   chmod 0755 "$LAUNCH.tmp.$$" && mv "$LAUNCH.tmp.$$" "$LAUNCH"
 fi
+# Storage roots (~/.config/familia/storage.yaml, scripts/storage.py): written once, never overwritten.
+_st_repo="$PREFIX/repo"
+if [ -f "$_st_repo/scripts/storage.py" ]; then
+  if [ "${DRY:-0}" = 1 ]; then
+    python3 "$_st_repo/scripts/storage.py" setup --dry-run || true
+  else
+    python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
+  fi
+fi
+
 say "done. start: $LAUNCH (reads the host graph; FAMILIA_MODEL=x.gguf is an optional one-off override)"
 say "autostart (optional, rootless): crontab -e, add: @reboot $LAUNCH"

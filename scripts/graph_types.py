@@ -8,6 +8,7 @@ See docs/graph-types.md.
 import ipaddress
 import os
 import re
+import sys
 from box_archetypes import HOST_KINDS, OBSOLETE_HOST_KINDS  # noqa: E402
 
 # ---- field specs -----------------------------------------------------------
@@ -235,6 +236,10 @@ def check_model(g, name, m, errs):
         errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
     if "ple_sha256" in m and "ple" not in m:
         errs.append(f"models.{name}.ple_sha256: requires ple")
+    if "tags" in m:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import storage
+        errs += storage.check_tags(m.get("tags"), f"models.{name}")
     pick = m.get("fetch_pick")
     if pick is not None and (not isinstance(pick, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", pick)):
         errs.append(f"models.{name}.fetch_pick: expected a lowercase model-pick name")
@@ -746,7 +751,9 @@ TYPES = {
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
                  "class": opt("enum", choices=set(MODEL_CLASSES)),  # primary (default) | sidecar: see MODEL_CLASSES
-                 "text_roles": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
+                 "text_roles": opt("strlist"),
+                 # free-form lowercase [a-z0-9-] tags matched against storage.yaml root tags (scripts/storage.py)
+                 "tags": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
     "nodes": T({"model": req("ref", ref="models"), "host": req("ref", ref="hosts"), "runtime": req("ref", ref="runtimes"),
                 "ctx": req("int", min=1), "parallel": req("int", min=1),
                 "kv_type": req("enum", choices={"f16", "bf16", "q8_0", "q4_0", "f32"}), "flash_attn": req("bool"),

@@ -444,6 +444,10 @@ def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety
             if model_path and not model_path.is_absolute():
                 model_path = ROOT / model_path
             if model_path and not model_path.is_file():
+                import storage as _storage
+                _dangling = _storage.dangling_link_error(str(model_path))
+                if _dangling:
+                    raise StartupError(f"model for node {name}: {_dangling}")
                 raise StartupError(
                     f"model for node {name} is missing: {model_arg}. "
                     f"Next step: place the GGUF at that path, or fetch with "

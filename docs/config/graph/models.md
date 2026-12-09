@@ -31,6 +31,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-MODELS-014 | `fetch_pick` | opt | str | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/start_graph.py` |
 | CFG-GRAPH-MODELS-016 | `ple` | opt | str | — | IMPLEMENTED | `scripts/add_model.py`, `scripts/graph_types.py`, `scripts/start_graph.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-MODELS-017 | `ple_sha256` | opt | sha | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-MODELS-018 | `tags` | opt | strlist | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/storage.py` |
 | CFG-GRAPH-MODELS-007 | `db` | opt | str | — | IMPLEMENTED | `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/licenses.py`, `scripts/model_db.py`, `scripts/model_pick.py`, `scripts/protograph.py` +1 |
 | CFG-GRAPH-MODELS-008 | `notes` | opt | str | — | IMPLEMENTED | `scripts/add_model.py`, `scripts/bench_guard.py`, `scripts/box_archetypes.py`, `scripts/graph_samples.py`, `scripts/graph_types.py`, `scripts/licenses.py` +5 |
 | CFG-GRAPH-MODELS-010 | `tool_calls` | opt | bool | — | IMPLEMENTED | `scripts/graph_router.py`, `scripts/graph_types.py`, `scripts/hermes_harness.py`, `scripts/loop_guard.py`, `scripts/probe_tool_roundtrip.py`, `scripts/validate_graph.py` |
