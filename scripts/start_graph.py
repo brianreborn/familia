@@ -501,6 +501,8 @@ def ensure_local_models(root, graph, nodes, env):
         paths = [model["gguf"]]
         if model.get("mmproj"):
             paths.append(model["mmproj"])
+        if model.get("ple"):
+            paths.append(model["ple"])
         if any(
             not (Path(path).expanduser() if Path(path).expanduser().is_absolute()
                  else root / Path(path).expanduser()).is_file()
@@ -524,6 +526,8 @@ def ensure_local_models(root, graph, nodes, env):
             paths = [model["gguf"]]
             if model.get("mmproj"):
                 paths.append(model["mmproj"])
+            if model.get("ple"):
+                paths.append(model["ple"])
             for path in paths:
                 expanded = Path(path).expanduser()
                 if not (expanded if expanded.is_absolute() else root / expanded).is_file():

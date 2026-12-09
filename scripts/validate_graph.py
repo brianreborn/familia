@@ -255,6 +255,16 @@ def validate(graph, check_files=True, host=None):
                         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
                     if h.hexdigest() != m["mmproj_sha256"]:
                         errs.append(f"models.{n['model']}: mmproj sha256 mismatch ({h.hexdigest()})")
+        if m.get("ple"):
+            ple_path = os.path.expanduser(m["ple"])
+            if not os.path.isfile(ple_path):
+                errs.append(f"nodes.{name}: ple file not found: {ple_path}")
+            elif m.get("ple_sha256") and "--verify-sha" in sys.argv:
+                h = hashlib.sha256()
+                with open(ple_path, "rb") as f:
+                    for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+                if h.hexdigest() != m["ple_sha256"]:
+                    errs.append(f"models.{n['model']}: ple sha256 mismatch ({h.hexdigest()})")
         try: meta = gguf_meta(path)
         except Exception as e: errs.append(f"nodes.{name}: cannot read GGUF: {e}"); continue
         arch = meta.get("general.architecture")
@@ -1042,6 +1052,8 @@ def server_args(graph, name):
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
     if m.get("mmproj"):
         a += ["--mmproj", os.path.expanduser(m["mmproj"])]
+    if m.get("ple"):
+        a += ["--ple", os.path.expanduser(m["ple"])]
     if n["offload"]["ngl"]: a += ["-sm", n["offload"]["split"], "-mg", str(n["offload"]["main_gpu"])]
     if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")
