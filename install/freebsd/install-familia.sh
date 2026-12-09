@@ -86,7 +86,9 @@ if [ "$OS" != FreeBSD ]; then
   say "note: $OS is not FreeBSD; continuing (dry-run/test mode)"
 fi
 [ "$(id -u)" != 0 ] || die "do not run as root; this is a user-scope installer (use --auto-deps for pkg)"
-_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+_flib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
+# Standalone download (fetch/curl of this file): no install/lib beside it; use an existing checkout.
+[ -f "$_flib/call-oneshot.sh" ] || _flib="$PREFIX/repo/install/lib"
 # shellcheck disable=SC1091
 . "$_flib/call-oneshot.sh"
 call_oneshot "$DRY" "$_flib/oneshot.sh" || die "one-shot graph step failed"
