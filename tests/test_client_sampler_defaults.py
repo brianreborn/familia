@@ -70,3 +70,32 @@ def test_hermes_aux_chat_is_the_quick_role_thinking_off_and_no_sampler(monkeypat
     assert [t["function"]["name"] for t in body["tools"]] == list(hh.vg.DEFAULT_SERVER_TOOLS)
     hh.chat("http://example.invalid/v1", "alias", [{"role": "user", "content": "x"}])
     assert "tools" not in seen["body"]
+
+
+LFM3_TEXT_DEFAULTS = {"temp": 0.1, "top-k": 50, "top-p": 1.0, "min-p": 0.0, "repeat-penalty": 1.1}
+LFM3_TEXT_DB = "AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M"
+
+
+def test_lfm3_text_server_defaults_match_liquid_validated_set():
+    """LFM3-1.7B (AtomicChat uncensored build; its card states no sampling): Liquid AI's validated
+    llama.cpp defaults temp 0.1, top_k 50, top_p 1.0, min_p 0.0, repeat_penalty 1.1
+    (docs.liquid.ai/deployment/on-device/llama-cpp/chat). llama.cpp's own top-p 0.95 / min-p 0.05
+    must not leak in, so both the graph path (registry) and the phone catalog (models.tsv) pin them."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import model_db
+    e = model_db.load(LFM3_TEXT_DB)
+    assert {k: float(v) for k, v in e["card_defaults"].items()} == LFM3_TEXT_DEFAULTS
+    g = {"runtimes": {"rt": {"kind": "llama-server"}}, "nodes": {"n": {"model": "m", "runtime": "rt", "ctx": 16384}}}
+    argv = model_db.node_params(g, "n", e)[0]
+    got = {argv[i]: float(argv[i + 1]) for i in range(len(argv) - 1) if argv[i] in
+           ("--temp", "--top-k", "--top-p", "--min-p", "--repeat-penalty")}
+    assert got == {"--" + k: v for k, v in LFM3_TEXT_DEFAULTS.items()}
+    hdr, row = None, None
+    for line in open(os.path.join(ROOT, "install", "lib", "models.tsv")):
+        cols = line.rstrip("\n").lstrip("#").split("\t")
+        if hdr is None and cols[0] == "key":
+            hdr = cols
+        elif hdr and cols[0] == "lfm3":
+            row = dict(zip(hdr, cols))
+    tsv = {"temp": "temperature", "top-k": "top_k", "top-p": "top_p", "min-p": "min_p", "repeat-penalty": "repeat_penalty"}
+    assert {k: float(row[c]) for k, c in tsv.items()} == LFM3_TEXT_DEFAULTS
