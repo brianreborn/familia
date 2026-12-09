@@ -414,3 +414,22 @@ def test_update_reports_a_stale_checkout_instead_of_exiting_quietly(tmp_path):
     assert proc.stderr.strip() != ""
     assert "install/lib" in proc.stderr
     assert "source_tier 2>/dev/null" not in (worker / "update.sh").read_text(encoding="utf-8")
+
+
+def test_phone_role_graph_reproduces_worker_flags(tmp_path):
+    """The serve scripts exec start_graph.py: the role graph yields today's sampler, tuning and tools."""
+    import subprocess, sys
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = tmp_path / "graph-phone.yaml"
+    flags = ("--jinja --temp 0.1 --top-p 1.0 --top-k 50 --min-p 0.0 --repeat-penalty 1.1 --repeat-last-n 64 "
+             "--no-reasoning-preserve -ctk f16 -ctv f16 --tools read_file,get_info --reasoning off -b 512 -ub 256 -t 3")
+    subprocess.run([sys.executable, os.path.join(repo, "install/termux/worker/phone_graph.py"), "--repo", repo, "--out", str(out),
+                    "--role", "text-lfm3", "--key", "lfm3", "--model", str(tmp_path / "m.gguf"), "--port", "18114",
+                    "--ctx", "16384", "--ngl", "0", "--bin", "/usr/bin/llama-server", "--flags", flags], check=True,
+                   env=dict(os.environ, HOME=str(tmp_path)))
+    r = subprocess.run([sys.executable, os.path.join(repo, "scripts/validate_graph.py"), "--no-files", "--graph", str(out),
+                        "--host", "phone", "--args", "text-lfm3"], capture_output=True, text=True, env=dict(os.environ, HOME=str(tmp_path)))
+    argv = r.stdout.split()
+    assert r.returncode == 0, r.stderr
+    for want in ("--repeat-last-n", "64", "--tools", "all", "-ub", "256", "--reasoning", "off", "--repeat-penalty", "1.1", "-t", "3", "--alias", "text-lfm3"):
+        assert want in argv, want
