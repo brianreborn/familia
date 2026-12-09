@@ -10,7 +10,7 @@
 #   forge.sh runner-url                 URL the runner registers against
 #   forge.sh dispatch WORKFLOW REF k=v… start a workflow run
 #
-# Env: SWARM_REPO (owner/name; default $GITHUB_REPOSITORY), SWARM_FORGE_URL.
+# Env: SWARM_REPO (owner/name; default $GITHUB_REPOSITORY, else the first SWARM_PROJECTS entry in swarm-pull.conf), SWARM_FORGE_URL.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 kind=${SWARM_FORGE:-}
@@ -22,6 +22,11 @@ if [ -z "$kind" ]; then
 fi
 kind=${kind:-github}
 [ -f "$here/forge/$kind.sh" ] || { echo "forge.sh: no adapter for '$kind'" >&2; exit 2; }
+# default repo: first SWARM_PROJECTS entry in swarm-pull.conf (a file, not the environment), else familia
+if [ -z "${SWARM_REPO:-}" ] && [ -z "${GITHUB_REPOSITORY:-}" ]; then
+	_conf=${SWARM_HOME:-$HOME/swarm}/swarm-pull.conf
+	[ -f "$_conf" ] && SWARM_REPO=$(sed -n 's/^\(export \)\{0,1\}SWARM_PROJECTS=//p' "$_conf" | tail -n1 | tr -d "'\"" | cut -d, -f1 | cut -d: -f1)
+fi
 SWARM_REPO=${SWARM_REPO:-${GITHUB_REPOSITORY:-brianreborn/familia}}
 export SWARM_REPO
 . "$here/forge/$kind.sh"

@@ -512,6 +512,8 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `scripts/menu_input.py` | key input layer (#733 M2) the arrow-key menu imports; probe/decode subcommands are for the menu and tests |
 | `scripts/inference_opt_agent.py` | agent loop: a tool-enabled local model runs the inference-optimisation skill steps on another host over ssh; run by hand |
+| `scripts/swarm_jobs.py` | queue a job for the swarm workers; reached as familia swarm, familia remote and familia swarm list (docs/swarm-job-transport.md) |
+| `scripts/familia-job` | sshd forced command for the swarm job transport (enqueues one job, nothing else) |
 | `scripts/tdd_loop.py` | TDD loop: a tool-enabled local model fixes a failing existing test on another host over ssh; run by hand beside adv.inference-opt |
 | `install/lib/preflight.sh` | sourced by install.sh: tools, locale, disk and memory checks before anything changes |
 | `install/lib/llama-runtime.sh` | sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0) |

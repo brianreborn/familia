@@ -36,3 +36,11 @@ hosts:
 #     addr: 192.0.2.55
 #     user: your-linux-user
 #     port: 22
+
+# Swarm job transport (docs/swarm-job-transport.md). Public host keys only.
+# swarm_jobs:
+#   me: linux-55
+#   identity: ~/.ssh/familia-job
+#   nexus: [miryam]
+#   lan: {linux-55: home, miryam: home}
+#   host_keys: {miryam: "ssh-ed25519 AAAA..."}

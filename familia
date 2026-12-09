@@ -66,6 +66,9 @@ case "$1" in
     shift
     exec bash "$ROOT/familia-menu.sh" "$@"
     ;;
+  /swarm|/remote)
+    w=${1#/}; shift; set -- "$w" "$@"
+    ;;
   /?*)
     w=${1#/}; shift; set -- search "$w" "$@"
     ;;
