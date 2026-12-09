@@ -7,8 +7,8 @@
   swarm_jobs.py list                          pending, running, done, failed counts
 
   familia swarm --to HOST ...                 send the job to a peer worker over ssh (see docs/swarm-job-transport.md)
-  swarm_jobs.py submit [--peer NAME]          receiver side: read one job on stdin, enqueue it (forced command)
-  swarm_jobs.py authorized-key --peer NAME --pubkey FILE [--bin CMD]   print the locked-down authorized_keys line
+  swarm_jobs.py submit --key-id NAME          receiver side: read one job on stdin, enqueue it (forced command)
+  swarm_jobs.py authorized-key --key-id NAME --pubkey FILE [--bin CMD] [--from PATTERNS]   print the locked-down authorized_keys line
 
 One file per job in <jobs dir>/pending; the worker's result appears beside it in
 <jobs dir>/done/<id>.result. Jobs dir: SWARM_JOBS_DIR in ~/swarm/swarm-pull.conf
@@ -19,6 +19,7 @@ import os
 import re
 import secrets
 import shlex
+import stat
 import subprocess
 import sys
 import time
@@ -50,76 +51,191 @@ def jobs_dir():
     return Path(raw).expanduser() if raw else swarm_home() / "jobs"
 
 
-def enqueue(kind, text, project="familia", origin=None):
+def _safe_dir(d):
+    """Spool dirs: real directories (no symlinks), owned by us, 0700."""
+    d.mkdir(parents=True, exist_ok=True, mode=0o700)
+    st = os.lstat(str(d))
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise OSError("unsafe spool dir %s" % d.name)
+    if st.st_mode & 0o077:
+        os.chmod(str(d), 0o700)
+    return d
+
+
+def _write_new(path, text):
+    """Create path whole or not at all: O_EXCL|O_NOFOLLOW temp, fsync, rename in one dir."""
+    tmp = path.with_name(".%s.%s.tmp" % (path.name, secrets.token_hex(4)))
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(str(tmp), str(path))
+
+
+def enqueue(kind, text, project="familia", origin=None, extra=None):
     base = jobs_dir()
-    pend = base / "pending"
+    _safe_dir(base)
     for sub in ("pending", "running", "done", "failed"):
-        (base / sub).mkdir(parents=True, exist_ok=True, mode=0o700)
-    jid = "%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3))
+        _safe_dir(base / sub)
+    pend = base / "pending"
+    jid = "%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3))  # server-assigned, never client
     job = {"project": project, "kind": kind, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
            "status": "pending", ("prompt" if kind == "prompt" else "command"): text}
     if origin:
         job["origin"] = origin
-    tmp = pend / (".%s.tmp" % jid)
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(json.dumps(job, indent=2, sort_keys=True) + "\n")
-    os.replace(str(tmp), str(pend / (jid + ".job")))  # appears whole or not at all
+    job.update(extra or {})
+    _write_new(pend / (jid + ".job"), json.dumps(job, indent=2, sort_keys=True) + "\n")
     return jid, base / "done" / (jid + ".result")
 
 
 # ---- peer transport (docs/swarm-job-transport.md) ---------------------------
 PEER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 PROJECT_RE = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
+CKEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$")
+RID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 MAX_PENDING = 200
+MAX_STDIN = 65536
+
+
+class Refused(Exception):
+    """code is what the remote submitter sees; detail stays in the local log."""
+    def __init__(self, code, detail):
+        Exception.__init__(self, detail)
+        self.code = code
+
+
+def _conf_int(key, default):
+    try:
+        return int(conf_value(key) or default)
+    except ValueError:
+        return default
+
+
+def _jlog(key, jid, size, outcome):
+    """Local submit log: key id, job id, size, outcome. Never payloads."""
+    try:
+        base = _safe_dir(jobs_dir())
+        fd = os.open(str(base / "submit.log"), os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "a") as f:
+            f.write("%s key=%s job=%s bytes=%d %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), key, jid or "-", size, outcome))
+    except OSError:
+        pass
+
+
+def _rate_ok(key):
+    """Token bucket per submitter key id (SWARM_JOBS_BURST, SWARM_JOBS_PER_MIN in swarm-pull.conf)."""
+    burst = max(1, _conf_int("SWARM_JOBS_BURST", 10))
+    per_min = max(1, _conf_int("SWARM_JOBS_PER_MIN", 10))
+    d = _safe_dir(jobs_dir() / ".rate")
+    p = d / key
+    now = time.time()
+    tokens, last = float(burst), now
+    try:
+        if not p.is_symlink():
+            tokens, last = (float(x) for x in p.read_text().split()[:2])
+    except (OSError, ValueError):
+        pass
+    tokens = min(float(burst), tokens + max(0.0, now - last) * per_min / 60.0)
+    if tokens < 1.0:
+        return False
+    _write_new(p, "%f %f\n" % (tokens - 1.0, now))
+    return True
+
+
+def parse_job(raw):
+    """Strict schema for a peer job. Raises Refused."""
+    if len(raw) > MAX_STDIN:
+        raise Refused("bad-request", "job too large")
+    try:
+        obj = json.loads(raw.decode("utf-8", "strict"))
+    except (UnicodeDecodeError, ValueError):
+        raise Refused("bad-request", "not UTF-8 JSON")
+    if not isinstance(obj, dict) or set(obj) - {"project", "kind", "prompt", "command", "context_key", "request_id"}:
+        raise Refused("bad-request", "unexpected fields")
+    kind, project = obj.get("kind"), obj.get("project")
+    if kind == "command":
+        raise Refused("policy", "remote command jobs are not accepted")
+    text = obj.get("prompt")
+    if kind != "prompt" or not isinstance(text, str) or not text.strip() or len(text) > 8000 or "command" in obj:
+        raise Refused("bad-request", "bad kind or text")
+    if not isinstance(project, str) or not PROJECT_RE.match(project):
+        raise Refused("bad-request", "bad project")
+    for k, rx in (("context_key", CKEY_RE), ("request_id", RID_RE)):
+        if k in obj and not (isinstance(obj[k], str) and rx.match(obj[k]) and ".." not in obj[k]):
+            raise Refused("bad-request", "bad " + k)
+    return obj
 
 
 def submit(args):
-    """Receiver. Run by sshd as the forced command: reads one job on stdin and
-    only enqueues it. SSH_ORIGINAL_COMMAND is never run or parsed."""
-    peer = None
-    if args[:1] == ["--peer"] and len(args) >= 2:
-        peer = args[1]
-        if not PEER_RE.match(peer):
-            sys.stderr.write("submit: bad peer name\n")
-            return 2
-    raw = sys.stdin.read(65537)
-    try:
-        if len(raw) > 65536:
-            raise ValueError("job too large")
-        obj = json.loads(raw)
-        if not isinstance(obj, dict) or set(obj) - {"project", "kind", "prompt", "command"}:
-            raise ValueError("unexpected fields")
-        kind, project = obj.get("kind"), obj.get("project")
-        field = {"prompt": "prompt", "command": "command"}.get(kind)
-        text = obj.get(field) if field else None
-        if not field or not isinstance(text, str) or not text.strip() or len(text) > 8000:
-            raise ValueError("bad kind or text")
-        if not isinstance(project, str) or not PROJECT_RE.match(project):
-            raise ValueError("bad project")
-    except ValueError as e:
-        sys.stderr.write("submit: refused: %s\n" % e)
+    """Receiver. Run by sshd as the forced command baked into one key's line:
+        restrict,command="familia-job submit --key-id K" ssh-ed25519 ...
+    argv is the only identity; SSH_ORIGINAL_COMMAND and the payload are never
+    trusted for it. Reads at most 64 KiB, enqueues one job, never spawns work."""
+    if len(args) != 2 or args[0] not in ("--key-id", "--peer") or not PEER_RE.match(args[1]):
+        sys.stderr.write("submit: refused: policy\n")
+        _jlog("-", None, 0, "refused policy: bad argv")
         return 2
-    pend = jobs_dir() / "pending"
-    pend.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if len(list(pend.glob("*.job"))) >= MAX_PENDING:
-        sys.stderr.write("submit: refused: queue full\n")
+    key = args[1]
+    raw = sys.stdin.buffer.read(MAX_STDIN + 1)
+    jid = None
+    try:
+        obj = parse_job(raw)
+        base = _safe_dir(jobs_dir())
+        pend = _safe_dir(base / "pending")
+        rid = obj.get("request_id")
+        req = _safe_dir(base / ".req") / ("%s__%s" % (key, rid)) if rid else None
+        if req is not None and req.is_file() and not req.is_symlink() and time.time() - req.stat().st_mtime < 86400:
+            jid = req.read_text().strip()  # sender retry after a timeout: same job, never run twice
+            _jlog(key, jid, len(raw), "dedupe")
+            print("queued %s" % jid)
+            return 0
+        names = [n for n in os.listdir(str(pend)) if n.endswith(".job")]
+        if len(names) >= MAX_PENDING:
+            raise Refused("busy", "queue full")
+        mine = 0
+        for n in names:
+            try:
+                if json.loads((pend / n).read_text()).get("origin") == key:
+                    mine += 1
+            except (OSError, ValueError):
+                pass
+        if mine >= max(1, _conf_int("SWARM_JOBS_PER_SUBMITTER", 20)):
+            raise Refused("busy", "submitter pending cap")
+        if not _rate_ok(key):
+            raise Refused("busy", "submitter rate")
+        extra = {"tools": "none"}  # remote payload is untrusted model input: never inherits tools
+        if obj.get("context_key"):
+            extra["context_key"] = "%s/%s" % (key, obj["context_key"])  # namespaced by submitter
+        if rid:
+            extra["request_id"] = rid
+        jid, _result = enqueue("prompt", obj["prompt"], obj["project"], origin=key, extra=extra)
+        if req is not None:
+            _write_new(req, jid + "\n")
+    except Refused as e:
+        sys.stderr.write("submit: refused: %s\n" % e.code)
+        _jlog(key, jid, len(raw), "refused %s: %s" % (e.code, e))
+        return 3 if e.code == "busy" else 2
+    except OSError as e:
+        sys.stderr.write("submit: refused: busy\n")
+        _jlog(key, jid, len(raw), "refused busy: %s" % type(e).__name__)
         return 3
-    jid, result = enqueue(kind, text, project, origin=peer)
+    _jlog(key, jid, len(raw), "queued")
     print("queued %s" % jid)
-    print("result: %s" % result)
     return 0
 
 
 def authorized_key(args):
     """Print the authorized_keys line for one peer's key: forced command only."""
-    peer = pub = None
+    peer = pub = frm = None
     cmd = "familia-job"
     i = 0
     while i + 1 < len(args):
         k, v = args[i], args[i + 1]
-        if k == "--peer":
+        if k in ("--key-id", "--peer"):
             peer = v
+        elif k == "--from":
+            frm = v
         elif k == "--pubkey":
             pub = v
         elif k == "--bin":
@@ -128,7 +244,7 @@ def authorized_key(args):
             break
         i += 2
     if not peer or not PEER_RE.match(peer) or not pub or i != len(args):
-        sys.stderr.write("usage: authorized-key --peer NAME --pubkey FILE [--bin CMD]\n")
+        sys.stderr.write("usage: authorized-key --key-id NAME --pubkey FILE [--bin CMD] [--from PATTERNS]\n")
         return 2
     key = Path(pub).read_text().strip().splitlines()[0]
     if key.startswith("-----") or not key.split()[0].startswith(("ssh-", "ecdsa-", "sk-")):
@@ -137,8 +253,13 @@ def authorized_key(args):
     if not re.match(r"^[A-Za-z0-9_./-]+$", cmd):
         sys.stderr.write("authorized-key: unsafe --bin\n")
         return 2
-    # restrict = no pty, no forwarding, no agent, no X11, no ~/.ssh/rc
-    print('restrict,command="%s submit --peer %s" %s' % (cmd, peer, key))
+    if frm is not None and not re.match(r"^[A-Za-z0-9.:*?!/,-]+$", frm):
+        sys.stderr.write("authorized-key: bad --from\n")
+        return 2
+    # restrict = no pty, no forwarding, no agent, no X11, no ~/.ssh/rc.
+    # The key id in command= is the submitter identity (never the payload).
+    opts = "restrict" + (',from="%s"' % frm if frm else "")
+    print('%s,command="%s submit --key-id %s" %s' % (opts, cmd, peer, key))
     return 0
 
 
@@ -206,14 +327,18 @@ def write_known_hosts(g, cfg, ctl, names):
 LAST = {}
 
 
-def send(to, kind, text, project, graph):
+def send(to, kind, text, project, graph, context_key=None):
     """Sender: submit a job to peer `to` over one multiplexed ssh connection."""
     g, cfg = _graph_cfg(graph)
     me = cfg.get("me") or os.environ.get("FAMILIA_HOST_ID")
     base = Path(os.path.expanduser(cfg.get("control_dir") or "~/.ssh/familia-ctl"))
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(str(base), 0o700)
-    body = json.dumps({"project": project, "kind": kind, ("prompt" if kind == "prompt" else "command"): text})
+    job = {"project": project, "kind": kind, ("prompt" if kind == "prompt" else "command"): text,
+           "request_id": secrets.token_hex(8)}  # same id on every route: the peer dedupes retries
+    if context_key:
+        job["context_key"] = context_key
+    body = json.dumps(job)
     last = ""
     for via in routes(g, cfg, me, to):
         try:
@@ -284,10 +409,12 @@ def main(argv):
     if cmd not in ("prompt", "command"):
         sys.stderr.write("swarm_jobs: unknown command %s\n" % cmd)
         return 2
-    project, to, graph = "familia", None, "graph.yaml"
-    while rest[:1] in (["--project"], ["--to"], ["--graph"]) and len(rest) >= 2:
+    project, to, graph, ckey = "familia", None, "graph.yaml", None
+    while rest[:1] in (["--project"], ["--to"], ["--graph"], ["--context"]) and len(rest) >= 2:
         if rest[0] == "--project":
             project = rest[1]
+        elif rest[0] == "--context":
+            ckey = rest[1]
         elif rest[0] == "--to":
             to = rest[1]
         else:
@@ -298,7 +425,7 @@ def main(argv):
         sys.stderr.write("swarm_jobs: nothing to queue; give the %s text\n" % cmd)
         return 2
     if to:
-        return send(to, cmd, text, project, graph)
+        return send(to, cmd, text, project, graph, ckey)
     jid, result = enqueue(cmd, text, project)
     print("queued %s (project %s)" % (jid, project))
     print("result will appear at: %s" % result)
