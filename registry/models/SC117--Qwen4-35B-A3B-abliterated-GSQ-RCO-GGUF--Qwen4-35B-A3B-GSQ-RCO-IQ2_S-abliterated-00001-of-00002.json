@@ -1,0 +1,988 @@
+{
+ "schema": 2,
+ "id": "SC117--Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF--Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002",
+ "repo": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+ "revision": "4c39dde13d1b3a25f31e68e5464f377631d808e3",
+ "file": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002.gguf",
+ "sha256": "e3a5937bda38d3fed42c6897b32abb40c56faf837e9403c5be98881319bd0c38",
+ "bytes": 13386391840,
+ "quant": "IQ2_S",
+ "arch": "qwen4exp",
+ "roles": [
+  "coder"
+ ],
+ "license": "apache-2.0",
+ "license_source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card license",
+ "ctx": 1048576,
+ "ctx_source": "GGUF qwen4exp.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+ "base_revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+ "card_defaults": {
+  "temp": 1.0,
+  "top-p": 0.95,
+  "top-k": 20
+ },
+ "card_defaults_source": {
+  "temp": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186",
+  "top-p": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186",
+  "top-k": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186"
+ },
+ "card_default_set": "The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode",
+ "card_defaults_how": "the card's only recommended set",
+ "card_sampling_modes": {
+  "The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode": {
+   "temp": 1.0,
+   "top-p": 0.95,
+   "top-k": 20
+  }
+ },
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode",
+   "kind": "recommended",
+   "mode": "thinking",
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95,
+    "top-k": 20
+   },
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L125-133",
+   "file": "README.md",
+   "lines": [
+    125,
+    133
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "# download one build and the n-gram table (requires: pip install -U \"huggingface_hub[cli]\")\nhf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF \\\n  --include \"*IQ3_XXS*.gguf\" \"ngram/*BF16*\" --local-dir .\n\n# the n-gram table is the build's second file: link (or copy) it under that name\nln -s ngram/Qwen4-35B-A3B-ngram-BF16.gguf Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf\n\nllama-cli -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \\\n  -p \"Explain mixed-precision quantization.\" -ngl 99",
+   "llama": [
+    {
+     "tool": "llama-cli",
+     "raw": "llama-cli -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf    -p \"Explain mixed-precision quantization.\" -ngl 99",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-p",
+       "canonical": "--prompt",
+       "value": "Explain mixed-precision quantization.",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "base-card",
+   "doc_sha": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "scope": "model"
+  },
+  {
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L148-149",
+   "file": "README.md",
+   "lines": [
+    148,
+    149
+   ],
+   "lang": "bash",
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF --include \"*IQ3_XXS*.gguf\" \"ngram/*Q8_0*\" --local-dir .\nln -s ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+   "doc": "base-card",
+   "doc_sha": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "scope": "model"
+  },
+  {
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L158-162",
+   "file": "README.md",
+   "lines": [
+    158,
+    162
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF \\\n  --include \"mmproj-*\" --local-dir .\n\nllama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \\\n  --mmproj mmproj-Qwen4-35B-A3B-BF16.gguf -ngl 99",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf    --mmproj mmproj-Qwen4-35B-A3B-BF16.gguf -ngl 99",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--mmproj",
+       "canonical": "--mmproj",
+       "value": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "base-card",
+   "doc_sha": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "scope": "model"
+  },
+  {
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L171-172",
+   "file": "README.md",
+   "lines": [
+    171,
+    172
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple Qwen4-35B-A3B-ngram-BF16.gguf -ngl 99 \\\n  --spec-type draft-mtp --spec-draft-n-max 3",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple Qwen4-35B-A3B-ngram-BF16.gguf -ngl 99    --spec-type draft-mtp --spec-draft-n-max 3",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--ple",
+       "canonical": "--ple",
+       "value": "Qwen4-35B-A3B-ngram-BF16.gguf",
+       "known": false,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-type",
+       "canonical": "--spec-type",
+       "value": "draft-mtp",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-draft-n-max",
+       "canonical": "--spec-draft-n-max",
+       "value": "3",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "base-card",
+   "doc_sha": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "scope": "model"
+  },
+  {
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L179-180",
+   "file": "README.md",
+   "lines": [
+    179,
+    180
+   ],
+   "lang": "bash",
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF --include \"mtp-patch/*\" --local-dir .\npython mtp-patch/patch_mtp.py Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "doc": "base-card",
+   "doc_sha": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "scope": "model"
+  },
+  {
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L189-190",
+   "file": "README.md",
+   "lines": [
+    189,
+    190
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple Qwen4-35B-A3B-ngram-BF16.gguf -ngl 99 \\\n  --reasoning-effort xhigh",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple Qwen4-35B-A3B-ngram-BF16.gguf -ngl 99    --reasoning-effort xhigh",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--ple",
+       "canonical": "--ple",
+       "value": "Qwen4-35B-A3B-ngram-BF16.gguf",
+       "known": false,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--reasoning-effort",
+       "canonical": "--reasoning-effort",
+       "value": "xhigh",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "base-card",
+   "doc_sha": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "With `llama-mtmd-cli`, also pass `--jinja` so that the chat template embedded in the GGUF is used.",
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L164"
+  },
+  {
+   "text": "Without these options the MTP layer is not loaded. In a short test with the IQ3_XXS build on one H200 (three prompts, greedy decoding), 42% to 76% of the drafted tokens were accepted, and generation ran at 0.9 to 1.5 times the speed without speculative decoding.",
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L174"
+  },
+  {
+   "text": "### Chat template and reasoning effort",
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L184"
+  },
+  {
+   "text": "The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode (temperature 1.0, top-p 0.95, top-k 20). Reasoning effort accepts `xhigh`, `high`, `low` or `off`; the default is `high`.",
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "fa5c7fb06ab489f810663114f507c0473460162d89721c3b6b85081a1b65da4f",
+  "gguf_chars": 11670,
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token_id": 248046,
+  "eos_token_id_source": "GGUF"
+ },
+ "rope": {
+  "rope.freq_base": 10000000.0
+ },
+ "aux": [
+  {
+   "kind": "mmproj",
+   "ref": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+   "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L161"
+  }
+ ],
+ "gguf": {
+  "general.architecture": "qwen4exp",
+  "general.name": "Qwen4 35B A3B GSQ-RCO",
+  "general.file_type": 28,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "SC117--Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF/4c39dde13d1b3a25f31e68e5464f377631d808e3",
+  "fetched_bytes": 247078,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/5ad37d0645bfce69cab202c1077fad1243e25bed",
+  "fetched_bytes": 3700795,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 1713,
+   "sha256": null,
+   "blob": "18a5cdf7c6c81188c73da88fcb9db698602a783b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002.gguf": {
+   "size": 13386391840,
+   "sha256": "e3a5937bda38d3fed42c6897b32abb40c56faf837e9403c5be98881319bd0c38",
+   "blob": "07a621ba82e35f045e8f67dcd712848c200d9828",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (13386 MB)"
+  },
+  "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-00001-of-00002.gguf": {
+   "size": 15537914144,
+   "sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+   "blob": "68141d842595d7e9a9523c30edfdd0784351ea9b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15537 MB)"
+  },
+  "README.md": {
+   "size": 60423,
+   "sha256": null,
+   "blob": "05746632987e94fc4013035bb64842dee3f17b97",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "README.zh-CN.md": {
+   "size": 60851,
+   "sha256": null,
+   "blob": "beb0d748a3bdf781cb27348acb51bba08570eafa",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "SHA256SUMS.txt": {
+   "size": 905,
+   "sha256": null,
+   "blob": "3f1f6a3c3a33d073f2806e4745eecdba6415ea61",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "mtp_patch/IQ2_S-mtp-20261207.bin": {
+   "size": 486792760,
+   "sha256": "a12fbcadca74d49bcd6d5ff123ee3834205596c322c9928b8913a5bdce2ab8b0",
+   "blob": "c5d55d29467526dffabaa94513d32502308d6118",
+   "fetched": false,
+   "skipped": "weight file not used here (486 MB)"
+  },
+  "mtp_patch/IQ3_XXS-mtp-20261207.bin": {
+   "size": 486792760,
+   "sha256": "1d58a8c7921e29824de9710a214426dc5f447b620c935b6048b1346c59c0c01b",
+   "blob": "6eb0a1405355453d8127426949d57c204439355b",
+   "fetched": false,
+   "skipped": "weight file not used here (486 MB)"
+  },
+  "mtp_patch/apply_mtp_patch.py": {
+   "size": 15332,
+   "sha256": null,
+   "blob": "b729985bd234f91526d92deec220bdcfcf81284d",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "results/verification.json": {
+   "size": 47309,
+   "sha256": null,
+   "blob": "533f60296f42bccaf328451b0314bff9d0b68a78",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ2_S.rco-allocation.txt": {
+   "size": 30314,
+   "sha256": null,
+   "blob": "bd6b515c0598cfccf21da1b93ee12862c567204c",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.rco-allocation.txt": {
+   "size": 30231,
+   "sha256": null,
+   "blob": "08d28f2318c8257bbd3fd55cfb5375efebdb48ba",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 2630,
+   "sha256": null,
+   "blob": "c9491cf0356aa8b6337623b29fb9f61bb368f185",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf": {
+   "size": 13386391840,
+   "sha256": "d7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11",
+   "blob": "315c24cadba343ec60ca750da72042b6ac5e875a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (13386 MB)"
+  },
+  "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf": {
+   "size": 16613949728,
+   "sha256": "4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6",
+   "blob": "76a90cc7d6004fa0bc03b8accc572428b338a051",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (16613 MB)"
+  },
+  "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf": {
+   "size": 15537914144,
+   "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
+   "blob": "b037b0ffde28d8e25645a2ce358b57667035af8e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15537 MB)"
+  },
+  "Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf": {
+   "size": 14462927136,
+   "sha256": "a8b4b6a39d44fb17547b1fecf2882d59cd9b49de3c2c67ac666c2cbccfc28de8",
+   "blob": "79dfbe5f9e85d5b87bf9898bda0e9db4d771975b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (14462 MB)"
+  },
+  "README.md": {
+   "size": 19930,
+   "sha256": null,
+   "blob": "a84a02b798be0971d939f49d346e41025fa0efed",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "assets/banner.png": {
+   "size": 1936534,
+   "sha256": "c8f26bb17c3bd2330e39953585e577a2ca1588e059e8d5734109892ab3aa643f",
+   "blob": "fa8bb2cd9891e74eee064a25ee998bb4cce63b94",
+   "fetched": true,
+   "verified": "lfs-sha256"
+  },
+  "assets/banner.webp": {
+   "size": 1120570,
+   "sha256": "cb343316d80f7466c96f744ffc68206058a8a177f6ba8e6f77fd04a3cd5de8f9",
+   "blob": "ac12ebf7cdbfb40025f6a5eb6c62565850d78ce4",
+   "fetched": true,
+   "verified": "lfs-sha256"
+  },
+  "assets/plots/Qwen4-35B-A3B-benchmarks_bars.png": {
+   "size": 477525,
+   "sha256": "1353409235db89391243f7c2c4d59e00b9b2d934bae14677f51be13841161308",
+   "blob": "28c1ed8cfa8e75cf09f86379f08282fec52179f0",
+   "fetched": true,
+   "verified": "lfs-sha256"
+  },
+  "mmproj-Qwen4-35B-A3B-BF16.gguf": {
+   "size": 902822048,
+   "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a",
+   "blob": "c5df000872303b1f90ce738c4aa5273f64c01352",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (902 MB)"
+  },
+  "mtp-patch/mtp-patch-20261207.bin": {
+   "size": 486792192,
+   "sha256": "05cb20f2a2d2b78535ddf8fdd2a3463feb179c9904f117d1584dd90516bfad7f",
+   "blob": "e119ba086ba40fcd44ad4cd0a34f9603608c42b4",
+   "fetched": false,
+   "skipped": "weight file not used here (486 MB)"
+  },
+  "mtp-patch/mtp-patch-20261207.json": {
+   "size": 18053,
+   "sha256": null,
+   "blob": "e8d4f852f51600142e008ad660826b7c955c0b53",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "mtp-patch/patch_mtp.py": {
+   "size": 4534,
+   "sha256": null,
+   "blob": "6ab0bd646e74bc71aaa4ef5730ff0472ae1640d8",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "ngram/Qwen4-35B-A3B-ngram-BF16.gguf": {
+   "size": 40960917696,
+   "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49",
+   "blob": "9507bb7b05c3b5164bd4790518cafd00486985da",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (40960 MB)"
+  },
+  "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf": {
+   "size": 21760487616,
+   "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+   "blob": "79eaad2db3462df2389d734904fc8614c261ef02",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (21760 MB)"
+  },
+  "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ2_S.rco-allocation.txt": {
+   "size": 30314,
+   "sha256": null,
+   "blob": "bd6b515c0598cfccf21da1b93ee12862c567204c",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_S.rco-allocation.txt": {
+   "size": 30196,
+   "sha256": null,
+   "blob": "1b3a52b0290d498f15afb235c3c220affb9afa9d",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.rco-allocation.txt": {
+   "size": 30231,
+   "sha256": null,
+   "blob": "08d28f2318c8257bbd3fd55cfb5375efebdb48ba",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  },
+  "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL.rco-allocation.txt": {
+   "size": 30278,
+   "sha256": null,
+   "blob": "b8b9868bc21016b7ff11fd396f3df6c1080e335b",
+   "fetched": true,
+   "verified": "git-blob-sha1"
+  }
+ },
+ "found_in": [
+  "familia #855"
+ ],
+ "match": null,
+ "local_check": null,
+ "unknown": null,
+ "warnings": null,
+ "updated": "2026-12-08",
+ "by": "scripts/model_db.py",
+ "weights": "absent (damp)",
+ "gguf_meta": {
+  "general.architecture": "qwen4exp",
+  "general.type": "model",
+  "general.sampling.top_k": 20,
+  "general.sampling.top_p": 0.949999988079071,
+  "general.sampling.temp": 1.0,
+  "general.size_label": "256x23B",
+  "general.license": "apache-2.0",
+  "general.tags": [
+   "image-text-to-text"
+  ],
+  "qwen4exp.context_length": 1048576,
+  "qwen4exp.embedding_length": 2048,
+  "qwen4exp.attention.head_count": 16,
+  "qwen4exp.attention.head_count_kv": 2,
+  "qwen4exp.rope.dimension_sections": {
+   "array_len": 4
+  },
+  "qwen4exp.rope.freq_base": 10000000.0,
+  "qwen4exp.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen4exp.expert_count": 256,
+  "qwen4exp.expert_used_count": 8,
+  "qwen4exp.attention.key_length": 256,
+  "qwen4exp.attention.value_length": 256,
+  "qwen4exp.expert_feed_forward_length": 512,
+  "qwen4exp.expert_shared_feed_forward_length": 512,
+  "qwen4exp.ssm.conv_kernel": 4,
+  "qwen4exp.ssm.state_size": 128,
+  "qwen4exp.ssm.group_count": 16,
+  "qwen4exp.ssm.time_step_rank": 32,
+  "qwen4exp.ssm.inner_size": 4096,
+  "qwen4exp.full_attention_interval": 4,
+  "qwen4exp.rope.dimension_count": 64,
+  "qwen4exp.hyper_connection.count": 4,
+  "qwen4exp.hyper_connection.low_rank": 256,
+  "qwen4exp.attention.indexer.head_count": 4,
+  "qwen4exp.attention.indexer.key_length": 128,
+  "qwen4exp.attention.indexer.top_k": 2048,
+  "qwen4exp.ple.layers": {
+   "array_len": 1
+  },
+  "qwen4exp.ple.ngram_size": 3,
+  "qwen4exp.ple.heads_per_ngram": 8,
+  "qwen4exp.ple.conv_kernel": 4,
+  "qwen4exp.ple.eos_token_id": 248044,
+  "qwen4exp.ple.image_token_id": 248056,
+  "qwen4exp.embedding_length_per_layer_input": 128,
+  "qwen4exp.ple.layer_multipliers": {
+   "array_len": 3
+  },
+  "qwen4exp.ple.head_offsets": {
+   "array_len": 16
+  },
+  "qwen4exp.ple.head_vocab_sizes": {
+   "array_len": 16
+  },
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen4",
+  "tokenizer.ggml.tokens": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 247587
+  },
+  "tokenizer.ggml.eos_token_id": 248046,
+  "tokenizer.ggml.padding_token_id": 248044,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.ggml.add_eos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "fa5c7fb06ab489f810663114f507c0473460162d89721c3b6b85081a1b65da4f",
+   "chars": 11670
+  },
+  "quantize.imatrix.file": "imatrix.gguf",
+  "quantize.imatrix.dataset": "calib_qwen4-35b-a3b.tokids",
+  "quantize.imatrix.entries_count": 632,
+  "quantize.imatrix.chunks_count": 1000,
+  "general.quantization_version": 2,
+  "qwen4exp.block_count": 41,
+  "qwen4exp.nextn_predict_layers": 1,
+  "qwen4exp.attention.compress_ratios": {
+   "array_len": 41
+  },
+  "qwen4exp.attention.recurrent_layers": {
+   "array_len": 41
+  },
+  "general.name": "Qwen4 35B A3B GSQ-RCO",
+  "general.basename": "Qwen4-35B-A3B",
+  "general.file_type": 28,
+  "split.no": 0,
+  "split.count": 2,
+  "split.tensors.count": 912,
+  "_gguf_version": 3,
+  "_n_tensors": 911
+ },
+ "base_chain": [
+  {
+   "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "api_id": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "base_model": "Qwen/Qwen4-35B-A3B",
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "gguf"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": null,
+   "license_files": null
+  },
+  {
+   "repo": "Qwen/Qwen4-35B-A3B",
+   "api_id": "Qwen/Qwen4-35B-A3B",
+   "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "via": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 56823261808,
+     "I64": 35
+    },
+    "total": 56823261843
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": null,
+ "github_dropped": [
+  {
+   "repo": "ggml-org/llama.cpp",
+   "why": "inference/training tool repo"
+  },
+  {
+   "repo": "IST-DASLab/GSQ",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "IST-DASLab/RCO",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "IST-DASLab/GSQ-RCO-eval",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "ggml-org/llama.cpp",
+   "why": "inference/training tool repo"
+  },
+  {
+   "repo": "Niko1221/Strata",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "4c39dde13d1b3a25f31e68e5464f377631d808e3",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 13386391840,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "e3a5937bda38d3fed42c6897b32abb40c56faf837e9403c5be98881319bd0c38",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "IQ2_S",
+   "source": "GGUF general.file_type"
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen4-35B-A3B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "Qwen/Qwen4-35B-A3B@c93e56b88723/LICENSE",
+   "source": "Qwen/Qwen4-35B-A3B repo file"
+  },
+  "base_model_chain": {
+   "effective": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+     "source": "card base_model"
+    },
+    {
+     "value": "Qwen/Qwen4-35B-A3B",
+     "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF card base_model"
+    }
+   ]
+  },
+  "architecture": {
+   "effective": "qwen4exp",
+   "source": "GGUF general.architecture"
+  },
+  "parameters": {
+   "effective": 56823261843,
+   "source": "HF API safetensors.total (Qwen/Qwen4-35B-A3B)"
+  },
+  "size_label": {
+   "effective": "256x23B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 1048576,
+   "source": "GGUF qwen4exp.context_length",
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "Qwen/Qwen4-35B-A3B HF API pipeline_tag"
+    }
+   ],
+   "conflict": true
+  },
+  "languages": {
+   "effective": [
+    "en",
+    "zh"
+   ],
+   "source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card language"
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 1048576,
+  "native_ctx_source": "GGUF qwen4exp.context_length",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (fa5c7fb06ab4)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--gpu-layers",
+    "value": "99",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L125-133",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L158-162",
+     "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L171-172",
+     "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L189-190"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--mmproj",
+    "value": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L158-162",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--ple",
+    "value": "Qwen4-35B-A3B-ngram-BF16.gguf",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L171-172",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L189-190"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-type",
+    "value": "draft-mtp",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L171-172",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-n-max",
+    "value": "3",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L171-172",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--reasoning-effort",
+    "value": "xhigh",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L189-190",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "1",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186",
+    "why_required": "the card's recommended sampling (The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.95",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186",
+    "why_required": "the card's recommended sampling (The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-k",
+    "value": "20",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L186",
+    "why_required": "the card's recommended sampling (The GGUFs embed the base model's chat template and its recommended sampling defaults for thinking mode)"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": [
+  "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L171-172: --ple is not a flag of the pinned build",
+  "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L189-190: --ple is not a flag of the pinned build"
+ ],
+ "params_build": "b11374",
+ "native_ctx": 1048576,
+ "native_ctx_source": "GGUF qwen4exp.context_length",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card license",
+  "link": "https://spdx.org/licenses/Apache-2.0.html",
+  "link_source": "SPDX license list (standard text of apache-2.0)",
+  "texts": null,
+  "obligations": [
+   {
+    "quote": "Qwen4-35B-A3B is a sparse mixture-of-experts model with **35B parameters, 3B of them active per token**, plus a 20B-parameter n-gram embedding. Its 40 layers combine two kinds of attention: 30 use Gated DeltaNet linear attention and 10 use Qwen Sparse Attention, in a repeating pattern of three linea...",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L45"
+   },
+   {
+    "quote": "<sub>Built with <b>GSQ</b> and <b>RCO</b> at the <a href=\"https://github.com/IST-DASLab\">Deep Algorithms and Systems Lab</a> &middot; Institute of Science and Technology Austria</sub>",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF README.md:L257"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen4-35B-A3B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ },
+ "repo_bytes": 29898138582
+}

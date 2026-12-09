@@ -294,6 +294,15 @@ def test_hf_cache_snapshot_and_flags(env, tmp_path):
     e = manifest(env)["candidates"][-1]
     assert e["role"] == "coder" and e["repo"] == "org/X-GGUF" and e["aux"][0]["kind"] == "tokenizer"
     assert run(env, f, "--aux", "bogus=%s" % aux, "--dry-run") == 2
+    # repeatable LoRA adapters with an optional :SCALE
+    l1, l2 = tmp_path / "a-LoRA.gguf", tmp_path / "b-LoRA.gguf"
+    for l in (l1, l2):
+        write_gguf(l, {"general.architecture": "llama"})
+    assert run(env, "--repo", "org/X-GGUF", "--revision", "e" * 40, "--file", f, "--card", card,
+               "--lora", "%s:1.8" % l1, "--aux", "lora=%s" % l2, "--no-preset") == 0
+    loras = [a for a in manifest(env)["candidates"][-1]["aux"] if a["kind"] == "lora"]
+    by = {a["file"]: a for a in loras}
+    assert sorted(by) == ["a-LoRA.gguf", "b-LoRA.gguf"] and by["a-LoRA.gguf"]["scale"] == 1.8 and "scale" not in by["b-LoRA.gguf"]
 
 
 def test_hf_local_dir_metadata(env, tmp_path):

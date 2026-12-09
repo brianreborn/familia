@@ -265,6 +265,17 @@ def validate(graph, check_files=True, host=None):
                     for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
                 if h.hexdigest() != m["ple_sha256"]:
                     errs.append(f"models.{n['model']}: ple sha256 mismatch ({h.hexdigest()})")
+        for l in m.get("loras") or []:
+            lp = os.path.expanduser(l["path"]) if isinstance(l, dict) and isinstance(l.get("path"), str) else None
+            if lp is None: continue
+            if not os.path.isfile(lp):
+                errs.append(f"nodes.{name}: lora file not found: {lp}")
+            elif l.get("sha256") and "--verify-sha" in sys.argv:
+                h = hashlib.sha256()
+                with open(lp, "rb") as f:
+                    for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+                if h.hexdigest() != l["sha256"]:
+                    errs.append(f"models.{n['model']}: lora {os.path.basename(lp)} sha256 mismatch ({h.hexdigest()})")
         try: meta = gguf_meta(path)
         except Exception as e: errs.append(f"nodes.{name}: cannot read GGUF: {e}"); continue
         arch = meta.get("general.architecture")
@@ -1054,6 +1065,10 @@ def server_args(graph, name):
         a += ["--mmproj", os.path.expanduser(m["mmproj"])]
     if m.get("ple"):
         a += ["--ple", os.path.expanduser(m["ple"])]
+    for l in m.get("loras") or []:
+        lp = os.path.expanduser(l["path"])
+        sc = l.get("scale")
+        a += ["--lora", lp] if sc is None or sc == 1 else ["--lora-scaled", f"{lp}:{sc:g}"]
     if n["offload"]["ngl"]: a += ["-sm", n["offload"]["split"], "-mg", str(n["offload"]["main_gpu"])]
     if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")

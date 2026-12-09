@@ -849,11 +849,21 @@ def build(args, env, interactive):
         k, p = spec.split("=", 1)
         if k not in AUX_KINDS:
             raise UsageError("--aux kind %r is not one of %s" % (k, ", ".join(AUX_KINDS)))
+        scale = None
+        if k == "lora" and not os.path.isfile(p) and ":" in p:   # lora=PATH:SCALE
+            p, _, sc = p.rpartition(":")
+            try:
+                scale = float(sc)
+            except ValueError:
+                raise UsageError("--aux %s: scale %r is not a number" % (spec, sc))
         if not os.path.isfile(p):
             raise UsageError("--aux %s: file not found" % spec)
         p = os.path.abspath(p)
-        aux = [a for a in aux if os.path.abspath(a["path"]) != p]
-        aux.append({"kind": k, "path": p, "source": "--aux"})
+        if k == "lora":   # several LoRAs are fine; only the same file again replaces
+            aux = [a for a in aux if not (a["kind"] == "lora" and os.path.abspath(a["path"]) == p)]
+        else:
+            aux = [a for a in aux if os.path.abspath(a["path"]) != p]
+        aux.append({"kind": k, "path": p, "source": "--aux", **({"scale": scale} if scale is not None else {})})
 
     # ---- read everything
     meta = {}
@@ -1037,6 +1047,8 @@ def build(args, env, interactive):
             rec["sha256"] = sha256_file(a["path"], progress=True)
         else:
             report["unknown"].append("aux %s %s: not on disk" % (a["kind"], a.get("ref")))
+        if a.get("scale") is not None:
+            rec["scale"] = a["scale"]
         rec["source"] = a["source"]
         rec["linked_to"] = fname
         aux_out.append(rec)
@@ -1342,7 +1354,8 @@ role / type:
   printed. Still ambiguous: asks on a TTY, otherwise exits 2 asking for --role.
 
 auxiliary models:
-  --aux KIND=PATH (repeatable; KIND: %s). mmproj-*, *draft*,
+  --aux KIND=PATH (repeatable; KIND: %s). LoRA adapters: --aux lora=PATH[:SCALE] or --lora
+  PATH[:SCALE], any number; the scale is recorded (llama-server --lora-scaled PATH:SCALE). mmproj-*, *draft*,
   *mtp* GGUFs in DIR and -md/--model-draft/-hfd references in the card's commands are found
   automatically. They are recorded in the entry's "aux" list, linked to the main file.
 
@@ -1383,6 +1396,7 @@ def parse_args(argv):
     ap.add_argument("--license", help="license string (overrides the card)")
     ap.add_argument("--ctx", type=int, help="context length (overrides GGUF/config)")
     ap.add_argument("--aux", action="append", metavar="KIND=PATH", help="auxiliary model file (repeatable)")
+    ap.add_argument("--lora", action="append", metavar="PATH[:SCALE]", help="LoRA adapter GGUF (repeatable; same as --aux lora=PATH[:SCALE])")
     ap.add_argument("--pick", help="manifest pick (default: the existing entry's, else 'local'; "
                     "pick=default entries are fetched by fetch-models.sh)")
     ap.add_argument("--dir-field", dest="dir_field", metavar="DIR", help="manifest 'dir' (models-optional/...)")
@@ -1400,7 +1414,9 @@ def parse_args(argv):
     ap.add_argument("--accept-licenses", "--yes", dest="accept_licenses", action="store_true",
                     help="accept the model's license without a prompt (the summary is still printed); also FAMILIA_ACCEPT_LICENSES=yes")
     ap.add_argument("--json", action="store_true", help="print only the entry as JSON on stdout")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    args.aux = (args.aux or []) + ["lora=" + x for x in args.lora or []]
+    return args
 
 
 def resolve_inputs(args, roles_hint):
