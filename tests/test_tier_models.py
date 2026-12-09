@@ -53,10 +53,14 @@ def test_registry_is_consistent_and_picks_follow_the_evidence():
 
 def test_phone_tier_text_key_is_the_promoted_review_model():
     import promoted_models as pm
-    for tier, total in (("medium", 5577), ("large", 7431)):
+    for tier, total in (("small", 3800), ("medium", 5577), ("large", 7431)):
         key = _tier("default_text_key", FW_DEVICE_TIER=tier).stdout.strip()
-        pick = pm.select("review", 2000, total, "phone", ["/nonexistent"])
-        assert key == pick["catalog_key"] == "lfm3"
+        assert key == "lfm3"  # LFM3 on every tier, small included (Brian 2026-12-09)
+        if tier != "small":
+            pick = pm.select("review", 2000, total, "phone", ["/nonexistent"])
+            assert pick["catalog_key"] == "lfm3"
+    # MiniCPM5 stays selectable as an explicit override.
+    assert _tier("default_text_key", FW_DEVICE_TIER="small", FW_TEXT_KEY="minicpm5").stdout.strip() == "minicpm5"
     assert _tier("device_tier", FW_MEM_TOTAL_MIB="7431").stdout.strip() == "large"
     assert _tier("device_tier", FW_MEM_TOTAL_MIB="5577").stdout.strip() == "medium"
     assert _tier("device_tier", FW_MEM_TOTAL_MIB="3800").stdout.strip() == "small"

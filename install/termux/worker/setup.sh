@@ -8,7 +8,7 @@
 # from the device model (note9, a57, …), and persisted to the hostname_pin path.
 # Internet-only: models from pinned Hugging Face revisions (sha256 checked);
 # familia checkout from GitHub; worker talks to GitHub and local llama servers on loopback.
-# Memory policy (install/lib/model-tier.sh): MiniCPM5 is the default text/coding model.
+# Memory policy (install/lib/model-tier.sh): LFM3 is the default text/coding model on every tier.
 # LFM3 text, VL and audio stay available and swap in on demand (llama.cpp --models-max
 # LRU across loopback servers). Sidecars reserve a small budget first and are never evicted.
 # Never resets or deletes local git work (dirty tree is stashed, never popped, and reported).
@@ -95,7 +95,7 @@ if [ -n "$MODEL_PIN" ]; then
   model_field "$MODEL_PIN" file >/dev/null || die "unknown model '$MODEL_PIN'"
   case "$MODEL_PIN" in
     minicpm5) FW_TEXT_KEY=minicpm5; export FW_TEXT_KEY ;;
-    lfm3) warn "LFM3 text is not the default (it tends to loop); it will be installed and swapped in on an explicit ask. Use FW_TEXT_KEY=lfm3 only to override." ;;
+    lfm3) : ;;  # LFM3 is the default text on every tier (Brian 2026-12-09).
     lfm25) warn "lfm25 is an optional text model, not part of the default stack; it will be installed if requested" ;;
     sidecar-*) die "sidecar '$MODEL_PIN' has no weights to install (reserved slot)" ;;
   esac
@@ -436,7 +436,7 @@ write_serve text-lfm3 lfm3 "$TEXT_PORT"
 write_serve vision lfm3vl "$VIS_PORT"
 write_serve audio lfm3audio "$AUD_PORT"
 say "server-side sampler flags come from models.tsv and must win. Text, vision, and audio servers get the full --tools grant and Enable MCP. swarm-pull sends that tool list and no sampler override."
-# Default text server is MiniCPM5. LFM3 text is swapped in only on an explicit ask.
+# Default text server is the tier default (LFM3 on every tier). MiniCPM5 is swapped in on an explicit ask.
 if [ "$DRY" = 0 ]; then
   ln -sfn "$SWARM_DIR/serve-text-$(default_text_key).sh" "$SWARM_DIR/serve-text.sh"
   ln -sfn "$SWARM_DIR/serve-text.sh" "$SWARM_DIR/serve-llama.sh"
