@@ -154,3 +154,5 @@ scripts/promoted_models.py|promoted-models registry reader; imported by install/
 scripts/card_tree.py|Hugging Face card-tree walker and command-line check; imported by add_model.py (add-model.sh), also runnable as a viewer
 scripts/storage.py|storage.yaml roots by intent (detect/resolve/setup); imported by validate_graph, start_graph, add-model and the installers, not a menu action
 scripts/repair_download.py|chunk-level repair of a damaged Hugging Face (Xet) download; reached through scripts/add-model.sh --fetch ORG/NAME@REV --file NAME --repair
+scripts/inference_opt_agent.py|agent loop: a tool-enabled local model runs the inference-optimisation skill steps on another host over ssh; run by hand
+scripts/tdd_loop.py|TDD loop: a tool-enabled local model fixes a failing existing test on another host over ssh; run by hand beside adv.inference-opt
