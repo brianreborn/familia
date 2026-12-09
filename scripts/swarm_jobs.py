@@ -8,6 +8,7 @@
 
   familia swarm --to HOST ...                 send the job to a peer worker over ssh (see docs/swarm-job-transport.md)
   swarm_jobs.py submit --key-id NAME          receiver side: read one job on stdin, enqueue it (forced command)
+  swarm_jobs.py nexus-key --pubkey FILE --permitopen HOST:PORT   nexus-only jump key line
   swarm_jobs.py authorized-key --key-id NAME --pubkey FILE [--bin CMD] [--from PATTERNS]   print the locked-down authorized_keys line
 
 One file per job in <jobs dir>/pending; the worker's result appears beside it in
@@ -263,6 +264,40 @@ def authorized_key(args):
     return 0
 
 
+def nexus_key(args):
+    """Print the authorized_keys line for a nexus-only key: no shell, no session
+    command, TCP forwarding only to the listed graph hosts' sshd (ProxyJump -W).
+    The job account itself is never loosened for jumping."""
+    pub, frm, opens = None, None, []
+    i = 0
+    while i + 1 < len(args):
+        k, v = args[i], args[i + 1]
+        if k == "--pubkey":
+            pub = v
+        elif k == "--permitopen":
+            opens.append(v)
+        elif k == "--from":
+            frm = v
+        else:
+            break
+        i += 2
+    if not pub or not opens or i != len(args) or not all(re.match(r"^[A-Za-z0-9.\[\]:-]+:[0-9]{1,5}$", o) for o in opens):
+        sys.stderr.write("usage: nexus-key --pubkey FILE --permitopen HOST:PORT [--permitopen ...] [--from PATTERNS]\n")
+        return 2
+    if frm is not None and not re.match(r"^[A-Za-z0-9.:*?!/,-]+$", frm):
+        sys.stderr.write("nexus-key: bad --from\n")
+        return 2
+    key = Path(pub).read_text().strip().splitlines()[0]
+    if key.startswith("-----") or not key.split()[0].startswith(("ssh-", "ecdsa-", "sk-")):
+        sys.stderr.write("nexus-key: give the PUBLIC key file\n")
+        return 2
+    opts = ["restrict", "port-forwarding"] + ['permitopen="%s"' % o for o in opens] + ['command="false"']
+    if frm:
+        opts.insert(1, 'from="%s"' % frm)
+    print("%s %s" % (",".join(opts), key))
+    return 0
+
+
 def _graph_cfg(graph):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import hosts_overlay
@@ -304,7 +339,7 @@ def ssh_config(g, cfg, to, via, ctl):
              "  PasswordAuthentication no", "  KbdInteractiveAuthentication no", "  StrictHostKeyChecking yes",
              "  UserKnownHostsFile %s/known_hosts" % ctl, "  ForwardAgent no", "  ForwardX11 no",
              "  ControlMaster auto", "  ControlPath %s/%%C" % ctl, "  ControlPersist 10m",
-             "  ConnectTimeout 10", "  ServerAliveInterval 30", ""]
+             "  ConnectTimeout 10", "  ServerAliveInterval 15", "  ServerAliveCountMax 3", ""]
     if via:
         lines += block("jump-" + via, via) + [""]
     lines += block("target", to, "jump-" + via if via else None)
@@ -406,6 +441,8 @@ def main(argv):
         return smoke(rest)
     if cmd == "authorized-key":
         return authorized_key(rest)
+    if cmd == "nexus-key":
+        return nexus_key(rest)
     if cmd not in ("prompt", "command"):
         sys.stderr.write("swarm_jobs: unknown command %s\n" % cmd)
         return 2
