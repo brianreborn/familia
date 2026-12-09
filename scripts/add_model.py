@@ -1436,6 +1436,34 @@ def fetch(spec, args):
     return d
 
 
+def repair(args):
+    """--repair: chunk-level repair of an already downloaded --fetch file (see scripts/repair_download.py)."""
+    import hf_fetch as hf
+    import repair_download
+    if not (args.fetch and args.file):
+        raise UsageError("--repair needs --fetch ORG/NAME[@REV] and --file NAME")
+    repo, _, rev = args.fetch.partition("@")
+    try:
+        sha = hf.repo_info(repo, rev or "main")["sha"]
+    except hf.HFError as e:
+        raise UsageError("--fetch %s: %s" % (args.fetch, e))
+    local = os.path.join(hf.meta_root(), repo.replace("/", "--"), sha, args.file)
+    if not os.path.isfile(local):
+        raise UsageError("--repair: %s is not downloaded (use --fetch)" % local)
+    out = args.repair_out
+    if not out and not os.path.islink(local):
+        import storage
+        probe = local + ".familia-repair"
+        w, link = storage.place_new_download(probe, log=log)
+        if link:
+            out = w[:-len(".familia-repair")]
+    av = ["--repo", repo, "--revision", sha, "--file", args.file, "--local", local]
+    av += ["--out", out] if out else []
+    av += ["--check-only"] if args.repair_check else []
+    av += ["--swap"] if args.repair_swap else []
+    return repair_download.main(av)
+
+
 # ---------------------------------------------------------------- CLI
 HELP_EPILOG = """\
 inputs (pick one):
@@ -1520,6 +1548,14 @@ def parse_args(argv):
     ap.add_argument("--fetch-only", dest="fetch_only", action="store_true",
                     help="with --fetch --file: download (license prompt included) and print the file path; register nothing "
                          "(use it for an auxiliary file such as a PLE table, then add-model --aux ple=PATH)")
+    ap.add_argument("--repair", action="store_true",
+                    help="with --fetch ORG/NAME@REV --file NAME: repair a downloaded file whose sha256 does not match by "
+                         "re-fetching only the Xet chunks that differ (scripts/repair_download.py); registers nothing")
+    ap.add_argument("--repair-out", dest="repair_out", metavar="PATH",
+                    help="--repair output (default: the models storage root mirror of the file, else FILE.repair)")
+    ap.add_argument("--repair-check", dest="repair_check", action="store_true", help="--repair: report bad ranges only")
+    ap.add_argument("--repair-swap", dest="repair_swap", action="store_true",
+                    help="--repair: once the sha256 matches, replace the damaged file (or link it to the repaired copy)")
     ap.add_argument("--accept-licenses", "--yes", dest="accept_licenses", action="store_true",
                     help="accept the model's license without a prompt (the summary is still printed); also FAMILIA_ACCEPT_LICENSES=yes")
     ap.add_argument("--no-card-tree", action="store_true", help="do not walk the Hugging Face card tree (base_model chain)")
@@ -1569,6 +1605,8 @@ def main(argv=None):
         # flag combinations are checked before anything touches the environment (manifest, terminal)
         if args.damp_run and not args.fetch:
             raise UsageError("--damp-run needs --fetch ORG/NAME[@REV] (a local DIR has nothing to fetch)")
+        if args.repair:
+            return repair(args)
         if not argv:
             if not interactive:
                 raise UsageError("no arguments. Usage: add-model.sh DIR | FILE.gguf | ROLE FILE.gguf | --fetch ORG/NAME (see --help)")
