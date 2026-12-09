@@ -84,6 +84,16 @@ once. Rotation: add the new key with the same key id, switch the sender, remove 
 
 `python3 scripts/swarm_jobs.py smoke --to HOST` sends a cold then a hot job and prints both latencies.
 
-Final design and the deferred list: issue #952 (signed graph, per-key leases and host affinity, KV
+Host affinity and per-key leases. `familia swarm --to auto --context KEY ...` picks the peer by
+rendezvous hashing of the namespaced key `<me>/<KEY>` over the eligible hosts (`swarm_jobs.workers`,
+else every pinned host that is not a nexus), so a join or leave moves about 1/N of the keys. An
+unreachable peer falls through to the next host in that order; a key then stays on the host it last
+went to until it has been idle for SWARM_JOBS_AFFINITY_IDLE_SEC (default 900), even if the
+preferred host returns. On the worker, a job with a context_key also takes that key's lease in
+`<jobs dir>/.leases`; each take bumps the key's epoch (fencing token). The result is written only
+while the job still holds the current epoch; a stale epoch drops the result and requeues the job.
+A lease timeout or a dead worker pid requeues the job; the third attempt fails it with the reason.
+
+Final design and the deferred list: issue #952 (signed graph, per-key sequence numbers, KV
 slot pinning and handoff, RAM-based admission, per-OS health signals, loopback job server over a
 forwarded Unix socket, Windows and Termux specifics, SELinux confinement).

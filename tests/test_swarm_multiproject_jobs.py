@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -100,6 +101,93 @@ class MultiProjectJobs(unittest.TestCase):
                 self.assertEqual((r.returncode, r.stderr.strip()), (2, "submit: refused: " + code))
             self.assertEqual(len(list((Path(td) / "jobs" / "pending").glob("*.job"))), 1)
             self.assertNotIn("hi", (Path(td) / "jobs" / "submit.log").read_text())
+
+
+def load_swarm_jobs():
+    loader = importlib.machinery.SourceFileLoader("swarm_jobs_aff", str(ROOT / "scripts/swarm_jobs.py"))
+    spec = importlib.util.spec_from_loader("swarm_jobs_aff", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+class AffinityAndLeases(unittest.TestCase):
+    """#952 K1/K2: rendezvous host affinity, per-key lease with fencing, requeue, 3 attempts."""
+
+    def test_rendezvous_moves_about_one_nth(self):
+        sj = load_swarm_jobs()
+        keys = ["peer1/issue-%d" % i for i in range(2000)]
+        hosts = ["h%d" % i for i in range(10)]
+        before = {k: sj.hrw_rank(k, hosts)[0] for k in keys}
+        joined = {k: sj.hrw_rank(k, hosts + ["h10"])[0] for k in keys}
+        moved = [k for k in keys if before[k] != joined[k]]
+        self.assertTrue(all(joined[k] == "h10" for k in moved))  # only to the new host
+        self.assertLess(abs(len(moved) / len(keys) - 1 / 11), 0.04)
+        left = {k: sj.hrw_rank(k, [h for h in hosts if h != "h3"])[0] for k in keys}
+        moved = [k for k in keys if before[k] != left[k]]
+        self.assertEqual(set(before[k] for k in moved), {"h3"})  # only the leaver's keys
+        self.assertLess(abs(len(moved) / len(keys) - 1 / 10), 0.04)
+        self.assertEqual(sj.eligible_hosts({"host_keys": {"a": 1, "b": 1, "hub": 1}, "nexus": ["hub"]}, "a"), ["b"])
+
+    def test_key_stays_on_fallback_until_idle(self):
+        sj = load_swarm_jobs()
+        hosts = ["h1", "h2", "h3"]
+        pref = sj.hrw_rank("me/k", hosts)[0]
+        other = [h for h in hosts if h != pref][0]
+        sticky = {"me/k": {"host": other, "ts": 1000.0}}
+        self.assertEqual(sj.affinity_order("me/k", hosts, sticky, now=1100.0, idle=900)[0], other)
+        self.assertEqual(sj.affinity_order("me/k", hosts, sticky, now=2000.0, idle=900)[0], pref)
+
+    def _spool(self, td):
+        home = Path(td)
+        (home / "swarm-pull.conf").write_text("SWARM_PROJECTS=brianreborn/familia:main\n")
+        sp = load_swarm_pull(home)
+        return sp, sp._job_dirs()
+
+    def test_stale_fencing_token_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            sp, jobs = self._spool(td)
+            e1 = sp.key_lease_acquire(jobs, "peer1/k", "a:1", now=100.0, ttl=60)
+            self.assertIsNone(sp.key_lease_acquire(jobs, "peer1/k", "b:2", now=120.0, ttl=60))
+            e2 = sp.key_lease_acquire(jobs, "peer1/k", "b:2", now=200.0, ttl=60)  # a's lease ran out
+            self.assertEqual((e1, e2), (1, 2))
+            self.assertFalse(sp.key_lease_valid(jobs, "peer1/k", e1))
+            self.assertTrue(sp.key_lease_valid(jobs, "peer1/k", e2))
+            self.assertFalse(sp.key_lease_release(jobs, "peer1/k", e1))
+            # end to end: the key is taken over while the job runs; the late result is dropped
+            job = {"project": "familia", "kind": "prompt", "prompt": "p", "status": "pending",
+                   "created": "2026-12-09T12:00:00-0800", "context_key": "peer1/k"}
+            (jobs / "pending" / "j1.job").write_text(json.dumps(job))
+            sp.key_lease_release(jobs, "peer1/k", e2)
+            sp.load_gate = lambda: False
+
+            def slow(obj):
+                sp.key_lease_acquire(jobs, "peer1/k", "other:9", now=10 ** 12, ttl=60)
+                return "late answer"
+            sp.run_job = slow
+            self.assertEqual(sp.run_local_jobs(), 1)
+            self.assertEqual(list((jobs / "done").glob("*")), [])
+            back = json.loads((jobs / "pending" / "j1.job").read_text())
+            self.assertEqual((back["attempts"], sp.validate_job(back)), (1, ""))
+
+    def test_lease_expiry_requeues_and_third_attempt_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            sp, jobs = self._spool(td)
+            ep = sp.key_lease_acquire(jobs, "peer1/k", "%s:%d" % (sp.runner_name(), os.getpid()))
+            run = {"project": "familia", "kind": "prompt", "prompt": "p", "status": "running",
+                   "created": "2026-12-09T12:00:00-0800", "context_key": "peer1/k",
+                   "claimed_by": sp.runner_name(), "claimed_pid": os.getpid(),  # alive, but lease ran out
+                   "claim_epoch": 1, "claimed_ts": time.time() - sp.JOB_LEASE_SEC - 5, "key_epoch": ep}
+            (jobs / "running" / "slow.job").write_text(json.dumps(run))
+            self.assertEqual(sp.requeue_stale_jobs(jobs), 1)
+            back = json.loads((jobs / "pending" / "slow.job").read_text())
+            self.assertEqual((back["status"], back["attempts"], "key_epoch" in back), ("pending", 1, False))
+            self.assertIsNotNone(sp.key_lease_acquire(jobs, "peer1/k", "b:2"))  # lease was freed
+            run.update(attempts=2, claimed_ts=0)
+            (jobs / "running" / "third.job").write_text(json.dumps(run))
+            self.assertEqual(sp.requeue_stale_jobs(jobs), 0)
+            self.assertTrue((jobs / "failed" / "third.job").is_file())
+            self.assertIn("lease timeout; failed after 3 attempts", (jobs / "failed" / "third.err").read_text())
 
 
 if __name__ == "__main__":
