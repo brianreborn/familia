@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import elevated_tools  # noqa: E402
+import pair_mode  # noqa: E402
 from loopback import is_loopback  # noqa: E402
 import tool_loop  # noqa: E402
 
@@ -93,7 +94,7 @@ def _node(name, spec):
         raise ConfigError(f"node {name}: agent_loop runs Server Tools and needs a loopback chat node")
     return {"name": name, "url": f"http://{u.netloc}", "host": u.hostname, "port": u.port, "kind": kind,
             "remote": remote, "tools": bool(spec.get("tools")) or bool(agent_loop), "key_file": spec.get("key_file"),
-            "agent_loop": agent_loop,
+            "agent_loop": agent_loop, "model": spec.get("model"),
             "graph_host": spec.get("graph_host"), "context_tokens": context_tokens,
             "kv": kv, "handoff_to": spec.get("handoff_to"), "chunking": spec.get("chunking", True)}
 
@@ -128,7 +129,7 @@ def nodes_from_graph(graph, here=None):
         except Exception:
             pass
         out[name] = {"url": f"http://{addr}:{n['port']}", "kind": "embedding" if n.get("embeddings") else "chat",
-                     "remote": not local, "tools": tools, "graph_host": h,
+                     "remote": not local, "tools": tools, "graph_host": h, "model": n.get("model"),
                      "context_tokens": int(n["ctx"]) // max(1, int(n.get("parallel", 1))) if n.get("ctx") else None}
     return out, refused
 
@@ -154,10 +155,12 @@ def _route(cfg, name, spec):
         return {"type": "fallback", "nodes": [_target(cfg, s, where) for s in spec]}
     if not isinstance(spec, dict):
         raise ConfigError(f"{where}: must be a node name, a list (fallback), or a map")
-    keys = {"node", "fallback", "chain", "router"} & set(spec)
+    keys = {"node", "fallback", "chain", "router", "pair"} & set(spec)
     if len(keys) != 1:
-        raise ConfigError(f"{where}: exactly one of node|fallback|chain|router (got {sorted(keys) or 'none'})")
+        raise ConfigError(f"{where}: exactly one of node|fallback|chain|router|pair (got {sorted(keys) or 'none'})")
     k = keys.pop()
+    if k == "pair":
+        return _pair_route(cfg, name, spec["pair"] or {})
     if k == "node":
         return {"type": "single", "nodes": [_target(cfg, spec["node"], where)]}
     if k == "fallback":
@@ -181,6 +184,40 @@ def _route(cfg, name, spec):
             "labels": {str(l): _target(cfg, t, f"{where} label {l}") for l, t in labels.items()},
             "default": _target(cfg, spec["default"], where) if spec.get("default") else None,
             "slash": spec.get("slash", True)}
+
+
+def _pair_route(cfg, name, p):
+    """route: {pair: {model?, nodes?, roles?, max_rounds?, slot_mib?}}: one model, writer + reviewer.
+    nodes default to every chat node serving the model; the topology is planned from the graph."""
+    where = f"route {name}"
+    if not isinstance(p, dict):
+        raise ConfigError(f"{where}: pair must be a map")
+    model = p.get("model")
+    nodes = p.get("nodes") or [n for n, v in cfg["nodes"].items()
+                               if v["kind"] == "chat" and (model is None or v.get("model") == model)]
+    nodes = [_target(cfg, n, where) for n in nodes]
+    if not nodes or any(n not in cfg["nodes"] for n in nodes):
+        raise ConfigError(f"{where}: pair needs chat nodes (names of nodes, not routes)")
+    try:
+        roles = pair_mode.parse_roles(where, p.get("roles"))
+    except ValueError as e:
+        raise ConfigError(str(e))
+    rt = {"type": "pair", "nodes": nodes, "model": model, "roles": roles,
+          "max_rounds": int(p.get("max_rounds", cfg.get("pair_rounds", pair_mode.DEFAULT_ROUNDS))),
+          "slot_mib": float(p.get("slot_mib", pair_mode.DEFAULT_SLOT_MIB)), "down": set()}
+    _replan(cfg, name, rt)
+    return rt
+
+
+def _replan(cfg, name, rt):
+    cands = {n: {"host": cfg["nodes"][n].get("graph_host") or cfg["nodes"][n]["host"],
+                 "model": cfg["nodes"][n].get("model")} for n in rt["nodes"]}
+    try:
+        rt["plan"] = pair_mode.plan(cfg.get("graph") or {}, cands, rt["model"], rt["slot_mib"], rt["down"])
+    except ValueError as e:
+        raise ConfigError(f"route {name}: {e}")
+    print(f"graph-router: pair route {name}: topology {rt['plan']['topology']} "
+          f"(writer {rt['plan']['writer']}, reviewer {rt['plan']['reviewer']}, np {rt['plan']['np']})", file=sys.stderr)
 
 
 def _node_type(graph, name):
@@ -275,6 +312,8 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
         import familia_yaml
         graph = familia_yaml.load(os.path.join(base_dir, doc["graph"]))
     here = doc.get("host", here)
+    cfg["graph"] = graph or {}
+    cfg["pair_rounds"] = int((doc.get("pair") or {}).get("max_rounds", pair_mode.DEFAULT_ROUNDS))
     elevated = elevated_tools.source(doc=doc)
     cfg["elevated_routed"] = []
     if elevated:   # loud on every compile (startup and each reload), not just once
@@ -288,6 +327,9 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
             if isinstance(a, dict) and isinstance(a.get("node"), str):
                 if alias not in cfg["raw_routes"]:
                     cfg["raw_routes"][alias] = a["node"]; imported.add(alias)
+        for gn, n in (graph.get("nodes") or {}).items():   # mode: pair on a graph node -> route <node>.pair
+            if n.get("mode") == "pair" and gn in specs and f"{gn}.pair" not in cfg["raw_routes"]:
+                cfg["raw_routes"][f"{gn}.pair"] = {"pair": dict(n.get("pair") or {}, model=n.get("model"))}
         if not doc.get("routes") and here is None:
             # nodes_from_graph treats an unknown host as "everything is local" (one loopback address), so
             # TYPE routes could span hosts and be answered by an unrelated server on a shared port.
@@ -323,7 +365,7 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
     for r, rt in routes.items():   # kinds must agree; chains/routers are chat only
         kinds = {cfg["nodes"][n]["kind"] for n in _leaf_nodes(cfg, r)}
         if len(kinds) > 1: raise ConfigError(f"route {r}: mixes chat and embedding nodes")
-        if rt["type"] in ("chain", "router") and kinds != {"chat"}:
+        if rt["type"] in ("chain", "router", "pair") and kinds != {"chat"}:
             raise ConfigError(f"route {r}: {rt['type']} routes need chat nodes")
         rt["kind"] = kinds.pop()
     del cfg["raw_routes"]
@@ -331,7 +373,7 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
 
 
 def _refs(rt):
-    if rt["type"] in ("single", "fallback"): return list(rt["nodes"])
+    if rt["type"] in ("single", "fallback", "pair"): return list(rt["nodes"])
     if rt["type"] == "chain": return [s["node"] for s in rt["steps"]]
     return [rt["router"], *rt["labels"].values()] + ([rt["default"]] if rt["default"] else [])
 
@@ -815,6 +857,52 @@ class Router:
             return st, h, sse, ref
         return st, dict(h, **hdr), raw, ref
 
+    pair_transcript = None   # hook(entry) per pair turn; the IRC transcript (#958) plugs in here
+
+    def _pair(self, name, rt, path, body, trail, stream_to):
+        """Writer then reviewer then revise (scripts/pair_mode.py). A host that drops out is
+        marked down, the topology is re-planned, and the session restarts once on the new plan."""
+        if path != "/v1/chat/completions":
+            raise RouteError(400, f"route {name}: pair mode serves /v1/chat/completions only", route=name)
+        for attempt in (0, 1):
+            plan = rt["plan"]
+
+            def call(role, b):
+                ref = plan[role]
+                st, h, raw, _ = self.run(ref, path, b, trail, agentic=False)
+                return st, h, raw
+            try:
+                st, h, raw, info = pair_mode.run(body, rt["roles"], call, rt["max_rounds"], self.pair_transcript)
+                break
+            except Down as e:
+                if attempt:
+                    raise RouteError(503, f"route {name}: pair failed after re-plan: {e}", route=name)
+                rt["down"].add(self._down_host(plan, str(e)))
+                try:
+                    _replan(self.cfg, name, rt)
+                except ConfigError as ce:
+                    raise RouteError(503, f"route {name}: {ce}", route=name)
+        if st != 200:
+            raise RouteError(502, f"route {name}: pair writer answered HTTP {st}", route=name)
+        hdr = {"X-Familia-Pair-Topology": plan["topology"], "X-Familia-Pair-Rounds": str(info["rounds"]),
+               "X-Familia-Pair-Approved": "yes" if info["approved"] else "no",
+               "X-Familia-Chain": f"{plan['writer']}>{plan['reviewer']}"}
+        h = {k: v for k, v in (h or {}).items() if k.lower() not in ("content-length", "transfer-encoding")}
+        if body.get("stream"):
+            sse = tool_loop.to_sse(raw)
+            h = dict(h, **hdr, **{"Content-Type": "text/event-stream"})
+            if stream_to is not None:
+                stream_to(200, dict(h, **{"X-Familia-Node": plan["writer"]}), iter([sse]))
+                return None, None, None, plan["writer"]
+            return 200, h, sse, plan["writer"]
+        return st, dict(h, **hdr), raw, plan["writer"]
+
+    def _down_host(self, plan, err):
+        for role in ("writer", "reviewer"):
+            if f"node {plan[role]} " in err:
+                return plan[role + "_host"]
+        return plan["writer_host"]
+
     def route(self, name, path, body, trail, stream_to=None):
         rt = self.cfg["routes"][name]
         trail.append(name)
@@ -827,6 +915,8 @@ class Router:
                     tried.append(str(e))
             raise RouteError(503, (f"route {name}: no node reachable" if len(tried) > 1 else f"route {name}: {tried[0]}"),
                              route=name, tried=tried)
+        if rt["type"] == "pair":
+            return self._pair(name, rt, path, body, trail, stream_to)
         def tag(extra):  # add route headers to a streamed reply
             return None if stream_to is None else (lambda st, h, it: stream_to(st, dict(h, **extra), it))
         if rt["type"] == "chain":

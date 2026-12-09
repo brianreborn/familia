@@ -145,6 +145,17 @@ nodes:
   `dry_allowed_length`, `dry_penalty_last_n`); a second trip answers 502 with
   `X-Familia-Tool-Loop: loop` and no partial text. No other sampler field is ever added by the router.
 
+## Pair mode (#980)
+
+`routes: {code: {pair: {model: m, max_rounds: 3}}}` (or `mode: pair` on a graph node, giving route
+`<node>.pair`): one model, a writer (thinking off) and a reviewer (thinking on, per request via
+`chat_template_kwargs.enable_thinking`). Roles are a list (`roles: [{name, count, thinking, sampling,
+system, max_rounds}]`); only one writer and one reviewer for now. The router plans the topology from the
+graph: `single` (one host, `-np 2`), `split` (two linked hosts), or `best-fit`; it re-plans when a host
+drops out. Both roles read one shared transcript; each reply (content and reasoning) passes verbatim.
+`python3 scripts/pair_mode.py graph.yaml --model m` prints the plan. Reply headers:
+`X-Familia-Pair-Topology`, `X-Familia-Pair-Rounds`, `X-Familia-Pair-Approved`.
+
 ## Not available yet (SPEC in docs/config/routing-spec.md)
 - Alias policies other than ordered fallback (`competing | tandem | escalate`), CFG-SPEC-ALIAS-001.
   An ordered list (= `first-active`) works today.
