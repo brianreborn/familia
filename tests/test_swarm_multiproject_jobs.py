@@ -70,6 +70,9 @@ class MultiProjectJobs(unittest.TestCase):
             line = subprocess.run(tool + ["authorized-key", "--peer", "angel", "--pubkey", str(pub)],
                                   env=env, capture_output=True, text=True, check=True).stdout
             self.assertTrue(line.startswith('restrict,command="familia-job submit --key-id angel" ssh-ed25519'))
+            nx = subprocess.run(tool + ["nexus-key", "--pubkey", str(pub), "--permitopen", "peer1:22"],
+                                env=env, capture_output=True, text=True, check=True).stdout
+            self.assertTrue(nx.startswith('restrict,port-forwarding,permitopen="peer1:22",command="false" ssh-ed25519'))
             req = {"project": "familia", "kind": "prompt", "prompt": "hi", "context_key": "i/1", "request_id": "r1"}
             ok = subprocess.run(tool + ["submit", "--key-id", "angel"], env=env, capture_output=True, text=True,
                                 input=json.dumps(req))
