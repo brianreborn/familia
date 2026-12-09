@@ -127,7 +127,7 @@ def main(argv):
     node = {"model": mname, "host": HOST, "runtime": next(iter(g["runtimes"])), "ctx": a.ctx, "parallel": 1,
             "kv_type": f["kv"] or "f16", "flash_attn": False,
             "offload": {"backend": "vulkan" if a.ngl else "cpu", "ngl": a.ngl, "split": "none", "main_gpu": 0},
-            "bind": "127.0.0.1", "port": a.port, "cache_ram_mib": 8192, "status": "active",
+            "bind": "127.0.0.1", "port": a.port, "cache_ram_mib": 2048, "status": "active",
             "context_shift": False, "threads": f["threads"] or 2}
     node["override_reasons"] = {"ctx": "phone memory budget (worker tier profile)"}
     if f["sampling"]:
