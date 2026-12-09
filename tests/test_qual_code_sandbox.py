@@ -88,3 +88,12 @@ def test_jail_worker_protocol_pass_and_fail(tmp_path):
     assert _drive_jail_worker(tmp_path, GOOD) is None
     assert _drive_jail_worker(tmp_path, "def range_ok(a, b, c):\n    return True\n") == "unit test failed: AssertionError"
     assert "did not define" in _drive_jail_worker(tmp_path, "x = 1\n")
+
+
+def test_jail_setup_script_embeds_the_repo_scripts():
+    d = ROOT / "scripts" / "models" / "jail"
+    setup = (d / "install-familia-jail.sh").read_text()
+    for name, tag in (("familia-jail-create", "create"), ("familia-jail-remove", "remove"),
+                      ("familia-jail-lib.sh", "lib")):
+        body = (d / name).read_text()
+        assert "<<'EOF_FJ_%s'\n%sEOF_FJ_%s\n" % (tag, body, tag) in setup
