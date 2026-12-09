@@ -252,6 +252,7 @@ The virtual app store (#397): `scripts/app_catalog.py`. It lists every app famil
 | `adv.db-backfill` | Model database: backfill entries for models in the manifest | `python3 scripts/model_db.py backfill` | `python scripts\model_db.py backfill` |
 | `adv.llama-flags` | llama_flags: does a pinned llama.cpp build have a flag? | `python3 scripts/llama_flags.py show <BUILD> <FLAG>` | `python scripts\llama_flags.py show <BUILD> <FLAG>` |
 | `adv.scale-down` | Scale-down (opt-in smaller models) — apply | `python3 scripts/scale_down.py` | `python scripts\scale_down.py` |
+| `adv.inference-opt` | Inference optimisation: quick speed check of the running local server (pp and gen tok/s) | `python3 scripts/inference_opt.py` | `python scripts\inference_opt.py` |
 | `adv.licenses-json` | All licenses as JSON (records nothing) | `python3 scripts/licenses.py list --json` | `python scripts\licenses.py list --json` |
 
 ### Advanced: agents
@@ -510,5 +511,7 @@ These are called by other scripts or are developer-only. The list is `scripts/me
 | `install/termux/worker/update-loop.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `install/termux/worker/update.sh` | Termux worker internals; driven by bootstrap.sh/setup.sh |
 | `scripts/menu_input.py` | key input layer (#733 M2) the arrow-key menu imports; probe/decode subcommands are for the menu and tests |
+| `scripts/inference_opt_agent.py` | agent loop: a tool-enabled local model runs the inference-optimisation skill steps on another host over ssh; run by hand |
+| `scripts/tdd_loop.py` | TDD loop: a tool-enabled local model fixes a failing existing test on another host over ssh; run by hand beside adv.inference-opt |
 | `install/lib/preflight.sh` | sourced by install.sh: tools, locale, disk and memory checks before anything changes |
 | `install/lib/llama-runtime.sh` | sourced by install.sh and start.sh: refuses a known-bad llama-server (package 1.0.0) |

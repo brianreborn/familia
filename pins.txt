@@ -21,3 +21,4 @@ transport	nfs
 transport	rsync
 transport	bittorrent
 transport	zfs
+inference-optimisation-skill	fda968e7fc1996aa23c67139c755fe541c9d4be0	https://github.com/sybil-solutions/inference-optimisation-skill.git	serving hill-climb skill; vendored under skills/inference-optimisation; MIT
