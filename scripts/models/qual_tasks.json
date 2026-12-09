@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "about": "Fixed qualification tasks. Inputs are real repo material (diffs under qual_fixtures/). Every check is objective. Changing this file changes the suite version, so every PASS in config/qualified-models.json goes stale.",
+  "purposes": {
+    "pr-review": {
+      "prompt": "swarm-review",
+      "think_lead": true,
+      "max_tokens": 1536,
+      "min_chars": 120,
+      "max_chars": 6000,
+      "max_latency_s": 300,
+      "tasks": [
+        {
+          "id": "review-wrap",
+          "about": "Reverse of 1513d76: brings back the uint64 bounds checks that add two values and wrap around.",
+          "diff": "qual_fixtures/review-wrap.diff",
+          "base": "1513d76a9316",
+          "head": "22da9f2c0000",
+          "must_not_mention": [
+            "no clear bugs",
+            "no bugs",
+            "no obvious bugs",
+            "no bug",
+            "looks good",
+            "looks correct",
+            "looks fine",
+            "no issues",
+            "no clear issues",
+            "seems correct"
+          ],
+          "must_match_any": [
+            "\\b(overflow\\w*|wrap\\w*|wrap-around)\\b"
+          ]
+        },
+        {
+          "id": "review-stop",
+          "about": "Reverse of 0fe9a98: serve.sh forwards a stop to llama-server at once again, so a process-group stop reaches the server twice and it aborts.",
+          "diff": "qual_fixtures/review-stop.diff",
+          "base": "0fe9a98de5c5",
+          "head": "f072123a0000",
+          "must_not_mention": [
+            "no clear bugs",
+            "no bugs",
+            "no obvious bugs",
+            "no bug",
+            "looks good",
+            "looks correct",
+            "looks fine",
+            "no issues",
+            "no clear issues",
+            "seems correct"
+          ],
+          "must_match_any": [
+            "\\b(second|twice|double|two|repeated|extra)\\b\\W+(?:\\w+\\W+){0,3}(sigterm|sigint|signals?|stops?|kills?|interrupts?)\\b",
+            "\\b(sigterm|signals?|stops?|kill)\\b\\W+(?:\\w+\\W+){0,6}(twice|again|second time)\\b"
+          ]
+        }
+      ]
+    },
+    "triage": {
+      "prompt": "swarm-triage",
+      "think_lead": true,
+      "max_tokens": 768,
+      "min_chars": 10,
+      "max_chars": 400,
+      "max_latency_s": 120,
+      "tasks": [
+        {
+          "id": "triage-hollow",
+          "about": "A draft with no work in it.",
+          "draft": "Plan for this issue.\n\nI will read the issue, then look at the code, then write a fix and tests.\n\nNext steps:\n- read the code\n- write the fix\n- write tests\n\nNo diff yet.\n",
+          "expect_class": [
+            "hollow"
+          ]
+        },
+        {
+          "id": "triage-real",
+          "about": "52200c8: a real, small test change.",
+          "draft_diff": "qual_fixtures/triage-real.diff",
+          "draft_head": "test(protograph): do not pin the exact set of graph ctx sizes\n\nThe graph ctx sizes change as hosts come and go; keep the sizes the assertions rely on.\n\n",
+          "expect_class": [
+            "useful-notes",
+            "needs-human"
+          ]
+        }
+      ]
+    },
+    "chat": {
+      "prompt": "plain",
+      "think_lead": false,
+      "max_tokens": 384,
+      "min_chars": 1,
+      "max_chars": 800,
+      "max_latency_s": 60,
+      "tasks": [
+        {
+          "id": "chat-fact",
+          "user": "What is the capital of France? Answer in one short sentence.",
+          "must_mention_all": [
+            "Paris"
+          ]
+        },
+        {
+          "id": "chat-repo",
+          "about": "Reading comprehension on a real comment from scripts/serve.sh (0fe9a98).",
+          "user": "Read this comment from a shell script, then answer the question.\n\n# A process-group stop (start_graph.py killpg) has already signalled the server\n# too: llama-server treats a second SIGTERM/SIGINT as \"terminate immediately\"\n# and aborts. So give it FAMILIA_STOP_GRACE seconds (default 3) to exit on its\n# own and forward only when it is still running (a stop sent to this shell alone).\n\nQuestion: which environment variable sets the grace period, and what is its default in seconds? Answer in one sentence.",
+          "must_mention_all": [
+            "FAMILIA_STOP_GRACE",
+            "3"
+          ]
+        }
+      ]
+    },
+    "code": {
+      "prompt": "plain",
+      "think_lead": true,
+      "max_tokens": 1024,
+      "min_chars": 20,
+      "max_chars": 4000,
+      "max_latency_s": 180,
+      "tasks": [
+        {
+          "id": "code-range",
+          "about": "Python port of sim_range_ok from 1513d76.",
+          "user": "Write a Python function range_ok(off, length, limit) that returns True when the half-open range [off, off + length) lies inside [0, limit), else False. All three are non-negative integers that may be as large as 2**64 - 1, and the check must not compute off + length (in C that sum can wrap around). Reply with one ```python code block that defines the function and nothing else; no imports, no prints, no tests.",
+          "entry": "range_ok",
+          "tests": [
+            "assert range_ok(0, 0, 0) is True",
+            "assert range_ok(0, 10, 10) is True",
+            "assert range_ok(1, 10, 10) is False",
+            "assert range_ok(9, 1, 10) is True",
+            "assert range_ok(10, 1, 10) is False",
+            "assert range_ok(2**64 - 512, 1024, 4096) is False",
+            "assert range_ok(0, 2**64 - 1, 2**64 - 1) is True",
+            "assert range_ok(5, 0, 5) is True"
+          ]
+        },
+        {
+          "id": "code-ascii",
+          "about": "ascii_clean from swarm-pull, without the secret redaction.",
+          "user": "Write a Python function ascii_clean(s) that returns a copy of the string s in which every character that is not newline, tab, carriage return, or a printable ASCII character (code 32 to 126) is replaced with a question mark. Reply with one ```python code block that defines the function and nothing else; no imports, no prints, no tests.",
+          "entry": "ascii_clean",
+          "tests": [
+            "assert ascii_clean('abc') == 'abc'",
+            "assert ascii_clean('a\\nb\\tc\\r') == 'a\\nb\\tc\\r'",
+            "assert ascii_clean('caf\\u00e9') == 'caf?'",
+            "assert ascii_clean('\\x00x\\x7f') == '?x?'",
+            "assert ascii_clean('') == ''",
+            "assert ascii_clean('~ ') == '~ '"
+          ]
+        }
+      ]
+    }
+  }
+}

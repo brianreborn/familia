@@ -112,6 +112,24 @@ def test_unit_is_user_level_and_opt_in():
     assert stat.S_IMODE(SCRIPT.stat().st_mode) & 0o002 == 0
 
 
+def test_flags_come_from_the_serving_profile(tmp_path):
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts" / "models"))
+    import qualify
+    env = _env(tmp_path)
+    r = _run(env, "--dry-run")
+    assert r.returncode == 0, r.stderr
+    prof = qualify.serving_profile("pr-review", "box", qualify.DEFAULT_SERVING)["server_args"]
+    assert " ".join(prof) in r.stdout
+    assert json.loads(qualify.DEFAULT_SERVING.read_text())["profiles"]["pr-review"]
+
+
+def test_old_ctx_threads_env_refused(tmp_path):
+    r = _run(_env(tmp_path, SWARM_MODEL_CTX="16384"), "--dry-run")
+    assert r.returncode == 2 and "config/model-serving.json" in r.stderr
+
+
 def test_dry_run_uses_the_measured_profile(tmp_path):
     # Box measurement 2026-12-08: -c 8192 -np 1 -t 3 -ngl 0 --reasoning-budget 0.
     r = _run(_env(tmp_path), "--dry-run")
