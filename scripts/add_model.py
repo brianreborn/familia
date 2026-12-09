@@ -19,7 +19,7 @@ Run with --help for every flag.
 import argparse, hashlib, json, os, re, shutil, struct, subprocess, sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AUX_KINDS = ("draft", "mmproj", "embed", "reranker", "tokenizer", "vocoder", "mtp", "lora")
+AUX_KINDS = ("draft", "mmproj", "embed", "reranker", "tokenizer", "vocoder", "mtp", "lora", "ple")
 BASE_ROLES = ("general", "coder", "decision", "embed")
 CARD_FILES = ("README.md", "config.json", "generation_config.json", "tokenizer_config.json",
               "chat_template.jinja", "chat_template.json", "special_tokens_map.json", "LICENSE",
@@ -601,6 +601,8 @@ def classify_gguf_name(fn):
         return "vocoder"
     if "lora" in n:
         return "lora"
+    if re.search(r"(^|[-_.])(ngram|ple)([-_.]|$)", n):
+        return "ple"
     return None
 
 

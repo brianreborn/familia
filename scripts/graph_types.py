@@ -233,6 +233,8 @@ TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 def check_model(g, name, m, errs):
     if "mmproj_sha256" in m and "mmproj" not in m:
         errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
+    if "ple_sha256" in m and "ple" not in m:
+        errs.append(f"models.{name}.ple_sha256: requires ple")
     pick = m.get("fetch_pick")
     if pick is not None and (not isinstance(pick, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", pick)):
         errs.append(f"models.{name}.fetch_pick: expected a lowercase model-pick name")
@@ -738,6 +740,8 @@ TYPES = {
                 "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian"}),
                  "derived_from": opt("any"),
                  "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
+                 # per-layer embedding (n-gram) table passed as --ple PATH (Qwen4 GSQ-RCO / UD shard 2); optional
+                 "ple": opt("str"), "ple_sha256": opt("sha"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
