@@ -115,8 +115,10 @@ if [ "$DRY" = 1 ]; then
   say "[dry-run] would setup Hermes agent and measure host into graph.yaml"
   [ "$NOPATH" = 1 ] || say "[dry-run] would put familia on PATH: sh scripts/install-cli.sh"
   [ "$NO_START" = 1 ] || say "[dry-run] would start: $PREFIX/bin/familia-start"
-  _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+  _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
   # shellcheck disable=SC1091
+  [ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$PREFIX/src/familia/install/lib"  # standalone download
+  [ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$PREFIX/install/lib"
   . "$_unix_lib/call-oneshot.sh"
   call_oneshot 1 "$_unix_lib/oneshot.sh" || die "one-shot graph step failed"
   exit 0
@@ -564,8 +566,9 @@ if [ -f "$REPO_DIR/scripts/host_measure.py" ]; then
     say "warning: host measurement failed; no measured graph record was written"
   fi
 fi
-_unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" && pwd)
+_unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
 # shellcheck disable=SC1091
+[ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$REPO_DIR/install/lib"  # standalone download: use the checkout
 . "$_unix_lib/call-oneshot.sh"
 call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
 
