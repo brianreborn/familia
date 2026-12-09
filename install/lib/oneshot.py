@@ -88,6 +88,14 @@ def memory_reading(environ=None, meminfo_text=None, physmem_bytes=None):
             return avail, "available"
         if total:
             return total, "total"
+    if not physmem_bytes and meminfo_text is None:
+        # No /proc/meminfo (FreeBSD, macOS): ask the kernel for total memory in bytes.
+        try:
+            raw = subprocess.run(["sysctl", "-n", "hw.physmem"], capture_output=True, text=True,
+                                 timeout=5, check=False).stdout.strip()
+            physmem_bytes = int(raw) if raw.isdigit() else None
+        except (OSError, subprocess.TimeoutExpired):
+            physmem_bytes = None
     if physmem_bytes:
         return max(1, int(physmem_bytes) // (1024 * 1024)), "total"
     return None

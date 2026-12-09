@@ -24,7 +24,7 @@ PREFIX=${FAMILIA_PREFIX:-$HOME/.local/share/familia}
 BIN_DIR=${FAMILIA_BIN_DIR:-$HOME/.local/bin}
 REPO_URL=${FAMILIA_REPO_URL:-https://github.com/brianreborn/familia.git}
 # Pinned familia release commit; bump together with this file's published SHA256.
-FAMILIA_REF=6684eb70c9beeadba6ceb3a1b6b61e18e876eb76
+FAMILIA_REF=eb55043d7467bd549b628ef6a310f9ce40225d43
 REF=$FAMILIA_REF
 # Minimum llama.cpp source baseline from the brianreborn tracking fork.
 # Newer builds are acceptable; this baseline is built only when no suitable runtime exists.
@@ -40,6 +40,16 @@ say() { printf 'familia-install: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
 run() { if [ "$DRY" = 1 ]; then say "[dry-run] $*"; else "$@"; fi; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# Resolve this machine to a graph host with the same code start_graph.py uses (OS hostname, local_names,
+# stale-pin check). Prints the host name, or exits with the message that says how to fix it. Never guesses.
+HOSTRES='import sys
+r = sys.argv[1]
+sys.path.insert(0, r + "/scripts")
+try:
+    import start_graph as s, validate_graph as v
+    print(s.select_host(v.load(r + "/graph.yaml")))
+except Exception as e:
+    sys.exit("familia: cannot resolve this machine to a graph host: " + str(e))'
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -164,6 +174,34 @@ if [ "$DRY" != 1 ]; then
   "$LS" --help 2>&1 | grep -q -- '--api-key-file' || die "$LS lacks --api-key-file; refusing"
 fi
 
+# 2c. the graph path checks that the llama libraries sit next to the binary; link them there.
+link_llama_libs() {
+  [ -d "$RT/src/build/bin" ] || return 0
+  for _l in "$RT/src/build/bin"/lib*.so*; do
+    [ -e "$_l" ] || continue
+    _b=${_l##*/}
+    [ -e "$RT/$_b" ] || [ -L "$RT/$_b" ] || ln -s "src/build/bin/$_b" "$RT/$_b" || die "could not link $RT/$_b"
+  done
+}
+[ "$DRY" = 1 ] || link_llama_libs
+
+# 2d. license review at the installer's real prompt (same gate, sync, gate that start_graph.py runs).
+# Never auto-accepted: with no terminal it is skipped and familia-start asks again.
+if [ "$DRY" = 1 ]; then say "[dry-run] license review: scripts/licenses.py gate on the host graph (asks on the terminal)"
+elif _h=$("$PY" -c "$HOSTRES" "$PREFIX/repo"); then
+  _g="$PREFIX/repo/graph.yaml"
+  for _f in "$PREFIX/repo/generated/graph-$_h.local.yaml" "$PREFIX/repo/generated/graph-$_h.yaml"; do
+    [ -f "$_f" ] && { _g=$_f; break; }
+  done
+  say "license review for host $_h"
+  ( cd "$PREFIX/repo" && FAMILIA_GRAPH="$_g" "$PY" scripts/licenses.py gate --graph "$_g" &&
+    FAMILIA_GRAPH="$_g" "$PY" scripts/sync_pins.py --auto &&
+    FAMILIA_GRAPH="$_g" "$PY" scripts/licenses.py gate --graph "$_g" ) ||
+    say "warning: license review not completed; familia-start will not start until it is accepted (run: $PY $PREFIX/repo/scripts/licenses.py review)"
+else
+  say "warning: license review skipped: host not resolved (see above); fix that, then re-run this installer"
+fi
+
 # 3. API key: required on every bind (Brian 2026-11-02). 0600, never overwritten.
 if [ -e "$KEY" ] || [ -L "$KEY" ]; then say "API key exists: $KEY"
 elif [ "$DRY" = 1 ]; then say "[dry-run] generate $KEY (0600)"
@@ -197,8 +235,8 @@ if [ -z "\${FAMILIA_MODEL:-}" ]; then
   [ "\$#" -eq 0 ] && [ -z "\${FAMILIA_EXTRA:-}" ] || { echo "familia-start: graph mode takes no extra arguments; set them on the graph node (or set FAMILIA_MODEL for a one-off server)" >&2; exit 2; }
   _R="$PREFIX/repo"
   [ -f "\$_R/scripts/start_graph.py" ] || { echo "familia-start: \$_R/scripts/start_graph.py missing; re-run install-familia.sh" >&2; exit 2; }
-  _h="\${FAMILIA_HOST:-}"; [ -n "\$_h" ] || _h=\$($PY "\$_R/scripts/hostname_pin.py" resolve 2>/dev/null) || _h=""
-  [ -n "\$_h" ] || { echo "familia-start: no host name; set FAMILIA_HOST or run: scripts/hostname_pin.py set NAME" >&2; exit 2; }
+  _h="\${FAMILIA_HOST:-}"
+  [ -n "\$_h" ] || _h=\$($PY -c '$HOSTRES' "\$_R") || exit 2
   exec $PY "\$_R/scripts/start_graph.py" --host "\$_h"
 fi
 M="\$FAMILIA_MODEL"
