@@ -53,9 +53,22 @@ the command line:
 | `~/.local/state/familia/irc/NODE/` | generated ircd.conf (0600), pid file, logs |
 | `~/.local/opt/ircd-hybrid/VERSION/` | the ircd-hybrid install (or `prefix` in irc.yaml) |
 
-All certificates and passwords are made on the host where you run setup. Copy the
-`~/.config/familia/irc*` files to the other nodes over your SSH nexus; never through
-chat or a shared temp directory.
+Each host makes its own TLS key and certificate (when the host name is one of the
+nodes; otherwise, for a single-host test, all of them are made locally). Only
+certificates are ever sent to other hosts, never keys: `./familia irc certs --sync`
+(also run by `setup` and `service`) pushes this node's `.crt` and fetches each peer's
+over ssh, so run it on every host once. Passwords (`secrets.json`) and `irc.yaml` are
+made on the host where you run setup; copy them to the other nodes over your SSH
+nexus, never through chat or a shared temp directory.
+
+## Links between hosts
+
+Nodes that sit on loopback on different hosts are joined by a per-user ssh tunnel, so no
+extra port is opened. `./familia irc service` writes it as
+`familia-irc-link-PEER.service` next to the ircd unit: a reverse forward (`-R`) on the
+side the peer dials into, a local forward (`-L`) on the side that dials. ssh uses the
+node name as the host alias; set `./familia irc set nodes.NODE.ssh ALIAS` to change it.
+Enable the units with `systemctl --user enable --now`. An existing identical unit is kept.
 
 ## Installing ircd-hybrid
 
@@ -99,5 +112,5 @@ IRC to work.
 
 ## Not in this pass
 
-Mail (OpenSMTPD), carrying links over the SSH nexus tunnels (set node addresses to
-the tunnel ends for now), certificate distribution, and SELinux confinement (#951).
+Mail (OpenSMTPD), copying `irc.yaml` and `secrets.json` to the other hosts, local-ca
+certificates across hosts, and SELinux confinement (#951).

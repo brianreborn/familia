@@ -16,10 +16,12 @@ Usage:
   irc_nexus.py advanced                       every other option, as a menu
   irc_nexus.py show                           the topology (no secrets)
   irc_nexus.py set KEY VALUE                  e.g. set tls.mode local-ca, set nodes.B.client_port 16697
-  irc_nexus.py certs [--renew]                create TLS keys/certificates (pinned by fingerprint)
+  irc_nexus.py certs [--renew] [--sync]       create TLS keys/certificates (pinned by fingerprint);
+                                              --sync swaps certificates (never keys) with the other hosts
   irc_nexus.py conf [--node N] [--stdout]     write ircd.conf for a node
   irc_nexus.py start|stop|status [--node N]   run ircd as you (systemd --user unit if present)
-  irc_nexus.py service [--node N]             write a systemd --user unit (no root)
+  irc_nexus.py service [--node N]             write the systemd --user units (no root): the ircd and,
+                                              for each peer on another host over loopback, an SSH link tunnel
   irc_nexus.py pair-hook [--json] [--write]   where router pair mode posts its transcript
                                               (--write stores it in irc.yaml as pair.endpoint)
 Common options: --config FILE (default above), --graph FILE (host names to offer).
@@ -295,8 +297,21 @@ def _openssl(*args):
     return r.stdout
 
 
+def own_node(cfg):
+    """This host's node name when the topology spans hosts (hostname is a node name and
+    there are others), else None: everything is local and every certificate is made here."""
+    import socket  # noqa: PLC0415
+    host = socket.gethostname().split(".")[0]
+    names = [n["name"] for n in cfg["nodes"]]
+    return host if host in names and len(names) > 1 else None
+
+
 def make_certs(cfg, cfg_path, renew=False):
+    """Keys and certificates. On a multi-host topology only this host's own key is made
+    here; the other nodes make theirs and the certificates (never keys) are swapped
+    with sync_certs, so no private key ever travels."""
     d = tls_dir(cfg_path)
+    me = own_node(cfg)
     private_dir(irc_dir(cfg_path))
     private_dir(d)
     old = os.umask(0o077)
@@ -308,6 +323,8 @@ def make_certs(cfg, cfg_path, renew=False):
             _openssl("req", "-x509", "-new", "-key", ca_key, "-days", days, "-subj",
                      "/CN=%s local CA" % cfg["network"], "-out", ca_crt)
         for n in cfg["nodes"]:
+            if me and n["name"] != me and cfg["tls"]["mode"] == "self-signed":
+                continue
             key = os.path.join(d, n["name"] + ".key")
             crt = os.path.join(d, n["name"] + ".crt")
             if os.path.exists(crt) and not renew:
@@ -544,6 +561,140 @@ def cmd_stop(name):
     return 0
 
 
+# ---------------------------------------------------------------- cross-host plumbing
+def _loopback(a):
+    return a in ("localhost", "::1") or a.startswith("127.")
+
+
+def _ssh_target(n):
+    return n.get("ssh") or n["name"]
+
+
+_SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"]
+
+
+def link_tunnels(cfg, name):
+    """SSH tunnels this node needs: a peer on another host that is reached over loopback.
+    Returns [(peer, mode, port)]: mode "R" when the peer dials us (the peer's loopback
+    reaches our link port), "L" when we dial the peer (our loopback reaches its link port)."""
+    ov = overlay_hosts()
+    me = node(cfg, name)
+    remote = _remote_names(cfg, name)
+    out = []
+    for a, b in links(cfg):
+        if name not in (a, b):
+            continue
+        peer = node(cfg, b if name == a else a)
+        if not (_loopback(addr_of(peer, ov)) and _loopback(addr_of(me, ov))):
+            continue
+        if peer["name"] not in (remote or []):
+            continue
+        dials = (me["role"] == "leaf") or (me["role"] == "hub" and peer["role"] == "hub" and name < peer["name"])
+        out.append((peer, "L", int(peer["link_port"])) if dials else (peer, "R", int(me["link_port"])))
+    return out
+
+
+def _remote_names(cfg, name):
+    """Nodes on other hosts: every other node when this host is one of several (by hostname).
+    None when the hostname says nothing (all nodes are treated as local: no tunnels, no sync)."""
+    return None if own_node(cfg) != name else [n["name"] for n in cfg["nodes"] if n["name"] != name]
+
+
+def tunnel_unit(cfg, name, peer, mode, port):
+    fwd = "%s 127.0.0.1:%d:127.0.0.1:%d" % ("-R" if mode == "R" else "-L", port, port)
+    return ("[Unit]\nDescription=familia nexus IRC: server link to %s over SSH (%s forward, loopback only)\n"
+            "After=familia-irc-%s.service\n\n[Service]\nType=simple\n"
+            "ExecStart=%s -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 "
+            "-o ServerAliveCountMax=3 %s %s\nRestart=always\nRestartSec=15\n\n"
+            "[Install]\nWantedBy=default.target\n"
+            % (peer["name"], "reverse" if mode == "R" else "local", name,
+               shutil.which("ssh") or "/usr/bin/ssh", fwd, _ssh_target(peer)))
+
+
+def write_tunnel_units(cfg, name):
+    wrote = []
+    d = os.path.join(config_home(), "systemd", "user")
+    for peer, mode, port in link_tunnels(cfg, name):
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, "familia-irc-link-%s.service" % peer["name"])
+        text = tunnel_unit(cfg, name, peer, mode, port)
+        try:
+            same = open(path).read() == text
+        except OSError:
+            same = False
+        if not same:
+            with open(path, "w") as fh:
+                fh.write(text)
+        wrote.append(path)
+        print("irc: %s %s" % ("kept" if same else "wrote", path))
+    return wrote
+
+
+def _remote_tls_dir(cfg_path):
+    """Where the peer keeps its certificates: the same place relative to $HOME."""
+    d, home = os.path.abspath(tls_dir(cfg_path)), os.path.expanduser("~")
+    rel = os.path.relpath(d, home)
+    return rel if not rel.startswith("..") else os.path.join(".config", "familia", "irc", "tls")
+
+
+def _cert_ok(data):
+    exe = shutil.which("openssl")
+    if not exe:
+        return False
+    r = subprocess.run([exe, "x509", "-noout", "-fingerprint", "-sha256"], input=data, capture_output=True)
+    return r.returncode == 0
+
+
+def sync_certs(cfg, cfg_path, name=None, quiet=False):
+    """Swap certificates with the nodes on other hosts over ssh: send this node's .crt (and the
+    local CA's ca.crt), fetch each peer's .crt. Never a key. Best effort: an unreachable peer is
+    reported, not fatal. Returns the list of peers that could not be reached."""
+    name = name or own_node(cfg)
+    peers = _remote_names(cfg, name) if name else None
+    if not peers:
+        return []
+    if cfg["tls"]["mode"] != "self-signed":
+        print("irc: certificate sync covers self-signed mode; with local-ca each host needs its key "
+              "signed by the CA, which is not automated yet")
+        return []
+    d, rdir, bad = tls_dir(cfg_path), _remote_tls_dir(cfg_path), []
+    mine = os.path.join(d, name + ".crt")
+    if not os.path.exists(mine):
+        raise SystemExit("irc: no certificate for %s yet; run: ./familia irc certs" % name)
+    data = open(mine, "rb").read()
+    for p in peers:
+        t = _ssh_target(node(cfg, p))
+        rd = "'%s'" % rdir.replace("'", "")
+        put = _SSH + [t, "umask 077; mkdir -p %s && chmod 700 %s && cat > %s/%s.crt.new && mv %s/%s.crt.new %s/%s.crt"
+                      % (rd, rd, rd, name, rd, name, rd, name)]
+        got = _SSH + [t, "cat %s/%s.crt" % (rd, p)]
+        try:
+            a = subprocess.run(put, input=data, capture_output=True, timeout=30)
+            b = subprocess.run(got, capture_output=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            a = b = None
+            print("irc: cannot reach %s: %s" % (p, type(e).__name__))
+        if a is None or a.returncode != 0:
+            bad.append(p)
+            continue
+        if b.returncode == 0 and _cert_ok(b.stdout):
+            dst = os.path.join(d, p + ".crt")
+            old = open(dst, "rb").read() if os.path.exists(dst) else None
+            if old != b.stdout:
+                old_umask = os.umask(0o077)
+                try:
+                    with open(dst, "wb") as fh:
+                        fh.write(b.stdout)
+                finally:
+                    os.umask(old_umask)
+            if not quiet:
+                print("irc: swapped certificates with %s (%s)" % (p, "updated" if old != b.stdout else "unchanged"))
+        else:
+            print("irc: sent our certificate to %s; it has not made its own yet "
+                  "(run ./familia irc certs --sync there, then here)" % p)
+    return bad
+
+
 def cmd_service(cfg, cfg_path, name):
     exe = ircd_path(cfg)
     if not exe:
@@ -559,8 +710,10 @@ def cmd_service(cfg, cfg_path, name):
                  "[Install]\nWantedBy=default.target\n"
                  % (name, os.path.dirname(os.path.dirname(exe)), " ".join(ircd_cmd(name, exe, True))))
     print("irc: wrote %s" % unit)
+    tun = write_tunnel_units(cfg, name)
+    sync_certs(cfg, cfg_path, name)
     print("     enable it: systemctl --user daemon-reload && systemctl --user enable --now %s"
-          % os.path.basename(unit))
+          % " ".join([os.path.basename(unit)] + [os.path.basename(t) for t in tun]))
     print("     no systemd: ./familia irc start (ircd runs as you; add it to cron @reboot or Termux:Boot)")
     return 0
 
@@ -656,6 +809,7 @@ def cmd_setup(args, cfg_path):
     save(cfg, cfg_path)
     make_certs(cfg, cfg_path)
     ensure_secrets(cfg, cfg_path)
+    sync_certs(cfg, cfg_path)
     summary(cfg, cfg_path)
     print("next: ./familia irc install, then ./familia irc start (advanced: ./familia irc advanced)")
     return 0
@@ -691,7 +845,7 @@ def set_key(cfg, key, value):
     if parts[0] == "nodes" and len(parts) == 3:
         n = node(cfg, parts[1])
         f = parts[2]
-        if f not in NODE_DEFAULTS and f not in ("sid", "bind"):
+        if f not in NODE_DEFAULTS and f not in ("sid", "bind", "ssh"):
             raise SystemExit("irc: unknown node field %r" % f)
         n[f] = (int(value) if f.endswith("_port") else
                 [u for u in value.split(",") if u] if f == "uplinks" else value)
@@ -719,7 +873,7 @@ def cmd_advanced(cfg_path):
     while True:
         summary(cfg, cfg_path)
         items = ADV + [("nodes.%s.%s" % (n["name"], f), "%s: %s" % (n["name"], f))
-                       for n in cfg["nodes"] for f in ("role", "client_port", "link_port", "addr", "uplinks")]
+                       for n in cfg["nodes"] for f in ("role", "client_port", "link_port", "addr", "uplinks", "ssh")]
         for i, (_, label) in enumerate(items, 1):
             print("  %2d) %s" % (i, label))
         print("   r) renew TLS certificates   s) save and exit   q) quit without saving")
@@ -760,6 +914,7 @@ def main(argv=None):
     p.add_argument("value")
     p = sub.add_parser("certs")
     p.add_argument("--renew", action="store_true")
+    p.add_argument("--sync", action="store_true", help="swap certificates (never keys) with the other hosts")
     for c in ("conf", "start", "stop", "status", "service"):
         p = sub.add_parser(c)
         p.add_argument("--node")
@@ -792,7 +947,7 @@ def main(argv=None):
     if a.cmd == "certs":
         make_certs(cfg, cfg_path, renew=a.renew)
         print("irc: certificates in %s" % tls_dir(cfg_path))
-        return 0
+        return 1 if (a.sync and sync_certs(cfg, cfg_path)) else 0
     if a.cmd == "pair-hook":
         h = pair_transcript(cfg_path, a.node)
         if a.write and h:
