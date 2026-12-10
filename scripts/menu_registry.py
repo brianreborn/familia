@@ -62,6 +62,7 @@ GROUP_CATEGORY = {
     "Set up": "apps",
     "Skills": "tools",
     "Reach tools (Agent-Reach)": "tools",
+    "Nexus chat (IRC)": "tools",
     "Models": "models",
     "Graphs": "models",
     "Agents (hermes)": "agents",

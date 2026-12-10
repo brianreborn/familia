@@ -98,6 +98,13 @@ hosts.generate|Hosts|Write a per-host graph to generated/graph-HOST.yaml|PY scri
 hosts.android|Hosts|Start the node on an Android phone over SSH|bash android_start.sh {HOST:phone host, e.g. phone7}|lic||
 hosts.phones|Hosts|Start every phone listed in graph.yaml|bash android_multi_start.sh|lic||
 hosts.watchdog|Hosts|Keep a phone's node running (restart it if it stops answering)|bash watchdog_android.sh {HOST:phone host, e.g. phone7}|lic||
+irc.setup|Nexus chat (IRC)|Set up nexus chat: which hosts run IRC, the hub, TLS (3 questions; writes ~/.config/familia/irc.yaml)|PY scripts/irc_nexus.py setup|||
+irc.install|Nexus chat (IRC)|Install the IRC server (ircd-hybrid, pinned and checksum-checked; per user, no sudo)|sh install/lib/ircd-hybrid.sh|||
+irc.start|Nexus chat (IRC)|Start this host's IRC server (runs as you, ports above 1024)|PY scripts/irc_nexus.py start|||
+irc.stop|Nexus chat (IRC)|Stop this host's IRC server|PY scripts/irc_nexus.py stop|||
+irc.status|Nexus chat (IRC)|IRC: show the topology and whether this host's server is running|PY scripts/irc_nexus.py show|||
+irc.advanced|Nexus chat (IRC)|IRC advanced: ports, addresses, uplinks, TLS mode, channels, operator, bots, pair channel|PY scripts/irc_nexus.py advanced|||
+irc.service|Nexus chat (IRC)|IRC: write a systemd --user unit for this host (no root)|PY scripts/irc_nexus.py service|||
 adv.args|Advanced: models & graph|validate_graph: the llama-server arguments for one node|PY scripts/validate_graph.py --graph graph.yaml --args {NODE:node name, e.g. coder}|||python scripts\validate_graph.py --graph graph.yaml --args {NODE:node name, e.g. coder}
 adv.routes|Advanced: models & graph|graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools)|PY scripts/graph_router.py {ROUTES:routes file [examples/graphs/router/fallback.yaml]} --check|||python scripts\graph_router.py {ROUTES:routes file [examples\graphs\router\fallback.yaml]} --check
 adv.router-elevated-tools|Advanced: models & graph|Router: allow nodes with elevated tools (off by default; asks for confirmation)|PY scripts/elevated_tools.py toggle|||python scripts\elevated_tools.py toggle
