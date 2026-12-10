@@ -1044,6 +1044,9 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
     if not _is_loopback(host) and api_key is None:
         raise ConfigError("non-loopback graph router requires caller API-key auth")
     R = Router(cfg)
+    if any(rt["type"] == "pair" for rt in cfg["routes"].values()):
+        import pair_irc   # optional IRC transcript (#958): on only when the IRC nexus config turns it on
+        R.pair_transcript = pair_irc.from_config()
 
     def console():
         """A small, dependency-free browser client for the graph gateway.
