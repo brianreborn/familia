@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MENU = os.path.join(ROOT, "familia-menu.sh")
 ITEMS_FILE = os.path.join(ROOT, "scripts", "menu-items.txt")
 GROUPS = ["Everyday", "Set up", "Skills", "Reach tools (Agent-Reach)", "Models", "Graphs", "Agents (hermes)", "App catalog",
-          "Self-improving harness (Harness2)", "Test & benchmark", "Hosts",
+          "Self-improving harness (Harness2)", "Test & benchmark", "Hosts", "Nexus chat (IRC)",
           "Advanced: models & graph", "Advanced: agents", "Advanced: hosts & benchmarks",
           "◆ Proving grounds (graded)", "MCP servers", "Tool sets", "App store", "Front door", "Help"]
 INTERNAL_FILE = os.path.join(ROOT, "scripts", "menu-internal.txt")

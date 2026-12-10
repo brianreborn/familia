@@ -1,0 +1,3 @@
+# name	version	url	sha256   (install/lib/ircd-hybrid.sh; issue #958)
+ircd-hybrid	8.2.47	https://github.com/ircd-hybrid/ircd-hybrid/archive/refs/tags/8.2.47.tar.gz	eb30d034f3934680bdf7b8db8e2126a422c5a965f9fc0b7b9f0b1b58ccddbad1
+jansson	2.14	https://github.com/akheron/jansson/releases/download/v2.14/jansson-2.14.tar.gz	5798d010e41cf8d76b66236cfb2f2543c8d082181d16bc3085ab49538d4b9929
