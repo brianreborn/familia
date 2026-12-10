@@ -92,7 +92,9 @@ needs `pkg install clang make openssl`). Windows is a client only.
 transcript: the local node's client address and port, TLS, the server certificate
 fingerprint, the channel (`#pair`), the two nicks, and the path of the file holding
 the bot password (never the password). It returns nothing when IRC is not set up or
-`pair.transcript` is false. The transcript is optional; the pair loop does not need
+`pair.transcript` is false. `--write` stores the endpoint in irc.yaml as
+`pair.endpoint`; graph.yaml names it under `chats: pair-transcript` (via irc, the
+config path and the channel; host and port stay in the private file). The transcript is optional; the pair loop does not need
 IRC to work.
 
 ## Not in this pass

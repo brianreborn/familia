@@ -20,7 +20,8 @@ Usage:
   irc_nexus.py conf [--node N] [--stdout]     write ircd.conf for a node
   irc_nexus.py start|stop|status [--node N]   run ircd as you (systemd --user unit if present)
   irc_nexus.py service [--node N]             write a systemd --user unit (no root)
-  irc_nexus.py pair-hook [--json]             where router pair mode posts its transcript
+  irc_nexus.py pair-hook [--json] [--write]   where router pair mode posts its transcript
+                                              (--write stores it in irc.yaml as pair.endpoint)
 Common options: --config FILE (default above), --graph FILE (host names to offer).
 """
 import argparse
@@ -88,7 +89,8 @@ def _scalar(v):
     s = str(v)
     return json.dumps(s) if (not s or s[0] in "#&*!|>'\"%@`[]{},-?:" or ": " in s or " #" in s
                             or s.lower() in ("true", "false", "yes", "no", "null", "~")
-                            or s.replace(".", "", 1).isdigit()) else s
+                            or s.replace(".", "", 1).isdigit()
+                            or (s[0].isdigit() and all(c in "0123456789abcdefABCDEF" for c in s))) else s
 
 
 def dump_yaml(obj, ind=0):
@@ -275,6 +277,8 @@ def ensure_secrets(cfg, cfg_path):
     for k in ("operator", "bots"):
         if k not in s:
             s[k] = _secrets.token_urlsafe(18)
+            if k == "operator":
+                s.pop("operator_hash", None)
             changed = True
     if changed:
         save_secrets(cfg_path, s)
@@ -329,16 +333,15 @@ def fingerprint(cfg_path, name):
 
 
 def oper_hash(cfg_path, password):
+    """crypt(3) SHA-512 hash of the operator password, made once and kept beside it."""
     s = load_secrets(cfg_path)
-    cached = s.get("operator_hash")
-    if cached and s.get("operator_hash_of") == hashlib.sha256(password.encode()).hexdigest():
-        return cached
+    if s.get("operator_hash"):
+        return s["operator_hash"]
     r = subprocess.run([shutil.which("openssl") or "openssl", "passwd", "-6", "-stdin"],
                        input=password + "\n", capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit("irc: openssl passwd -6 failed")
     s["operator_hash"] = r.stdout.strip()
-    s["operator_hash_of"] = hashlib.sha256(password.encode()).hexdigest()
     save_secrets(cfg_path, s)
     return s["operator_hash"]
 
@@ -764,6 +767,7 @@ def main(argv=None):
             p.add_argument("--stdout", action="store_true")
     p = sub.add_parser("pair-hook")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--write", action="store_true", help="store the endpoint in irc.yaml (pair.endpoint)")
     p.add_argument("--node")
     a = ap.parse_args(argv)
     cfg_path = a.config or default_config()
@@ -791,6 +795,10 @@ def main(argv=None):
         return 0
     if a.cmd == "pair-hook":
         h = pair_transcript(cfg_path, a.node)
+        if a.write and h:
+            cfg["pair"]["endpoint"] = {"node": a.node or local_node(cfg), "host": h["host"],
+                                       "port": h["port"], "tls": h["tls"], "fingerprint": h["fingerprint"]}
+            save(cfg, cfg_path)
         print(json.dumps(h, indent=1) if a.json else (h and "%s %s" % (h["channel"], h["port"])) or "off")
         return 0
     name = local_node(cfg, a.node)
