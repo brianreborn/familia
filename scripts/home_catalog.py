@@ -34,6 +34,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 
@@ -1982,6 +1983,90 @@ def print_home():
         say("Still reached from the legacy menu: %s." % "; ".join(left))
 
 
+# Typed-ahead across screens. A bare Esc is told apart from an arrow key by
+# waiting up to 80 ms for the next byte. When that byte is an ordinary key (for
+# example "q" typed right after Esc), it used to be read and dropped, so the
+# screen Esc returns to never saw it. TIOCSTI (push a byte back into the tty
+# input queue) is disabled on many hosts, so the byte is saved in a small file
+# keyed by the terminal, and the next selector on that terminal reads it first.
+# Saved bytes older than a couple of seconds are ignored.
+_PENDING = bytearray()
+_TYPEAHEAD_MAX_AGE = 2.0
+
+
+def _typeahead_path(fd):
+    try:
+        name = os.ttyname(fd)
+    except Exception:
+        return ""
+    safe = "".join(c if c.isalnum() else "_" for c in name)
+    base = os.environ.get("XDG_RUNTIME_DIR") or ""
+    if not base or not os.path.isdir(base) or not os.access(base, os.W_OK):
+        # Private per-user directory under the temp dir (mode 0700).
+        base = os.path.join(os.environ.get("TMPDIR") or "/tmp",
+                            "familia-typeahead-%d" % os.getuid())
+        try:
+            os.makedirs(base, mode=0o700, exist_ok=True)
+            st = os.lstat(base)
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+                return ""
+            os.chmod(base, 0o700)
+        except OSError:
+            return ""
+    return os.path.join(base, "familia-typeahead-" + safe)
+
+
+def _load_typeahead(fd):
+    import time
+    path = _typeahead_path(fd)
+    if not path:
+        return
+    try:
+        st = os.stat(path)
+        with open(path, "rb") as fh:
+            data = fh.read(64)
+        os.unlink(path)
+    except OSError:
+        return
+    if data and time.time() - st.st_mtime <= _TYPEAHEAD_MAX_AGE:
+        _PENDING.extend(data)
+
+
+def _save_typeahead(fd):
+    if not _PENDING:
+        return
+    path = _typeahead_path(fd)
+    if not path:
+        return
+    try:
+        old_mask = os.umask(0o077)
+        try:
+            wfd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        finally:
+            os.umask(old_mask)
+        with os.fdopen(wfd, "wb") as fh:
+            fh.write(bytes(_PENDING))
+    except OSError:
+        pass
+    del _PENDING[:]
+
+
+def _read_key(fd):
+    if _PENDING:
+        b = bytes(_PENDING[:1])
+        del _PENDING[:1]
+        return b
+    return os.read(fd, 1)
+
+
+def _key_ready(fd, timeout):
+    if _PENDING:
+        return True
+    import select
+    ready, _, _ = select.select([fd], [], [], timeout)
+    return bool(ready)
+
+
 def select_items(items):
     """Numbered tty menu. Arrows move, digits choose, Enter confirms.
 
@@ -2028,10 +2113,11 @@ def select_items(items):
         # Enter cbreak before drawing so Esc / Ctrl-D are bytes, not line-discipline
         # EOF. TCSADRAIN keeps typeahead. TCSAFLUSH would drop it.
         tty.setcbreak(fd, termios.TCSADRAIN)
+        _load_typeahead(fd)
         draw()
         while True:
             try:
-                ch = os.read(fd, 1)
+                ch = _read_key(fd)
             except InterruptedError:
                 return finish(130)
             if not ch:
@@ -2042,13 +2128,12 @@ def select_items(items):
             if b == 4:
                 return finish(4)
             if b == 27:
-                ready, _, _ = select_mod.select([fd], [], [], 0.08)
-                if not ready:
+                if not _key_ready(fd, 0.08):
                     return finish(3)
-                nxt = os.read(fd, 1)
+                nxt = _read_key(fd)
                 if nxt in (b"[", b"O"):
-                    ready, _, _ = select_mod.select([fd], [], [], 0.08)
-                    final = os.read(fd, 1) if ready else b""
+                    have = _key_ready(fd, 0.08)
+                    final = _read_key(fd) if have else b""
                     if final == b"A":
                         idx = (idx - 1) % len(items)
                         typed = ""
@@ -2058,8 +2143,16 @@ def select_items(items):
                         typed = ""
                         draw()
                     else:
+                        # Esc followed by an unknown sequence: Esc means back.
+                        # Keep the last byte if it is an ordinary key.
+                        if final and final not in (b"[", b"O"):
+                            _PENDING[:0] = final
                         return finish(3)
                     continue
+                # Esc followed by an ordinary key: Esc means back, and the key
+                # belongs to the screen Esc returns to. Do not drop it.
+                if nxt:
+                    _PENDING[:0] = nxt
                 return finish(3)
             if b in (10, 13):
                 if typed == "":
@@ -2079,6 +2172,7 @@ def select_items(items):
     except KeyboardInterrupt:
         return finish(130)
     finally:
+        _save_typeahead(fd)
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         signal.signal(signal.SIGINT, previous)
     return 2
