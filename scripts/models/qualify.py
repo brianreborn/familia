@@ -1262,7 +1262,7 @@ def _port_free(port):
 
 
 def serve_and_qualify(binary, model, port, server_args, purposes, host, registry=None, out=None,
-                      min_free_mib=None, log_path=None, client=None, think_lead=True):
+                      min_free_mib=None, log_path=None, client=None, think_lead=True, limits=None):
     """Start a private loopback llama-server, qualify it, stop it (one SIGTERM,
     then wait). Refuses a busy port and too little free RAM."""
     if not _port_free(port):
@@ -1286,7 +1286,7 @@ def serve_and_qualify(binary, model, port, server_args, purposes, host, registry
         ident = identity_from_argv(argv)
         ident["source"] = "own"
         return qualify_url(url, purposes, host, ident, registry=registry, out=out, pid=proc.pid,
-                           client=client, think_lead=think_lead)
+                           client=client, think_lead=think_lead, limits=limits)
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
@@ -1419,7 +1419,8 @@ def main(argv=None):
                                       out=(a.out + "." + purpose) if a.out else None,
                                       min_free_mib=a.min_free_mib, log_path=a.server_log,
                                       client=prof["client"] if client is None else client,
-                                      think_lead=prof["think_lead"] and not a.no_think_lead)
+                                      think_lead=prof["think_lead"] and not a.no_think_lead,
+                                      limits=prof["limits"])
         if a.out:
             Path(a.out).write_text(json.dumps(recs, indent=2) + "\n")
     else:
