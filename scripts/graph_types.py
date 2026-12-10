@@ -916,6 +916,12 @@ TYPES = {
                      check_kv_channel, experimental=True,
                      doc="C2C stage 1 edge: llama-server slot save/restore file shipped between same-model nodes (#22)"),
 
+    # Nexus chat (#958, docs/irc-nexus.md): where router pair mode posts its transcript.
+    # Host and port stay private (irc.yaml pair.endpoint and the hosts overlay).
+    "chats": T({"experimental": req("bool"), "via": req("enum", choices={"irc"}), "config": req("str"),
+                "channel": req("str"), "notes": opt("str")},
+               experimental=True, doc="chat channel endpoint (IRC) for transcripts, e.g. router pair mode"),
+
     # Self-improving harness layer (docs/harness2.md, #65). Independent of any agent kind:
     # a descriptor names one harness's prompt/guardrails/memory/skills files (nothing else is
     # editable) and a loopback node; self_improve entries point an optimizer at descriptors.

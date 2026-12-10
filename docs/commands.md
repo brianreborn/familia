@@ -236,6 +236,20 @@ The virtual app store (#397): `scripts/app_catalog.py`. It lists every app famil
 | `hosts.phones` | Start every phone listed in graph.yaml | `bash android_multi_start.sh` | — |
 | `hosts.watchdog` | Keep a phone's node running (restart it if it stops answering) | `bash watchdog_android.sh <HOST>` | — |
 
+### Nexus chat (IRC)
+
+Per user, ports above 1024, no sudo. Design and file layout: [docs/irc-nexus.md](irc-nexus.md).
+
+| Key | Label | POSIX | Windows |
+|---|---|---|---|
+| `irc.setup` | Set up nexus chat: which hosts run IRC, the hub, TLS (3 questions; writes ~/.config/familia/irc.yaml) | `python3 scripts/irc_nexus.py setup` | - |
+| `irc.install` | Install the IRC server (ircd-hybrid, pinned and checksum-checked; per user, no sudo) | `sh install/lib/ircd-hybrid.sh` | - |
+| `irc.start` | Start this host's IRC server (runs as you, ports above 1024) | `python3 scripts/irc_nexus.py start` | - |
+| `irc.stop` | Stop this host's IRC server | `python3 scripts/irc_nexus.py stop` | - |
+| `irc.status` | IRC: show the topology and whether this host's server is running | `python3 scripts/irc_nexus.py show` | - |
+| `irc.advanced` | IRC advanced: ports, addresses, uplinks, TLS mode, channels, operator, bots, pair channel | `python3 scripts/irc_nexus.py advanced` | - |
+| `irc.service` | IRC: write a systemd --user unit for this host (no root) | `python3 scripts/irc_nexus.py service` | - |
+
 ### Advanced: models & graph
 
 | Key | Label | POSIX | Windows |

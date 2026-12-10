@@ -36,7 +36,7 @@ Start the model (licenses first).
 .br
 Runs: \fBpython3 scripts/home_catalog.py models start \-\-apply\fR
 .TP
-\fBstop\fR
+\fBeveryday stop\fR
 Stop the model.
 .br
 Runs: \fBpython3 scripts/home_catalog.py models stop \-\-apply\fR
@@ -480,6 +480,42 @@ Runs: \fBbash android_multi_start.sh\fR
 Keep a phone's node running (restart it if it stops answering) (licenses first).
 .br
 Runs: \fBbash watchdog_android.sh <HOST>\fR
+.SS Nexus chat (IRC)
+.TP
+\fBirc setup\fR
+Set up nexus chat: which hosts run IRC, the hub, TLS (3 questions; writes ~/.config/familia/irc.yaml).
+.br
+Runs: \fBpython3 scripts/irc_nexus.py setup\fR
+.TP
+\fBirc install\fR
+Install the IRC server (ircd\-hybrid, pinned and checksum\-checked; per user, no sudo).
+.br
+Runs: \fBsh install/lib/ircd\-hybrid.sh\fR
+.TP
+\fBirc start\fR
+Start this host's IRC server (runs as you, ports above 1024).
+.br
+Runs: \fBpython3 scripts/irc_nexus.py start\fR
+.TP
+\fBirc stop\fR
+Stop this host's IRC server.
+.br
+Runs: \fBpython3 scripts/irc_nexus.py stop\fR
+.TP
+\fBirc status\fR
+IRC: show the topology and whether this host's server is running.
+.br
+Runs: \fBpython3 scripts/irc_nexus.py show\fR
+.TP
+\fBadvanced\fR
+IRC advanced: ports, addresses, uplinks, TLS mode, channels, operator, bots, pair channel.
+.br
+Runs: \fBpython3 scripts/irc_nexus.py advanced\fR
+.TP
+\fBservice\fR
+IRC: write a systemd \-\-user unit for this host (no root).
+.br
+Runs: \fBpython3 scripts/irc_nexus.py service\fR
 .SS Advanced: models & graph
 .TP
 \fBmodel args\fR \fI<NODE>\fR
@@ -983,6 +1019,11 @@ Runs: \fBpython3 scripts/swarm_jobs.py prompt\fR \fIARG\fR...
 queue a command for the swarm workers (they must opt in): [\-\-project NAME] COMMAND...; prints where the result will appear.
 .br
 Runs: \fBpython3 scripts/swarm_jobs.py command\fR \fIARG\fR...
+.TP
+\fBirc\fR \fIARG\fR...
+nexus chat (IRC, #958): setup, advanced, show, set KEY VALUE, certs, conf, start, stop, status, service, pair\-hook.
+.br
+Runs: \fBpython3 scripts/irc_nexus.py\fR \fIARG\fR...
 .SS Built\-in commands
 .TP
 \fBhelp\fR [\fICOMMAND\fR]

@@ -899,6 +899,12 @@ agencies:
     assignments:
       config-graph: hermes
 
+# Nexus chat (#958, docs/irc-nexus.md). Where router pair mode posts its writer/reviewer
+# transcript. Host and port are private: ~/.config/familia/irc.yaml (pair.endpoint),
+# written by ./familia irc pair-hook --write.
+chats:
+  pair-transcript: {experimental: true, via: irc, config: ~/.config/familia/irc.yaml, channel: "#pair"}
+
 kv_channels:
   # C2C stage 1 (#22). Pencilled in: a second coder node does not exist yet.
   # scripts/c2c/kv_ship.py re-checks live: GGUF sha256, /props build_info, n_ctx per slot, kv types.
