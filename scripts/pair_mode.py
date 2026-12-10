@@ -32,7 +32,7 @@ DEFAULT_ROLES = [
     {"name": "writer", "count": 1, "thinking": False, "sampling": {},
      "system": "You are the writer in a pair-programming session. Answer the task. When the reviewer "
                "lists problems, reply with the full corrected answer only."},
-    {"name": "reviewer", "count": 1, "thinking": True, "sampling": {}, "system": REVIEW_PROMPT},
+    {"name": "reviewer", "count": 1, "thinking": True, "sampling": {"max_tokens": 4096}, "system": REVIEW_PROMPT},
 ]
 ROLE_KEYS = {"name", "count", "thinking", "sampling", "system", "max_rounds"}
 
@@ -189,8 +189,11 @@ def role_body(body, role, messages):
 
 
 def reply_message(raw):
-    m = ((json.loads(raw).get("choices") or [{}])[0].get("message")) or {}
-    return {k: m[k] for k in ("role", "content", "reasoning_content") if m.get(k) is not None} or {"role": "assistant", "content": ""}
+    """(message, truncated). truncated: the reply hit max_tokens (finish_reason length)."""
+    ch = (json.loads(raw).get("choices") or [{}])[0]
+    m = ch.get("message") or {}
+    msg = {k: m[k] for k in ("role", "content", "reasoning_content") if m.get(k) is not None} or {"role": "assistant", "content": ""}
+    return msg, ch.get("finish_reason") == "length"
 
 
 def run(body, roles, call, max_rounds, hook=None):
@@ -201,21 +204,35 @@ def run(body, roles, call, max_rounds, hook=None):
     limit = min([int(max_rounds)] + [int(x["max_rounds"]) for x in (w, r) if x.get("max_rounds")])
     t = Transcript(body.get("messages") or [], hook)
     st, h, raw = call("writer", role_body(body, w, t.view(w)))
-    rounds, ok = 0, False
+    rounds, ok, note = 0, False, ""
+    best = (st, h, raw)
     while st == 200 and rounds < limit:
-        t.add("writer", reply_message(raw))
+        wm, wcut = reply_message(raw)
+        if rounds and (wcut or not (wm.get("content") or "").strip()):
+            note = "writer revision truncated or empty; kept the previous answer"
+            break
+        best = (st, h, raw)
+        t.add("writer", wm)
         rounds += 1
         rst, _, rraw = call("reviewer", role_body(body, r, t.view(r)))
         if rst != 200:
             break
-        rm = t.add("reviewer", reply_message(rraw))["message"]
+        rm, rcut = reply_message(rraw)
+        if rcut:   # reasoning ran out: pass the verdict only, never the truncated reasoning
+            rm = {k: v for k, v in rm.items() if k != "reasoning_content"}
+        if not (rm.get("content") or "").strip():
+            note = "reviewer gave no verdict (reasoning truncated); kept the writer's answer"
+            break
+        t.add("reviewer", rm)
         if approved(rm.get("content")):
             ok = True
             break
         if rounds >= limit:
             break
         st, h, raw = call("writer", role_body(body, w, t.view(w)))
-    return st, h, raw, {"rounds": rounds, "approved": ok, "transcript": t}
+    if st != 200 or note:
+        st, h, raw = best
+    return st, h, raw, {"rounds": rounds, "approved": ok, "transcript": t, "note": note}
 
 
 def main(argv=None):
