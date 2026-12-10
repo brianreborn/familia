@@ -56,8 +56,32 @@ class IrcTranscript:
             pass
         s.close(); raise ConnectionError("irc: no welcome from server")
 
+    def _alive(self, s):
+        """Answer the PINGs that arrived while the model was thinking; False if the server hung up."""
+        s.setblocking(False)
+        try:
+            while True:
+                d = s.recv(4096)
+                if not d:
+                    return False
+                for line in d.split(b"\r\n"):
+                    if line.startswith(b"PING"):
+                        s.sendall(b"PONG" + line[4:] + b"\r\n")
+                    elif line.startswith(b"ERROR"):
+                        return False
+        except (BlockingIOError, ssl.SSLWantReadError):
+            return True
+        except OSError:
+            return False
+        finally:
+            s.setblocking(True); s.settimeout(self.timeout)
+
     def _say(self, nick, text):
-        s = self.socks.get(nick) or self.socks.setdefault(nick, self._connect(nick))
+        s = self.socks.get(nick)
+        if s is None or not self._alive(s):   # idle past the ping timeout: reconnect once
+            if s is not None:
+                s.close()
+            s = self.socks[nick] = self._connect(nick)
         for raw in text.splitlines() or [""]:
             for i in range(0, max(1, len(raw)), LINE_MAX):
                 s.sendall(f"PRIVMSG {self.d['channel']} :{raw[i:i + LINE_MAX] or ' '}\r\n".encode("utf-8", "replace"))
@@ -86,11 +110,11 @@ class IrcTranscript:
         self.socks = {}
 
 
-def from_config(cfg_path=None):
+def from_config(cfg_path=None, node_name=None):
     """The hook from the IRC nexus config, or None (no config, transcript off, or #958 not installed)."""
     try:
         import irc_nexus
     except ImportError:
         return None
-    desc = irc_nexus.pair_transcript(cfg_path)
+    desc = irc_nexus.pair_transcript(cfg_path, node_name)
     return IrcTranscript(desc).post if desc else None
