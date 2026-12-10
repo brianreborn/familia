@@ -114,7 +114,7 @@ LIC
 if [ ! -f "$ACK" ]; then
   if [ "$YES" = 1 ]; then show_license
   elif [ -r /dev/tty ] && [ -t 1 ]; then
-    show_license | ${PAGER:-$(command -v less || echo more)} </dev/tty
+    show_license | ${PAGER:-$(command -v less || echo more)}
     printf 'ircd-hybrid: accept the GPL-2.0 license for ircd-hybrid %s? [y/N] ' "$VER" >&2
     read -r ans </dev/tty || ans=n
     case "$ans" in y|Y|yes|YES) ;; *) say "not accepted; nothing installed"; exit 1 ;; esac
