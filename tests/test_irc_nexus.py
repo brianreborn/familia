@@ -59,3 +59,31 @@ def test_installer_never_calls_sudo(tmp_path):
         subprocess.run(["sh", INSTALLER] + args, capture_output=True, text=True, env=env,
                        stdin=subprocess.DEVNULL)
     assert not marker.exists()
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="needs openssl")
+def test_cross_host_link_unit_and_cert_only_sync(tmp_path, monkeypatch):
+    """A hub and a leaf on different hosts over loopback: the hub gets the SSH reverse-forward unit, the leaf
+    the local-forward one, and only this host's key is made; peer certificates are swapped, never keys."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import irc_nexus as irc  # noqa: PLC0415
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr("socket.gethostname", lambda: "hub-a")
+    cfg_path = str(tmp_path / "cfg" / "familia" / "irc.yaml")
+    cfg = irc.load(cfg_path)
+    cfg["nodes"] = [dict({"name": "hub-a", "role": "hub"}, **{k: v for k, v in irc.NODE_DEFAULTS.items() if k != "role"}),
+                    dict({"name": "leaf-b"}, **irc.NODE_DEFAULTS)]
+    cfg["nodes"][0].update(client_port=16697, link_port=17000)
+    cfg["nodes"][1].update(client_port=16698, link_port=17001)
+    irc.make_certs(cfg, cfg_path)
+    tls = tmp_path / "cfg" / "familia" / "irc" / "tls"
+    assert (tls / "hub-a.key").exists() and not (tls / "leaf-b.key").exists()
+    (peer,) = [t for t in irc.link_tunnels(cfg, "hub-a")]
+    assert peer[0]["name"] == "leaf-b" and peer[1] == "R" and peer[2] == 17000
+    unit = irc.tunnel_unit(cfg, "hub-a", *peer)
+    assert "-R 127.0.0.1:17000:127.0.0.1:17000 leaf-b" in unit and "After=familia-irc-hub-a.service" in unit
+    monkeypatch.setattr("socket.gethostname", lambda: "leaf-b")
+    (peer,) = irc.link_tunnels(cfg, "leaf-b")
+    assert peer[1] == "L" and peer[2] == 17000
+    assert "-L 127.0.0.1:17000:127.0.0.1:17000 hub-a" in irc.tunnel_unit(cfg, "leaf-b", *peer)
