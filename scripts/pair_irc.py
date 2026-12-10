@@ -13,7 +13,7 @@ LINE_MAX = 400
 
 
 class IrcTranscript:
-    def __init__(self, desc, timeout=5.0):
+    def __init__(self, desc, timeout=20.0):
         self.d, self.timeout, self.socks, self.lock, self.dead = desc, timeout, {}, threading.Lock(), False
         pw = None
         if desc.get("password_file"):
@@ -33,19 +33,27 @@ class IrcTranscript:
         send = lambda l: s.sendall((l + "\r\n").encode("utf-8", "replace"))
         if self.pw:
             send("PASS " + self.pw)
-        send(f"NICK {nick}"); send(f"USER {nick} 0 * :familia pair {nick}")
-        buf, end = b"", time.time() + self.timeout
-        while time.time() < end:
-            buf += s.recv(4096)
-            for line in buf.split(b"\r\n"):
-                if line.startswith(b"PING"):
-                    s.sendall(b"PONG" + line[4:] + b"\r\n")
-            if b" 001 " in buf and b"JOIN" not in buf:
-                send("JOIN " + self.d["channel"]); buf += b" JOIN-SENT "
-            if b" 366 " in buf:   # end of NAMES: joined, so messages land in order
-                return s
-            if b" 433 " in buf:   # nick in use: take a suffixed one
-                nick += "_"; send(f"NICK {nick}")
+        send(f"NICK {nick}"); send(f"USER familia 0 * :familia pair {nick}")
+        buf, end, joined = b"", time.time() + self.timeout, False
+        try:
+            while time.time() < end:
+                d = s.recv(4096)
+                if not d:
+                    break
+                buf += d
+                while b"\r\n" in buf:
+                    line, buf = buf.split(b"\r\n", 1)
+                    p = line.split()
+                    if line.startswith(b"PING"):
+                        s.sendall(b"PONG" + line[4:] + b"\r\n")
+                    elif len(p) > 1 and p[1] == b"001" and not joined:
+                        send("JOIN " + self.d["channel"]); joined = True
+                    elif len(p) > 1 and p[1] == b"433":   # nick in use: take a suffixed one
+                        nick += "_"; send(f"NICK {nick}")
+                    elif len(p) > 1 and p[1] == b"366":   # end of NAMES: joined, messages land in order
+                        return s
+        except OSError:
+            pass
         s.close(); raise ConnectionError("irc: no welcome from server")
 
     def _say(self, nick, text):
