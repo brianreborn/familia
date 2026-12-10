@@ -904,6 +904,7 @@ class Router:
             raise RouteError(502, f"route {name}: pair writer answered HTTP {st}", route=name)
         hdr = {"X-Familia-Pair-Topology": plan["topology"], "X-Familia-Pair-Rounds": str(info["rounds"]),
                "X-Familia-Pair-Approved": "yes" if info["approved"] else "no",
+               **({"X-Familia-Pair-Note": info["note"]} if info.get("note") else {}),
                "X-Familia-Chain": f"{plan['writer']}>{plan['reviewer']}"}
         h = {k: v for k, v in (h or {}).items() if k.lower() not in ("content-length", "transfer-encoding")}
         if body.get("stream"):
