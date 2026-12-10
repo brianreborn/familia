@@ -75,3 +75,15 @@ def test_router_pair_route_round_trip():
     revise = node.seen[2]["messages"]      # writer gets the reviewer's thinking + verdict verbatim
     assert revise[-1] == {"role": "user", "content": "<think>\noff by one\n</think>\n\nBug: range(n) misses n."}
     assert [b["chat_template_kwargs"]["enable_thinking"] for b in node.seen] == [False, True, False, True]
+
+
+def test_truncated_reviewer_keeps_writer_answer():
+    def call(role, b):
+        if role == "writer":
+            msg, fin = {"role": "assistant", "content": "draft"}, "stop"
+        else:
+            msg, fin = {"role": "assistant", "content": "", "reasoning_content": "half a thou"}, "length"
+        return 200, {}, json.dumps({"choices": [{"message": msg, "finish_reason": fin}]}).encode()
+    st, h, raw, info = pm.run({"messages": [{"role": "user", "content": "t"}]}, pm.parse_roles("t", None), call, 3)
+    assert json.loads(raw)["choices"][0]["message"]["content"] == "draft" and not info["approved"]
+    assert "no verdict" in info["note"] and [e["speaker"] for e in info["transcript"].entries] == ["user", "writer"]

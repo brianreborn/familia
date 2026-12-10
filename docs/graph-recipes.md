@@ -165,7 +165,7 @@ nodes:
 system, max_rounds}]`); only one writer and one reviewer for now. The router plans the topology from the
 graph: `single` (one host, `-np 2`), `split` (two linked hosts), or `best-fit`; it re-plans when a host
 drops out. Both roles read one shared transcript; each reply (content and reasoning) passes verbatim.
-`python3 scripts/pair_mode.py graph.yaml --model m` prints the plan. Reply headers:
+Reviewer default: `max_tokens: 4096` (serve it with `--reasoning-budget 2048`). If its reasoning hits the cap, only its verdict is passed on; with no verdict the writer's answer is returned (`X-Familia-Pair-Note`). `python3 scripts/pair_mode.py graph.yaml --model m` prints the plan. Reply headers:
 `X-Familia-Pair-Topology`, `X-Familia-Pair-Rounds`, `X-Familia-Pair-Approved`.
 
 ## Not available yet (SPEC in docs/config/routing-spec.md)
