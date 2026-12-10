@@ -37,3 +37,18 @@ def test_host_profile_limits_and_router_identity(tmp_path, monkeypatch):
     ident = q.identity_for_url("http://127.0.0.1:18080", env={})
     assert ident["route"] == "coder"
     assert ident["args"] == ["-c", "65536"] and ident["pid"] == 222 and ident["via_router"].endswith(":18080")
+
+
+def test_serve_passes_host_limits(tmp_path, monkeypatch):
+    prof = tmp_path / "serving.json"
+    prof.write_text(json.dumps({"version": 1, "profiles": {"code": {"server_args": ["-c", "8192"]}}, "hosts": {
+        "h": {"code": {"server_args": ["-c", "8192"], "limits": {"max_tokens": 4096}}}}}))
+    monkeypatch.setattr(q, "serving_path", lambda env=None: prof)
+    seen = {}
+    def fake(binary, model, port, args, purposes, host, **kw):
+        seen.update(kw)
+        return [{"verdict": "PASS"}]
+    monkeypatch.setattr(q, "serve_and_qualify", fake)
+    assert q.main(["serve", "--llama-server", "x", "--model", "m", "--port", "1", "--purpose", "code",
+                   "--host", "h", "--client", "{}"]) == 0
+    assert seen["limits"] == {"max_tokens": 4096}
