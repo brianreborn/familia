@@ -415,6 +415,13 @@ def fetch_verified(url, dest, sha256):
         raise TierError("oneshot: download URL must be https or file")
     if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256.lower()):
         raise TierError("oneshot: sha256 is not 64 hex chars")
+    if os.path.isfile(dest):
+        try:
+            with open(dest, "rb") as fh:
+                if hashlib.file_digest(fh, "sha256").hexdigest() == sha256.lower():
+                    return dest
+        except OSError:
+            pass
     parent = os.path.dirname(dest)
     if parent:
         os.makedirs(parent, exist_ok=True)
