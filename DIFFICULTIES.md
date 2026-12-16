@@ -53,3 +53,7 @@
   `chat_template_kwargs.enable_thinking=false`, but both timed out after 300
   seconds and llama.cpp canceled the image tasks. No vision correctness result
   is claimed from those runs.
+- The corrected streaming letter-vision request processed 185 prompt tokens,
+  including image and text content, then was canceled by the 600-second client
+  timeout before generation. The server log shows no JSON parse error for this
+  request; the earlier HTTP 400 errors came from malformed/empty payload probes.
