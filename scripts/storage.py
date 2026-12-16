@@ -305,9 +305,10 @@ def dangling_link_error(path):
 
 def place_new_download(normal_path, model_tags=None, log=None):
     """For a NEW download whose normal path does not exist: return (write_path, link_path).
-    With storage.yaml present and a models root elsewhere, write_path is under <models root>/
-    (mirroring the normal path below home) and link_path is the normal path. Existing files are
-    never moved: if normal_path exists, it is returned unchanged."""
+    With storage.yaml present and a models root elsewhere, hf-meta downloads are placed under
+    <models root>/models/hf-meta/<repo>/<revision>/ and ordinary downloads keep a compact
+    mirror below <models root>/models/. link_path is the normal path. Existing files are never
+    moved: if normal_path exists, it is returned unchanged."""
     log = log or (lambda s: print(s, file=sys.stderr))
     if os.path.lexists(normal_path) or not has_config():
         return normal_path, None
@@ -320,7 +321,12 @@ def place_new_download(normal_path, model_tags=None, log=None):
         log(n)
     ap = os.path.abspath(normal_path)
     h = home()
-    rel = os.path.relpath(ap, h) if ap.startswith(h + os.sep) else os.path.basename(ap)
+    marker = os.sep + "hf-meta" + os.sep
+    marker_pos = ap.find(marker)
+    if marker_pos >= 0:
+        rel = ap[marker_pos + 1:]
+    else:
+        rel = os.path.relpath(ap, h) if ap.startswith(h + os.sep) else os.path.basename(ap)
     if rel.startswith(".."):
         rel = os.path.basename(ap)
     fast = os.path.join(mdir, rel)

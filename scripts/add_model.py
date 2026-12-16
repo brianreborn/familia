@@ -692,6 +692,31 @@ def infer_from_card(ev, fm, title):
         ev.add("language", 4, src, "tags: translation")
 
 
+def infer_supported_roles(fm, meta=None, aux=None, primary=None):
+    """Capabilities the model card/GGUF/companion artifacts actually support."""
+    out = []
+    pt = str(fm.get("pipeline_tag") or "").lower()
+    tags = fm.get("tags") or []
+    tags = [str(t).lower() for t in (tags if isinstance(tags, list) else [tags])]
+    if primary:
+        out.append(primary)
+    if pt in ("text-generation", "text2text-generation", "image-text-to-text", "any-to-any"):
+        out.append("chat")
+    if pt in ("image-text-to-text", "any-to-any") or "vision" in tags:
+        out.append("vision")
+    if any(re.search(r"(^|-)(code|coder|coding)(-|$)", t) for t in tags):
+        out.append("coder")
+    if meta and str(meta.get("general.architecture") or "").lower().startswith(("qwen",)):
+        if pt in ("text-generation", "image-text-to-text"):
+            out.append("chat")
+    if aux:
+        if any(a.get("kind") == "mmproj" for a in aux):
+            out.append("vision")
+    if "chat" not in out and pt in ("text-generation", "image-text-to-text"):
+        out.append("chat")
+    return sorted(set(out), key=lambda r: ({"coder": 0, "chat": 1, "vision": 2}.get(r, 99), r))
+
+
 def infer_from_config(ev, cfg, have_decision_cfg):
     archs = cfg.get("architectures") or []
     mt = str(cfg.get("model_type") or "")
@@ -811,6 +836,22 @@ def build(args, env, interactive):
                 aux.append({"kind": k, "path": os.path.join(d, f), "source": "detected in directory (filename)"})
         if args.quant and not args.file:
             mains = [f for f in mains if (quant_of(f) or "").upper() == args.quant.upper()]
+        if args.file:
+            split_mains = []
+            for f in mains:
+                m = SPLIT_RE.match(os.path.basename(f))
+                if not m:
+                    split_mains.append(f)
+                    continue
+                prefix, _, total = m.groups()
+                split_mains.extend(
+                    x for x in found
+                    if (n := SPLIT_RE.match(os.path.basename(x)))
+                    and os.path.dirname(x) == os.path.dirname(f)
+                    and n.group(1) == prefix
+                    and n.group(3) == total
+                )
+            mains = split_mains
         # split GGUFs: keep the first part, record the rest as parts
         groups = {}
         for f in mains:
@@ -1061,6 +1102,9 @@ def build(args, env, interactive):
     entry = {"role": role, "pick": first(args.pick, m_entry.get("pick"), "local"), "repo": repo, "revision": revision,
              "file": fname, "quant": quant, "bytes": size, "sha256": sha, "license": lic or "unknown", "ctx": ctx,
              "tested": m_entry.get("tested", False)}
+    supported_roles = infer_supported_roles(fm, meta, aux_out, role)
+    if len(supported_roles) > 1:
+        entry["roles"] = supported_roles
     if args.dir_field:
         entry["dir"] = args.dir_field
     if arch:
@@ -1394,24 +1438,57 @@ def fetch(spec, args):
         listing = ", ".join("%s (%d MB)" % (s["rfilename"], (s.get("size") or 0) // 1000000) for s in ggufs) or "none"
         raise UsageError("--fetch %s@%s: choose one GGUF with --quant or --file (repo GGUFs: %s)" % (repo, sha[:10], listing))
     main_sib = sel[0]
+    split = SPLIT_RE.match(os.path.basename(main_sib["rfilename"]))
+    if split:
+        prefix, _, total = split.groups()
+        selected = [
+            s for s in ggufs
+            if (m := SPLIT_RE.match(os.path.basename(s["rfilename"])))
+            and m.group(1) == prefix and m.group(3) == total
+        ]
+        if len(selected) != int(total):
+            raise UsageError("--fetch %s@%s: split GGUF %s is missing shards (found %d, expected %s)"
+                             % (repo, sha[:10], main_sib["rfilename"], len(selected), total))
+        selected.sort(key=lambda s: s["rfilename"])
+    else:
+        selected = [main_sib]
+    selected_names = tuple(s["rfilename"] for s in selected)
+    mmproj = [s for s in ggufs if classify_gguf_name(s["rfilename"]) == "mmproj"]
+    required = selected + mmproj
+    required_names = tuple(s["rfilename"] for s in required)
+    unused = tuple(
+        s["rfilename"] for s in info.get("siblings", [])
+        if hf.classify_repo_file(s["rfilename"], required_names)
+        not in ("runtime-required", "card-or-license-metadata")
+    )
+    for s in info.get("siblings", []):
+        p = s["rfilename"]
+        role = hf.classify_repo_file(p, required_names)
+        if role not in ("runtime-required", "card-or-license-metadata"):
+            log("unused: %s (%s)" % (p, role))
     root = hf.meta_root()
     d = os.path.join(root, repo.replace("/", "--"), sha)
     mb = hf.max_bytes_of(args)
-    log("fetch %s@%s: small files -> %s; %s (%d MB)" % (repo, sha[:10], d, main_sib["rfilename"], (main_sib.get("size") or 0) // 1000000))
+    log("fetch %s@%s: small files -> %s; %s (%d MB total)" %
+        (repo, sha[:10], d, ", ".join(s["rfilename"] for s in selected),
+         sum(s.get("size") or 0 for s in required) // 1000000))
     dest = os.path.join(d, main_sib["rfilename"])
-    have = os.path.isfile(dest) and os.path.getsize(dest) == main_sib.get("size")
+    have = all(os.path.isfile(os.path.join(d, s["rfilename"])) and
+               os.path.getsize(os.path.join(d, s["rfilename"])) == s.get("size")
+               for s in required)
     if args.dry_run:
         info.setdefault("id", repo)
-        hf.print_plan(repo, sha, hf.plan_rows(info, (), mb, want=() if have else (main_sib["rfilename"],)), sys.stderr, "dry run: ")
+        hf.print_plan(repo, sha, hf.plan_rows(info, (), mb, want=() if have else required_names, exclude=unused),
+                      sys.stderr, "dry run: ")
         lic = (info.get("cardData") or {}).get("license")
         log("dry run: card license %s%s; a full run shows the license summary and asks you to accept it before the "
             "%d MB download" % (lic or "not stated in this repo's card", " (gated)" if info.get("gated") else "",
-                                (main_sib.get("size") or 0) // 1000000))
+                                sum(s.get("size") or 0 for s in required) // 1000000))
         if not have:
             raise SystemExit(0)
     else:
         try:
-            hf.snapshot(repo, sha, max_bytes=mb, log=log)
+            hf.snapshot(repo, sha, max_bytes=mb, log=log, exclude=unused)
             if not have:
                 import model_db, model_license
                 e0 = model_db.ingest(repo, sha, main_sib["rfilename"], found_in=["add-model.sh --fetch"], max_bytes=mb, write=False)
@@ -1420,12 +1497,32 @@ def fetch(spec, args):
                 if rc != 0:
                     raise UsageError("--fetch %s: license not accepted; %s was not downloaded (--damp-run fetches the metadata only)"
                                      % (spec, main_sib["rfilename"]))
-                log("downloading %s ..." % main_sib["rfilename"])
                 import storage
-                _write, _link = storage.place_new_download(dest, log=log)
-                hf.download(repo, sha, main_sib, _write)
-                if _link:
-                    storage.link_normal(_write, _link, log=log)
+                first_target, _ = storage.place_new_download(
+                    os.path.join(d, required[0]["rfilename"]), log=log)
+                missing = sum(
+                    s.get("size") or 0
+                    for s in required
+                    if not (os.path.isfile(os.path.join(d, s["rfilename"]))
+                            and os.path.getsize(os.path.join(d, s["rfilename"])) == s.get("size"))
+                )
+                free = shutil.disk_usage(os.path.dirname(first_target)).free
+                if free < missing:
+                    raise UsageError(
+                        "--fetch %s: destination filesystem %s has %d bytes free, "
+                        "but %d bytes are required; no download started"
+                        % (spec, os.path.dirname(first_target), free, missing)
+                    )
+                for sib in required:
+                    name = sib["rfilename"]
+                    target = os.path.join(d, name)
+                    if os.path.isfile(target) and os.path.getsize(target) == sib.get("size"):
+                        continue
+                    log("downloading %s ..." % name)
+                    _write, _link = storage.place_new_download(target, log=log)
+                    hf.download(repo, sha, sib, _write)
+                    if _link:
+                        storage.link_normal(_write, _link, log=log)
         except hf.HFError as e:
             raise UsageError("--fetch %s: %s" % (spec, e))
     args.repo = args.repo or repo

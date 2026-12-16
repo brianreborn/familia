@@ -327,9 +327,10 @@ def validate(graph, check_files=True, host=None):
         # --cache-ram is smaller, llama.cpp skips caching on every request.
         state = kv_mib(meta, arch, n["ctx"] // n["parallel"], n["kv_type"])
         if n.get("embeddings"): state = None  # embedding servers keep no prompt cache
-        if state is not None and n["cache_ram_mib"] < state:
+        cache_mib = prompt_cache_mib(graph, name)
+        if state is not None and cache_mib < state:
             msg = (
-                f"nodes.{name}: cache_ram_mib {n['cache_ram_mib']} < estimated per-slot prompt state "
+                f"nodes.{name}: cache_ram_mib {cache_mib} < estimated per-slot prompt state "
                 f"{state:.0f} MiB (prompt cache would always be skipped)"
             )
             # Phones stay strict (no big swap). Swap-rich desktops/laptops/servers: advisory only.
@@ -349,7 +350,7 @@ def validate(graph, check_files=True, host=None):
                 f"nodes.{name}: mmap+swap_budget — GGUF {weight_mib:.0f} MiB not charged to hard RAM total"
             )
             weight_mib = 0.0
-        _charge(n["host"], name, weight_mib + (kv or 0) + 256 + n["cache_ram_mib"])
+        _charge(n["host"], name, weight_mib + (kv or 0) + 256 + cache_mib)
     for sn, sp in (graph.get("speculative") or {}).items():
         t = graph["nodes"][sp["target"]]
         if "planned" in (t["status"], sp.get("status")) or sp["mode"] != "draft" or sp["target"] not in metas: continue  # planned speculation loads nothing
@@ -975,7 +976,12 @@ _MIB = 1024 * 1024
 _MOE_CACHE_FLOOR_LARGE = 512
 _MOE_CACHE_FLOOR_SMALL = 128
 # MoE architectures whose name does not contain "moe".
-_MOE_ARCHS = {"gpt-oss"}
+_MOE_ARCHS = {
+    "gpt-oss",
+    "qwen4exp",
+    "qwen35moe",
+    "qwen3moe",
+}
 
 
 def is_moe_arch(arch):
@@ -1083,6 +1089,30 @@ def moe_cache_argv(graph, name, build, entry=None):
     return out
 
 
+def prompt_cache_mib(graph, name):
+    """Choose a prompt-cache floor from host RAM; never leave a useful host at 256 MiB."""
+    n = (graph.get("nodes") or {}).get(name) or {}
+    configured = n.get("cache_ram_mib")
+    host = (graph.get("hosts") or {}).get(n.get("host")) or {}
+    ram = host.get("ram_mib")
+    reserve = int(host.get("reserve_ram_mib") or 0)
+    if isinstance(ram, int) and ram > 0:
+        free = max(0, ram - reserve)
+        if free >= 24 * 1024:
+            automatic = 8192
+        elif free >= 16 * 1024:
+            automatic = 4096
+        elif free >= 8 * 1024:
+            automatic = 2048
+        else:
+            automatic = 512
+    else:
+        automatic = 512
+    if not isinstance(configured, int) or configured <= 256:
+        return automatic
+    return configured
+
+
 def server_args(graph, name):
     n = graph["nodes"][name]
     kind = (graph["runtimes"].get(n["runtime"]) or {}).get("kind", "llama-server")
@@ -1093,6 +1123,17 @@ def server_args(graph, name):
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
          "-c", str(n["ctx"]), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
+    if n["parallel"] > 1:
+        per_slot = n["ctx"] // n["parallel"]
+        a += ["--kv-unified", "--kv-unified-per-slot", str(per_slot)]
+    if n["offload"]["ngl"] == 0 and is_moe_arch(m.get("arch")):
+        import llama_flags
+        rt = (graph.get("runtimes") or {}).get(n["runtime"]) or {}
+        build_name = llama_flags.build_for_runtime(rt, n["runtime"])
+        build = llama_flags.load(build_name) if build_name else None
+        if build and llama_flags.supports(build, "-cmoe") is True:
+            a += ["-cmoe"]
+        a += ["-b", "512", "-ub", "512"]
     if m.get("mmproj"):
         a += ["--mmproj", os.path.expanduser(m["mmproj"])]
     if m.get("ple"):
@@ -1112,7 +1153,7 @@ def server_args(graph, name):
     import graph_types as _gt
     names = sorted(al for al, x in graph["aliases"].items() if _gt.alias_primary(x) == name)
     if names: a += ["--alias", names[0]]
-    a += ["--cache-ram", str(n["cache_ram_mib"])]
+    a += ["--cache-ram", str(prompt_cache_mib(graph, name))]
     a += context_shift_argv(graph, name)
     # llama-ui Server Tools: /tools is feature_disabled (403) unless --tools is set at launch.
     # DUP-04/CFG-SPEC-TOOLS: explicit per-TYPE decision on every launch (override via server_tools).

@@ -325,7 +325,7 @@ runtimes:
     commit: f1ede44c26dfe03518d9e5502d28daa03653bf61
     bin: ~/.local/share/familia/runtime/b12977/llama-server
     hosts: [angel]
-    supported_archs: [qwen35, gemma-embedding2, llama, lfm2, modern-bert, qwen2, gemma2, gemma3, gpt-oss]
+    supported_archs: [qwen35, gemma-embedding2, llama, lfm2, modern-bert, qwen2, gemma2, gemma3, gpt-oss, qwen4exp]
     backends: [cpu]
     spec_types: [draft-simple, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
@@ -437,6 +437,19 @@ models:
     trained_ctx: 262144          # must match GGUF qwen35.context_length (checked)
     role: coder
     db: unsloth--Qwen3.5-2B-GGUF--Qwen3.5-2B-Q4_K_M
+  nail-qwen4-iq2s:
+    gguf: ~/.local/share/gguf/hf-meta/peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6/UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf
+    sha256: 7ff69467b25c067b743838a393b210a9fc04e6c1dc5cd929a51673423627b2ed
+    arch: qwen4exp
+    trained_ctx: 1048576
+    role: coder
+    text_roles: [chat, coder]
+    db: peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF--Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002
+    mmproj: ~/.local/share/gguf/hf-meta/peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6/mmproj-F16.gguf
+    mmproj_sha256: 3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6
+    extra_args:
+      - --image-min-tokens
+      - '1024'
   qwen35-08b-q4km:
     gguf: ~/.local/share/gguf/models/draft/Qwen3.5-0.8B-Q4_K_M.gguf
     sha256: bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517  # unsloth/Qwen3.5-0.8B-GGUF@6ab4614
@@ -664,25 +677,32 @@ nodes:
   # --- dogfood box multi-size topology (2026-10-26): tiny decision + mid coder.
   # Angel's active coder is a measured small model; oversized candidates remain absent.
   freebsd-coder:
-    model: qwen35-2b-q4km
+    model: nail-qwen4-iq2s
     role: coder
     host: angel
     runtime: llama-b12977-freebsd
-    ctx: 65536
-    parallel: 1
-    kv_type: q8_0
+    ctx: 262144
+    parallel: 2
+    kv_type: q4_0
     flash_attn: true
-    threads: 2
+    threads: 4
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18200
-    cache_ram_mib: 256
+    cache_ram_mib: 0
     load_mode: mmap
     status: active
     server_tools: all
+    sampling:
+      temp: 1.0
+      top-p: 0.95
+      top-k: 20
+      min-p: 0.0
+      presence-penalty: 0.0
+      repeat-penalty: 1.0
     override_reasons:
-      ctx: 'bounded angel coder profile; installed and verified small coder model; larger candidates are excluded'
-    note: 'Keep Angel on the measured small coder path.'
+      ctx: '262K is the benchmark context recorded on the model card; card-native 1M context is not being claimed for this launch'
+    note: 'Nail-Qwen4 UD-IQ2_S coder with required mmproj; both split GGUF shards are required.'
   dogfood-decision:
     model: smollm2-135m-q4-linux
     role: decision
