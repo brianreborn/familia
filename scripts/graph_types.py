@@ -495,6 +495,10 @@ def check_speculative(g, name, sp, errs):
         for k in ("draft", "draft_ctx", "draft_kv_type", "draft_ngl"):
             if k in sp: errs.append(f"{w}: '{k}' only applies to mode draft")
         if not (isinstance(st, str) and st.startswith("ngram-")): errs.append(f"{w}: mode ngram needs an ngram-* spec_type, got {st!r}")
+    elif mode == "mtp":
+        for k in ("draft", "draft_ctx", "draft_kv_type", "draft_ngl"):
+            if k in sp: errs.append(f"{w}: '{k}' only applies to mode draft")
+        if not (isinstance(st, str) and st == "draft-mtp"): errs.append(f"{w}: mode mtp needs spec_type draft-mtp, got {st!r}")
     eff = st or ("draft-simple" if mode == "draft" else None)
     if rt is not None and eff and eff not in (rt.get("spec_types") or []):
         errs.append(f"{w}: runtime {t.get('runtime')!r} does not list spec_type {eff!r} (spec_types {rt.get('spec_types')}); TBD until verified")
@@ -856,7 +860,7 @@ TYPES = {
                 "role": opt("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "general"})},
                check_node, doc="model instance on host+runtime"),
     "speculative": T({"experimental": req("bool"), "status": req("enum", choices={"planned", "experimental", "active"}),
-                      "mode": req("enum", choices={"draft", "ngram"}), "target": req("ref", ref="nodes"),
+                      "mode": req("enum", choices={"draft", "ngram", "mtp"}), "target": req("ref", ref="nodes"),
                       "spec_type": opt("enum", choices=SPEC_TYPES), "draft": opt("ref", ref="models"),
                       "draft_max": opt("int", min=1), "draft_min": opt("int", min=0), "p_min": opt("num"),
                       "draft_ctx": opt("int", min=1), "draft_kv_type": opt("enum", choices={"f16", "bf16", "q8_0", "q4_0", "f32"}),

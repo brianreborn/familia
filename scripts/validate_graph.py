@@ -1207,6 +1207,8 @@ def server_args(graph, name):
                   "--spec-draft-n-max", str(sp["draft_max"]), "--spec-draft-n-min", str(sp["draft_min"]),
                   "--spec-draft-p-min", str(sp["p_min"]), "-ngld", str(sp.get("draft_ngl", 0))]
             if "draft_kv_type" in sp: a += ["-ctkd", sp["draft_kv_type"], "-ctvd", sp["draft_kv_type"]]
+        elif sp["mode"] == "mtp":
+            a += ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(sp.get("draft_max", 2))]
         else:
             a += ["--spec-type", sp["spec_type"]]
     # MoE cache (VRAM hot experts, the rest on the host). No-op for a dense model,

@@ -280,7 +280,7 @@ runtimes:
     supported_archs: [qwen35]
     backends: [cpu, vulkan]      # vulkan build; cpu always available
     # --spec-type values accepted by this build's --help (verified on box CPU build b11374).
-    spec_types: [draft-simple, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
+    spec_types: [draft-simple, draft-mtp, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
   llama-b11539:
     kind: llama-server
     build: b11539
@@ -327,7 +327,7 @@ runtimes:
     hosts: [angel]
     supported_archs: [qwen35, gemma-embedding2, llama, lfm2, modern-bert, qwen2, gemma2, gemma3, gpt-oss, qwen4exp]
     backends: [cpu]
-    spec_types: [draft-simple, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
+    spec_types: [draft-simple, draft-mtp, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
 
 
@@ -794,6 +794,15 @@ nodes:
 
 
 speculative:
+  nail-qwen4-mtp:
+    experimental: true
+    status: experimental
+    mode: mtp
+    target: freebsd-coder
+    spec_type: draft-mtp
+    draft_max: 2
+    draft_min: 0
+    p_min: 0.75
   coder-draft:                   # #91: draft-model speculation (same qwen35 vocab; validator checks)
     experimental: true
     status: planned              # enable with status: experimental (and set coder-ngram planned: one active per target);
