@@ -803,10 +803,10 @@ augmentations:
     settings:
       think_budget: 0
       s1_slots: 1
-      bin: ~/.local/share/familia/venvs/callo/bin/callo
     note: >-
-      Callo 0.3.2 in front of the coder. Budget 0, no think profile.
+      Callo in front of the coder. Budget 0, no think profile.
       The published profile is for UD-Q4_K_M and is refused on UD-IQ2_S.
+      The callo executable is taken from PATH.
 
 speculative:
   nail-qwen4-mtp:
