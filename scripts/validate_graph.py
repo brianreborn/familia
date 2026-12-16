@@ -877,6 +877,9 @@ def launch_auth_argv(graph, name, env=None):
     return ["--api-key-file", tool_key_path(graph["nodes"][name], env)]
 
 
+# Llama Chat agent mode. --tools grants the server tools; /props.ui_agent stays false
+# until --ui-agent, and Llama Chat then sends a classic request with no tools.
+LLAMA_CHAT_AGENT_ARGV = ["--ui-agent"]
 # Llama Chat "Enable MCP" checkbox. On whenever a launch carries a tools grant.
 LLAMA_CHAT_MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
 
@@ -906,7 +909,8 @@ def launch_tools_argv(graph, name):
     never the key, so it does not show in argv/ps. No-tools launches still get the key
     from server_args via launch_auth_argv."""
     ta = tools_argv(graph, name)
-    return ta + llama_chat_ui_argv(tool_key_path(graph["nodes"][name])) + launch_auth_argv(graph, name) if ta else []
+    return (ta + LLAMA_CHAT_AGENT_ARGV + llama_chat_ui_argv(tool_key_path(graph["nodes"][name]))
+            + launch_auth_argv(graph, name)) if ta else []
 
 
 def quantized_v_needs_fa(n):

@@ -444,6 +444,7 @@ models:
     trained_ctx: 1048576
     role: coder
     text_roles: [chat, coder]
+    extra_args: ["--no-cache-idle-slots"]
     db: peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF--Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002
   qwen35-08b-q4km:
     gguf: ~/.local/share/gguf/models/draft/Qwen3.5-0.8B-Q4_K_M.gguf
@@ -688,6 +689,7 @@ nodes:
     load_mode: mmap
     status: active
     server_tools: all
+    slot_save: true
     sampling:
       temp: 1.0
       top-p: 0.95

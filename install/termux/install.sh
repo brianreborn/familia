@@ -494,7 +494,7 @@ case "\$B" in
       esac
     done
     if [ "\$_mcp" = 1 ]; then
-      set -- "\$@" --ui-config '{"enableMcp":true}'
+      set -- "\$@" --ui-agent --ui-config '{"enableMcp":true}'
     fi
     ;;
 esac

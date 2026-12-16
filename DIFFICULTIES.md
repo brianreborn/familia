@@ -61,6 +61,20 @@
   the final 30-minute letter-vision probe processed 185 prompt tokens and decoded
   0 tokens. MTP remains planned, not active, until the runtime produces a verified
   next-token result on this host.
-- Vision is blocked for this deployment after repeated 30-minute probes: 185
-  prompt tokens are processed, but no next image token is decoded. The model
-  registry and active graph do not advertise vision as a runnable text role.
+- Vision is blocked on the running b12977 binary. The 30-minute probes that
+  decoded 0 tokens were the ones with embedded MTP enabled. draft-mtp drops
+  image placeholders and then waits on nextn state the image batch does not
+  produce. The local llama.cpp tree now skips that draft and samples the
+  target. This binary has not been rebuilt, so the live server does not have
+  the fix yet. The registry still does not advertise vision.
+- Llama Chat left `ui_agent` false while `--tools all` was already on the
+  server argv. b12977 enables agent mode in the UI only with `--ui-agent`
+  (or `--agent`). A tools grant other than none now also passes `--ui-agent`.
+  The coder on port 18200 was restarted from this checkout. `/props` now
+  reports `ui_agent: true` with two slots. Vision is still false.
+- Callo 0.3.2 is installed at `/tmp/callo-venv` (not on the default `PATH`).
+  Attach mode also wants `--no-cache-idle-slots` and `--slot-save-path`.
+  Those are now on the Nail model (`extra_args`) and `freebsd-coder`
+  (`slot_save: true`). The process that just came up does not have them
+  yet. The published think profile is for UD-Q4_K_M, and Callo refuses it
+  on UD-IQ2_S, so it is not wired in.

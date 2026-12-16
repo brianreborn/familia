@@ -418,7 +418,7 @@ fi
 echo "serve-$_role: deprecated: no usable graph for key $_key (or licenses not accepted); building the llama-server command line here, removed in 0.7.0" >&2
 EXTRA="$_samp"
 exec \$ION nice -n "\$IDLE_NICE" llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
-  --alias $_role --api-key-file "$_kf" --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
+  --alias $_role --api-key-file "$_kf" --ui-agent --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
 EOS
     chmod 700 "$_script"
   else
