@@ -444,6 +444,8 @@ models:
     trained_ctx: 1048576
     role: coder
     text_roles: [chat, coder]
+    mmproj: ~/.local/share/gguf/hf-meta/peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6/mmproj-F16.gguf
+    mmproj_sha256: 3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6
     extra_args: ["--no-cache-idle-slots"]
     db: peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF--Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002
   qwen35-08b-q4km:
