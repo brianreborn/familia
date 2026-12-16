@@ -796,7 +796,7 @@ nodes:
 speculative:
   nail-qwen4-mtp:
     experimental: true
-    status: experimental
+    status: planned
     mode: mtp
     target: freebsd-coder
     spec_type: draft-mtp

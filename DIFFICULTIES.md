@@ -57,3 +57,7 @@
   including image and text content, then was canceled by the 600-second client
   timeout before generation. The server log shows no JSON parse error for this
   request; the earlier HTTP 400 errors came from malformed/empty payload probes.
+- MTP initialized against the target GGUF and emitted the speculative slot, but
+  the final 30-minute letter-vision probe processed 185 prompt tokens and decoded
+  0 tokens. MTP remains planned, not active, until the runtime produces a verified
+  next-token result on this host.
