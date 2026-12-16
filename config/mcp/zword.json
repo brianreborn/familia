@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "zword": {
+      "command": "/home/green/.cargo/bin/zword-mcp",
+      "args": [],
+      "timeout_ms": 120000
+    }
+  }
+}

@@ -22,6 +22,7 @@ fi
 if [ -z "$bin" ]; then
   bin="$(command -v callo || true)"
 fi
+bin="$(python3 -c 'import os,sys; print(os.path.expanduser(sys.argv[1]))' "$bin")"
 [ -n "$bin" ] && [ -x "$bin" ] || { echo "callo: binary not found ($bin)" >&2; exit 1; }
 parallel="${FAMILIA_PARALLEL:-1}"
 if [ "$slots" -ge "$parallel" ]; then

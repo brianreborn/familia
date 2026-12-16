@@ -1,5 +1,17 @@
 # Sprint difficulties
 
+- Callo stays on think budget 0. Its own budget-64 self-test warns that the
+  rendered prompt diverges at the tail `\n</think>`. Requests that ask for a
+  think budget can be read from the wrong place. Budget 0 passed its self-tests.
+- The published Nail think profile is for UD-Q4_K_M. It is not loaded on UD-IQ2_S.
+- `text_roles` cannot include `vision`. The allowed views are chat, general,
+  coder, and reasoning. Image requests work because the projector is on the
+  launch, not because of a text-role view.
+- llama-server MCP is stdio only. The HTTP zword-mcp on port 8765 is for the
+  browser. The server spawns `/home/green/.cargo/bin/zword-mcp` from
+  `config/mcp/zword.json`, which has no bearer token.
+
+
 - `./familia help` cannot currently render because `familia-menu.sh` depends on
   `awk`, which is not installed or not on `PATH` in this environment. The
   documented CLI path is therefore blocked until the runtime dependency is
