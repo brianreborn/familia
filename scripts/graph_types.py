@@ -505,6 +505,28 @@ def check_speculative(g, name, sp, errs):
     others = [o for o, x in (g.get("speculative") or {}).items() if x.get("target") == sp.get("target") and x.get("status") == "active" and o != name]
     if sp.get("status") == "active" and others: errs.append(f"{w}: target {sp.get('target')!r} already has active speculative {others}")
 
+def check_augmentation(g, name, a, errs):
+    """A process in front of one node. Kind-specific rules live in scripts/augmentations/<kind>."""
+    w = f"augmentations.{name}"
+    t = lookup(g, "nodes", a.get("target"))
+    if t is None:
+        return
+    if a.get("port") == t.get("port"):
+        errs.append(f"{w}: listen port {a.get('port')} is the target node's port")
+    kind = a.get("kind")
+    if a.get("status") == "active" and isinstance(kind, str):
+        script = os.path.join(os.path.dirname(__file__), "augmentations", kind)
+        if not os.path.isfile(script):
+            errs.append(f"{w}: no scripts/augmentations/{kind} for active kind")
+    if kind == "callo" and isinstance(t.get("parallel"), int):
+        s = a.get("settings") if isinstance(a.get("settings"), dict) else {}
+        slots = s.get("s1_slots", 1)
+        if isinstance(slots, int) and not isinstance(slots, bool) and slots >= t["parallel"]:
+            errs.append(f"{w}: s1_slots {slots} must be below the target's parallel {t['parallel']}")
+        tb = s.get("think_budget", 0)
+        if isinstance(tb, bool) or not isinstance(tb, int) or tb < 0:
+            errs.append(f"{w}: think_budget must be an integer >= 0")
+
 def alias_nodes(a):
     """Node names of an alias in fallback order: `node: x` -> [x]; `node: [x, y]` -> [x, y]."""
     v = (a or {}).get("node") if isinstance(a, dict) else None
@@ -867,6 +889,13 @@ TYPES = {
                       "draft_ngl": opt("int", min=0), "notes": opt("str")},
                      check_speculative, experimental=True,
                      doc="edge draft->target (same vocab) or model-free n-gram lookup decoding"),
+    "augmentations": T({"experimental": req("bool"),
+                        "status": req("enum", choices={"planned", "active"}),
+                        "kind": req("str"), "target": req("ref", ref="nodes"),
+                        "bind": req("str"), "port": req("int", min=1),
+                        "settings": opt("map"), "note": opt("str")},
+                       check_augmentation, experimental=True,
+                       doc="process in front of a node; kind selects scripts/augmentations/<kind>"),
     "gateways": T({"kind": req("enum", choices={"green-roomz"}), "host": req("ref", ref="hosts"),
                    "port": req("int", min=1), "router": opt("bool"), "bind": opt("str")}, check_gateway,
                   doc="router exposing aliases; served by scripts/graph_router.py (default; caller auth, 3 s connect "

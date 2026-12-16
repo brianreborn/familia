@@ -443,7 +443,7 @@ models:
     arch: qwen4exp
     trained_ctx: 1048576
     role: coder
-    text_roles: [chat, coder, vision]
+    text_roles: [chat, coder]
     mmproj: ~/.local/share/gguf/hf-meta/peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6/mmproj-F16.gguf
     mmproj_sha256: 3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6
     extra_args: ["--no-cache-idle-slots"]
@@ -791,6 +791,22 @@ nodes:
       Private graph key is guardian (scripts/generate_graph.py angel). Seatbelts: tools dual-disable default.
       Ready-check (Boundary, no activate): python3 scripts/guardian_ready.py
 
+
+augmentations:
+  nail-callo:
+    experimental: true
+    status: active
+    kind: callo
+    target: freebsd-coder
+    bind: 127.0.0.1
+    port: 18180
+    settings:
+      think_budget: 0
+      s1_slots: 1
+      bin: /tmp/callo-venv/bin/callo
+    note: >-
+      Callo 0.3.2 in front of the coder. Budget 0, no think profile.
+      The published profile is for UD-Q4_K_M and is refused on UD-IQ2_S.
 
 speculative:
   nail-qwen4-mtp:

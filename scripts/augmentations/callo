@@ -1,0 +1,43 @@
+#!/bin/sh
+# Callo in front of one llama-server. The generic launcher sets the environment.
+# FAMILIA_UPSTREAM, FAMILIA_BIND, FAMILIA_PORT, FAMILIA_GGUF, FAMILIA_API_KEY_FILE,
+# FAMILIA_PARALLEL, FAMILIA_SETTINGS (JSON object).
+set -eu
+bin=""
+think=0
+slots=1
+profile=""
+if [ -n "${FAMILIA_SETTINGS:-}" ]; then
+  eval "$(python3 -c '
+import json, os, shlex
+s = json.loads(os.environ.get("FAMILIA_SETTINGS") or "{}")
+def emit(k, v):
+    print(f"{k}={shlex.quote(str(v))}")
+emit("bin", s.get("bin") or "")
+emit("think", s.get("think_budget", 0))
+emit("slots", s.get("s1_slots", 1))
+emit("profile", s.get("think_profile") or "")
+')"
+fi
+if [ -z "$bin" ]; then
+  bin="$(command -v callo || true)"
+fi
+[ -n "$bin" ] && [ -x "$bin" ] || { echo "callo: binary not found ($bin)" >&2; exit 1; }
+parallel="${FAMILIA_PARALLEL:-1}"
+if [ "$slots" -ge "$parallel" ]; then
+  echo "callo: s1_slots $slots must be below parallel $parallel" >&2
+  exit 1
+fi
+key=""
+if [ -n "${FAMILIA_API_KEY_FILE:-}" ] && [ -f "$FAMILIA_API_KEY_FILE" ]; then
+  key="$(grep -v '^#' "$FAMILIA_API_KEY_FILE" | tail -n 1 || true)"
+fi
+set -- "$bin" serve --upstream "$FAMILIA_UPSTREAM" --host "$FAMILIA_BIND" --port "$FAMILIA_PORT" \
+  --gguf "$FAMILIA_GGUF" --think-budget "$think" --s1-slots "$slots"
+if [ -n "$profile" ]; then
+  set -- "$@" --think-profile "$profile"
+fi
+if [ -n "$key" ]; then
+  export LLAMA_API_KEY="$key"
+fi
+exec "$@"
