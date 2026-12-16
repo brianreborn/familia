@@ -445,11 +445,6 @@ models:
     role: coder
     text_roles: [chat, coder]
     db: peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF--Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002
-    mmproj: ~/.local/share/gguf/hf-meta/peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6/mmproj-F16.gguf
-    mmproj_sha256: 3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6
-    extra_args:
-      - --image-min-tokens
-      - '1024'
   qwen35-08b-q4km:
     gguf: ~/.local/share/gguf/models/draft/Qwen3.5-0.8B-Q4_K_M.gguf
     sha256: bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517  # unsloth/Qwen3.5-0.8B-GGUF@6ab4614

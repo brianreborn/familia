@@ -61,3 +61,6 @@
   the final 30-minute letter-vision probe processed 185 prompt tokens and decoded
   0 tokens. MTP remains planned, not active, until the runtime produces a verified
   next-token result on this host.
+- Vision is blocked for this deployment after repeated 30-minute probes: 185
+  prompt tokens are processed, but no next image token is decoded. The model
+  registry and active graph do not advertise vision as a runnable text role.
