@@ -267,7 +267,7 @@ def test_server_args_unified_kv_and_cpu_moe(monkeypatch):
     a = validate_graph.server_args(x, "coder")
     assert "--kv-unified" in a
     assert a[a.index("--kv-unified-per-slot") + 1] == "131072"
-    assert "-cmoe" in a
+    assert "-cmoe" not in a
     assert "-lm" in a
     assert a[a.index("-lm") + 1] == "mmap"
     assert "--lazy-mode" in a

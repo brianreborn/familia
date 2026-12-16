@@ -1131,8 +1131,8 @@ def server_args(graph, name):
         rt = (graph.get("runtimes") or {}).get(n["runtime"]) or {}
         build_name = llama_flags.build_for_runtime(rt, n["runtime"])
         build = llama_flags.load(build_name) if build_name else None
-        if build and llama_flags.supports(build, "-cmoe") is True:
-            a += ["-cmoe"]
+        # CPU-only models already keep all weights in the host; -cmoe creates
+        # tensor overrides that conflict with mmap/lazy per-layer loading.
         a += ["-b", "512", "-ub", "512"]
         if build and llama_flags.supports(build, "--lazy-mode") is True:
             a += ["--lazy-mode", "auto"]
