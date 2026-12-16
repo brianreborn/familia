@@ -10,10 +10,11 @@
  "arch": "qwen4exp",
  "roles": [
   "chat",
-  "coder"
+  "coder",
+  "vision"
  ],
- "vision_status": "blocked-no-next-token",
- "vision_result": "isolated 32x32 letter probe processed 185 prompt tokens but decoded 0 tokens before 30-minute timeout",
+ "vision_status": "color-word-ok",
+ "vision_result": "32x32 red PNG, MTP off, rebuilt d8bd163ad: 199 prompt tokens, completion 'red', finish_reason stop, 63s. Grounding at image-min-tokens 1024 untested.",
  "license": "apache-2.0",
  "license_source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license",
  "ctx": 1048576,

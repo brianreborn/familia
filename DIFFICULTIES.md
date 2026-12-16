@@ -61,12 +61,12 @@
   the final 30-minute letter-vision probe processed 185 prompt tokens and decoded
   0 tokens. MTP remains planned, not active, until the runtime produces a verified
   next-token result on this host.
-- Vision is blocked on the running b12977 binary. The 30-minute probes that
-  decoded 0 tokens were the ones with embedded MTP enabled. draft-mtp drops
-  image placeholders and then waits on nextn state the image batch does not
-  produce. The local llama.cpp tree now skips that draft and samples the
-  target. This binary has not been rebuilt, so the live server does not have
-  the fix yet. The registry still does not advertise vision.
+- Vision returns a token when embedded MTP is left off. A 32x32 red PNG
+  ("What is the dominant color? Answer with one word.") finished in 63s on
+  the rebuilt server (commit d8bd163ad): 199 prompt tokens, completion
+  "red", finish_reason stop. The mmproj is loaded. Grounding at
+  --image-min-tokens 1024 is still untested. The draft-skip path was not
+  exercised because this launch did not enable draft-mtp.
 - Llama Chat left `ui_agent` false while `--tools all` was already on the
   server argv. b12977 enables agent mode in the UI only with `--ui-agent`
   (or `--agent`). A tools grant other than none now also passes `--ui-agent`.
