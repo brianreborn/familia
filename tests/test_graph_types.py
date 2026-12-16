@@ -262,11 +262,16 @@ def test_server_args_unified_kv_and_cpu_moe(monkeypatch):
     x["nodes"]["coder"]["ctx"] = 262144
     x["nodes"]["coder"]["offload"]["ngl"] = 0
     x["models"][x["nodes"]["coder"]["model"]]["arch"] = "qwen4exp"
-    monkeypatch.setattr(llama_flags, "supports", lambda _build, flag: flag == "-cmoe")
+    monkeypatch.setattr(llama_flags, "supports",
+                        lambda _build, flag: flag in ("-cmoe", "--lazy-mode"))
     a = validate_graph.server_args(x, "coder")
     assert "--kv-unified" in a
     assert a[a.index("--kv-unified-per-slot") + 1] == "131072"
     assert "-cmoe" in a
+    assert "-lm" in a
+    assert a[a.index("-lm") + 1] == "mmap"
+    assert "--lazy-mode" in a
+    assert a[a.index("--lazy-mode") + 1] == "auto"
 
 
 def test_prompt_cache_is_sized_for_host_not_fixed_256():

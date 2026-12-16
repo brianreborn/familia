@@ -1134,6 +1134,8 @@ def server_args(graph, name):
         if build and llama_flags.supports(build, "-cmoe") is True:
             a += ["-cmoe"]
         a += ["-b", "512", "-ub", "512"]
+        if build and llama_flags.supports(build, "--lazy-mode") is True:
+            a += ["--lazy-mode", "auto"]
     if m.get("mmproj"):
         a += ["--mmproj", os.path.expanduser(m["mmproj"])]
     if m.get("ple"):
@@ -1146,7 +1148,11 @@ def server_args(graph, name):
     if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")
     if threads: a += ["-t", str(threads)]  # node.threads, else the host's measured threads
-    if n.get("load_mode"): a += ["-lm", n["load_mode"]]
+    cpu_moe = n["offload"]["ngl"] == 0 and is_moe_arch(m.get("arch"))
+    if cpu_moe:
+        a += ["-lm", "mmap"]
+    elif n.get("load_mode"):
+        a += ["-lm", n["load_mode"]]
     if n.get("slot_save") or n.get("spill_path"):  # #85 + SSD/VVRAM spill (docs/vvram-ssd/LAYER.md)
         d = ensure_private_slot_dir(n, name)
         a += ["--slot-save-path", d]

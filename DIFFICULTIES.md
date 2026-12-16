@@ -48,3 +48,8 @@
   Angel-sized 24 GiB host profile, 131072 per-slot unified KV, mmap, and matching
   agent context. The test started 2 slots, routed through Green-Roomz, received
   an authenticated PONG reply with `finish_reason=stop`, and passed in 499.69s.
+- Two malformed/empty-JSON attempts produced HTTP 400 parse errors before model
+  execution. The valid 32x32 vision probes used a data URL and
+  `chat_template_kwargs.enable_thinking=false`, but both timed out after 300
+  seconds and llama.cpp canceled the image tasks. No vision correctness result
+  is claimed from those runs.
