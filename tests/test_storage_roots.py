@@ -68,7 +68,7 @@ def test_new_download_goes_to_models_root_with_symlink(tmp_path, monkeypatch):
     normal = tmp_path / ".local/share/gguf/hf-meta/ORG--N/abc/m.gguf"
     _cfg(tmp_path, monkeypatch, "version: 1\nroots:\n  - path: %s\n    for: [models]\n  - path: .local/share/familia\n    for: [all]\n" % fast)
     w, link = storage.place_new_download(str(normal))
-    assert w == str(fast / "models/.local/share/gguf/hf-meta/ORG--N/abc/m.gguf") and link == str(normal)
+    assert w == str(fast / "models/hf-meta/ORG--N/abc/m.gguf") and link == str(normal)
     Path(w).write_bytes(b"gguf")
     storage.link_normal(w, link)
     assert normal.is_symlink() and normal.read_bytes() == b"gguf"

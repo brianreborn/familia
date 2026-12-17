@@ -25,7 +25,9 @@ roots:            # first match per intent wins
   skips roots that carry tags. So a tagged root serves only models that share one of its tags,
   and an untagged root serves every model for the intents it lists.
 - **Downloads.** A new model download goes to the resolved `models/` root, with a symlink at the
-  normal path. Existing models are never moved, copied or deleted. A model path that is a symlink
+  normal path. Hugging Face snapshots use the compact `<models>/hf-meta/<repo>/<revision>/`
+  layout; ordinary model mirrors keep the path relative to the home directory. Existing models
+  are never moved, copied or deleted. A model path that is a symlink
   to a missing target (for example an unmounted root) is a hard error with fix text.
 - **llama-server.** Of the path flags in `llama-server --help` (b12977), only `--slot-save-path`
   is a runtime-data directory that familia sets. It uses the resolved `slots/<node>` when

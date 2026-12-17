@@ -294,7 +294,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from test_routing_extra_args import launcher  # noqa: E402,F401  (fixture: termux + linux)
 
 FULL_TOOLS = "read_file,file_glob_search,grep_search,exec_shell_command,write_file,edit_file,get_info"
-MCP_ARGV = ["--ui-config", '{"enableMcp":true}']
+MCP_ARGV = ["--ui-agent", "--ui-config", '{"enableMcp":true}']
 FULL_ARGV = ["--tools", FULL_TOOLS] + MCP_ARGV
 
 
@@ -326,7 +326,7 @@ def test_installer_launchers_never_default_tools_off_loopback_and_do_not_refuse(
 
 def test_installer_launchers_explicit_flag_and_opt_out_still_win(launcher):
     assert launcher("--tools", "read_file", bind="127.0.0.1", node_type="chat") == [
-        "--tools", "read_file", "--ui-config", '{"enableMcp":true}']
+        "--tools", "read_file", "--ui-agent", "--ui-config", '{"enableMcp":true}']
     assert launcher("--tools", "none", bind="127.0.0.1", node_type="chat") == []
     assert launcher(bind="127.0.0.1", node_type="chat") == []        # the opt-out is remembered
 

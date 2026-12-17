@@ -4,6 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from graph_types import validate_types, TYPES  # noqa: E402
 import validate_graph  # noqa: E402
+import llama_flags  # noqa: E402
 
 BASE = validate_graph.load(os.path.join(ROOT, "graph.yaml"))
 
@@ -253,6 +254,33 @@ def test_server_args_spec_flags():
     for f in ("-md", "--spec-draft-n-max", "--spec-draft-n-min", "--spec-draft-p-min"): assert f in a
     assert "--draft-max" not in a  # removed upstream
     assert "--embeddings" in validate_graph.server_args(g(), "embed")
+
+
+def test_server_args_unified_kv_and_cpu_moe(monkeypatch):
+    x = g()
+    x["nodes"]["coder"]["parallel"] = 2
+    x["nodes"]["coder"]["ctx"] = 262144
+    x["nodes"]["coder"]["offload"]["ngl"] = 0
+    x["models"][x["nodes"]["coder"]["model"]]["arch"] = "qwen4exp"
+    monkeypatch.setattr(llama_flags, "supports",
+                        lambda _build, flag: flag in ("-cmoe", "--lazy-mode"))
+    a = validate_graph.server_args(x, "coder")
+    assert "--kv-unified" in a
+    assert a[a.index("--kv-unified-per-slot") + 1] == "131072"
+    assert "-cmoe" not in a
+    assert "-lm" in a
+    assert a[a.index("-lm") + 1] == "mmap"
+    assert "--lazy-mode" in a
+    assert a[a.index("--lazy-mode") + 1] == "auto"
+
+
+def test_prompt_cache_is_sized_for_host_not_fixed_256():
+    x = g()
+    x["hosts"]["angel"]["ram_mib"] = 24442
+    x["hosts"]["angel"]["reserve_ram_mib"] = 4096
+    x["nodes"]["freebsd-coder"]["host"] = "angel"
+    x["nodes"]["freebsd-coder"]["cache_ram_mib"] = 256
+    assert validate_graph.prompt_cache_mib(x, "freebsd-coder") == 4096
 
 
 @pytest.mark.parametrize("binary, expected", [

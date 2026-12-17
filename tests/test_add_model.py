@@ -5,6 +5,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import add_model  # noqa: E402
+import hf_fetch  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "card_tree")
 SC117 = ("SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF", "4c39dde13d1b3a25f31e68e5464f377631d808e3")
@@ -141,6 +142,45 @@ def coder_dir(tmp_path):
     write_gguf(d / "mmproj-Tiny-Coder-F16.gguf", {"general.architecture": "clip", "general.file_type": 1})
     write_gguf(d / "Tiny-Coder-draft-Q8_0.gguf", {"general.architecture": "qwen3", "general.file_type": 7})
     return d
+
+
+def test_multimodal_coder_supported_roles():
+    fm = {"pipeline_tag": "image-text-to-text", "tags": ["agentic-coding", "vision", "moe"]}
+    aux = [{"kind": "mmproj", "file": "mmproj-F16.gguf"}]
+    assert add_model.infer_supported_roles(fm, {"general.architecture": "qwen4exp"}, aux, "coder") == [
+        "coder", "chat", "vision"
+    ]
+
+
+def test_repo_artifact_classification():
+    selected = (
+        "UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+        "UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf",
+        "mmproj-F16.gguf",
+    )
+    assert hf_fetch.classify_repo_file(selected[0], selected) == "runtime-required"
+    assert hf_fetch.classify_repo_file("README.md", selected) == "card-or-license-metadata"
+    assert hf_fetch.classify_repo_file("assets/nailqwen4_combo.png", selected) == "documentation-or-benchmark-media"
+    assert hf_fetch.classify_repo_file("nail-qwen4.think.json", selected) == "quant-specific-think-profile"
+    assert hf_fetch.classify_repo_file("UD-Q4_K_M/Nail-Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", selected) == "other-quant-or-variant"
+
+
+def test_split_gguf_records_both_selected_shards(env, tmp_path):
+    d = tmp_path / "Split-Coder-GGUF"
+    d.mkdir()
+    (d / "README.md").write_text(CODER_CARD)
+    one = d / "Split-Coder-UD-IQ2_S-00001-of-00002.gguf"
+    two = d / "Split-Coder-UD-IQ2_S-00002-of-00002.gguf"
+    for p in (one, two):
+        write_gguf(p, {"general.architecture": "qwen4exp", "general.file_type": 19,
+                       "qwen4exp.context_length": 1048576})
+    write_gguf(d / "mmproj-Split-Coder-F16.gguf", {"general.architecture": "clip", "general.file_type": 1})
+    assert run(env, d, "--quant", "IQ2_S", "--role", "coder") == 0
+    e = [c for c in manifest(env)["candidates"] if c["file"] == one.name][0]
+    assert len(e["parts"]) == 2
+    assert [p["file"] for p in e["parts"]] == [one.name, two.name]
+    assert [p["bytes"] for p in e["parts"]] == [os.path.getsize(one), os.path.getsize(two)]
+    assert any(a["kind"] == "mmproj" and a["linked_to"] == one.name for a in e["aux"])
 
 
 def test_gguf_header_skips_arrays(tmp_path):

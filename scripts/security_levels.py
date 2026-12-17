@@ -193,7 +193,8 @@ def dump_state(state):
     lines = ["# familia security level override (local, never commit). Written by `familia security`.",
              "# docs/security-levels.md. Delete this file (or `familia security clear`) for graph.yaml as declared."]
     if state.get("level"):
-        lines.append(f'level: "{state['level']}"')
+        level = str(state["level"]).replace("\\", "\\\\").replace('"', '\\"')
+        lines.append('level: "%s"' % level)
     for k in ("enable", "disable"):
         if state.get(k):
             lines.append(f"{k}: [{', '.join(sorted(state[k]))}]")

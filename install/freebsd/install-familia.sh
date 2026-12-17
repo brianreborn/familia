@@ -382,6 +382,7 @@ case "\$H" in
       esac
     done
     if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-agent
       _uk=\$(grep -v '^#' "\${KF:-/nonexistent}" 2>/dev/null | tail -n 1)
       if [ -n "\$_uk" ]; then
         _uc="\$(dirname "\$KF")/llama-chat.json"

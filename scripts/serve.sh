@@ -300,8 +300,13 @@ auth_guard "$log" 0
 python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
   run "$here/scripts/bind_auth_guard.py" "$log" 0 &
 _srv_pid=$!
+python3 "$here/scripts/start_augmentations.py" "$node" "$here" &
+_aug_pid=$!
 wait "$_srv_pid" || rc=$?
+kill "$_aug_pid" 2>/dev/null || true
+wait "$_aug_pid" 2>/dev/null || true
 _srv_pid=
+_aug_pid=
 [ "$rc" -eq 0 ] && exit 0
 # Retry on the CPU only for a Vulkan failure of a GPU launch that was not stopped by a signal.
 if [ "${ngl:-0}" -gt 0 ] && [ "$rc" -lt 128 ] && \
@@ -314,8 +319,13 @@ if [ "${ngl:-0}" -gt 0 ] && [ "$rc" -lt 128 ] && \
   python3 "$here/scripts/serve_argv.py" "$args" "$extra" "$bin" "$_no_repack" \
     run "$here/scripts/bind_auth_guard.py" "$log.cpu" 1 &
   _srv_pid=$!
+  python3 "$here/scripts/start_augmentations.py" "$node" "$here" &
+  _aug_pid=$!
   wait "$_srv_pid" || rc=$?
+  kill "$_aug_pid" 2>/dev/null || true
+  wait "$_aug_pid" 2>/dev/null || true
   _srv_pid=
+  _aug_pid=
   exit "$rc"
 fi
 exit "$rc"

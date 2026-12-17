@@ -85,11 +85,11 @@ def _write_graph(path, model, server, node_port, gw_port, threads):
     if not db:
         pytest.fail(f"no registry/models entry has sha256 {sha} for {model}; pick a registered GGUF")
     arch = (data.get("arch") or data.get("gguf", {}).get("arch") if isinstance(data.get("gguf"), dict) else None) or "llama"
-    trained = 8192
+    trained = int(data.get("ctx") or data.get("trained_ctx") or data.get("native_ctx") or 8192)
     graph = {
         "version": 2,
         "hosts": {"e2e": {"kind": "laptop", "measured": True, "os": "linux", "cpu": "x86_64",
-                           "threads": threads, "ram_mib": 4096, "reserve_ram_mib": 1024, "gpus": []}},
+                           "threads": threads, "ram_mib": 24442, "reserve_ram_mib": 4096, "gpus": []}},
         "transports": {},
         "meshes": {},
         "runtimes": {"e2e-llama": {"kind": "llama-server", "build": "local e2e",
@@ -98,16 +98,16 @@ def _write_graph(path, model, server, node_port, gw_port, threads):
         "models": {"m": {"gguf": str(model), "sha256": sha, "arch": arch,
                          "trained_ctx": trained, "role": "chat", "db": db}},
         "nodes": {"chat": {"status": "active", "model": "m", "role": "chat", "host": "e2e",
-                           "runtime": "e2e-llama", "ctx": 2048,
-                           "override_reasons": {"ctx": "e2e test: small ctx keeps RAM low on a shared box"},
-                           "parallel": 1, "kv_type": "f16", "flash_attn": False,
+                           "runtime": "e2e-llama", "ctx": 262144,
+                           "override_reasons": {"ctx": "e2e test: card benchmark context"},
+                           "parallel": 2, "kv_type": "q4_0", "flash_attn": True,
                            "offload": {"backend": "cpu", "ngl": 0, "split": "none", "main_gpu": 0},
-                           "threads": threads, "cache_ram_mib": 0,
+                           "threads": threads, "cache_ram_mib": 4096, "load_mode": "mmap",
                            "bind": "127.0.0.1", "port": node_port}},
         "gateways": {"roomz": {"kind": "green-roomz", "host": "e2e", "port": gw_port}},
         "aliases": {"chat": {"node": "chat", "gateway": "roomz"}},
-        "agents": {"e2e": {"kind": "hermes-agent", "host": "e2e", "min_ctx": 1024,
-                           "context_length": 2048, "aliases": {"main": "chat", "auxiliary": "chat"}}},
+        "agents": {"e2e": {"kind": "hermes-agent", "host": "e2e", "min_ctx": 131072,
+                           "context_length": 131072, "aliases": {"main": "chat", "auxiliary": "chat"}}},
     }
     path.write_text(yaml.safe_dump(graph, sort_keys=False), encoding="utf-8")
     return graph

@@ -138,15 +138,49 @@ def is_weight(path):
     return p.endswith(WEIGHT_EXT) or re.search(r"\.(gguf|safetensors|bin)\.part\d+$", p) is not None
 
 
-def plan(info, keep=(), max_bytes=DEFAULT_MAX):
+CARD_METADATA_BASENAMES = {
+    "readme.md", "license", "license.md", "license.txt", "notice",
+    "config.json", "generation_config.json", "tokenizer_config.json",
+    "chat_template.jinja", "chat_template.json", "special_tokens_map.json",
+    "decision_config.json", "params.json",
+}
+
+
+def classify_repo_file(path, selected=()):
+    """Explicit artifact role for a pinned repository snapshot."""
+    p = path.replace("\\", "/")
+    low = p.lower()
+    base = os.path.basename(p).lower()
+    selected_set = set(selected)
+    if p in selected_set:
+        return "runtime-required"
+    if low.endswith(".gguf"):
+        return "other-quant-or-variant"
+    if base in CARD_METADATA_BASENAMES:
+        return "card-or-license-metadata"
+    if low.startswith("assets/") or low.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")):
+        return "documentation-or-benchmark-media"
+    if base == ".gitattributes" or low.endswith(".gitignore"):
+        return "repository-hub-metadata"
+    if low.endswith(".think.json") or low.endswith("-think.json"):
+        return "quant-specific-think-profile"
+    if low.endswith((".json", ".yaml", ".yml", ".txt", ".md")):
+        return "small-repository-artifact-needs-review"
+    return "other-repository-artifact-needs-review"
+
+
+def plan(info, keep=(), max_bytes=DEFAULT_MAX, exclude=()):
     """(fetch, skip): every file up to max_bytes is fetched (small weights such as a
     tokenizer .bin too); anything larger (other quants, safetensors, big mmproj) is
     skipped but still listed with its size and LFS sha256 in snapshot.json."""
     fetch, skip = [], []
+    excluded = set(exclude)
     for s in info.get("siblings", []):
         p = s["rfilename"]
         size = s.get("size") or (s.get("lfs") or {}).get("size") or 0
-        if p in keep and size <= max_bytes:
+        if p in excluded:
+            skip.append((s, "not used by the selected runtime"))
+        elif p in keep and size <= max_bytes:
             fetch.append(s)
         elif p.lower().endswith((".gguf", ".safetensors", ".pt", ".pth", ".onnx")) or re.search(r"\.(gguf|safetensors)\.part\d+$", p.lower()):
             # model weights, however small: only a full run downloads them, after the license is accepted
@@ -180,7 +214,7 @@ def default_revision(repo, environ=None):
         raise HFError("%s: release channel: %s" % (repo, e))
 
 
-def snapshot(repo, revision=None, keep=(), max_bytes=DEFAULT_MAX, root=None, log=None, dry_run=False):
+def snapshot(repo, revision=None, keep=(), max_bytes=DEFAULT_MAX, root=None, log=None, dry_run=False, exclude=()):
     """Fetch the small files of repo@revision. Returns the snapshot dict (also written
     as snapshot.json). Existing verified files are not downloaded again."""
     log = log or (lambda m: print(m, file=sys.stderr))
@@ -195,7 +229,7 @@ def snapshot(repo, revision=None, keep=(), max_bytes=DEFAULT_MAX, root=None, log
                 old = json.load(f).get("files", {})
         except (OSError, ValueError):
             old = {}
-    fetch, skip = plan(info, keep, max_bytes)
+    fetch, skip = plan(info, keep, max_bytes, exclude)
     files, errors, total = {}, [], 0
     for s in info.get("siblings", []):
         files[s["rfilename"]] = sibling_record(s)
@@ -433,7 +467,7 @@ def max_bytes_of(args):
     return int(float(getattr(args, "max_file_mb", None) or DEFAULT_MAX / 1e6) * 1000 * 1000)
 
 
-def plan_rows(info, keep=(), max_bytes=DEFAULT_MAX, root=None, want=()):
+def plan_rows(info, keep=(), max_bytes=DEFAULT_MAX, root=None, want=(), exclude=()):
     """[{path, size, sha256, blob, status}] for repo info: status is present / fetch / skip-large /
     skip-weight; files in `want` (the weights a full run downloads) are 'weight-wanted'."""
     rev = info["sha"]
@@ -446,7 +480,7 @@ def plan_rows(info, keep=(), max_bytes=DEFAULT_MAX, root=None, want=()):
                 old = json.load(f).get("files", {})
         except (OSError, ValueError):
             old = {}
-    fetch, skip = plan(info, keep, max_bytes)
+    fetch, skip = plan(info, keep, max_bytes, exclude)
     fset = {s["rfilename"] for s in fetch}
     rows = []
     for s in info.get("siblings", []):
@@ -454,8 +488,11 @@ def plan_rows(info, keep=(), max_bytes=DEFAULT_MAX, root=None, want=()):
         r = sibling_record(s)
         o = old.get(p) or {}
         present = o.get("fetched") and os.path.isfile(os.path.join(d, p)) and os.path.getsize(os.path.join(d, p)) == r["size"]
+        excluded_set = set(exclude)
         if present:
             st = "present"
+        elif p in excluded_set:
+            st = "skip-unused"
         elif p in want:
             st = "weight-wanted"
         elif p in fset:

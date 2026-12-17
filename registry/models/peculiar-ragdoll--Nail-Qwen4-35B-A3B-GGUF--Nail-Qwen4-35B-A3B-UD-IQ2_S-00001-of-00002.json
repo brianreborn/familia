@@ -1,0 +1,1664 @@
+{
+ "schema": 2,
+ "id": "peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF--Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002",
+ "repo": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF",
+ "revision": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+ "file": "UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+ "sha256": "7ff69467b25c067b743838a393b210a9fc04e6c1dc5cd929a51673423627b2ed",
+ "bytes": 14020083200,
+ "quant": "IQ2_S",
+ "arch": "qwen4exp",
+ "roles": [
+  "chat",
+  "coder",
+  "vision"
+ ],
+ "vision_status": "color-word-ok",
+ "vision_result": "32x32 red PNG, MTP off, rebuilt d8bd163ad: 199 prompt tokens, completion 'red', finish_reason stop, 63s. Grounding at image-min-tokens 1024 untested.",
+ "license": "apache-2.0",
+ "license_source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license",
+ "ctx": 1048576,
+ "ctx_source": "GGUF qwen4exp.context_length",
+ "card_ctx": 1048576,
+ "card_ctx_source": "Qwen/Qwen4-35B-A3B README.md:L68",
+ "base_model": "Qwen/Qwen4-35B-A3B",
+ "base_revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+ "card_defaults": {
+  "temp": 1.0,
+  "top-p": 0.95,
+  "top-k": 20,
+  "min-p": 0.0,
+  "presence-penalty": 0.0,
+  "repeat-penalty": 1.0
+ },
+ "card_defaults_source": {
+  "temp": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+  "top-p": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+  "top-k": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+  "min-p": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+  "presence-penalty": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+  "repeat-penalty": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116"
+ },
+ "card_default_set": "Thinking Mode",
+ "card_defaults_how": "recommended set matching Qwen/Qwen4-35B-A3B generation_config.json",
+ "card_sampling_modes": {
+  "Thinking Mode": {
+   "temp": 1.0,
+   "top-p": 0.95,
+   "top-k": 20,
+   "min-p": 0.0,
+   "presence-penalty": 0.0,
+   "repeat-penalty": 1.0
+  },
+  "Non-thinking Mode": {
+   "temp": 0.7,
+   "top-p": 0.8,
+   "top-k": 20,
+   "min-p": 0.0,
+   "presence-penalty": 1.5,
+   "repeat-penalty": 1.0
+  }
+ },
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "Thinking Mode",
+   "kind": "recommended",
+   "mode": "thinking",
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95,
+    "top-k": 20,
+    "min-p": 0.0,
+    "presence-penalty": 0.0,
+    "repeat-penalty": 1.0
+   },
+   "source": "Qwen/Qwen4-35B-A3B README.md:L116"
+  },
+  {
+   "label": "Non-thinking Mode",
+   "kind": "recommended",
+   "mode": "non-thinking",
+   "params": {
+    "temp": 0.7,
+    "top-p": 0.8,
+    "top-k": 20,
+    "min-p": 0.0,
+    "presence-penalty": 1.5,
+    "repeat-penalty": 1.0
+   },
+   "source": "Qwen/Qwen4-35B-A3B README.md:L117"
+  },
+  {
+   "label": "Thinking Mode",
+   "kind": "recommended",
+   "mode": "thinking",
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95,
+    "top-k": 20,
+    "min-p": 0.0,
+    "presence-penalty": 0.0,
+    "repeat-penalty": 1.0
+   },
+   "source": "Qwen/Qwen4-35B-A3B README.md:L257"
+  },
+  {
+   "label": "Non-thinking Mode",
+   "kind": "recommended",
+   "mode": "non-thinking",
+   "params": {
+    "temp": 0.7,
+    "top-p": 0.8,
+    "top-k": 20,
+    "min-p": 0.0,
+    "presence-penalty": 1.5,
+    "repeat-penalty": 1.0
+   },
+   "source": "Qwen/Qwen4-35B-A3B README.md:L258"
+  },
+  {
+   "label": "SWE-bench-Live: 25 real issues, Pi coding agent, sealed network, 262K context",
+   "kind": "recommended",
+   "mode": null,
+   "params": {
+    "temp": 1.0,
+    "top-p": 0.95,
+    "top-k": 20
+   },
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L157"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L81-84",
+   "file": "README.md",
+   "lines": [
+    81,
+    84
+   ],
+   "lang": "bash",
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "pip install callo\nhf download peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF --include \"UD-Q4_K_M/*\" nail-qwen4.think.json --local-dir nail-qwen4\ncallo serve --model nail-qwen4/UD-Q4_K_M/Nail-Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf \\\n  --think-profile nail-qwen4/nail-qwen4.think.json --think-budget 256 --think-converge 0.9",
+   "doc": "card",
+   "doc_sha": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+   "scope": "family: nail-qwen4/UD-Q4_K_M"
+  },
+  {
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L95-95",
+   "file": "README.md",
+   "lines": [
+    95,
+    95
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -hf peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF:UD-Q4_K_M --jinja -c 262144",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -hf peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF:UD-Q4_K_M --jinja -c 262144",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "262144",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L119-119",
+   "file": "README.md",
+   "lines": [
+    119,
+    119
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -hf peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF:UD-Q4_K_M --jinja -c 1048576 -fa on -ctk q4_0 -ctv q4_0",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -hf peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF:UD-Q4_K_M --jinja -c 1048576 -fa on -ctk q4_0 -ctv q4_0",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-c",
+       "canonical": "--ctx-size",
+       "value": "1048576",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ctk",
+       "canonical": "--cache-type-k",
+       "value": "q4_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ctv",
+       "canonical": "--cache-type-v",
+       "value": "q4_0",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L127",
+   "file": "README.md",
+   "lines": [
+    127,
+    127
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "--spec-type draft-mtp --spec-draft-n-max 2",
+   "doc": "card",
+   "doc_sha": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L146-149",
+   "file": "README.md",
+   "lines": [
+    146,
+    149
+   ],
+   "lang": "text",
+   "tool": "text",
+   "kind": "other",
+   "text": "Answer directly, after thinking. Lead with the answer, then only what it needs to be correct and usable.\nNever: open with preamble or pleasantries; restate the question; add filler transitions; hedge with niceties; or repeat a point you've already made.\nAlways: keep essential steps, caveats, uncertainties, and specifics — never drop correctness or a needed warning for brevity. Keep the final answer lean. Use the least structure that conveys it (plain prose when short; lists or code only when they earn their place). If genuinely uncertain, say so and explain why — never omit uncertainty for the sake of brevity.\nIf a user request is genuinely ambiguous, ask a sharp question, don't guess.",
+   "doc": "card",
+   "doc_sha": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen4-35B-A3B README.md:L147-151",
+   "file": "README.md",
+   "lines": [
+    147,
+    151
+   ],
+   "lang": "shell",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U openai\n\n# Set the following accordingly\nexport OPENAI_BASE_URL=\"http://localhost:8000/v1\"\nexport OPENAI_API_KEY=\"EMPTY\"",
+   "doc": "base-card",
+   "doc_sha": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen4-35B-A3B README.md:L155-247",
+   "file": "README.md",
+   "lines": [
+    155,
+    247
+   ],
+   "lang": "python",
+   "tool": "openai-client",
+   "kind": "code",
+   "text": "from openai import OpenAI\n# Configured by environment variables\nclient = OpenAI()\n\n# Text-only Input\nmessages = [\n    {\"role\": \"user\", \"content\": \"Write a Python function to merge two sorted linked lists.\"},\n]\n# Image Input\n# messages = [\n#     {\n#         \"role\": \"user\",\n#         \"content\": [\n#             {\n#                 \"type\": \"image_url\",\n#                 \"image_url\": {\n#                     \"url\": \"https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.5/demo/CI_Demo/mathv-1327.jpg\"\n#                 }\n#             },\n#             {\n#                 \"type\": \"text\",\n#                 \"text\": \"The centres of the four illustrated circles are in the corners of the square. The two big circles touch each other and also the two little circles. With which factor do you have to multiply the radii of the little circles to obtain the radius of the big circles?\\nChoices:\\n(A) $\\\\frac{2}{9}$\\n(B) $\\\\sqrt{5}$\\n(C) $0.8 \\\\cdot \\\\pi$\\n(D) 2.5\\n(E) $1+\\\\sqrt{2}$\"\n#             }\n#         ]\n#     }\n# ]\n\n# Video Input\n# messages = [\n#     {\n#         \"role\": \"user\",\n#         \"content\": [\n#             {\n#                 \"type\": \"video_url\",\n#                 \"video_url\": {\n#                     \"url\": \"https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.5/demo/video/N1cdUjctpG8.mp4\"\n#                 }\n#             },\n#             {\n#                 \"type\": \"text\",\n#                 \"text\": \"How many porcelain jars were discovered in the niches located in the primary chamber of the tomb?\"\n#             }\n#         ]\n#     }\n# ]\n\ncompletion = client.chat.completions.create(\n    model=\"Qwen/Qwen4-35B-A3B\",\n    messages=messages,\n    extra_body={\n        \"chat_template_kwargs\": {\n            \"preserve_thinking\": True,  # on by default\n            \"reasoning_effort\": \"high\",  # optional; supported levels: \"xhigh\", \"high\", \"low\", \"off\" (default: high)\n        },\n    },\n    stream=True,\n    stream_options={\"include_usage\": True},\n)\n\nreasoning_content = \"\"\nanswer_content = \"\"\nis_answering = False\nprint(\"\\n\" + \"=\" * 20 + \"Reasoning\" + \"=\" * 20 + \"\\n\")\n\nfor chunk in completion:\n    if not chunk.choices:\n        print(\"\\nUsage:\")\n        print(chunk.usage)\n        continue\n\n    delta = chunk.choices[0].delta\n\n    if hasattr(delta, \"reasoning_content\") and delta.reasoning_content is not None:\n        if not is_answering:\n            print(delta.reasoning_content, end=\"\", flush=True)\n        reasoning_content += delta.reasoning_content\n    elif hasattr(delta, \"reasoning\") and delta.reasoning is not None:\n        if not is_answering:\n            print(delta.reasoning, end=\"\", flush=True)\n        reasoning_content += delta.reasoning\n\n    if hasattr(delta, \"content\") and delta.content:\n        if not is_answering:\n            print(\"\\n\" + \"=\" * 20 + \"Answer\" + \"=\" * 20 + \"\\n\")\n            is_answering = True\n        print(delta.content, end=\"\", flush=True)\n        answer_content += delta.content\n\nmessages.append({\n    \"role\": \"assistant\",\n    \"content\": answer_content,\n    \"reasoning_content\": reasoning_content,\n})",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"preserve_thinking\":true,\"reasoning_effort\":\"high\"}",
+      "from": "chat_template_kwargs: {\"preserve_thinking\": true, \"reasoning_effort\": \"high\"}"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen4-35B-A3B README.md:L271-271",
+   "file": "README.md",
+   "lines": [
+    271,
+    271
+   ],
+   "lang": "json",
+   "tool": "json",
+   "kind": "config",
+   "text": "    {\"longest_edge\": 469762048, \"shortest_edge\": 4096}",
+   "doc": "base-card",
+   "doc_sha": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "scope": "model"
+  },
+  {
+   "source": "Qwen/Qwen4-35B-A3B README.md:L278-285",
+   "file": "README.md",
+   "lines": [
+    278,
+    285
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "    # With `do_sample_frames=True`, you can customize the `fps` value to set your desired video sampling rate.\n    chat_response = client.chat.completions.create(\n        model=\"Qwen/Qwen4-35B-A3B\",\n        messages=messages,\n        extra_body={\n            \"mm_processor_kwargs\": {\"fps\": 2, \"do_sample_frames\": True},\n        }, \n    )",
+   "doc": "base-card",
+   "doc_sha": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L45-49",
+   "file": "README.md",
+   "lines": [
+    45,
+    49
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "pip install callo\ncallo serve --model Qwen3.5-9B-Q8_0.gguf            # launch mode: starts llama-server for you\n# or\ncallo serve --upstream http://127.0.0.1:8199         # attach mode: your running llama-server\necho \"The package arrived two weeks late.\" | callo classify --options positive,negative,neutral",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L102-103",
+   "file": "README.md",
+   "lines": [
+    102,
+    103
+   ],
+   "lang": null,
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl -s localhost:8180/v1/systemone -d '{\"state\": \"The package arrived two weeks late.\",\n  \"questions\": {\"tone\": {\"type\": \"choice\", \"criteria\": {\"positive\": null, \"negative\": null, \"neutral\": null}}}}'",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L115-117",
+   "file": "README.md",
+   "lines": [
+    115,
+    117
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "callo serve --model M.gguf --mmproj mmproj.gguf\ncallo classify --image frame.png --options up,down,left,right --instructions \"Which way?\" < /dev/null\ncallo classify --audio clip.wav --options speech,music,silence --instructions \"What is in the clip?\" < /dev/null",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L132-134",
+   "file": "README.md",
+   "lines": [
+    132,
+    134
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "callo serve --model M.gguf --think-budget 256 --think-profile think/M.think.json\ncallo serve --model M.gguf --think-profile think/M.think.json --think-deadline 1800\ncallo serve --model M.gguf --think-profile think/M.think.json --think-converge 0.95",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L153-156",
+   "file": "README.md",
+   "lines": [
+    153,
+    156
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "callo calibrate --data labelled.jsonl --out T.json     # against a running callo serve at T = 1\ncallo serve --model M.gguf --temperature 1.91           # restart with the fitted T\ncallo calibrate --think-budgets --data labelled.jsonl --model A.gguf --model B.gguf --out think/\ncallo compare think/A.think.json think/B.think.json --price 1",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L170-170",
+   "file": "README.md",
+   "lines": [
+    170,
+    170
+   ],
+   "lang": null,
+   "tool": "curl",
+   "kind": "command",
+   "text": "curl -s localhost:8180/v1/audio/transcriptions -F file=@clip.wav",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L183-183",
+   "file": "README.md",
+   "lines": [
+    183,
+    183
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "callo serve --model M.gguf --ctx 65536 --s1-slots 2",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/peculiar-ragdoll/callosum README.md:L276-279",
+   "file": "README.md",
+   "lines": [
+    276,
+    279
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "uv sync --group dev\nmake check          # ruff + pytest (fake upstreams only)\nmake release-check  # before publishing (network): the pinned HF bias-set revision is set, fetches, and verifies\nmake test-live      # needs the master llama-server build and a GGUF (set CALLO_BENCH_LLAMA_SERVER and CALLO_BENCH_MODELS: bench/README.md)",
+   "doc": "github",
+   "doc_sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "- Context Length: 1,048,576 natively.",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L68"
+  },
+  {
+   "text": "For ecosystems that rely on Jinja chat templates, we include one in [`tokenizer-compat/`](./tokenizer-compat/) for backward compatibility only. Please note that although it produces the same formatted text, the resulting token IDs can be different, since the reference implementation distinguishes co",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L107"
+  },
+  {
+   "text": "> - Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L116"
+  },
+  {
+   "text": "> - Non-thinking Mode: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L117"
+  },
+  {
+   "text": "Qwen4 supports controlling thinking behavior via `reasoning_effort` and `preserve_thinking`. By default, Qwen4 operates in thinking mode `reasoning_effort=\"high\"` and `preserve_thinking` enabled.",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L123"
+  },
+  {
+   "text": "The `enable_thinking` switch can still be used and `enable_thinking=False` is equivalent to `reasoning_effort=\"off\"`. Please also note that the model may judge a task simple enough to answer directly without thinking, even at non-`off` reasoning effort levels.",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L131"
+  },
+  {
+   "text": "- Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L257"
+  },
+  {
+   "text": "- Non-thinking Mode: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L258"
+  },
+  {
+   "text": "For supported frameworks, you can adjust the `presence_penalty` parameter between 0 and 2 to reduce endless repetition. However, using a higher value may occasionally result in language mixing and a slight decrease in model performance.",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L260"
+  },
+  {
+   "text": "2. **Adequate Output Length**: To optimize performance on agentic tasks, we recommend allocating sufficient output length to allow the model to generate detailed and comprehensive responses. For frameworks that support separate token limits for internal reasoning and final outputs, we suggest the fo",
+   "source": "Qwen/Qwen4-35B-A3B README.md:L262"
+  },
+  {
+   "text": "More fixes, faster, and a third less to read than stock Qwen4 — same weights, sharper chat template.",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L30"
+  },
+  {
+   "text": "[Sharp Qwen4 template v1.0.0](https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates/tree/main/qwen4) embedded.",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L34"
+  },
+  {
+   "text": "more than agentic speed, send `chat_template_kwargs: {\"terse\": false}` — you keep the template fixes and lose the",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L56"
+  },
+  {
+   "text": "- **Terse prompt**, appended after your own system prompt (shown below). Off per request with `terse: false`.",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L135"
+  },
+  {
+   "text": "- **`enable_thinking=false` always wins**; no conflict error with an effort level.",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L138"
+  },
+  {
+   "text": "Details and tests: [Qwen-Sharp-Chat-Templates/qwen4](https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates/tree/main/qwen4).",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L141"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "d673296f198fb2249f7ab665e477249e2590093599f0a19efea8fa8139508002",
+  "gguf_chars": 18929,
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   248046,
+   248044
+  ],
+  "eos_token_id_source": "Qwen/Qwen4-35B-A3B generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 248046,
+     "text": "<|im_end|>",
+     "source": "Qwen/Qwen4-35B-A3B generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 248044,
+     "text": "<|endoftext|>",
+     "source": "Qwen/Qwen4-35B-A3B generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 248046
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000000.0,
+  "config": {
+   "mrope_interleaved": true,
+   "mrope_section": [
+    11,
+    11,
+    10
+   ],
+   "partial_rotary_factor": 0.25,
+   "rope_theta": 10000000,
+   "rope_type": "default"
+  }
+ },
+ "aux": [
+  {
+   "kind": "mmproj",
+   "file": "mmproj-F16.gguf",
+   "size": 899283200,
+   "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF repo file"
+  }
+ ],
+ "gguf": {
+  "general.architecture": "qwen4exp",
+  "general.name": "Qwen4-35B-A3B",
+  "general.file_type": 28,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6",
+  "fetched_bytes": 2246163,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "Qwen--Qwen4-35B-A3B/c93e56b88723044caa5fb44d752795e41f7a0cc8",
+  "fetched_bytes": 29011618,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 2685,
+   "sha256": null,
+   "blob": "f1bb8b9dbd39c85c6fab1c401f01cd7396e23875",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 8491,
+   "sha256": null,
+   "blob": "d036017ea8b17e4a57ace8abfdd522bcf073ff93",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf": {
+   "size": 14020083200,
+   "sha256": "7ff69467b25c067b743838a393b210a9fc04e6c1dc5cd929a51673423627b2ed",
+   "blob": "988579376c384fd48e9841d207acb7c544ae798d",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (14020 MB)"
+  },
+  "UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf": {
+   "size": 11520258240,
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+   "blob": "d07a191ed24f98cdb0e28a92d46696ef5ffbcfa3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11520 MB)"
+  },
+  "UD-IQ3_XXS/Nail-Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf": {
+   "size": 17214971392,
+   "sha256": "47a97325ab07b5028a0a035f9eb7a0a3fc5755d496286788075a404b8bb9181e",
+   "blob": "dd7335b2c2fc388fcd7cc30dd84732e9e3ab280b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (17214 MB)"
+  },
+  "UD-IQ3_XXS/Nail-Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf": {
+   "size": 11520258240,
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+   "blob": "d07a191ed24f98cdb0e28a92d46696ef5ffbcfa3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11520 MB)"
+  },
+  "UD-IQ4_XS/Nail-Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf": {
+   "size": 20516290048,
+   "sha256": "b316f788a849899e0dae311d114b0298bc5cb9ad6cb513316c614dcb415f9c97",
+   "blob": "934a288d065ad063433e15595929d9c4a8c81244",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (20516 MB)"
+  },
+  "UD-IQ4_XS/Nail-Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf": {
+   "size": 11520258240,
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+   "blob": "d07a191ed24f98cdb0e28a92d46696ef5ffbcfa3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11520 MB)"
+  },
+  "UD-Q4_K_M/Nail-Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf": {
+   "size": 23664336384,
+   "sha256": "30c9600ea7a0106595d31426a4dbcc3f5d330c968261f09360d40be384b598e3",
+   "blob": "7bd5d495a2c6e605059b202d2eaf85f00adc54e2",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (23664 MB)"
+  },
+  "UD-Q4_K_M/Nail-Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf": {
+   "size": 11520258240,
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+   "blob": "d07a191ed24f98cdb0e28a92d46696ef5ffbcfa3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11520 MB)"
+  },
+  "assets/callo_how_it_works.png": {
+   "size": 123451,
+   "sha256": "2f2d65b085ae36fe8fe7d2c75a6bf2cd97d2472dcd7750f75ce65147432b73e6",
+   "blob": "3040d553ffe8416b4c0963357a71a58554a7522e",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/nailqwen4_claw.png": {
+   "size": 418019,
+   "sha256": "d9cef4bfd3c92756225fa66ae84ab158baf2750be844fc33ceac61873f271d75",
+   "blob": "bc153ebabcd0ce74c64bde097dc5882e2975aa4e",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/nailqwen4_combo.png": {
+   "size": 519429,
+   "sha256": "a8ba8087894fd8e79cc6298f60c675e12e6481e5fa38f3830e70e90c42f9b35c",
+   "blob": "d1c0812f4814d1b7e9bb50f1630ac08c972fbd3f",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/nailqwen4_di.png": {
+   "size": 403078,
+   "sha256": "fbd8646dfb2046b5d6b71bb51721f870035a5cfc2b066bbb6ee32b0ccdad7688",
+   "blob": "d226f05ad84c1f2904a16659ef2e6761a5df33c0",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/nailqwen4_swe.png": {
+   "size": 445193,
+   "sha256": "034529f96d7805f968e7bd8229023405dca78025f94991174541b53744f6fc82",
+   "blob": "b586e97eed6ddcbac353c38623e8011254f94cf9",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "mmproj-F16.gguf": {
+   "size": 899283200,
+   "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6",
+   "blob": "bc6841ab4621b241b8cdcc9eed5d748c2ef767ee",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (899 MB)"
+  },
+  "nail-qwen4.think.json": {
+   "size": 325817,
+   "sha256": null,
+   "blob": "3066b34e369e2060eaa3ceb4250ecbb9c98387d7",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 2348,
+   "sha256": null,
+   "blob": "f86614cec87bb7df834db8dcd6501bc6dd7641ae",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "LICENSE": {
+   "size": 11544,
+   "sha256": null,
+   "blob": "f938136e3adacfd92be087f6e113b5d6d97f678f",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README-tokenizer.md": {
+   "size": 7431,
+   "sha256": null,
+   "blob": "109b640233124ac245ae381c287fe2cbb6dbda92",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 16181,
+   "sha256": null,
+   "blob": "f66bd49773b49f1914bf958fffbf86686f688ac2",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 3831,
+   "sha256": null,
+   "blob": "9158e5703f20a821b60b0b32ee7f56c228a4ca29",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "configuration.json": {
+   "size": 29,
+   "sha256": null,
+   "blob": "d2e70990713c4a50ee19edb60b99d85c658bea95",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "encoding_qwen4.py": {
+   "size": 32745,
+   "sha256": null,
+   "blob": "ab094b2bfaa3c499007664ae8722eeaac3740ed6",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 201,
+   "sha256": null,
+   "blob": "8fd7f7dbbded6006f8dd45e83fca0bafe48f4a04",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model-00001-of-00033.safetensors": {
+   "size": 3840087952,
+   "sha256": "8c92922add67a7155277f19a690a2c55714d8076cacfee9d773be4a81c1d8980",
+   "blob": "67232ffa9571a538cba8e1e2e668774e28c908c1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00002-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "d2a8ff40a2b7c3b35748dea244a2ccd6e39a8cb7a9fffa27d5bf7e1afd40fefb",
+   "blob": "60f060d1506342d05b8e3c5a337aef64c5c7aef6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00003-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "cfd22a6460b68b546f030d45ec2b3aadb8533ec7bf892ec7465f5fb17eaebe71",
+   "blob": "fe06655f3500bf0219d2a637545a3ff2f5ea0aca",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00004-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "04315039a4bf4e8db8015ea58252997982064e70ff1c05de0f8b012d99e3b1be",
+   "blob": "d253cdabf4dc674e12bc56db454322e59e19aeae",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00005-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "41d12065433d708ff932f6afab0023fdf7a11cb739ed48cafd683614f583a044",
+   "blob": "8268c2890f57a6cb89739d4a903fb941432c8907",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00006-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "d1ed925b6c04a25805199b398ddc6b36c13a65fe533a1d5760b98c3e6918fdce",
+   "blob": "6fad2fb526d636f2bfa968886d95091d2f376bed",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00007-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "0bd48269eebf069e28e7ae44f1b63313e10a69c2bcfa1319d2240d3a2d892751",
+   "blob": "b99c35668b19e4604a62b848589b09ecba5c981e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00008-of-00033.safetensors": {
+   "size": 3840087968,
+   "sha256": "c1db7c60efe11de5d13915f2fb76cbaff5377fc10ec1888aaf800c36cb893779",
+   "blob": "c3961f82eaa23c3200a2d6579c3d088bce8fd183",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00009-of-00033.safetensors": {
+   "size": 3840087976,
+   "sha256": "e46d2f21ee3bacce976e531a09bc08b37609e9ed4c4929cf9b973592b9efe640",
+   "blob": "da8e4cd16f342614f6a0fde8173feee26aa00078",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00010-of-00033.safetensors": {
+   "size": 3840087976,
+   "sha256": "5351b09ce9de1f430a3c50b90a1b6b6c17eef3b3299d8468ffc378b0908a5017",
+   "blob": "adcdade7ebef4f40d515d79e2fbbda7e0685ff14",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3840 MB)"
+  },
+  "model-00011-of-00033.safetensors": {
+   "size": 3657863056,
+   "sha256": "fffcdb3f48d07ba205a2c268e33de09fdbe8e6f84134a84f61c2f24bba984e81",
+   "blob": "88378821d8760034cab4bc45477c4db92c111f0c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3657 MB)"
+  },
+  "model-00012-of-00033.safetensors": {
+   "size": 3758097088,
+   "sha256": "40d540e2978e05d088f83514012da5d0af293fc93bfb6805922915eddc41bbfd",
+   "blob": "a385e212bc4946669a6c1c7a9657fb12a6131886",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3758 MB)"
+  },
+  "model-00013-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "9f0e53b093e383e5094d78776288912ddd6f22cb455ae11911167e207d6f6561",
+   "blob": "1ecd31218cf50f03f789ac60758d3b0b586af95f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00014-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "b90ae5dfa42b65d406537bf7325bf66e2458e535271c8988b259ee7705d56cb0",
+   "blob": "765bf5c5036eeadebadbc478a0f319dfb8dc787e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00015-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "c7981bd332476b6f129b9b06a082b5200792eaa23c78a8f66c45c78b601c93e0",
+   "blob": "309785a8373c9e557199bc1d4d3cbfcb2808832b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00016-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "d16bc0f0645b20b3e69b62c9b0ad70464cf4507158da52af3d4a41dbcea16eb6",
+   "blob": "e8af525742099705afa0a8e4f8d7a8a95b190279",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00017-of-00033.safetensors": {
+   "size": 3221291720,
+   "sha256": "29ff0d4b9865f8f3eb8f9b880838d694784f2d30e073ce9778db59d221be74bb",
+   "blob": "8938ba3128b5267244027ef28930dd7a6aca71d1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00018-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "a09b09057cdb1621da2715158b94b9f90ba69aec5ca7e2e854fdd0ef7e3bab2a",
+   "blob": "54d00f02e97c027d9f4681bb26d4191579447a5f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00019-of-00033.safetensors": {
+   "size": 3238003400,
+   "sha256": "3aef173e0c7d7d9d57cad34ca7fd8ddf25cd388d954b66584351a1cbe1477ee8",
+   "blob": "dd4753d710dfd9a5deb21dea33e278dfde7aa0d0",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3238 MB)"
+  },
+  "model-00020-of-00033.safetensors": {
+   "size": 3223389032,
+   "sha256": "5fe2bf09c2b79565ba1e7ca0b9073696b2c7f640c4fbae14ea764b7e1cfaee29",
+   "blob": "8d44a91ce699c59dbca2ddd6179c37f82dcb3d7e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3223 MB)"
+  },
+  "model-00021-of-00033.safetensors": {
+   "size": 3225420512,
+   "sha256": "3ce355340220964cec43e80402abdead97509ced363795275813aa17111f0607",
+   "blob": "2307f0af25307064f9a44ba4630ce5ba8656e5cb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3225 MB)"
+  },
+  "model-00022-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "f3c4b078e4cbe7922797294fbabe4a2c9d53c86dce2f1248a7efbbe6e1120e84",
+   "blob": "720cecd9c14913935928ca7602721d2ac08ebd2e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00023-of-00033.safetensors": {
+   "size": 3221242576,
+   "sha256": "87a0ffac7540780cd412f98ffffd4036b1f944699bd59c8fea445e3f24eac4a4",
+   "blob": "3c689e6e1b5c72d784b434b30432bd56859d7a1a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00024-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "47f2123ba0debbacf836e9eba9c14b41455f1ffb9a290e55938900f8436a4285",
+   "blob": "ab645c6eed569f32437d4ac492606520b03fc46c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00025-of-00033.safetensors": {
+   "size": 3222274752,
+   "sha256": "6431fbd1cc52602fb46e742c2a216522212ed3ba4cebc157a107b0251bcb86be",
+   "blob": "66d26116c19af2d6796f1a9dc7fdbc75558113e4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3222 MB)"
+  },
+  "model-00026-of-00033.safetensors": {
+   "size": 3221226048,
+   "sha256": "8c23f517390f25e7c0055f106d3e62617f36a8e8155c4b11564d1ff1713baba8",
+   "blob": "a49fcce25bc961965c2b6bcee69a86dc7ed2b430",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00027-of-00033.safetensors": {
+   "size": 3292529656,
+   "sha256": "eaa49b3fea36f5f95493041e681e93bb87b593a5e96d64a852cc7200bb0c2f3a",
+   "blob": "e6213ad38eedfbda3890c94dd71389914a57201b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3292 MB)"
+  },
+  "model-00028-of-00033.safetensors": {
+   "size": 3223323344,
+   "sha256": "bc0b4441e9367b0bac72c40d5dc34ae289237c9bb9890f1c7d5e74f87f655990",
+   "blob": "9609608f0f1c82cbc5f5650d6448c8d7b830048a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3223 MB)"
+  },
+  "model-00029-of-00033.safetensors": {
+   "size": 3221291736,
+   "sha256": "52b574aedde474bc0628d10f5ba200cc7940ae6827ca9925ec438ef0fc058e4c",
+   "blob": "3dfc1f683e16b4b4d0668aea2a383dc09ee37e60",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00030-of-00033.safetensors": {
+   "size": 3221242576,
+   "sha256": "e740b7b0c20952d7b1469da82fe041473f8e5527b93f71781b4c894050ffc865",
+   "blob": "0d7998f1212fabfd8b85813bc6c7a57618b492e1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3221 MB)"
+  },
+  "model-00031-of-00033.safetensors": {
+   "size": 3990681344,
+   "sha256": "666d902ca53b8fe0be9053cb79a30337ded64a500432c16094e75c77c9e0f0b3",
+   "blob": "64415a22629c3ef7f8e3674a6cfed5648f0b6d3f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3990 MB)"
+  },
+  "model-00032-of-00033.safetensors": {
+   "size": 3983571640,
+   "sha256": "38bdaf8a27f15e6d82ae29932db913535edf8cff958e08f18d55a12726930a24",
+   "blob": "bb66b21d153f7dad896f4d8bd15b4aa6610a10d6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3983 MB)"
+  },
+  "model-00033-of-00033.safetensors": {
+   "size": 1775812056,
+   "sha256": "2d1211f241b8887c6b9cd19a67b52e0ddb8d5d23dc33d9fbb9e6dd9e09c1de6e",
+   "blob": "208b97cfe6241324312f929e078ac4cc136ff3d9",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (1775 MB)"
+  },
+  "model.safetensors.index.json": {
+   "size": 150088,
+   "sha256": null,
+   "blob": "c6393039cad71006c1fdad8ff242c781b32f6cde",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "preprocessor_config.json": {
+   "size": 476,
+   "sha256": null,
+   "blob": "5193406987c561d139035b002868f738fa857545",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "processing_qwen4.py": {
+   "size": 31336,
+   "sha256": null,
+   "blob": "19d817396734e30033ec18022359490cedc1b7bb",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "processor_config.json": {
+   "size": 132,
+   "sha256": null,
+   "blob": "dc4d03544015ebe91c93fe9c47d093045e9e6fa5",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "qwen4_detector.py": {
+   "size": 7781,
+   "sha256": null,
+   "blob": "d8513248d12ac2913c5acd0a9f47e6dd1de9b3fe",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tiktoken.model": {
+   "size": 4827458,
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315",
+   "blob": "6a395406223c9ce71ea8c1866f5af005cc1da53c",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenization_qwen4.py": {
+   "size": 14766,
+   "sha256": null,
+   "blob": "b2dbd06411f0e0de33f78b4f2e3bd649dc60f638",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer-compat/chat_template.jinja": {
+   "size": 11897,
+   "sha256": null,
+   "blob": "b197b4ac286fe3d94b5958305738eb4467f7fd0c",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer-compat/merges.txt": {
+   "size": 3600846,
+   "sha256": null,
+   "blob": "082fa0b34cdf962184f3a67d538477c5dc2ee7d8",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer-compat/tokenizer.json": {
+   "size": 13305274,
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e",
+   "blob": "8821d31d718833ee360d57813b5663bf3b73a2f5",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenizer-compat/tokenizer_config.json": {
+   "size": 8645,
+   "sha256": null,
+   "blob": "3d4cff7c4b6ccdd4b1eecebdd23568b6508997ca",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer-compat/vocab.json": {
+   "size": 6970804,
+   "sha256": null,
+   "blob": "c36b3f76fb349636411f482a284d25df1bf7fdd1",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 7334,
+   "sha256": null,
+   "blob": "2b41c8b4e2d42db09607c728785cb5e2bb47b60a",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "video_preprocessor_config.json": {
+   "size": 471,
+   "sha256": null,
+   "blob": "99c30fc9460d75518770fbbb0f3804d77f671896",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "add-model.sh --fetch"
+ ],
+ "match": null,
+ "local_check": {
+  "host": "angel",
+  "sha256_ok": true,
+  "checked": "2026-12-16"
+ },
+ "unknown": null,
+ "warnings": null,
+ "updated": "2026-12-16",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen4exp",
+  "general.type": "model",
+  "general.sampling.top_k": 20,
+  "general.sampling.top_p": 0.949999988079071,
+  "general.sampling.temp": 1.0,
+  "general.name": "Qwen4-35B-A3B",
+  "general.size_label": "256x23B",
+  "general.license": "apache-2.0",
+  "general.quantized_by": "Unsloth",
+  "general.repo_url": "https://huggingface.co/unsloth",
+  "general.tags": [
+   "unsloth"
+  ],
+  "qwen4exp.block_count": 41,
+  "qwen4exp.context_length": 1048576,
+  "qwen4exp.embedding_length": 2048,
+  "qwen4exp.attention.head_count": 16,
+  "qwen4exp.attention.head_count_kv": 2,
+  "qwen4exp.rope.dimension_sections": {
+   "array_len": 4
+  },
+  "qwen4exp.rope.freq_base": 10000000.0,
+  "qwen4exp.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen4exp.expert_count": 256,
+  "qwen4exp.expert_used_count": 8,
+  "qwen4exp.attention.key_length": 256,
+  "qwen4exp.attention.value_length": 256,
+  "qwen4exp.expert_feed_forward_length": 512,
+  "qwen4exp.expert_shared_feed_forward_length": 512,
+  "qwen4exp.nextn_predict_layers": 1,
+  "qwen4exp.ssm.conv_kernel": 4,
+  "qwen4exp.ssm.state_size": 128,
+  "qwen4exp.ssm.group_count": 16,
+  "qwen4exp.ssm.time_step_rank": 32,
+  "qwen4exp.ssm.inner_size": 4096,
+  "qwen4exp.attention.recurrent_layers": {
+   "array_len": 41
+  },
+  "qwen4exp.full_attention_interval": 4,
+  "qwen4exp.rope.dimension_count": 64,
+  "qwen4exp.hyper_connection.count": 4,
+  "qwen4exp.hyper_connection.low_rank": 256,
+  "qwen4exp.attention.indexer.head_count": 4,
+  "qwen4exp.attention.indexer.key_length": 128,
+  "qwen4exp.attention.indexer.top_k": 2048,
+  "qwen4exp.attention.compress_ratios": {
+   "array_len": 41
+  },
+  "qwen4exp.ple.layers": {
+   "array_len": 1
+  },
+  "qwen4exp.ple.ngram_size": 3,
+  "qwen4exp.ple.heads_per_ngram": 8,
+  "qwen4exp.ple.conv_kernel": 4,
+  "qwen4exp.ple.eos_token_id": 248044,
+  "qwen4exp.ple.image_token_id": 248056,
+  "qwen4exp.embedding_length_per_layer_input": 128,
+  "qwen4exp.ple.layer_multipliers": {
+   "array_len": 3
+  },
+  "qwen4exp.ple.head_offsets": {
+   "array_len": 16
+  },
+  "qwen4exp.ple.head_vocab_sizes": {
+   "array_len": 16
+  },
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen4",
+  "tokenizer.ggml.tokens": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 247587
+  },
+  "tokenizer.ggml.eos_token_id": 248046,
+  "tokenizer.ggml.padding_token_id": 248044,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.ggml.add_eos_token": false,
+  "tokenizer.ggml.clean_spaces": false,
+  "general.quantization_version": 2,
+  "general.file_type": 28,
+  "quantize.imatrix.file": "Qwen4-35B-A3B-GGUF/imatrix_unsloth.gguf",
+  "quantize.imatrix.dataset": "unsloth_calibration_Qwen4-35B-A3B.txt",
+  "quantize.imatrix.entries_count": 632,
+  "quantize.imatrix.chunks_count": 93,
+  "split.no": 0,
+  "split.tensors.count": 912,
+  "split.count": 2,
+  "tokenizer.chat_template": {
+   "sha256": "d673296f198fb2249f7ab665e477249e2590093599f0a19efea8fa8139508002",
+   "chars": 18929
+  },
+  "_gguf_version": 3,
+  "_n_tensors": 911
+ },
+ "base_chain": [
+  {
+   "repo": "Qwen/Qwen4-35B-A3B",
+   "api_id": "Qwen/Qwen4-35B-A3B",
+   "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 56823261808,
+     "I64": 35
+    },
+    "total": 56823261843
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": [
+  {
+   "repo": "peculiar-ragdoll/callosum",
+   "resolved": "peculiar-ragdoll/callosum",
+   "sha": "0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6",
+   "renamed": null,
+   "description": "System One decisions on the model you already serve: calibrated probabilities over your options, in one forward pass, beside your agent's traffic",
+   "license_spdx": "Apache-2.0",
+   "files": {
+    "license": {
+     "path": "LICENSE",
+     "sha256": "fc1ac5ef5f4727c284f1c64b1fc1475d77f9b65b52533dd213275f78b0612998",
+     "bytes": 11346
+    },
+    "readme": {
+     "path": "README.md",
+     "sha256": "97323295a8a3b5e97986d5969852840c4315d4e1e6e3a82fe36da3b5cdf5901e",
+     "bytes": 20044
+    }
+   },
+   "extra": null,
+   "snapshot": "github/peculiar-ragdoll--callosum/0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6"
+  }
+ ],
+ "github_dropped": [
+  {
+   "repo": "vllm-project/vllm",
+   "why": "inference/training tool repo"
+  },
+  {
+   "repo": "sgl-project/sglang",
+   "why": "inference/training tool repo"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "d171924fcb9db7f8aad650c4936dc40d3680afd6",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "UD-IQ2_S/Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 14020083200,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "7ff69467b25c067b743838a393b210a9fc04e6c1dc5cd929a51673423627b2ed",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "IQ2_S",
+   "source": "GGUF general.file_type"
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen4-35B-A3B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license_link"
+  },
+  "code_license": {
+   "effective": "Apache-2.0",
+   "source": "GitHub github.com/peculiar-ragdoll/callosum license (spdx)"
+  },
+  "license_file": {
+   "effective": "github.com/peculiar-ragdoll/callosum@0089e7ac8fc6/LICENSE",
+   "source": "GitHub github.com/peculiar-ragdoll/callosum",
+   "values": [
+    {
+     "value": "github.com/peculiar-ragdoll/callosum@0089e7ac8fc6/LICENSE",
+     "source": "GitHub github.com/peculiar-ragdoll/callosum"
+    },
+    {
+     "value": "Qwen/Qwen4-35B-A3B@c93e56b88723/LICENSE",
+     "source": "Qwen/Qwen4-35B-A3B repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "Qwen/Qwen4-35B-A3B",
+   "source": "card base_model"
+  },
+  "architecture": {
+   "effective": "qwen4exp",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen4exp",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen4exp",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen4MoeForConditionalGeneration"
+   ],
+   "source": "Qwen/Qwen4-35B-A3B config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen4_moe",
+   "source": "Qwen/Qwen4-35B-A3B config.json model_type"
+  },
+  "parameters": {
+   "effective": 56376690560,
+   "source": "HF API gguf.total (peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF)",
+   "values": [
+    {
+     "value": 56376690560,
+     "source": "HF API gguf.total (peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF)"
+    },
+    {
+     "value": 56823261843,
+     "source": "HF API safetensors.total (Qwen/Qwen4-35B-A3B)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "256x23B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 1048576,
+    "quote": "**Context up to 1M.** The model's native context is 1,048,576 tokens, and a 4-bit KV cache gets you there in about"
+   },
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L115",
+   "values": [
+    {
+     "value": {
+      "value": 1048576,
+      "quote": "**Context up to 1M.** The model's native context is 1,048,576 tokens, and a 4-bit KV cache gets you there in about"
+     },
+     "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L115"
+    },
+    {
+     "value": {
+      "value": 1000000,
+      "quote": "- **Efficient model architecture design**: Built on a hybrid of linear attention and sparse attention, the Qwen4 architecture delivers outstanding efficiency in long-sequence scenarios — with faster inference and a drastically reduced cache"
+     },
+     "source": "Qwen/Qwen4-35B-A3B README.md:L32"
+    },
+    {
+     "value": {
+      "value": 1048576,
+      "quote": "- Context Length: 1,048,576 natively."
+     },
+     "source": "Qwen/Qwen4-35B-A3B README.md:L68"
+    }
+   ]
+  },
+  "ctx": {
+   "effective": 1048576,
+   "source": "card: Qwen/Qwen4-35B-A3B README.md:L68",
+   "values": [
+    {
+     "value": 1048576,
+     "source": "card: Qwen/Qwen4-35B-A3B README.md:L68"
+    },
+    {
+     "value": 1048576,
+     "source": "Qwen/Qwen4-35B-A3B config.json max_position_embeddings"
+    },
+    {
+     "value": 1048576,
+     "source": "GGUF qwen4exp.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "image-text-to-text",
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF HF API pipeline_tag",
+   "values": [
+    {
+     "value": "image-text-to-text",
+     "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "Qwen/Qwen4-35B-A3B HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en",
+    "zh"
+   ],
+   "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card language"
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 1048576,
+  "native_ctx_source": "card: Qwen/Qwen4-35B-A3B README.md:L68",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (d673296f198f)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation",
+    "also": [
+     "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L119-119",
+     "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L95-95"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--flash-attn",
+    "value": "on",
+    "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L119-119",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--cache-type-k",
+    "value": "q4_0",
+    "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L119-119",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--cache-type-v",
+    "value": "q4_0",
+    "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF README.md:L119-119",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--chat-template-kwargs",
+    "value": "{\"preserve_thinking\":true,\"reasoning_effort\":\"high\"}",
+    "source": "Qwen/Qwen4-35B-A3B README.md:L155-247",
+    "why_required": "every example on the card passes chat_template_kwargs {\"preserve_thinking\":true,\"reasoning_effort\":\"high\"}",
+    "translated": true
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "1",
+    "source": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+    "why_required": "the card's recommended sampling (Thinking Mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.95",
+    "source": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+    "why_required": "the card's recommended sampling (Thinking Mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-k",
+    "value": "20",
+    "source": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+    "why_required": "the card's recommended sampling (Thinking Mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--min-p",
+    "value": "0.0",
+    "source": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+    "why_required": "the card's recommended sampling (Thinking Mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--presence-penalty",
+    "value": "0.0",
+    "source": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+    "why_required": "the card's recommended sampling (Thinking Mode)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--repeat-penalty",
+    "value": "1",
+    "source": "Qwen/Qwen4-35B-A3B Qwen/Qwen4-35B-A3B README.md:L116",
+    "why_required": "the card's recommended sampling (Thinking Mode)"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 1048576,
+ "native_ctx_source": "card: Qwen/Qwen4-35B-A3B README.md:L68",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license",
+  "link": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE",
+  "link_source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license_link",
+  "texts": [
+   {
+    "file": "Qwen/Qwen4-35B-A3B@c93e56b88723/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/Qwen--Qwen4-35B-A3B/c93e56b88723044caa5fb44d752795e41f7a0cc8/LICENSE",
+    "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/LICENSE",
+    "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    "bytes": 11544,
+    "what": "model"
+   },
+   {
+    "file": "github.com/peculiar-ragdoll/callosum@0089e7ac8fc6/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/github/peculiar-ragdoll--callosum/0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6/LICENSE",
+    "url": "https://github.com/peculiar-ragdoll/callosum/blob/0089e7ac8fc62b4ec24f83db4ec53bed3c77d4c6/LICENSE",
+    "sha256": "fc1ac5ef5f4727c284f1c64b1fc1475d77f9b65b52533dd213275f78b0612998",
+    "bytes": 11346,
+    "what": "code (GitHub peculiar-ragdoll/callosum, spdx Apache-2.0)"
+   }
+  ],
+  "obligations": [
+   {
+    "quote": "(a) You must give any other recipients of the Work or",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L95"
+   },
+   {
+    "quote": "(b) You must cause any modified files to carry prominent notices",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L98"
+   },
+   {
+    "quote": "(c) You must retain, in the Source form of any Derivative Works",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L101"
+   },
+   {
+    "quote": "attribution notices from the Source form of the Work,",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L103"
+   },
+   {
+    "quote": "include a readable copy of the attribution notices contained",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L109"
+   },
+   {
+    "quote": "within such NOTICE file, excluding those notices that do not",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L110"
+   },
+   {
+    "quote": "of the NOTICE file are for informational purposes only and",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L117"
+   },
+   {
+    "quote": "do not modify the License. You may add Your own attribution",
+    "source": "Qwen/Qwen4-35B-A3B LICENSE:L118"
+   },
+   {
+    "quote": "- Hidden Layout: 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE))",
+    "source": "Qwen/Qwen4-35B-A3B README.md:L48"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen4-35B-A3B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}
