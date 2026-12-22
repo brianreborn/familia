@@ -7,9 +7,10 @@
 - `text_roles` cannot include `vision`. The allowed views are chat, general,
   coder, and reasoning. Image requests work because the projector is on the
   launch, not because of a text-role view.
-- llama-server MCP is stdio only. The HTTP zword-mcp on port 8765 is for the
-  browser. The server spawns `/home/green/.cargo/bin/zword-mcp` from
-  `config/mcp/zword.json`, which has no bearer token.
+- llama-server MCP is stdio only. The HTTP listener on 8765 is for the
+  browser. The next launch spawns `zword-mcp` from `PATH` via
+  `config/mcp/zword.json`, which has no bearer token. The path is relative
+  to the directory `serve.sh` is started in.
 
 
 - `./familia help` cannot currently render because `familia-menu.sh` depends on

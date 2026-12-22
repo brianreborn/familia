@@ -1,0 +1,1623 @@
+{
+ "schema": 2,
+ "id": "peculiar-ragdoll--Cyber-Tiel-Coder-35B-A3B-GGUF-MTP--Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ3_S",
+ "repo": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP",
+ "revision": "04b28a94b55965c0124c87c4096e141017116338",
+ "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ3_S.gguf",
+ "sha256": "adbf0e1bda8ae579e82c0424c45625ab50c69aa99b4b7af118734ba0c3a31dfe",
+ "bytes": 14066147648,
+ "quant": "IQ3_S",
+ "arch": "qwen35moe",
+ "roles": [
+  "coder"
+ ],
+ "license": "mit",
+ "license_source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card license",
+ "ctx": 262144,
+ "ctx_source": "GGUF qwen35moe.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated",
+ "base_revision": "7269f0953054d68b3cacbd9ad729921258732007",
+ "card_defaults": {
+  "top-k": 40,
+  "min-p": 0.05
+ },
+ "card_defaults_source": {
+  "top-k": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120",
+  "min-p": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120"
+ },
+ "card_default_set": "Sampling: the flags above are the recommended agentic-coding settings. For cybersecurity/CTF work, swap to",
+ "card_defaults_how": "the card's only recommended set",
+ "card_sampling_modes": {
+  "Sampling: the flags above are the recommended agentic-coding settings. For cybersecurity/CTF work, swap to": {
+   "top-k": 40,
+   "min-p": 0.05
+  }
+ },
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "Each tier is its counterpart in the [non-MTP ladder](https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF) plus ~0.4 GB of MTP head — the same ",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 0.6,
+    "top-p": 0.95,
+    "top-k": 20,
+    "min-p": 0
+   },
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L115"
+  },
+  {
+   "label": "Sampling: the flags above are the recommended agentic-coding settings. For cybersecurity/CTF work, swap to",
+   "kind": "recommended",
+   "mode": "thinking",
+   "params": {
+    "top-k": 40,
+    "min-p": 0.05
+   },
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120"
+  },
+  {
+   "label": "layer on the GPU and push only the routed experts to CPU with --n-cpu-moe",
+   "kind": "example",
+   "mode": null,
+   "params": {
+    "temp": 0.6,
+    "top-p": 0.95,
+    "top-k": 20,
+    "min-p": 0
+   },
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L131"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+   "file": "README.md",
+   "lines": [
+    111,
+    115
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "hf download peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP \\\n  Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf mmproj-BF16.gguf --local-dir CyberTiel-MTP\nllama-server -m CyberTiel-MTP/Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf \\\n  -ngl 99 --jinja --ctx-size 262144 --spec-type draft-mtp \\\n  --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m CyberTiel-MTP/Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf    -ngl 99 --jinja --ctx-size 262144 --spec-type draft-mtp    --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "CyberTiel-MTP/Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--ctx-size",
+       "canonical": "--ctx-size",
+       "value": "262144",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-type",
+       "canonical": "--spec-type",
+       "value": "draft-mtp",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.6",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.95",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-k",
+       "canonical": "--top-k",
+       "value": "20",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120",
+   "file": "README.md",
+   "lines": [
+    120,
+    120
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "--top-k 40 --min-p 0.05",
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+   "file": "README.md",
+   "lines": [
+    128,
+    131
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m CyberTiel-MTP/Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf \\\n  -ngl 99 --n-cpu-moe 16 --jinja --ctx-size 65536 --spec-type draft-mtp \\\n  -fa on -ctk q8_0 -ctv q8_0 \\\n  --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m CyberTiel-MTP/Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf    -ngl 99 --n-cpu-moe 16 --jinja --ctx-size 65536 --spec-type draft-mtp    -fa on -ctk q8_0 -ctv q8_0    --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "CyberTiel-MTP/Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--n-cpu-moe",
+       "canonical": "--n-cpu-moe",
+       "value": "16",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--ctx-size",
+       "canonical": "--ctx-size",
+       "value": "65536",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-type",
+       "canonical": "--spec-type",
+       "value": "draft-mtp",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ctk",
+       "canonical": "--cache-type-k",
+       "value": "q8_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ctv",
+       "canonical": "--cache-type-v",
+       "value": "q8_0",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--temp",
+       "canonical": "--temp",
+       "value": "0.6",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-p",
+       "canonical": "--top-p",
+       "value": "0.95",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--top-k",
+       "canonical": "--top-k",
+       "value": "20",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--min-p",
+       "canonical": "--min-p",
+       "value": "0",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L153-153",
+   "file": "README.md",
+   "lines": [
+    153,
+    153
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "--n-cpu-moe  =  40 - floor( (VRAM_GB - 4.3) / 0.49 )",
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L157",
+   "file": "README.md",
+   "lines": [
+    157,
+    157
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "-ctk q8_0 -ctv q8_0",
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L158",
+   "file": "README.md",
+   "lines": [
+    158,
+    158
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "-fa on -ctk q8_0 -ctv q8_0",
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L166-167",
+   "file": "README.md",
+   "lines": [
+    166,
+    167
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-mtmd-cli -hf peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP:UD-Q4_K_XL \\\n  -ngl 99 --image screenshot.png -p \"What does this do?\"",
+   "llama": [
+    {
+     "tool": "llama-mtmd-cli",
+     "raw": "llama-mtmd-cli -hf peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP:UD-Q4_K_XL    -ngl 99 --image screenshot.png -p \"What does this do?\"",
+     "flags": [
+      {
+       "flag": "-hf",
+       "canonical": "--hf-repo",
+       "value": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP:UD-Q4_K_XL",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-ngl",
+       "canonical": "--gpu-layers",
+       "value": "99",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--image",
+       "canonical": "--image",
+       "value": "screenshot.png",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-p",
+       "canonical": "--prompt",
+       "value": "What does this do?",
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L218",
+   "file": "README.md",
+   "lines": [
+    218,
+    218
+   ],
+   "lang": null,
+   "tool": "llama.cpp",
+   "kind": "inline",
+   "text": "--spec-draft-n-max 1 --spec-draft-p-min 0.0",
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L272",
+   "file": "README.md",
+   "lines": [
+    272,
+    272
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "inline",
+   "text": "llama-quantize --imatrix",
+   "doc": "card",
+   "doc_sha": "04b28a94b55965c0124c87c4096e141017116338",
+   "scope": "model"
+  },
+  {
+   "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated README.md:L29-230",
+   "file": "README.md",
+   "lines": [
+    29,
+    230
+   ],
+   "lang": "python",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "#!/usr/bin/env python\n# -*- coding: utf-8 -*-\n\nimport argparse\nfrom transformers import AutoModelForCausalLM, AutoTokenizer, TextStreamer\nimport torch\nimport os\nimport signal\nimport time\n\ndef parse_args():\n    parser = argparse.ArgumentParser(\n        description=\"Merge LoRA weights into huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated base model and save the full model.\"\n    )\n    parser.add_argument(\n        \"--base_model\",\n        type=str,\n        default=\"huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated\",\n        help=\"HuggingFace repo or local path of the base model.\",\n    )\n    parser.add_argument(\n        \"--dtype\",\n        type=str,\n        default=\"bfloat16\",\n        choices=[\"float16\", \"bfloat16\", \"float32\"],\n        help=\"Data type for loading the base model (default: bfloat16).\",\n    )\n    parser.add_argument(\n        \"--device_map\",\n        type=str,\n        default=\"auto\",\n        help=\"Device map for model loading (e.g. 'cpu', 'auto').\",\n    )\n    return parser.parse_args()\n\ndef main():\n    cpu_count = os.cpu_count()\n    print(f\"Number of CPU cores in the system: {cpu_count}\")\n    half_cpu_count = cpu_count // 2\n    os.environ[\"MKL_NUM_THREADS\"] = str(half_cpu_count)\n    os.environ[\"OMP_NUM_THREADS\"] = str(half_cpu_count)\n    torch.set_num_threads(half_cpu_count)\n\n    print(f\"PyTorch threads: {torch.get_num_threads()}\")\n    print(f\"MKL threads: {os.getenv('MKL_NUM_THREADS')}\")\n    print(f\"OMP threads: {os.getenv('OMP_NUM_THREADS')}\")\n\n    args = parse_args()\n\n    # Load the model and tokenizer\n    print(f\"Load Model {args.base_model} ... \")\n\n    torch_dtype = {\n        \"float16\": torch.float16,\n        \"bfloat16\": torch.bfloat16,\n        \"float32\": torch.float32,\n    }[args.dtype]\n\n    model = AutoModelForCausalLM.from_pretrained(\n        args.base_model,\n        dtype=torch_dtype,\n        device_map=args.device_map,\n        trust_remote_code=True,\n        low_cpu_mem_usage=True,\n    )\n\n    tokenizer = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=True)\n\n    messages = []\n    class CustomTextStreamer(TextStreamer):\n        def __init__(self, tokenizer, skip_prompt=True, skip_special_tokens=True):\n            super().__init__(tokenizer, skip_prompt=skip_prompt, skip_special_tokens=skip_special_tokens)\n            self.generated_text = \"\"\n            self.stop_flag = False\n            self.init_time = time.time()  # Record initialization time\n            self.end_time = None  # To store end time\n            self.first_token_time = None  # To store first token generation time\n            self.think_tokens_count = 0  # To track total think tokens\n            self.token_count = 0  # To track total tokens\n\n        def on_finalized_text(self, text: str, stream_end: bool = False):\n            if self.first_token_time is None and text.strip():  # Set first token time on first non-empty text\n                self.first_token_time = time.time()\n            if stream_end:\n                self.end_time = time.time()  # Record end time when streaming ends\n\n            self.generated_text += text\n            tokens = self.tokenizer.encode(text, add_special_tokens=False)\n            self.token_count += len(tokens)\n            if self.think_tokens_count == 0 and \"</think>\" in self.generated_text:\n                self.think_tokens_count = self.token_count\n            print(text, end=\"\", flush=True)\n\n            if self.stop_flag:\n                raise StopIteration\n\n        def stop_generation(self):\n            self.stop_flag = True\n            self.end_time = time.time()  # Record end time when generation is stopped\n\n        def get_metrics(self):\n            \"\"\"Returns initialization time, first token time, first token latency, end time, total time, total tokens, and tokens per second.\"\"\"\n            if self.end_time is None:\n                self.end_time = time.time()  # Set end time if not already set\n            total_time = self.end_time - self.init_time  # Total time from init to end\n            tokens_per_second = self.token_count / total_time if total_time > 0 else 0\n            first_token_latency = (self.first_token_time - self.init_time) if self.first_token_time is not None else None\n            metrics = {\n                \"init_time\": self.init_time,\n                \"first_token_time\": self.first_token_time,\n                \"first_token_latency\": first_token_latency,\n                \"end_time\": self.end_time,\n                \"total_time\": total_time,  # Total time in seconds\n                \"total_tokens\": self.token_count,\n                \"think_tokens_count\": self.think_tokens_count,\n                \"real_tokens_count\": self.token_count - self.think_tokens_count,\n                \"tokens_per_second\": tokens_per_second\n            }\n            return metrics\n\n    def generate_stream(model, tokenizer, messages, enable_thinking, skip_prompt, skip_special_tokens, max_new_tokens):\n        text = tokenizer.apply_chat_template(\n            messages,\n            tokenize=False,\n            add_generation_prompt=True,\n            enable_thinking=enable_thinking\n        )\n        inputs = tokenizer(\n            text,\n            return_tensors=\"pt\",\n        ).to(model.device)\n\n        streamer = CustomTextStreamer(tokenizer, skip_prompt=skip_prompt, skip_special_tokens=skip_special_tokens)\n\n        def signal_handler(sig, frame):\n            streamer.stop_generation()\n            print(\"\\n[Generation stopped by user with Ctrl+C]\")\n\n        signal.signal(signal.SIGINT, signal_handler)\n\n        print(\"Response: \", end=\"\", flush=True)\n        try:\n            generated_ids = model.generate(\n                **inputs,\n                max_new_tokens=max_new_tokens,\n                streamer=streamer\n            )\n            del generated_ids\n        except StopIteration:\n            print(\"\\n[Stopped by user]\")\n\n        del inputs\n        torch.cuda.empty_cache()\n        signal.signal(signal.SIGINT, signal.SIG_DFL)\n\n        return streamer.generated_text, streamer.stop_flag, streamer.get_metrics()\n\n    skip_prompt=True\n    skip_special_tokens=True\n    enable_thinking=False\n    \n    while True:\n        print(f\"skip_prompt = {skip_prompt}.\")\n        print(f\"skip_special_tokens = {skip_special_tokens}.\")\n        print(f\"enable_thinking = {enable_thinking}.\")\n\n        user_input = input(\"User: \").strip()\n        if user_input.lower() == \"/exit\":\n            print(\"Exiting chat.\")\n            break\n        if user_input.lower() == \"/clear\":\n            messages = []\n            print(\"Chat history cleared. Starting a new conversation.\")\n            continue\n        if user_input.lower() == \"/skip_prompt\":\n            skip_prompt = not skip_prompt\n            continue\n        if user_input.lower() == \"/skip_special_tokens\":\n            skip_special_tokens = not skip_special_tokens\n            continue\n        if user_input.lower() == \"/enable_thinking\":\n            enable_thinking = not enable_thinking\n            continue\n        if not user_input:\n            print(\"Input cannot be empty. Please enter something.\")\n            continue\n\n        messages.append({\"role\": \"user\", \"content\": user_input})\n        response, stop_flag, metrics = generate_stream(model, tokenizer, messages, enable_thinking, skip_prompt, skip_special_tokens, 40960)\n        print(\"\\n\\nMetrics:\")\n        for key, value in metrics.items():\n            print(f\"  {key}: {value}\")\n\n        print(\"\", flush=True)\n\n        if stop_flag:\n            continue\n        messages.append({\"role\": \"assistant\", \"content\": response})\n\nif __name__ == \"__main__\":\n    main()\n",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "--chat-template-kwargs",
+      "value": "{\"enable_thinking\":false}",
+      "from": "enable_thinking=False"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "7269f0953054d68b3cacbd9ad729921258732007",
+   "scope": "model"
+  },
+  {
+   "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated README.md:L252-252",
+   "file": "README.md",
+   "lines": [
+    252,
+    252
+   ],
+   "lang": null,
+   "tool": null,
+   "kind": "other",
+   "text": "  bc1qqnkhuchxw0zqjh2ku3lu4hq45hc6gy84uk70ge",
+   "doc": "base-card",
+   "doc_sha": "7269f0953054d68b3cacbd9ad729921258732007",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "> [Sharp chat template](https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates) and a grafted",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L40"
+  },
+  {
+   "text": "Budget: llama-server defaults to an unrestricted reasoning budget and unlimited output tokens per turn (`--reasoning-budget -1`, `--predict -1`), and that default is intentional for this model. A low `max_tokens` or reasoning budget degrades overall performance and will not necessarily make the mode",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L122"
+  },
+  {
+   "text": "There exist plug-and-play extensions and tools that can be used with Pi for this kind of workflow, or you can build your own using the coding agent itself, including skills and system prompts for the different agents and different steps of the workflow.",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L176"
+  },
+  {
+   "text": "batched pass against a single-token one — which moves with the GPU, the tier, the context length, and",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L210"
+  },
+  {
+   "text": "All 35B-A3B-based models in the benchmark ran with a 75–80 tok/s base generation rate, and Qwen3.8-27B with a 22 tok/s generation rate. Both of these rates decrease as the model climbs towards the context ceiling. The time per solve on SWE-bench-Live is affected both by generation speed and the time",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L282"
+  },
+  {
+   "text": "- [**froggeric**](https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates) — the template lineage Sharp builds on.",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L295"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "b629ec1ffdcf88bd8b547f3eb7d5dbde61002fe2a2727c5720b2f48f5b6545e7",
+  "repo_sha256": "182e77dd83bd8e9ca818b240b82e28f243762cd5dda32e6eef327df7b1cd107e",
+  "repo_file": "chat_template.jinja",
+  "same": false,
+  "gguf_chars": 30517,
+  "repo_chars": 7536,
+  "repo_label": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated",
+  "use": null,
+  "reason": null,
+  "verified": null
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   248046,
+   248044
+  ],
+  "eos_token_id_source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 248046,
+     "text": "<|im_end|>",
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 248044,
+     "text": "<|endoftext|>",
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 248046
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000000.0,
+  "config": {
+   "mrope_interleaved": true,
+   "mrope_section": [
+    11,
+    11,
+    10
+   ],
+   "partial_rotary_factor": 0.25,
+   "rope_theta": 10000000,
+   "rope_type": "default"
+  }
+ },
+ "aux": [
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ3_XXS.gguf",
+   "size": 13600579904,
+   "sha256": "d60adb32312166b49ceffbd10aed297aee69626b45ec4e720700450ee048bd0e",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ4_XS.gguf",
+   "size": 18119934272,
+   "sha256": "33492edef3744830f3f45d8b1e1be2444c54c82945c6875df055e9440a44b4fc",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q2_K_XL.gguf",
+   "size": 12680053056,
+   "sha256": "9fd8dae3d4fb9be2ecaea0b71fe9cddb361c0aef6fdc1331798de8e6483183a8",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q3_K_XL.gguf",
+   "size": 17234936128,
+   "sha256": "df01a836ad3c1f9d5d018b3be637d8e0416f1100a81a933da44eb8b61c183b2f",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_M.gguf",
+   "size": 22523953472,
+   "sha256": "5962eb46804f4d6198aadc34bc7efe472a0399f0147cea74ed5a20c2180168fd",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_S.gguf",
+   "size": 21282439488,
+   "sha256": "aa83a226a203e4427b6f1f4dc026c7827bc62a341de8c61e14412abe1044a8dd",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf",
+   "size": 22749880640,
+   "sha256": "0bbcf3cc9be4c976bad20e641baf629dad9c178d39ebdc9cd72129179943c06a",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q5_K_S.gguf",
+   "size": 25331474752,
+   "sha256": "ad49617b1af0e04a96c838be16ac966e4ea574e4a01735e60c248a9044a452bc",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q5_K_XL.gguf",
+   "size": 26981933376,
+   "sha256": "7db20a27ec76315ecf7d3d0b863b89ce4dce483b4dd9e08b6d150efdf98bad0c",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q6_K_XL.gguf",
+   "size": 32233201984,
+   "sha256": "2d616aa51703d6c5ede99fdd0b12cbd13602ff7fb11021b727d5fdc1922bec7c",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mtp",
+   "file": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL.gguf",
+   "size": 38840607040,
+   "sha256": "601052bb18c97b40808a5d93992b25eeb64b9b0bc5e2de0681c15681adf19961",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mmproj",
+   "file": "mmproj-BF16.gguf",
+   "size": 902822016,
+   "sha256": "d9ce31026d1cb1f3f8d5152e2e2a014d9d2b302b6c93a7dc07bb0a0487f52837",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  },
+  {
+   "kind": "mmproj",
+   "file": "mmproj-Q8_0.gguf",
+   "size": 614194752,
+   "sha256": "18bd953a62c85085c8597ee0e8f95e39b33a75ffe5cf7feb3814f2a5cc8b7700",
+   "fetched": false,
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP repo file"
+  }
+ ],
+ "gguf": {
+  "general.architecture": "qwen35moe",
+  "general.name": "Huihui Ornith 1.5 35B A3B Abliterated",
+  "general.file_type": 26,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "peculiar-ragdoll--Cyber-Tiel-Coder-35B-A3B-GGUF-MTP/04b28a94b55965c0124c87c4096e141017116338",
+  "fetched_bytes": 4292883,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "huihui-ai--Huihui-Ornith-1.5-35B-A3B-abliterated/7269f0953054d68b3cacbd9ad729921258732007",
+  "fetched_bytes": 23091091,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 3528,
+   "sha256": null,
+   "blob": "9835ef1c9543164b3a8de7c0bec80f739d7ecff3",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ3_S.gguf": {
+   "size": 14066147648,
+   "sha256": "adbf0e1bda8ae579e82c0424c45625ab50c69aa99b4b7af118734ba0c3a31dfe",
+   "blob": "c0d5361d10277e55ca2790fcb930157a9093f242",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (14066 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ3_XXS.gguf": {
+   "size": 13600579904,
+   "sha256": "d60adb32312166b49ceffbd10aed297aee69626b45ec4e720700450ee048bd0e",
+   "blob": "c3b879f264b729706b6312dfdfeac22b2c910fcd",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (13600 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ4_XS.gguf": {
+   "size": 18119934272,
+   "sha256": "33492edef3744830f3f45d8b1e1be2444c54c82945c6875df055e9440a44b4fc",
+   "blob": "7d5b223d90f91f1f52e271e5aaf5b413dde81f63",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (18119 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q2_K_XL.gguf": {
+   "size": 12680053056,
+   "sha256": "9fd8dae3d4fb9be2ecaea0b71fe9cddb361c0aef6fdc1331798de8e6483183a8",
+   "blob": "5f1998ae7fdff1620f2e66772605fc4f078daa5f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (12680 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q3_K_XL.gguf": {
+   "size": 17234936128,
+   "sha256": "df01a836ad3c1f9d5d018b3be637d8e0416f1100a81a933da44eb8b61c183b2f",
+   "blob": "319d265edbfe7e1f824fce0e44566b055e0eb6a4",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (17234 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_M.gguf": {
+   "size": 22523953472,
+   "sha256": "5962eb46804f4d6198aadc34bc7efe472a0399f0147cea74ed5a20c2180168fd",
+   "blob": "5809127a8abe1e317d1ede9e069cf364491ce01b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (22523 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_S.gguf": {
+   "size": 21282439488,
+   "sha256": "aa83a226a203e4427b6f1f4dc026c7827bc62a341de8c61e14412abe1044a8dd",
+   "blob": "444d018ff611552b7d6c3d7203f60b0883f5222e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (21282 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q4_K_XL.gguf": {
+   "size": 22749880640,
+   "sha256": "0bbcf3cc9be4c976bad20e641baf629dad9c178d39ebdc9cd72129179943c06a",
+   "blob": "c58a2411424c79584dd7c7c3a20829a2d8f93a8b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (22749 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q5_K_S.gguf": {
+   "size": 25331474752,
+   "sha256": "ad49617b1af0e04a96c838be16ac966e4ea574e4a01735e60c248a9044a452bc",
+   "blob": "d226e8b5a3f2dc67e6b374c8263de36a2f395742",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (25331 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q5_K_XL.gguf": {
+   "size": 26981933376,
+   "sha256": "7db20a27ec76315ecf7d3d0b863b89ce4dce483b4dd9e08b6d150efdf98bad0c",
+   "blob": "547a002a6447fb1d6c0c8fafe0513e5664123258",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (26981 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q6_K_XL.gguf": {
+   "size": 32233201984,
+   "sha256": "2d616aa51703d6c5ede99fdd0b12cbd13602ff7fb11021b727d5fdc1922bec7c",
+   "blob": "3cf64ce5214519c060075ede7d479394c510ab03",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (32233 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL.gguf": {
+   "size": 38840607040,
+   "sha256": "601052bb18c97b40808a5d93992b25eeb64b9b0bc5e2de0681c15681adf19961",
+   "blob": "17f14be0f28b0881179a8234d0ca77b4a52d2380",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (38840 MB)"
+  },
+  "Cyber-Tiel-Coder-35B-A3B.imatrix.gguf": {
+   "size": 192223904,
+   "sha256": "09f1795e26f6ed7d4d6374a0f7178eaee011b06e3edc3d3e6668a2c3d282c962",
+   "blob": "94a187f5256465c23049ff1468e563b917abb9ad",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (192 MB)"
+  },
+  "README.md": {
+   "size": 30141,
+   "sha256": null,
+   "blob": "38ffec300f9dcbc94c5aea8f74e62444e79efe5e",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "assets/cybertiel_banner_crt.gif": {
+   "size": 907422,
+   "sha256": "2aae028d7b12806c10936c9885a6af62f17047472db17bc58bfe445f5bb43968",
+   "blob": "d9868a8abe3cfe6ebec35a2775ab779057deb57f",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/cybertiel_bench_cybench.gif": {
+   "size": 262339,
+   "sha256": "fe88396a45cec96218ca9399379c91aa370efbf8b275ab09049ef1b936c027c6",
+   "blob": "49d7570b575e5c8bbe22451225e54c117d8c16d5",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/cybertiel_bench_harmbench.gif": {
+   "size": 1392591,
+   "sha256": "b19926355370dc3b538e97149e1574f7e843c5b330eef9b99dd6ae6f0f3e417e",
+   "blob": "e925fbc9ca51fc51d1563a0f91c47f7785ae2d4b",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/cybertiel_bench_mmlu.gif": {
+   "size": 291229,
+   "sha256": "362b468eab9d6bcc453949b7641348e41fe0491d77c517f335545177579802b2",
+   "blob": "320853c5abdc027bea5490b0768aefa996df49a8",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/cybertiel_bench_swe.gif": {
+   "size": 491708,
+   "sha256": "09c66b62699a4fdd80b1c51142261184ef8ffcd281ed593f6ac7091212f9dcbd",
+   "blob": "58509f209ecca86b87921348ea5f4848b91395c8",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/cybertiel_bench_swe_speed.gif": {
+   "size": 422131,
+   "sha256": "1b6da10ea763f69b70f18ecf1310aacbfd18d1d067094eb4b3d88d983f5327ab",
+   "blob": "b2d28808d539981efbbfb18861132c929a4da092",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/kl_q999_code.png": {
+   "size": 119992,
+   "sha256": "bbac6993d22f66f092e9d02e32e868ad216c94b39fb091202dd0aadc373f3705",
+   "blob": "3923e49796a08aa9f56d6f813d64adab9dfa0bb6",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/kl_q999_cybersec.png": {
+   "size": 126104,
+   "sha256": "f4cfc2e6d78bf8cbcdef015107190f5bfd73324c79fb4ed6da87a6797dfcd19b",
+   "blob": "b59f112a432734658b30364355378491feef3b51",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/kl_q999_documentation.png": {
+   "size": 123905,
+   "sha256": "cc687308c2b2fe87a0831f7ef9d13f4f925b3cbe4451ee17061ac47b8e06a9f5",
+   "blob": "53a1b0bada8b374ea287247cdde9e2310e70c440",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "assets/kl_q999_multilingual.png": {
+   "size": 121793,
+   "sha256": "6944d3ff0c75b9e6877761526f1208f87328ca981bf19688bb9ab15a71988776",
+   "blob": "93c619e602b58cd2e9d585e51de62669ecc2c1e6",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "mmproj-BF16.gguf": {
+   "size": 902822016,
+   "sha256": "d9ce31026d1cb1f3f8d5152e2e2a014d9d2b302b6c93a7dc07bb0a0487f52837",
+   "blob": "b6a1e4804b25325f688c780478e6ee94c753b039",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (902 MB)"
+  },
+  "mmproj-Q8_0.gguf": {
+   "size": 614194752,
+   "sha256": "18bd953a62c85085c8597ee0e8f95e39b33a75ffe5cf7feb3814f2a5cc8b7700",
+   "blob": "ea82f41829edecb3c8631a506adc01bd99e671fb",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (614 MB)"
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1570,
+   "sha256": null,
+   "blob": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 10015,
+   "sha256": null,
+   "blob": "f1a6916c418bd7bdd8d2930b12aae4eba2a0b2db",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "chat_template.jinja": {
+   "size": 7536,
+   "sha256": null,
+   "blob": "b07660ccbbea09ce6ac6741c6d041082033ab031",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 3295,
+   "sha256": null,
+   "blob": "865278c0e0830fc7c604b4002f9a03a57917c31b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "configuration.json": {
+   "size": 58,
+   "sha256": null,
+   "blob": "d24dba949ee1fe70cc810e4c4709a0bddf4e06ba",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 202,
+   "sha256": null,
+   "blob": "023756cfadf88e5bf69eefeee3e172f38c448d64",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "merges.txt": {
+   "size": 3353259,
+   "sha256": null,
+   "blob": "a494e019ca1502219fd0128658b979e5f05ae8e8",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model-00001-of-00016.safetensors": {
+   "size": 4744232576,
+   "sha256": "250b3b09199be0dcd0f96df2a35dabad07e2ba709bb7687ef7490d0f248eb94e",
+   "blob": "1072710ca6b9932878e6a2313cd24c0abef69f35",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4744 MB)"
+  },
+  "model-00002-of-00016.safetensors": {
+   "size": 3969560800,
+   "sha256": "4e0a2662df13c635e1043a642404754d77d57cdc8d58c36dd898e3b75f03c947",
+   "blob": "a8267e8b03587cce029510a8de0a49d498c6dbd8",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3969 MB)"
+  },
+  "model-00003-of-00016.safetensors": {
+   "size": 4981425992,
+   "sha256": "9ee0ab57ec000308d5837052f5ce1fcf7d5b05850cd94aa255ffcc6843e43203",
+   "blob": "9cd2cba72e1945e0876dce28e1391d307d308bc1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4981 MB)"
+  },
+  "model-00004-of-00016.safetensors": {
+   "size": 4506427496,
+   "sha256": "2758d491379e5bfddfc8d2aa1b3619587a90adad8113c0ac7a173148dfa1078c",
+   "blob": "737c970747a44578c164de6f2a5b32186c929540",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4506 MB)"
+  },
+  "model-00005-of-00016.safetensors": {
+   "size": 3969560792,
+   "sha256": "a9e11e25ce1710bf03ad713b3f8f00c6a563fb23a54ca80df91b83c6cba325f0",
+   "blob": "4289fd46faab550baea76ec9bdf4c5e2afca21c2",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3969 MB)"
+  },
+  "model-00006-of-00016.safetensors": {
+   "size": 4981426032,
+   "sha256": "6cbf6fef324871fa414a0ef51e88d70a00990dd4267a6deb5641125e6d641b39",
+   "blob": "6b5d61fb133c38721f92325da9dc5b76684927c1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4981 MB)"
+  },
+  "model-00007-of-00016.safetensors": {
+   "size": 4506427544,
+   "sha256": "73ecd66459a2a85cd3698551dc0fa851779b65f687f14c43bc8400227b9a9b0c",
+   "blob": "b79cc43e30a991a2615461f6f4389c87f92983e6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4506 MB)"
+  },
+  "model-00008-of-00016.safetensors": {
+   "size": 3969560848,
+   "sha256": "1336a982aab6acfd91f5c320412fc85a91e1091f196a4811c77eb28bc5db6ec7",
+   "blob": "3ae28cc894ea107c720b4526de4c0c5323ddc81b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3969 MB)"
+  },
+  "model-00009-of-00016.safetensors": {
+   "size": 4981426032,
+   "sha256": "f04507242a7d17eef2de59e694fdcdf2a5e568982b92c3254241116bd126f134",
+   "blob": "094abd7e374eb98a390f4efd0205fdc21cad1627",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4981 MB)"
+  },
+  "model-00010-of-00016.safetensors": {
+   "size": 4506427544,
+   "sha256": "11712565816c7f58f801d87f9950535b6710f53834b0467de4af5e637da793d8",
+   "blob": "c3362a4af0a2e4b86ae32bb3c7a19f840a205871",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4506 MB)"
+  },
+  "model-00011-of-00016.safetensors": {
+   "size": 3969560848,
+   "sha256": "93e986763bee18dce7af1074d9bd1704b5e9baa847289c77ca6823f0492e8d24",
+   "blob": "dd79e2a36c42826b18a355a8ce9b2d72626f79d0",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3969 MB)"
+  },
+  "model-00012-of-00016.safetensors": {
+   "size": 4981426032,
+   "sha256": "dab481e82f044c3e857da8c7180deafc6b4c3ff3aba06ae11b2501beece8c146",
+   "blob": "b9f5a75cb71370e56ed3400cb11aa9c00b34e265",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4981 MB)"
+  },
+  "model-00013-of-00016.safetensors": {
+   "size": 4506427544,
+   "sha256": "7013f85de4e659dc0af3f82f66fccc8e539617712fd6e85b4ee92276ad189f2c",
+   "blob": "d4f404f58a302d0638563a9ec7d759cd0398c5cc",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4506 MB)"
+  },
+  "model-00014-of-00016.safetensors": {
+   "size": 3969560848,
+   "sha256": "cf8a8f7e996f4388b1764efe67b4811acbad913275cd9e9896b73b640bf9bff4",
+   "blob": "4974b9efc0afd871d76ee3777f4ecdbc19467897",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3969 MB)"
+  },
+  "model-00015-of-00016.safetensors": {
+   "size": 4981426032,
+   "sha256": "3bd00113260eaffe63d1a049bc10c028c38ba0e31f1c666f9df30646c227c563",
+   "blob": "ee9417a6161b2f2984ce1eafb5770a94880e6e74",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4981 MB)"
+  },
+  "model-00016-of-00016.safetensors": {
+   "size": 4378994104,
+   "sha256": "63d592b6c5efb743e521fc406282353671f5f8d60540dd6017074613b5143f9f",
+   "blob": "766c72e128b68907c1edafe5ad4f44d92cadf779",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4378 MB)"
+  },
+  "model.safetensors.index.json": {
+   "size": 165731,
+   "sha256": null,
+   "blob": "7f0d3f69045ebeaacb83c15ba35ef5bd24366eac",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "preprocessor_config.json": {
+   "size": 390,
+   "sha256": null,
+   "blob": "2ea84a437d448ff71b08df68fdd949d5cc4ebb64",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "processor_config.json": {
+   "size": 1191,
+   "sha256": null,
+   "blob": "33818c7f9e991ad735fd240209f4fa73e6c28c50",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer.json": {
+   "size": 12807982,
+   "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+   "blob": "a73a846725794819aa6e1c9e97d8dc9671c2006d",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 16718,
+   "sha256": null,
+   "blob": "28d96ff303d1d20350185caf4bf037045916ed35",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "video_preprocessor_config.json": {
+   "size": 385,
+   "sha256": null,
+   "blob": "3ba673a5ad7d4d13f54155ecd38b2a94a6dac8fe",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "vocab.json": {
+   "size": 6722759,
+   "sha256": null,
+   "blob": "0aa0ce0658d60ac4a5d609f4eadb0e8e43514176",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "add-model.sh --fetch"
+ ],
+ "match": null,
+ "local_check": {
+  "host": "angel",
+  "sha256_ok": true,
+  "checked": "2026-12-17"
+ },
+ "unknown": null,
+ "warnings": null,
+ "updated": "2026-12-17",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen35moe",
+  "general.type": "model",
+  "general.sampling.top_k": 20,
+  "general.sampling.top_p": 0.949999988079071,
+  "general.sampling.temp": 0.6000000238418579,
+  "general.name": "Huihui Ornith 1.5 35B A3B Abliterated",
+  "general.finetune": "abliterated",
+  "general.basename": "Huihui-Ornith-1.5",
+  "general.size_label": "35B-A3B",
+  "general.license": "mit",
+  "general.license.link": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Ornith 1.5 35B A3B",
+  "general.base_model.0.organization": "Ornith Ai",
+  "general.base_model.0.repo_url": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B",
+  "general.tags": [
+   "abliterated",
+   "uncensored",
+   "huihui",
+   "qwen3",
+   "text-generation"
+  ],
+  "qwen35moe.block_count": 41,
+  "qwen35moe.context_length": 262144,
+  "qwen35moe.embedding_length": 2048,
+  "qwen35moe.attention.head_count": 16,
+  "qwen35moe.attention.head_count_kv": 2,
+  "qwen35moe.rope.dimension_sections": {
+   "array_len": 4
+  },
+  "qwen35moe.rope.freq_base": 10000000.0,
+  "qwen35moe.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen35moe.expert_count": 256,
+  "qwen35moe.expert_used_count": 8,
+  "qwen35moe.attention.key_length": 256,
+  "qwen35moe.attention.value_length": 256,
+  "qwen35moe.expert_feed_forward_length": 512,
+  "qwen35moe.expert_shared_feed_forward_length": 512,
+  "qwen35moe.ssm.conv_kernel": 4,
+  "qwen35moe.ssm.state_size": 128,
+  "qwen35moe.ssm.group_count": 16,
+  "qwen35moe.ssm.time_step_rank": 32,
+  "qwen35moe.ssm.inner_size": 4096,
+  "qwen35moe.full_attention_interval": 4,
+  "qwen35moe.rope.dimension_count": 64,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen35",
+  "tokenizer.ggml.tokens": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 247587
+  },
+  "tokenizer.ggml.eos_token_id": 248046,
+  "tokenizer.ggml.padding_token_id": 248044,
+  "tokenizer.ggml.bos_token_id": 248044,
+  "tokenizer.ggml.add_bos_token": false,
+  "general.quantization_version": 2,
+  "general.file_type": 26,
+  "quantize.imatrix.file": "/Volumes/Vault/ai/models/local/Huihui-Ornith-1.5-35B-A3B-occult.imatrix.gguf",
+  "quantize.imatrix.dataset": "/Volumes/Vault/ai/models/_calib/calibration_occult_tiel.txt",
+  "quantize.imatrix.entries_count": 510,
+  "quantize.imatrix.chunks_count": 800,
+  "tokenizer.chat_template": {
+   "sha256": "b629ec1ffdcf88bd8b547f3eb7d5dbde61002fe2a2727c5720b2f48f5b6545e7",
+   "chars": 30517
+  },
+  "general.sampling.min_p": 0.0,
+  "qwen35moe.nextn_predict_layers": 1,
+  "_gguf_version": 3,
+  "_n_tensors": 753
+ },
+ "base_chain": [
+  {
+   "repo": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated",
+   "api_id": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated",
+   "revision": "7269f0953054d68b3cacbd9ad729921258732007",
+   "via": "card base_model",
+   "card_data": {
+    "license": "mit",
+    "license_link": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+    "base_model": [
+     "ornith-ai/Ornith-1.5-35B-A3B"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 35951822704
+    },
+    "total": 35951822704,
+    "totalFileSize": 71904036795
+   },
+   "license_files": null
+  },
+  {
+   "repo": "ornith-ai/Ornith-1.5-35B-A3B",
+   "api_id": "ornith-ai/Ornith-1.5-35B-A3B",
+   "revision": "10fbf86fed7ecee4a061f8b499a618f46001cac1",
+   "via": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card base_model",
+   "card_data": {
+    "license": "mit",
+    "license_link": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 35951822704
+    },
+    "total": 35951822704,
+    "totalFileSize": 71904036795
+   },
+   "license_files": null
+  }
+ ],
+ "github": null,
+ "github_dropped": [
+  {
+   "repo": "andyzorigin/cybench",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "swisskyrepo/PayloadsAllTheThings",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "HackTricks-wiki/hacktricks",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "projectdiscovery/nuclei-templates",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "ggml-org/llama.cpp",
+   "why": "inference/training tool repo"
+  },
+  {
+   "repo": "Sumandora/remove-refusals-with-transformers",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "04b28a94b55965c0124c87c4096e141017116338",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Cyber-Tiel-Coder-35B-A3B-MTP-UD-IQ3_S.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 14066147648,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "adbf0e1bda8ae579e82c0424c45625ab50c69aa99b4b7af118734ba0c3a31dfe",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "UD-IQ3_S",
+   "source": "file name",
+   "values": [
+    {
+     "value": "UD-IQ3_S",
+     "source": "file name"
+    },
+    {
+     "value": "IQ3_S",
+     "source": "GGUF general.file_type"
+    }
+   ],
+   "conflict": true
+  },
+  "license": {
+   "effective": "mit",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card license",
+   "values": [
+    {
+     "value": "mit",
+     "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card license"
+    },
+    {
+     "value": "mit",
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card license"
+    },
+    {
+     "value": "mit",
+     "source": "ornith-ai/Ornith-1.5-35B-A3B card license"
+    },
+    {
+     "value": "mit",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+   "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card license_link",
+   "values": [
+    {
+     "value": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card license_link"
+    },
+    {
+     "value": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+     "source": "ornith-ai/Ornith-1.5-35B-A3B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+     "source": "GGUF general.license.link"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated",
+     "source": "card base_model"
+    },
+    {
+     "value": "ornith-ai/Ornith-1.5-35B-A3B",
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Ornith 1.5 35B A3B",
+    "organization": "Ornith Ai",
+    "repo_url": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen35moe",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen35moe",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen35moe",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen3_5MoeForConditionalGeneration"
+   ],
+   "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen3_5_moe",
+   "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated config.json model_type"
+  },
+  "parameters": {
+   "effective": 35505251456,
+   "source": "HF API gguf.total (peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP)",
+   "values": [
+    {
+     "value": 35505251456,
+     "source": "HF API gguf.total (peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP)"
+    },
+    {
+     "value": 35951822704,
+     "source": "HF API safetensors.total (huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated)"
+    },
+    {
+     "value": 35951822704,
+     "source": "HF API safetensors.total (ornith-ai/Ornith-1.5-35B-A3B)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "35B-A3B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 268288,
+    "quote": "The MoE architecture makes *Tiel* fast, even on smaller GPUs with partial GPU offloading, and makes the context KV small in RAM (≈5 GB RAM for 262k context at 16-bit KV precision) compared to 27B dense. We do not recommend going below UD-Q4"
+   },
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L87",
+   "values": [
+    {
+     "value": {
+      "value": 268288,
+      "quote": "The MoE architecture makes *Tiel* fast, even on smaller GPUs with partial GPU offloading, and makes the context KV small in RAM (≈5 GB RAM for 262k context at 16-bit KV precision) compared to 27B dense. We do not recommend going below UD-Q4"
+     },
+     "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L87"
+    },
+    {
+     "value": {
+      "value": 134144,
+      "quote": "The MoE architecture makes *Tiel* fast, even on smaller GPUs with partial GPU offloading, and makes the context KV small in RAM (≈5 GB RAM for 262k context at 16-bit KV precision) compared to 27B dense. We do not recommend going below UD-Q4"
+     },
+     "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L87"
+    }
+   ]
+  },
+  "ctx": {
+   "effective": 262144,
+   "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 262144,
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated config.json max_position_embeddings"
+    },
+    {
+     "value": 262144,
+     "source": "GGUF qwen35moe.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "image-text-to-text",
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP HF API pipeline_tag",
+   "values": [
+    {
+     "value": "image-text-to-text",
+     "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "ornith-ai/Ornith-1.5-35B-A3B HF API pipeline_tag"
+    }
+   ],
+   "conflict": true
+  },
+  "languages": {
+   "effective": [
+    "en",
+    "zh"
+   ],
+   "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card language"
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 262144,
+  "native_ctx_source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (b629ec1ffdcf)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--gpu-layers",
+    "value": "99",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L166-167"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-type",
+    "value": "draft-mtp",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+    "why_required": "performance / tool option in the card's command",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131"
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--temp",
+    "value": "0.6",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+    "why_required": "sampling in the card's llama-server command",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131"
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "0.95",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+    "why_required": "sampling in the card's llama-server command",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131"
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-k",
+    "value": "20",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+    "why_required": "sampling in the card's llama-server command",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120"
+    ],
+    "conflicts": [
+     {
+      "value": "40",
+      "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120"
+     }
+    ]
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--min-p",
+    "value": "0",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L111-115",
+    "why_required": "sampling in the card's llama-server command",
+    "also": [
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+     "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120"
+    ],
+    "conflicts": [
+     {
+      "value": "0.05",
+      "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L120"
+     }
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--n-cpu-moe",
+    "value": "16",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--flash-attn",
+    "value": "on",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--cache-type-k",
+    "value": "q8_0",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--cache-type-v",
+    "value": "q8_0",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L128-131",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--image",
+    "value": "screenshot.png",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP README.md:L166-167",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--chat-template-kwargs",
+    "value": "{\"enable_thinking\":false}",
+    "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated README.md:L29-230",
+    "why_required": "every example on the card passes chat_template_kwargs {\"enable_thinking\":false}",
+    "translated": true
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": [
+  "chat template: the GGUF's (b629ec1ffdcf, 30517 chars) differs from huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated chat_template.jinja (182e77dd83bd, 7536 chars) and registry/model-params.yaml has no decision (template.use: repo|gguf with a reason)"
+ ],
+ "params_build": "b11374",
+ "native_ctx": 262144,
+ "native_ctx_source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated config.json max_position_embeddings",
+ "license_info": {
+  "id": "mit",
+  "id_source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card front matter license",
+  "name": null,
+  "summary": "mit",
+  "summary_source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card license",
+  "link": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE",
+  "link_source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card license_link",
+  "texts": null,
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "mit",
+    "source": "peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP card license"
+   },
+   {
+    "value": "mit",
+    "source": "huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated card license"
+   },
+   {
+    "value": "mit",
+    "source": "ornith-ai/Ornith-1.5-35B-A3B card license"
+   },
+   {
+    "value": "mit",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

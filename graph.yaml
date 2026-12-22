@@ -446,7 +446,7 @@ models:
     text_roles: [chat, coder]
     mmproj: ~/.local/share/gguf/hf-meta/peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF/d171924fcb9db7f8aad650c4936dc40d3680afd6/mmproj-F16.gguf
     mmproj_sha256: 3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6
-    extra_args: ["--no-cache-idle-slots", "--image-min-tokens", "1024", "--mcp-servers-config", "/usr/home/green/brianreborn/familia-0.6.0/src/familia/config/mcp/zword.json"]
+    extra_args: ["--no-cache-idle-slots", "--image-min-tokens", "1024", "--mcp-servers-config", "config/mcp/zword.json"]
     db: peculiar-ragdoll--Nail-Qwen4-35B-A3B-GGUF--Nail-Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002
   qwen35-08b-q4km:
     gguf: ~/.local/share/gguf/models/draft/Qwen3.5-0.8B-Q4_K_M.gguf
@@ -639,7 +639,7 @@ nodes:
     status: planned
   coder:
     status: active
-    model: qwen35-2b-q4km
+    model: gpt-oss-20b-mxfp4
     role: coder
     host: miryam
     runtime: llama-b11944
@@ -675,7 +675,7 @@ nodes:
   # --- dogfood box multi-size topology (2026-10-26): tiny decision + mid coder.
   # Angel's active coder is a measured small model; oversized candidates remain absent.
   freebsd-coder:
-    model: nail-qwen4-iq2s
+    model: gpt-oss-20b-mxfp4
     role: coder
     host: angel
     runtime: llama-b12977-freebsd
