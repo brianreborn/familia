@@ -174,3 +174,5 @@ Reviewer default: `max_tokens: 4096` (serve it with `--reasoning-budget 2048`). 
 - Classifier routes and chains declared in graph.yaml (use a router/ routes file).
 - Streaming through chain/router routes.
 - `councils: mode: quorum` validates but nothing runs it.
+
+The 340.108 kernel module patch for this shape is [freebsd15-kmod.patch](https://github.com/brianreborn/angel-freebsd/blob/master/Projects/cuda-8600gt/freebsd15-kmod.patch) in brianreborn/angel-freebsd.
