@@ -24,7 +24,7 @@ call_oneshot() {
   if [ "$_dry" = 1 ]; then
     echo "familia-install: [dry-run] one-shot graph: sh $_os --dry-run" >&2
     sh "$_os" --dry-run
-  elif [ "${FAMILIA_ONESHOT_YES:-}" = 1 ] || [ "${FAMILIA_ACCEPT_LICENSES:-}" = yes ]; then
+  elif [ "${FAMILIA_ONESHOT_YES:-}" = 1 ] || [ "${FAMILIA_ACCEPT_LICENSES:-}" = yes ] || [ "${INSTALL_ACK:-}" = yes ]; then
     echo "familia-install: one-shot graph (automatic)" >&2
     FAMILIA_ONESHOT_YES=1 sh "$_os"
   elif ! (: </dev/tty) 2>/dev/null; then

@@ -70,6 +70,11 @@ sm11_llama_env() {
   export SM11_HVVVRAM=${SM11_HVVVRAM:-1}
   export SM11_HVVVRAM_MAP=${SM11_HVVVRAM_MAP:-hybrid}
   export SM11_ARENA_MIB=${SM11_ARENA_MIB:-32}
+  # LFM3 memory module: SET_ROWS/FILL are always SM11-supported (exempt from cpu_all)
+  # and routed to the host fallback in sm11_dispatch_node.  Do not force them to CPU
+  # via SM11_CPU_OPS because that makes the scheduler unable to find a backend for
+  # cache tensors on SM11 buffers.
+  export SM11_CPU_OPS=${SM11_CPU_OPS:-}
 }
 
 # Run a command under nv-sglrun. Do not LD_PRELOAD libc6-shim here: nv-sglrun already

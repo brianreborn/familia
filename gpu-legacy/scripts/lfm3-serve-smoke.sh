@@ -23,7 +23,8 @@ LOG=${LOG:-/tmp/lfm3-serve-smoke.log}
 HEALTH_WAIT=${HEALTH_WAIT:-600}
 # G84 SM11 can be ~30–40s/decode token after load; 300s often dies mid-prompt/generation.
 COMPLETION_WAIT=${COMPLETION_WAIT:-1800}
-SMOKE_MAX_TOKENS=${SMOKE_MAX_TOKENS:-16}
+# LFM3 chat template preserves reasoning by default; a tiny budget leaves content empty.
+SMOKE_MAX_TOKENS=${SMOKE_MAX_TOKENS:-48}
 STOP_SERVER=${STOP_SERVER:-1}
 
 # shellcheck source=/dev/null

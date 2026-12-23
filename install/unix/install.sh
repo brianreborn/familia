@@ -73,7 +73,8 @@ while [ $# -gt 0 ]; do
     --yes|-y)
       INSTALL_ACK=yes
       FAMILIA_ACCEPT_LICENSES=yes
-      export INSTALL_ACK FAMILIA_ACCEPT_LICENSES
+      FAMILIA_ONESHOT_YES=1
+      export INSTALL_ACK FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
       FAMILIA_ALLOW_ROOT=${FAMILIA_ALLOW_ROOT:-yes}
       ;;
     --accept-unknown) FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes; export FAMILIA_ACCEPT_UNKNOWN_LICENSES ;;
@@ -387,10 +388,17 @@ if [ "$PLATFORM" != "termux" ] && [ "$PGO" = 1 ] && [ "$RUNTIME" = 1 ] && [ "$NO
 fi
 
 # miryam's Intel iGPU is Vulkan. Build llama.cpp on miryam itself with GPU=vulkan.
+_auto_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)
+# shellcheck disable=SC1091
+[ -f "$_auto_lib/auto-install.sh" ] && . "$_auto_lib/auto-install.sh"
 _familia_miryam_vulkan() {
-  _mh=$(hostname 2>/dev/null || true)
-  _mh=${_mh%%.*}
-  [ "$_mh" = miryam ] || [ "${FAMILIA_HOST:-}" = miryam ] || [ "${FORCE_HOST:-}" = miryam ]
+  if type familia_miryam_vulkan >/dev/null 2>&1; then
+    familia_miryam_vulkan "$REPO_DIR"
+  else
+    _mh=$(hostname 2>/dev/null || true)
+    _mh=${_mh%%.*}
+    [ "$_mh" = miryam ] || [ "${FAMILIA_HOST:-}" = miryam ]
+  fi
 }
 _familia_build_miryam_vulkan() { # SRC
   _src=$1
@@ -429,17 +437,25 @@ if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then
   elif [ "$PLATFORM" = "freebsd" ]; then
     say "FreeBSD source build via code-bootstraps-llama.cpp (auto: SM11 when G84 + libcuda)..."
     LLAMA_SRC="$SRC_DIR/code-bootstraps-llama.cpp"
+    if [ -f "$REPO_DIR/code-bootstraps-llama.cpp/scripts/build-linux.sh" ] && [ ! -f "$LLAMA_SRC/scripts/build-linux.sh" ]; then
+      LLAMA_SRC="$REPO_DIR/code-bootstraps-llama.cpp"
+    fi
     if [ -f "$LLAMA_SRC/scripts/build-linux.sh" ]; then
       (
         cd "$LLAMA_SRC"
         fb=${FAMILIA_BACKEND:-${GPU:-auto}}
         [ "$fb" = off ] && fb=cpu
-        BUILD_DIR=${BUILD_DIR:-build-freebsd} BUILD=1 \
-          FAMILIA_BACKEND="$fb" GPU="$fb" INSTALL_ACK=${INSTALL_ACK:-yes} \
+        BUILD=1 FAMILIA_BACKEND="$fb" GPU="$fb" INSTALL_ACK=${INSTALL_ACK:-yes} \
           sh scripts/build-linux.sh
-        bd=${BUILD_DIR:-build-freebsd}
-        case "$bd" in /*) bbin="$bd/bin/llama-server" ;; *) bbin="$LLAMA_SRC/$bd/bin/llama-server" ;; esac
-        cp "$bbin" "$BIN_DIR/llama-server" 2>/dev/null || true
+        bbin=""
+        if type familia_freebsd_llama_server_path >/dev/null 2>&1; then
+          bbin=$(familia_freebsd_llama_server_path "$LLAMA_SRC" 2>/dev/null || true)
+        fi
+        if [ ! -x "$bbin" ]; then
+          # shellcheck disable=SC2012
+          bbin=$(ls -t "$LLAMA_SRC"/build-freebsd-"$(uname -m)"-*/bin/llama-server 2>/dev/null | head -n 1 || true)
+        fi
+        [ -n "$bbin" ] && [ -x "$bbin" ] && cp "$bbin" "$BIN_DIR/llama-server" 2>/dev/null || true
       ) || say "warning: FreeBSD llama.cpp source build failed; check cmake/compiler and SM11_LIBCUDA for sm11"
     else
       say "warning: code-bootstraps-llama.cpp not present under $SRC_DIR; skipping llama build"
@@ -594,6 +610,11 @@ KIND="desktop"
 [ "$PLATFORM" = "termux" ] && KIND="phone"
 [ -d /sys/class/power_supply/BAT0 ] && KIND="laptop"
 resolve_host_name "$REPO_DIR"
+if type familia_write_hostname_pin >/dev/null 2>&1; then
+  familia_write_hostname_pin "$REPO_DIR" "$NAME" || say "warning: could not write hostname pin"
+elif [ -f "$REPO_DIR/scripts/hostname_pin.py" ]; then
+  python3 "$REPO_DIR/scripts/hostname_pin.py" set "$NAME" || say "warning: could not write hostname pin"
+fi
 
 GRAPH_FILE="$ETC_DIR/graph.yaml"
 if [ ! -f "$GRAPH_FILE" ] && [ -f "$REPO_DIR/graph.yaml" ]; then
@@ -610,6 +631,9 @@ _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || tr
 [ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$REPO_DIR/install/lib"  # standalone download: use the checkout
 . "$_unix_lib/call-oneshot.sh"
 call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
+# shellcheck disable=SC1091
+[ -f "$_unix_lib/auto-install.sh" ] && . "$_unix_lib/auto-install.sh"
+familia_generate_host_graph "$REPO_DIR" "$NAME" say || true
 
 # Generate Launcher: $BIN_DIR/familia-start
 cat > "$LAUNCHER" <<EOS
