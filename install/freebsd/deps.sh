@@ -62,6 +62,7 @@ say "pkg names (reference): git curl python3 py$PYV-pyyaml py$PYV-pytest cmake n
 say "getconf: FreeBSD base — no package"
 say "llama.cpp: cd code-bootstraps-llama.cpp && BUILD=1 sh start.sh  (auto-detects SM11 on G84 + libcuda)"
 say "llama.cpp override: GPU=off (cpu) or GPU=sm11; SM11_LIBCUDA only if auto search fails"
+say "GPU on angel: run inference via nv-sglrun (required for -lcuda links; same for sm11 dlopen + libcuda)"
 say "home of the safe-mode *build* AI: pinned code-bootstraps-llama.cpp"
 
 # Map to FreeBSD pkg names (best-effort; py version may differ)

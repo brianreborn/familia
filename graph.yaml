@@ -321,9 +321,9 @@ runtimes:
 
   llama-b13450-freebsd:
     kind: llama-server
-    build: b13571 (fork master + ggml-sm11, FreeBSD x86_64)
+    build: b13572 (fork master + ggml-sm11, FreeBSD x86_64)
     min_build: 13450
-    commit: db1c58904c4e8b0560905bf6ec68fc73bd05d077
+    commit: b9354e70d63e4f05625870a03b130deadf574b6e
     bin: code-bootstraps-llama.cpp/build-freebsd-amd64-sm11-b12977/bin/llama-server
     hosts: [angel]
     supported_archs: [llama, lfm3, qwen2, qwen35, gpt-oss]
@@ -725,23 +725,25 @@ nodes:
       ctx: '262K is the benchmark context recorded on the model card; card-native 1M context is not being claimed for this launch'
     note: 'Nail-Qwen4 UD-IQ2_S coder with required mmproj; both split GGUF shards are required.'
 
-  cuda-sm11-decision:
-    model: smollm2-135m-q8
-    role: decision
-    host: angel
-    runtime: llama-b13450-freebsd
-    ctx: 2048
-    parallel: 1
-    kv_type: q8_0
-    flash_attn: false
-    threads: 2
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1}
-    bind: 127.0.0.1
-    port: 18210
-    cache_ram_mib: 0
-    load_mode: mmap
-    status: planned
-    note: "SmolLM2-135M Q8_0 on the G84 8600 GT. Weights fit in 255 MiB, so HVVRAM paging stays unused."
+  # cuda-sm11-decision (angel G84 / ggml-sm11): deferred — SM11 llama-server path not live yet;
+  # no product use for a separate decision node on angel until LFM3 + DFlash2 chat lands (#665).
+  # cuda-sm11-decision:
+  #   model: smollm2-135m-q8
+  #   role: decision
+  #   host: angel
+  #   runtime: llama-b13450-freebsd
+  #   ctx: 2048
+  #   parallel: 1
+  #   kv_type: q8_0
+  #   flash_attn: false
+  #   threads: 2
+  #   offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1}
+  #   bind: 127.0.0.1
+  #   port: 18210
+  #   cache_ram_mib: 0
+  #   load_mode: mmap
+  #   status: planned
+  #   note: "SmolLM2-135M Q8_0 on the G84 8600 GT. Weights fit in 255 MiB, so HVVRAM paging stays unused."
   dogfood-decision:
     model: smollm2-135m-q4-linux
     role: decision

@@ -8,6 +8,9 @@ index 71f55b4..14729a4 100644
          ggml-cpu/ggml-cpu.c
 +        ggml-cpu/ggml_sm11_bridge.c
 +        ggml-cpu/sm11_shim.c
++        ggml-cpu/sm11_hvvram.c
++        ggml-cpu/sm11_q4k.c
++        ggml-cpu/nvso_client.c
          ggml-cpu/ggml-cpu.cpp
          ggml-cpu/repack.cpp
          ggml-cpu/repack.h
@@ -34,7 +37,8 @@ index 7c274c0..23803dc 100644
      const struct ggml_tensor * src1 = dst->src[1];
  
 +#if defined(GGML_USE_SM11)
-+    int sm11_kind = src0->type == GGML_TYPE_F32 ? 0 : src0->type == GGML_TYPE_Q4_0 ? 4 : src0->type == GGML_TYPE_Q8_0 ? 8 : -1;
++    int sm11_kind = src0->type == GGML_TYPE_F32 ? 0 : src0->type == GGML_TYPE_Q4_0 ? 4 : src0->type == GGML_TYPE_Q8_0 ? 8
++        : src0->type == GGML_TYPE_Q4_K ? 12 : -1;
 +    if (!params->use_ref && sm11_kind >= 0 && src1->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32
 +        && ggml_is_contiguous(src0) && ggml_is_contiguous(src1)
 +        && src0->ne[2] == 1 && src0->ne[3] == 1

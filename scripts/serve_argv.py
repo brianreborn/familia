@@ -60,6 +60,9 @@ def main(argv):
             base += ["--log-file", log]
         if action == "auth":
             os.execvp("python3", ["python3", script, "--ensure", "--"] + base + ["--extra-start"] + extra)
+        wrapper = os.environ.get("FAMILIA_LLAMA_WRAPPER") or os.environ.get("NV_SGLRUN")
+        if wrapper:
+            os.execvp(wrapper, [wrapper] + base + extra)
         os.execvp(base[0], base + extra)
     if action == "memcap":
         memmax, memhigh, node, pid = options
@@ -68,6 +71,9 @@ def main(argv):
             cmd += ["-p", "MemoryHigh=" + memhigh]
         cmd += ["-p", "MemoryMax=" + memmax, "--", "sh", "-c",
                 'echo ${FAMILIA_OOM_ADJ:-800} > /proc/self/oom_score_adj; exec "$@"', "sh"]
+        wrapper = os.environ.get("FAMILIA_LLAMA_WRAPPER") or os.environ.get("NV_SGLRUN")
+        if wrapper:
+            os.execvp(cmd[0], cmd + [wrapper] + base + extra)
         os.execvp(cmd[0], cmd + base + extra)
     raise ValueError("unknown launcher action")
 

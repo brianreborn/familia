@@ -7,7 +7,7 @@ and preview what `familia start` would do with
 
 | Shape | Example | Keys that make it work | Routed by | Status today |
 |---|---|---|---|---|
-| 8600 GT decision | generated/graph-angel.yaml `decision` | model `smollm2-135m-q8`, runtime `llama-b13450-freebsd`, offload `cuda-sm11-ptx` ngl 99 main_gpu 1 | `scripts/generate_graph.py angel` | planned until the G84 context create succeeds |
+| 8600 GT decision | (commented out in `graph.yaml`) | was `cuda-sm11-decision` / `smollm2-135m-q8` + `llama-b13450-freebsd` | — | deferred until ggml-sm11 serving is verified (#665); angel work focuses on LFM3 + DFlash2 |
 | Single node | `single-node.yaml` | `nodes`, one `aliases` entry, `gateways` | `scripts/graph_router.py` (alias = model name); `router: false` -> green-roomz graph-proxy | works |
 | Specialists fan-out | `fanout-specialists.yaml` | one alias per node | client picks alias; no auto-classifier | works (manual pick only) |
 | Light -> heavy chain | `escalation-chain.yaml` | `escalates_to`, `escalation.mode` | `scripts/escalation_proxy.py` (`hermes.sh --escalate`) | suggest/auto works with mock upstreams; green-roomz hookup planned (#39) |
