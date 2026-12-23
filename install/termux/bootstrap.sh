@@ -77,6 +77,28 @@ done
 [ -n "$ROOT" ] || die "archive is missing install/lib or install/termux/worker"
 fi
 
+# Full familia checkout: one command installs packages, runtime, models, and graph (no worker-only path).
+if [ -f "$ROOT/install/termux/install.sh" ]; then
+  _auto=1
+  for _a in "$@"; do
+    [ "$_a" = --interactive ] && _auto=0
+    [ "$_a" = --yes ] && _auto=0
+    [ "$_a" = -y ] && _auto=0
+  done
+  if [ "$_auto" = 1 ]; then
+    FAMILIA_ACCEPT_LICENSES=${FAMILIA_ACCEPT_LICENSES:-yes}
+    FAMILIA_ONESHOT_YES=${FAMILIA_ONESHOT_YES:-1}
+    export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+  fi
+  say "running full Termux install from checkout"
+  trap - EXIT
+  rm -rf "$TMP"
+  if [ "$_auto" = 1 ]; then
+    exec sh "$ROOT/install/termux/install.sh" --yes "$@"
+  fi
+  exec sh "$ROOT/install/termux/install.sh" "$@"
+fi
+
 say "installing worker into $DEST/familia-worker (lib from install/lib)"
 mkdir -p "$DEST/familia-worker/lib" "$DEST/familia-worker/graph" "$DEST/.termux/boot"
 for f in "$ROOT/install/lib/"*; do

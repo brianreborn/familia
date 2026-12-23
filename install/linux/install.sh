@@ -64,7 +64,12 @@ while [ $# -gt 0 ]; do
     --no-path) NOPATH=1 ;;
     --force-host) FORCE_HOST=--force ;;
     --allow-root) FAMILIA_ALLOW_ROOT=yes ;;
-    --yes|-y) FAMILIA_ACCEPT_LICENSES=yes; export FAMILIA_ACCEPT_LICENSES; FAMILIA_ALLOW_ROOT=${FAMILIA_ALLOW_ROOT:-yes} ;;
+    --yes|-y)
+      FAMILIA_ACCEPT_LICENSES=yes
+      FAMILIA_ONESHOT_YES=1
+      export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+      FAMILIA_ALLOW_ROOT=${FAMILIA_ALLOW_ROOT:-yes}
+      ;;
     --accept-unknown) FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes; export FAMILIA_ACCEPT_UNKNOWN_LICENSES ;;
     -h|--help) sed -n '2,22p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true; exit 0 ;;
     *) die "unknown flag: $1 (see --help)" ;;
@@ -226,10 +231,17 @@ elif [ "$UNINSTALL" != 1 ] && [ -f "$PREFIX/repo/scripts/sync_pins.py" ]; then
 fi
 
 # miryam's Intel iGPU is Vulkan. Build llama.cpp on miryam itself with GPU=vulkan.
+_lin_auto=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)
+# shellcheck disable=SC1091
+[ -f "$_lin_auto/auto-install.sh" ] && . "$_lin_auto/auto-install.sh"
 _familia_miryam_vulkan() {
-  _mh=$(hostname 2>/dev/null || true)
-  _mh=${_mh%%.*}
-  [ "$_mh" = miryam ] || [ "${FAMILIA_HOST:-}" = miryam ] || [ "${FORCE_HOST:-}" = miryam ]
+  if type familia_miryam_vulkan >/dev/null 2>&1; then
+    familia_miryam_vulkan "$PREFIX/repo"
+  else
+    _mh=$(hostname 2>/dev/null || true)
+    _mh=${_mh%%.*}
+    [ "$_mh" = miryam ] || [ "${FAMILIA_HOST:-}" = miryam ]
+  fi
 }
 if [ "$RUNTIME" = 1 ] && [ "$(uname -s)" = Linux ] && _familia_miryam_vulkan; then
   _src=""
@@ -358,6 +370,11 @@ _node_lib="$SCRIPT_DIR/../lib"
 [ -f "$_node_lib/call-oneshot.sh" ] || _node_lib="$REPO/install/lib"
 . "$_node_lib/call-oneshot.sh"
 call_oneshot "$DRY" "$_node_lib/oneshot.sh" "$REPO/install/lib/oneshot.sh" || die "one-shot graph step failed"
+# shellcheck disable=SC1091
+[ -f "$_node_lib/auto-install.sh" ] && . "$_node_lib/auto-install.sh"
+if [ "$DRY" != 1 ] && type familia_generate_host_graph >/dev/null 2>&1; then
+  familia_generate_host_graph "$REPO" "$NAME" say || true
+fi
 
 # 4. launcher + optional systemd --user unit (not enabled until a model is set)
 # F-10: an API key is required on every bind, loopback included (other local users/processes

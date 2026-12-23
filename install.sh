@@ -52,7 +52,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run|-n) DRY=1 ;;
     --branch) [ $# -ge 2 ] || die "--branch needs a branch name"; shift; BRANCH=$1 ;;
-    --yes|-y) INSTALL_ACK=yes; FAMILIA_ACCEPT_LICENSES=yes; export INSTALL_ACK FAMILIA_ACCEPT_LICENSES ;;
+    --yes|-y)
+      INSTALL_ACK=yes
+      FAMILIA_ACCEPT_LICENSES=yes
+      FAMILIA_ONESHOT_YES=1
+      export INSTALL_ACK FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+      ;;
     --auto-deps) AUTO_DEPS=1; export AUTO_DEPS ;;
     --accept-unknown) FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes; export FAMILIA_ACCEPT_UNKNOWN_LICENSES ;;
     --no-start) INSTALL_NO_START=1 ;;

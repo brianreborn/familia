@@ -59,7 +59,11 @@ while [ $# -gt 0 ]; do
     --force-host) FORCE_HOST=--force ;;
     --no-wakelock) WAKE=0 ;;
     --no-path) NOPATH=1 ;;
-    --yes|-y) FAMILIA_ACCEPT_LICENSES=yes; export FAMILIA_ACCEPT_LICENSES ;;
+    --yes|-y)
+      FAMILIA_ACCEPT_LICENSES=yes
+      FAMILIA_ONESHOT_YES=1
+      export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+      ;;
     --accept-unknown) FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes; export FAMILIA_ACCEPT_UNKNOWN_LICENSES ;;
     -h|--help) sed -n '2,14p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true; exit 0 ;;
     *) die "unknown flag: $1 (see --help)" ;;
@@ -205,6 +209,9 @@ phone_gpu_backend() {
   fi
 }
 PHONE_GPU=$(phone_gpu_backend)
+_tlib_auto=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)
+# shellcheck disable=SC1091
+[ -f "$_tlib_auto/auto-install.sh" ] && . "$_tlib_auto/auto-install.sh"
 if [ "$RUNTIME" = 1 ] && [ "$PHONE_GPU" != off ]; then
   _src=""
   for _c in "$REPO/code-bootstraps-llama.cpp" "$PREFIX_DIR/code-bootstraps-llama.cpp" "$HOME/code-bootstraps-llama.cpp"; do
@@ -219,30 +226,20 @@ if [ "$RUNTIME" = 1 ] && [ "$PHONE_GPU" != off ]; then
       _bdir="$_src/build-termux-$_arch"
       if [ -x "$_bdir/bin/llama-server" ] && [ -e "$_bdir/bin/libggml-$PHONE_GPU.so" ] && [ "${FAMILIA_REBUILD_LLAMA:-0}" != 1 ]; then
         say "native GPU=$PHONE_GPU llama-server already built"
+        familia_termux_llama_wrapper "$_bdir" "$PHONE_GPU" "\$HOME/familia/vulkan" "${PREFIX:-/data/data/com.termux/files/usr}" 2>/dev/null \
+          || say "warning: could not refresh llama-server wrapper"
       elif [ "${FAMILIA_BUILD_LLAMA:-1}" != 0 ]; then
         (
           cd "$_src"
-          GPU="$PHONE_GPU" FAMILIA_BACKEND="$PHONE_GPU" sh scripts/build-termux.sh
+          JOBS=${JOBS:-2} GPU="$PHONE_GPU" FAMILIA_BACKEND="$PHONE_GPU" sh scripts/build-termux.sh
         ) || die "native GPU=$PHONE_GPU llama.cpp build failed"
       fi
       if [ ! -x "$_bdir/bin/llama-server" ] || [ ! -e "$_bdir/bin/libggml-$PHONE_GPU.so" ]; then
         say "native GPU=$PHONE_GPU build not ready; keeping the Termux llama-server"
       else
-      mkdir -p "$PREFIX/bin" "$HOME/.local/bin"
-      if [ -e "$PREFIX/bin/llama-server" ] && [ ! -L "$PREFIX/bin/llama-server" ]; then
-        cp -n "$PREFIX/bin/llama-server" "$PREFIX/bin/llama-server.pkg" 2>/dev/null || true
-      fi
-      cat > "$HOME/.local/bin/llama-server" <<EOF
-#!/data/data/com.termux/files/usr/bin/sh
-# familia: native GPU llama-server, with the Android Vulkan loader in front.
-VK="\$HOME/familia/vulkan"
-export LD_LIBRARY_PATH="\$VK:$_bdir/bin\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
-exec "$_bdir/bin/llama-server" "\$@"
-EOF
-      chmod 755 "$HOME/.local/bin/llama-server"
-      cp "$HOME/.local/bin/llama-server" "$PREFIX/bin/llama-server"
-      PATH="$HOME/.local/bin:$PREFIX/bin:$PATH"
-      export PATH
+        familia_termux_llama_wrapper "$_bdir" "$PHONE_GPU" "\$HOME/familia/vulkan" "${PREFIX:-/data/data/com.termux/files/usr}" \
+          || die "could not install llama-server wrapper"
+        familia_termux_path_profile
       fi
     fi
   else
@@ -290,6 +287,11 @@ _tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true) 
 [ -f "$_tlib/call-oneshot.sh" ] || _tlib="$REPO/install/lib"  # standalone download: use the checkout
 . "$_tlib/call-oneshot.sh"
 call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh" || die "one-shot graph step failed"
+# shellcheck disable=SC1091
+[ -f "$_tlib/auto-install.sh" ] && . "$_tlib/auto-install.sh"
+if [ "$DRY" != 1 ] && [ -f "$_tlib/auto-install.sh" ]; then
+  familia_generate_host_graph "$REPO" "$NAME" say || true
+fi
 
 LAUNCH="${PREFIX:-/data/data/com.termux/files/usr}/bin/familia-start"
 # Phones always require an API key (Brian 2026-11-02), loopback included: generate a 0600 key
@@ -319,6 +321,11 @@ if [ -e /system/lib64/libvulkan.so ]; then
   NGL="\${FAMILIA_NGL:-99}"
 fi
 if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  case ":\${PATH:-}:" in
+    *":\$HOME/.local/bin:"*) ;;
+    *) PATH="\$HOME/.local/bin\${PATH:+:\$PATH}" ;;
+  esac
+  export PATH
   exec sh "$REPO/start.sh" "\$@"
 fi
 echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
