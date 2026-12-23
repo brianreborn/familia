@@ -80,8 +80,8 @@ if [ "$DRY" = 1 ]; then
   say "would run: GPU=$GPU BUILD=1 sh $CBL/scripts/build-linux.sh"
 else
   (
-    cd "$CBL"
-    GPU="$GPU" FAMILIA_BACKEND="$GPU" BUILD=1 sh scripts/build-linux.sh
+    cd "$CBL" || exit 1
+    env GPU="$GPU" FAMILIA_BACKEND="$GPU" BUILD=1 sh scripts/build-linux.sh
   )
   [ -x "$BIN" ] || fail "native Linux build did not produce $BIN"
   ver=$("$BIN" --version 2>&1 || true)

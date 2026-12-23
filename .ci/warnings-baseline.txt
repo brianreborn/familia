@@ -55,3 +55,26 @@
 2 start.sh SC3044  # `disown` is not POSIX sh (pre-existing, unreviewed)
 1 watchdog_android.sh SC2164  # cd without `|| exit` (pre-existing, unreviewed)
 1 with-fleet.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 gpu-legacy/scripts/nv-sglrun-env.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/nvsoctl-bin.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/post-kldload.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 gpu-legacy/scripts/post-reboot-validate.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 gpu-legacy/scripts/pre-reboot-validate.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/prepare-angel-kmods.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 gpu-legacy/scripts/lfm3-throughput-bench.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 gpu-legacy/scripts/lfm3-matrix-bench.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 gpu-legacy/scripts/lfm3-serve-smoke.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/ensure-lfm3-gguf.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/cuda-driver-probe.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/angel-console-hires.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/angel-ssh-tty-env.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/debug-live-window.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/smoke-live-konsole.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/smoke-live-window.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 gpu-legacy/scripts/smoke-progress-watch.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 install/termux/bootstrap.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 install/termux/worker/lib.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+2 install/termux/worker/setup.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 scripts/deploy-miryam-lfm3.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 scripts/freebsd/angel-xorg/switch_angel_xorg.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
+1 scripts/monitor/deploy-probe.sh SC1007  # `CDPATH= cd` idiom: intentional empty CDPATH for one command
