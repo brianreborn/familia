@@ -248,17 +248,37 @@ nvso_ioctl(struct cdev *dev, u_long cmd, caddr_t data, int fflag, struct thread 
         return (error);
 }
 
+static void
+nvso_identify(driver_t *driver, device_t parent)
+{
+        /*
+         * Nexus singleton (same pattern as crypto/ossl, padlock): identify
+         * adds a child on bus rescan / kldload so probe/attach run.
+         */
+        if (!device_is_alive(parent))
+                return;
+        if (resource_disabled("nvso", 0))
+                return;
+        if (device_find_child(parent, "nvso", DEVICE_UNIT_ANY) != NULL)
+                return;
+        /* Order 10: attach after platform devices. */
+        if (BUS_ADD_CHILD(parent, 10, "nvso", DEVICE_UNIT_ANY) == NULL)
+                device_printf(parent, "nvso: could not add child device\n");
+}
+
 static int
 nvso_probe(device_t dev)
 {
         device_set_desc(dev, "nvso soft HVVRAM domain + SSD DMA research");
-        return (BUS_PROBE_NOWILDCARD);
+        return (BUS_PROBE_DEFAULT);
 }
 
 static int
 nvso_attach(device_t dev)
 {
+        struct make_dev_args args;
         struct nvso_softc *sc = device_get_softc(dev);
+        int error;
 
         bzero(sc, sizeof(*sc));
         sc->dev = dev;
@@ -271,10 +291,20 @@ nvso_attach(device_t dev)
         sc->methods.irq_attach = nvso_soft_irq;
         sc->ndomains = 0;
 
-        sc->cdev = make_dev(&nvso_cdevsw, 0, UID_ROOT, GID_WHEEL, 0600, "nvso0");
-        if (sc->cdev == NULL)
-                return (ENOMEM);
-        sc->cdev->si_drv1 = sc;
+        make_dev_args_init(&args);
+        args.mda_devsw = &nvso_cdevsw;
+        /* Angel inference UID is in group video; root-only 0600 blocked serve tests. */
+        args.mda_uid = UID_ROOT;
+        args.mda_gid = GID_VIDEO;
+        args.mda_mode = 0660;
+        args.mda_si_drv1 = sc;
+        error = make_dev_s(&args, &sc->cdev, "%s%d", nvso_cdevsw.d_name,
+            device_get_unit(dev));
+        if (error != 0) {
+                mtx_destroy(&sc->lock);
+                return (error);
+        }
+
         device_printf(dev,
             "soft domains attached (ABI %d); tile pin accounts host pages; "
             "SSD/GPU DMA still soft bookkeeping\n",
@@ -302,6 +332,7 @@ nvso_detach(device_t dev)
 }
 
 static device_method_t nvso_methods_table[] = {
+        DEVMETHOD(device_identify, nvso_identify),
         DEVMETHOD(device_probe,  nvso_probe),
         DEVMETHOD(device_attach, nvso_attach),
         DEVMETHOD(device_detach, nvso_detach),
@@ -314,8 +345,34 @@ static driver_t nvso_driver = {
         sizeof(struct nvso_softc),
 };
 
-DRIVER_MODULE(nvso, nexus, nvso_driver, NULL, NULL);
-MODULE_VERSION(nvso, 2);
+static int
+nvso_modevent(module_t mod, int what, void *arg)
+{
+        device_t *devs;
+        int count, i;
+
+        (void)mod;
+        (void)arg;
+
+        switch (what) {
+        case MOD_LOAD:
+                break;
+        case MOD_UNLOAD:
+                devclass_get_devices(devclass_find(nvso_driver.name), &devs,
+                    &count);
+                for (i = 0; i < count; i++)
+                        device_delete_child(device_get_parent(devs[i]),
+                            devs[i]);
+                free(devs, M_TEMP);
+                break;
+        default:
+                break;
+        }
+        return (0);
+}
+
+DRIVER_MODULE(nvso, nexus, nvso_driver, nvso_modevent, NULL);
+MODULE_VERSION(nvso, 3);
 
 #else /* !__FreeBSD__ */
 

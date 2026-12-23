@@ -127,6 +127,12 @@ These are the in-tree softc handlers. The userspace CI does not execute them.
 
 ## Angel kmod notes
 
+**Device node:** `sys/nvso.c` follows the usual nexus singleton pattern (see
+`crypto/ossl`, `padlock`): `device_identify` → `BUS_ADD_CHILD`, `attach` →
+`make_dev_s` → `/dev/nvso0`. A bare `kldload` of an older module without
+identify left no cdev; rebuild, `kldunload nvso`, and `kldload` again. Optional
+`hint.nvso.0.disabled=1` skips attachment via `resource_disabled()`.
+
 `Makefile.kmod` lists `device_if.h` `bus_if.h` in `SRCS` so `bsd.kmod.mk` generates them.
 Without those entries, compile fails with:
 
