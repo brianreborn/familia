@@ -164,6 +164,24 @@ if [ -f "$PREFIX_DIR/graph.yaml" ] && [ -d "$PREFIX_DIR/.git" ]; then
 fi
 if [ "$REPO_EXISTING" = 1 ]; then
   say "using existing checkout $PREFIX_DIR"
+  if [ "$SELECT_BRANCH" = 1 ]; then
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] would switch $PREFIX_DIR to track origin/$BRANCH and fast-forward only"
+    else
+      git -C "$PREFIX_DIR" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" ||
+        die "could not fetch origin/$BRANCH"
+      if git -C "$PREFIX_DIR" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+        run git -C "$PREFIX_DIR" switch "$BRANCH"
+      else
+        run git -C "$PREFIX_DIR" switch --track -c "$BRANCH" "origin/$BRANCH"
+      fi
+      run git -C "$PREFIX_DIR" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" 2>/dev/null || true
+      run git -C "$PREFIX_DIR" merge --ff-only "origin/$BRANCH" ||
+        say "warning: $PREFIX_DIR branch $BRANCH could not be fast-forwarded; left as is (stash or commit local changes, then re-run with --branch $BRANCH)"
+    fi
+  else
+    run git -C "$PREFIX_DIR" pull --ff-only -q || say "warning: checkout not fast-forwardable; left as is"
+  fi
 elif [ -d "$PREFIX_DIR/repo/.git" ]; then
   if [ "$SELECT_BRANCH" = 1 ]; then
     if [ "$DRY" = 1 ]; then
@@ -668,7 +686,7 @@ fi
 # Full LFM3 + DFlash2 worker: coder, chat, vision, omni, and the DFlash2 draft.
 _worker="$REPO/install/termux/worker/setup.sh"
 if [ -f "$_worker" ]; then
-  _wargs="--no-pkg --no-start"
+  _wargs="--no-pkg --no-start --update"
   [ "$DRY" = 1 ] && _wargs="$_wargs --dry-run"
   [ "$PHONE_GPU" = off ] && _wargs="$_wargs --cpu"
   if [ -z "${FAMILIA_ACCEPT_LICENSES:-}" ] && ! ( : </dev/tty ) 2>/dev/null; then
@@ -690,5 +708,6 @@ else
   say "warning: worker setup not found; LFM3 serve scripts were not written"
 fi
 
-say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server; loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"
+say "done. Start the local graph: familia-start (same as: sh $REPO/start.sh --host ${NAME:-local} --yes)"
+say "if familia on PATH is an old release tree: sh $REPO/scripts/install-cli.sh --force"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"

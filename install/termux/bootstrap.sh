@@ -88,13 +88,14 @@ if [ -f "$ROOT/install/termux/install.sh" ]; then
   if [ "$_auto" = 1 ]; then
     FAMILIA_ACCEPT_LICENSES=${FAMILIA_ACCEPT_LICENSES:-yes}
     FAMILIA_ONESHOT_YES=${FAMILIA_ONESHOT_YES:-1}
-    export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+    FAMILIA_BRANCH=${FAMILIA_BRANCH:-main}
+    export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES FAMILIA_BRANCH
   fi
   say "running full Termux install from checkout"
   trap - EXIT
   rm -rf "$TMP"
   if [ "$_auto" = 1 ]; then
-    exec sh "$ROOT/install/termux/install.sh" --yes "$@"
+    exec sh "$ROOT/install/termux/install.sh" --yes --branch "${FAMILIA_BRANCH:-main}" "$@"
   fi
   exec sh "$ROOT/install/termux/install.sh" "$@"
 fi
