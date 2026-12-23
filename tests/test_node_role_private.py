@@ -39,12 +39,12 @@ def test_private_angel_type_names_only():
     g = _fleet()
     priv = nr.private_topology(g, "angel")
     nodes = priv["nodes"]
-    assert set(nodes) == {"coder", "guardian", "chat"}
+    assert set(nodes) == {"coder", "guardian", "chat", "vision", "omni"}
     assert nodes["guardian"]["host"] == "angel"
     assert nodes["guardian"]["role"] == "guardian"
     assert nodes["guardian"]["status"] == "planned"
     assert nodes["coder"]["host"] == "angel"
-    assert nodes["coder"]["model"] == "gpt-oss-20b-mxfp4"
+    assert nodes["coder"]["model"] == "lfm3-17b-uncensored-q4km"
     assert nodes["coder"]["status"] == "active"
     assert nodes["coder"]["role"] == "coder"
     for name in nodes:
@@ -82,7 +82,7 @@ def test_generate_graph_cli_angel(tmp_path):
     assert "freebsd-coder→coder" in r.stdout or "freebsd-coder->coder" in r.stdout
     out = os.path.join(str(tmp_path), "graph-angel.yaml")
     g = familia_yaml.loads(open(out, encoding="utf-8").read())
-    assert set(g["nodes"]) == {"coder", "guardian", "chat"}
+    assert set(g["nodes"]) == {"coder", "guardian", "chat", "vision", "omni"}
 
 
 def test_modify_graph_host_list_and_bad_model(tmp_path):
@@ -126,6 +126,9 @@ def test_private_miryam_includes_guardian():
     assert "guardian" in priv["nodes"]
     assert priv["nodes"]["guardian"]["role"] == "guardian"
     assert "guardian" in (priv.get("aliases") or {})
-    assert priv["speculative"]["coder-ngram"]["target"] == "coder"
-    assert priv["speculative"]["coder-ngram"]["status"] == "planned"  # #82: ngram is opt-in (#169)
-    assert priv["nodes"]["coder"]["model"] == "qwen35-2b-q4km"
+    specs = priv["speculative"]
+    coder_specs = [s for s in specs.values() if s.get("target") == "coder"]
+    assert coder_specs and coder_specs[0]["spec_type"] == "draft-dflash2"
+    assert coder_specs[0]["draft"] == "lfm3-dflash2-q4km"
+    assert priv["nodes"]["coder"]["model"] == "lfm3-17b-uncensored-q4km"
+    assert set(priv["nodes"]) >= {"coder", "chat", "vision", "omni"}

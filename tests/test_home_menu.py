@@ -184,7 +184,7 @@ def test_catalog_list_and_status_are_local_ascii_and_do_not_bind():
             assert all(ord(ch) < 128 for ch in blob), (area, verb)
             assert "CLI:" in r.stdout
     models = run([sys.executable, CATALOG, "models", "list"])
-    assert "stories15m-fp32" in models.stdout
+    assert "lfm3-17b-uncensored-q4km" in models.stdout
     agents = run([sys.executable, CATALOG, "agents", "list"])
     assert "hermes" in agents.stdout
     start = run([sys.executable, CATALOG, "models", "start"])
@@ -225,7 +225,7 @@ def test_legacy_catalog_reaches_every_home_action():
     assert "--apply" not in dry.stdout
     cli = run(["sh", FAMILIA, "home", "models", "list"])
     assert cli.returncode == 0, cli.stderr
-    assert "stories15m-fp32" in cli.stdout
+    assert "lfm3-17b-uncensored-q4km" in cli.stdout
 
 
 def test_legacy_eof_is_not_a_successful_quit():
@@ -362,7 +362,7 @@ def test_numbered_entry_selects_list_all_models(tmp_path):
     n = item_number("List all models")
     rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode())
     assert rc == 0, out
-    assert "stories15m-fp32" in out
+    assert "lfm3-17b-uncensored-q4km" in out
     assert "\x1b" not in out
 
 
@@ -373,7 +373,7 @@ def test_arrows_move_the_highlight_and_digits_still_select(tmp_path):
     rc, out = _pty(["sh", HOME], env, feed=feed)
     assert rc == 0, out
     assert ">  2) Start the model" in out
-    assert "stories15m-fp32" in out
+    assert "lfm3-17b-uncensored-q4km" in out
 
 
 def test_invalid_number_stays_on_the_menu(tmp_path):
@@ -382,7 +382,7 @@ def test_invalid_number_stays_on_the_menu(tmp_path):
     rc, out = _pty(["sh", HOME], env, feed=("99\n%s\nq\n" % n).encode())
     assert rc == 0, out
     assert "not on the menu" in out
-    assert "stories15m-fp32" in out
+    assert "lfm3-17b-uncensored-q4km" in out
 
 
 def test_ci_true_with_a_tty_stays_on_the_selectable_menu(tmp_path):
@@ -458,7 +458,7 @@ def test_esc_at_main_exits_and_esc_in_a_submenu_returns(tmp_path):
     ])
     assert rc == 0, out
     assert "Talk to the model" in out
-    assert "stories15m-fp32" not in out
+    assert "lfm3-17b-uncensored-q4km" not in out
     rc, out = _pty_script(env, [
         ("write", ("%s\n" % models).encode()),
         ("wait_new", b"1) install"),
@@ -582,7 +582,7 @@ def test_gum_without_number_entry_uses_the_numeric_prompt(tmp_path):
     n = item_number("List all models")
     rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode(), timeout=20)
     assert rc == 0, out
-    assert "stories15m-fp32" in out
+    assert "lfm3-17b-uncensored-q4km" in out
     assert "falling back to the legacy menu" not in out
     assert "what do you want to do?" not in out
 
@@ -609,7 +609,7 @@ def test_list_all_models_returns_to_the_menu(tmp_path):
     n = item_number("List all models")
     rc, out = _pty(["sh", HOME], env, feed=("%s\nq\n" % n).encode(), timeout=20)
     assert rc == 0, out
-    assert "stories15m-fp32" in out
+    assert "lfm3-17b-uncensored-q4km" in out
     assert out.count("Back returns home") >= 2
 
 

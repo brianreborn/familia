@@ -25,8 +25,15 @@ HOST = "phone"
 # catalog key -> model database entry (registry/models). A key with no entry has no graph yet:
 # exit 3, and the serve script falls back to its legacy command line with a deprecation notice.
 DB = {"lfm3": "AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M",
+      "lfm3coder": "AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M",
+      "lfm3chat": "AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M",
       "lfm3vl": "LiquidAI--LFM3-VL-2B-GGUF--LFM3-VL-2B-Q4_K_M",
+      "lfm3omni": "LiquidAI--LFM3-Omni-2B-GGUF--LFM3-Omni-2B-Q4_K_M",
       "lfm3audio": "LiquidAI--LFM3-Audio-2B-GGUF--LFM3-Audio-2B-Q4_K_M"}
+ROLE = {"lfm3": "coder", "lfm3coder": "coder", "lfm3chat": "chat", "lfm3vl": "vision",
+        "lfm3omni": "omni", "lfm3audio": "omni", "minicpm5": "chat"}
+CODER_CARD = "General (chat, tool use, agents, coding"
+CHAT_CARD = "Math & STEM (math, science"
 GPU = {"vendor": "arm", "model": "phone GPU (Vulkan)", "vram_mib": 0, "backend": "vulkan", "backend_status": "verified",
        "driver": "system Vulkan", "compute_capability": None, "measured": True}
 
@@ -93,6 +100,7 @@ def main(argv):
     ap.add_argument("--ngl", type=int, default=0)
     ap.add_argument("--bin", required=True)
     ap.add_argument("--flags", default="")
+    ap.add_argument("--draft", default="", help="DFlash2 draft GGUF for an LFM3 coder or chat serve")
     a = ap.parse_args(argv)
     a.db = DB.get(a.key, "")
     if not a.db or not os.path.isfile(os.path.join(os.path.abspath(a.repo), "registry", "models", a.db + ".json")):
@@ -117,7 +125,11 @@ def main(argv):
         ent = model_db.load(a.db) or {}
         trained = int((ent.get("required_params") or {}).get("native_ctx") or trained)
         a.arch = ent.get("arch") or a.arch
-    model = {"gguf": a.model, "sha256": "unmeasured", "arch": a.arch, "trained_ctx": trained, "role": "chat"}
+    role = ROLE.get(a.key, "chat")
+    model = {"gguf": a.model, "sha256": "unmeasured", "arch": a.arch, "trained_ctx": trained, "role": role}
+    if role == "coder":
+        model["role"] = "chat"
+        model["text_roles"] = ["general", "coder"]
     if a.db:
         model["db"] = a.db
     if a.mmproj:
@@ -125,11 +137,15 @@ def main(argv):
     if f["extra"]:
         model["extra_args"] = f["extra"]
     node = {"model": mname, "host": HOST, "runtime": next(iter(g["runtimes"])), "ctx": a.ctx, "parallel": 1,
+            "role": role,
             "kv_type": f["kv"] or "f16", "flash_attn": False,
             "offload": {"backend": "vulkan" if a.ngl else "cpu", "ngl": a.ngl, "split": "none", "main_gpu": 0},
-            "bind": "127.0.0.1", "port": a.port, "cache_ram_mib": 2048, "status": "active",
+            "bind": "127.0.0.1", "port": a.port, "cache_ram_mib": 1536, "status": "active",
+            "load_mode": "mmap", "slot_save": True,
+            "spill_path": os.path.expanduser("~/.cache/familia/spill/%s" % a.role),
+            "swap_budget_mib": 4096,
             "context_shift": False, "threads": f["threads"] or 2}
-    node["override_reasons"] = {"ctx": "phone memory budget (worker tier profile)"}
+    node["override_reasons"] = {"ctx": "128000 is the LFM3 serving maximum"}
     if f["sampling"]:
         node["sampling"] = f["sampling"]
         for k in f["sampling"]:
@@ -142,13 +158,34 @@ def main(argv):
             node["server_tools"] = "none"
         else:
             node["server_tools"] = [x for x in t.split(",") if x]
+    if role == "coder":
+        node["card_set"] = CODER_CARD
+    elif role == "chat" and a.key in ("lfm3", "lfm3chat"):
+        node["card_set"] = CHAT_CARD
+        node["override_reasons"]["card_set"] = "chat/general LFM3 uses the card Math & STEM sampling"
     nname = a.role
     g["hosts"] = {HOST: host}
     g["runtimes"] = {next(iter(g["runtimes"])): rt}
     g["models"] = {mname: model}
     g["nodes"] = {nname: node}
     g["aliases"] = {a.role: {"gateway": "roomz", "node": nname}}
-    g["gateways"] = {"roomz": dict(g["gateways"]["roomz"], host=HOST)}
+    draft = None
+    if a.draft and a.key in ("lfm3", "lfm3coder", "lfm3chat"):
+        draft = {
+            "gguf": a.draft,
+            "sha256": "1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204",
+            "arch": "dflash",
+            "trained_ctx": 128000,
+            "role": "draft",
+            "class": "sidecar",
+            "db": "LiquidAI--LFM3-1.7B-DFlash2-GGUF--LFM3-1.7B-DFlash2-Q4_K_M",
+        }
+        g["models"]["lfm3-dflash2-q4km"] = draft
+        rt["supported_archs"] = sorted(set(rt.get("supported_archs") or []) | {"dflash"})
+        rt["spec_types"] = sorted(set(rt.get("spec_types") or []) | {"draft-dflash2"})
+    gateways = g.get("gateways") or {}
+    gw = gateways.get("roomz") or next(iter(gateways.values()), {"kind": "green-roomz", "port": 18100})
+    g["gateways"] = {"roomz": dict(gw, host=HOST)}
     for ag in g["agents"].values():
         ag["host"] = HOST
         ag["aliases"] = {"main": a.role, "auxiliary": a.role}
@@ -157,6 +194,21 @@ def main(argv):
     for sec in ("transports", "meshes", "speculative", "pentests", "fleets", "agencies", "kv_channels", "harnesses",
                 "self_improve", "rooms", "reaches", "councils", "swarms", "stores"):
         g.pop(sec, None) if not g.get(sec) else g.__setitem__(sec, type(g[sec])())
+    if draft is not None:
+        g["speculative"] = {
+            "lfm3-dflash2": {
+                "experimental": True,
+                "status": "experimental",
+                "mode": "draft",
+                "target": nname,
+                "spec_type": "draft-dflash2",
+                "draft": "lfm3-dflash2-q4km",
+                "draft_max": 15,
+                "draft_min": 0,
+                "p_min": 0.0,
+                "draft_ngl": 0,
+            }
+        }
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + ".tmp.%d" % os.getpid()
     with open(tmp, "w", encoding="utf-8") as fh:

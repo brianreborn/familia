@@ -386,9 +386,44 @@ if [ "$PLATFORM" != "termux" ] && [ "$PGO" = 1 ] && [ "$RUNTIME" = 1 ] && [ "$NO
   fi
 fi
 
+# miryam's Intel iGPU is Vulkan. Build llama.cpp on miryam itself with GPU=vulkan.
+_familia_miryam_vulkan() {
+  _mh=$(hostname 2>/dev/null || true)
+  _mh=${_mh%%.*}
+  [ "$_mh" = miryam ] || [ "${FAMILIA_HOST:-}" = miryam ] || [ "${FORCE_HOST:-}" = miryam ]
+}
+_familia_build_miryam_vulkan() { # SRC
+  _src=$1
+  _gpu=${FAMILIA_BACKEND:-${GPU:-vulkan}}
+  [ "$_gpu" = auto ] && _gpu=vulkan
+  say "miryam: building llama.cpp natively with GPU=$_gpu"
+  if [ "$DRY" = 1 ]; then
+    say "[dry-run] GPU=$_gpu BUILD=1 sh $_src/scripts/build-linux.sh"
+    return 0
+  fi
+  (
+    cd "$_src"
+    FAMILIA_BACKEND="$_gpu" GPU="$_gpu" BUILD=1 sh scripts/build-linux.sh
+  ) || die "miryam llama.cpp GPU=$_gpu build failed"
+  . "$_src/config/llama-pin.env"
+  _bdir="$_src/build-linux-$(uname -m)-${_gpu}-$LLAMA_TAG"
+  [ -x "$_bdir/bin/llama-server" ] || die "miryam GPU build did not produce $_bdir/bin/llama-server"
+  if [ "$_gpu" = vulkan ]; then
+    ls "$_bdir"/bin/libggml-vulkan.so* >/dev/null 2>&1 || \
+      LD_LIBRARY_PATH="$_bdir/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$_bdir/bin/llama-server" --list-devices 2>&1 | grep -qi vulkan || \
+      die "miryam llama.cpp build has no Vulkan backend"
+  fi
+  mkdir -p "$BIN_DIR"
+  ln -sfn "$_bdir/bin/llama-server" "$BIN_DIR/llama-server"
+}
+
 # Install Engine (llama.cpp)
 if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then
-  if [ "$PLATFORM" = "termux" ]; then
+  if [ "$PLATFORM" = "linux" ] && _familia_miryam_vulkan && [ -f "$SRC_DIR/code-bootstraps-llama.cpp/scripts/build-linux.sh" ]; then
+    _familia_build_miryam_vulkan "$SRC_DIR/code-bootstraps-llama.cpp"
+  elif [ "$PLATFORM" = "linux" ] && _familia_miryam_vulkan && [ -f "$REPO_DIR/code-bootstraps-llama.cpp/scripts/build-linux.sh" ]; then
+    _familia_build_miryam_vulkan "$REPO_DIR/code-bootstraps-llama.cpp"
+  elif [ "$PLATFORM" = "termux" ]; then
     say "installing llama-cpp via Termux pkg..."
     pkg install -y llama-cpp 2>/dev/null || say "warning: pkg install llama-cpp failed (ensure repo is updated)"
   elif [ "$PLATFORM" = "freebsd" ]; then

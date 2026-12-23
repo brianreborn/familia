@@ -40,7 +40,7 @@ sh "$(dirname -- "$0")/cuda-driver-probe.sh" || fail "CUDA cuCtxCreate under nv-
 SM11_DIR="$CBL/llama.cpp/ggml/src/ggml-sm11"
 sm11_prepare_ptx
 (c++ -std=c++17 -O2 -o /tmp/test_sm11_live "$SM11_DIR/test_sm11_live.cpp" -ldl -lm) || fail "test_sm11_live compile"
-nv_sglrun /tmp/test_sm11_live "$SM11_PTX" || fail "test_sm11_live PTX kernels"
+nv_sglrun /tmp/test_sm11_live "$SM11_DIR/kernels_sm11.ptx" || fail "test_sm11_live PTX kernels"
 
 sh "$(dirname -- "$0")/ensure-lfm3-gguf.sh"
 sh "$(dirname -- "$0")/lfm3-serve-smoke.sh" || fail "lfm3 serve smoke (chat + draft-dflash2)"

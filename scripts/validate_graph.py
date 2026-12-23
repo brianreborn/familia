@@ -62,8 +62,20 @@ def runtime_feature_error(runtime, returncode, output):
     return None
 
 
+_GGUF_META_CACHE = {}
+
 def gguf_meta(path):
-    """Minimal GGUF v2/v3 metadata reader (stdlib only)."""
+    """Minimal GGUF v2/v3 metadata reader (stdlib only). Cached per file identity."""
+    st = os.stat(path)
+    key = (os.path.realpath(path), st.st_size, st.st_mtime_ns)
+    hit = _GGUF_META_CACHE.get(key)
+    if hit is not None:
+        return hit
+    out = _gguf_meta_uncached(path)
+    _GGUF_META_CACHE[key] = out
+    return out
+
+def _gguf_meta_uncached(path):
     out = {}
     with open(path, "rb") as f:
         if f.read(4) != b"GGUF":
@@ -211,7 +223,15 @@ def validate(graph, check_files=True, host=None):
     hosts, models, totals = graph["hosts"], graph["models"], {}
     sidecar_totals = {}   # class: sidecar RAM per host (#199); also part of `totals` (physical RAM)
 
+    on_demand = {}
+    on_demand_nodes = {}
     def _charge(host_name, node_name, mib):
+        node = (graph.get("nodes") or {}).get(node_name) or {}
+        if node.get("residency") == "on-demand":
+            # On-demand primaries replace the resident small-install primary; only the
+            # largest swapped-in node is charged.
+            on_demand_nodes[node_name] = mib
+            return
         totals[host_name] = totals.get(host_name, 0.0) + mib
         if model_class(graph, node_name) == "sidecar":
             sidecar_totals[host_name] = sidecar_totals.get(host_name, 0.0) + mib
@@ -319,6 +339,9 @@ def validate(graph, check_files=True, host=None):
             if not isinstance(gpus, list) or gpu_index >= len(gpus):
                 continue
             gp = gpus[gpu_index]
+            if str(n["offload"].get("backend", "")).startswith("cuda-sm11") and isinstance(gp.get("vram_mib"), int) and gp["vram_mib"] <= 384:
+                # Graph ngl is a ceiling; server_args emits -ngl auto + --fit for legacy SM11 hosts.
+                continue
             frac = min(ngl, layers + 1) / (layers + 1)
             need = frac * (os.path.getsize(path) / 2**20 + mmproj_mib + (kv or 0)) + n["offload"].get("vram_reserve_mib", 0)
             if isinstance(gp.get("vram_mib"), int) and gp["vram_mib"] > 0 and need > gp["vram_mib"]:
@@ -370,7 +393,19 @@ def validate(graph, check_files=True, host=None):
                 errs.append(f"speculative.{sn}: draft-dflash2 draft arch {darch!r} is not dflash")
         dctx = sp.get("draft_ctx", t["ctx"])
         dkv = kv_mib(dmeta, dmeta.get("general.architecture"), dctx, sp.get("draft_kv_type", t["kv_type"])) or 0
-        totals[t["host"]] = totals.get(t["host"], 0.0) + os.path.getsize(dp) / 2**20 + dkv  # draft weights + its KV
+        draft_mib = os.path.getsize(dp) / 2**20 + dkv  # draft weights + its KV
+        if sp["target"] in on_demand_nodes:
+            on_demand_nodes[sp["target"]] += draft_mib
+        else:
+            totals[t["host"]] = totals.get(t["host"], 0.0) + draft_mib
+    for node_name, mib in on_demand_nodes.items():
+        h = graph["nodes"][node_name]["host"]
+        on_demand[h] = max(on_demand.get(h, 0.0), mib)
+    for h, extra in on_demand.items():
+        # The swapped-in on-demand primary replaces the resident primaries of that host.
+        resident = totals.get(h, 0.0)
+        if extra > resident:
+            totals[h] = extra
     def _android_host(h):
         hh = hosts.get(h) or {}
         hos = str(hh.get("os") or "").lower()
@@ -502,7 +537,7 @@ def merge_args(base, extra):
     return out
 
 # Model roles the green-roomz graph-proxy manifest can carry (start_graph.local_topology).
-PROXY_ROUTABLE_ROLES = ("chat", "coder", "general", "reasoning")
+PROXY_ROUTABLE_ROLES = ("chat", "coder", "general", "reasoning", "vision", "omni")
 
 
 def context_target_warnings(graph):
@@ -665,6 +700,10 @@ def host_ram_mib(name, host, local=None):
         return snap, "graph snapshot"
     if not host:
         return None, f"host {name!r} not declared in graph hosts"
+    reported = host.get("reported") if isinstance(host.get("reported"), dict) else {}
+    rv = reported.get("ram_mib")
+    if host.get("allow_unmeasured_placement") is True and isinstance(rv, int) and not isinstance(rv, bool) and rv > 0:
+        return rv, "reported"
     return None, "no ram_mib snapshot and no live probe"
 
 def host_swap_total_mib():
@@ -779,7 +818,7 @@ def normalize_role(role):
 # text/vision/audio are catalog roles (phone models) and graph-facing names. They get the
 # same default as chat/coder. decision/embed/diffusion stay without that default.
 TOOL_CAPABLE_BY_TYPE = {"coder": True, "chat": True, "general": True, "reasoning": True,
-                        "text": True, "vision": True, "audio": True,
+                        "text": True, "vision": True, "audio": True, "omni": True,
                         "embed": False, "decision": False, "diffusion": False}
 
 
@@ -1125,6 +1164,42 @@ def prompt_cache_mib(graph, name):
     return configured
 
 
+def _host_sm11_vram_mib(graph, host_name):
+    host = (graph.get("hosts") or {}).get(host_name) or {}
+    for g in host.get("gpus") or []:
+        be = str(g.get("backend") or "")
+        if be.startswith("cuda-sm11") and isinstance(g.get("vram_mib"), int) and g["vram_mib"] > 0:
+            return g["vram_mib"]
+    return None
+
+
+def _apply_sm11_fit_argv(graph, node, argv):
+    """On measured legacy NVIDIA (~256 MiB), tune llama-server for SM11 plugin + constrained VRAM."""
+    off = node.get("offload") or {}
+    ngl = int(off.get("ngl") or 0)
+    if ngl <= 0 or not str(off.get("backend", "")).startswith("cuda-sm11"):
+        return
+    vram = _host_sm11_vram_mib(graph, node.get("host"))
+    if vram is None or vram > 384:
+        return
+    reserve = int(off.get("vram_reserve_mib") or 48)
+    for i, t in enumerate(argv):
+        if t == "-ngl" and i + 1 < len(argv):
+            # Graph ngl is a layer ceiling; llama-server --fit picks partial offload inside VRAM.
+            argv[i + 1] = "auto"
+            break
+    argv += [
+        "--no-kv-offload", "--no-op-offload",
+        "--fit", "on", "--fit-target", str(reserve),
+    ]
+    # Host graph may use main_gpu 1 for G84 on a dual-GPU inventory row; under nv_sglrun only
+    # the legacy CUDA device is visible and is always cuda device 0.
+    for i, t in enumerate(argv):
+        if t == "-mg" and i + 1 < len(argv):
+            argv[i + 1] = "0"
+            break
+
+
 def server_args(graph, name):
     n = graph["nodes"][name]
     kind = (graph["runtimes"].get(n["runtime"]) or {}).get("kind", "llama-server")
@@ -1138,6 +1213,10 @@ def server_args(graph, name):
     if n["parallel"] > 1:
         per_slot = n["ctx"] // n["parallel"]
         a += ["--kv-unified", "--kv-unified-per-slot", str(per_slot)]
+    if n.get("batch"):
+        a += ["-b", str(n["batch"])]
+    if n.get("ubatch"):
+        a += ["-ub", str(n["ubatch"])]
     if n["offload"]["ngl"] == 0 and is_moe_arch(m.get("arch")):
         import llama_flags
         rt = (graph.get("runtimes") or {}).get(n["runtime"]) or {}
@@ -1157,7 +1236,14 @@ def server_args(graph, name):
         sc = l.get("scale")
         a += ["--lora", lp] if sc is None or sc == 1 else ["--lora-scaled", f"{lp}:{sc:g}"]
     if n["offload"]["ngl"]: a += ["-sm", n["offload"]["split"], "-mg", str(n["offload"]["main_gpu"])]
-    if n["flash_attn"] or quantized_v_needs_fa(n): a += ["-fa", "on"]
+    _apply_sm11_fit_argv(graph, n, a)
+    vram = _host_sm11_vram_mib(graph, n.get("host"))
+    sm11_fa_off = (not n["flash_attn"] and str(n["offload"].get("backend", "")).startswith("cuda-sm11")
+                   and vram is not None and vram <= 384)
+    if sm11_fa_off:
+        a += ["-fa", "off"]
+    elif n["flash_attn"] or quantized_v_needs_fa(n):
+        a += ["-fa", "on"]
     threads = n.get("threads") or (graph.get("hosts", {}).get(n.get("host")) or {}).get("threads")
     if threads: a += ["-t", str(threads)]  # node.threads, else the host's measured threads
     cpu_moe = n["offload"]["ngl"] == 0 and is_moe_arch(m.get("arch"))
@@ -1218,6 +1304,10 @@ def server_args(graph, name):
             a += ["-md", os.path.expanduser(graph["models"][sp["draft"]]["gguf"]), "--spec-type", sp.get("spec_type", "draft-simple"),
                   "--spec-draft-n-max", str(sp["draft_max"]), "--spec-draft-n-min", str(sp["draft_min"]),
                   "--spec-draft-p-min", str(sp["p_min"]), "-ngld", str(sp.get("draft_ngl", 0))]
+            tgt = graph["nodes"].get(name) or {}
+            off = tgt.get("offload") or {}
+            if str(off.get("backend", "")).startswith("cuda-sm11") and int(sp.get("draft_ngl") or 0) == 0:
+                a += ["--spec-draft-device", "none"]
             if "draft_kv_type" in sp: a += ["-ctkd", sp["draft_kv_type"], "-ctvd", sp["draft_kv_type"]]
         elif sp["mode"] == "mtp":
             a += ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(sp.get("draft_max", 2))]

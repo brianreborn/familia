@@ -46,13 +46,38 @@ flowchart TB
 
 Reference simulator (no kmod): `gpu-legacy/nvso/tools/nvso_stage2_sim.c` implements map + post semantics against an in-memory LBA store.
 
-## Mechanism (per `MUL_MAT` tile)
+## Mapping (hybrid)
 
-1. **Weights stay host- or NVM-mapped** (Stage 0; see [LAYER.md](./LAYER.md)).
+An SM11 buffer is not required to be one full `cuMemAlloc`. Mapping is a strategy, not a single hard rule. `SM11_HVVVRAM_MAP` selects the strategy:
+
+| Mode | Rule |
+|------|------|
+| `hybrid` (default) | Mix mappings. A size-only buffer is device-mapped when it fits free VRAM after `SM11_VRAM_RESERVE_MIB` (default 16); otherwise it is host-backed. `alloc_buffer_n` may split one weight set into a device buffer plus a host-backed HVVRAM buffer. |
+| `device` | Every SM11 buffer is a full VRAM mapping, and alloc fails if that mapping does not fit. |
+| `host` | Host-back SM11 buffers and stage touched spans. |
+
+Hybrid packing for `alloc_buffer_n`:
+
+1. If the whole tensor set fits the device budget, every tensor may stay on device, including tall row tables.
+2. If the set does not fit, tall tables (`ne[1] >= 32768`, at least 1 MiB) go host first. `GET_ROWS` then touches only selected rows, so unused rows stay off the GPU. DFlash2 selector tables are this shape.
+3. Remaining tensors pack onto device until the budget is used; overflow host-backs.
+4. A device-group `cuMemAlloc` miss falls back to host-backed HVVRAM for that group.
+
+ggml still gives each buffer one base pointer, so mixed placement uses a multi-buffer. The SM11 buffer type stays a device buft; host-backed status is per buffer. Whole-tensor GPU upload is used only when that span fits free VRAM. Larger host tensors stay on the row or tile path.
+
+Host-backed storage is an anonymous `mmap`. Load writes only the tensor bytes that exist. GPU residency is a cache of **touched** spans (`SM11_HVVVRAM_CACHE_MIB`, default 64): a `GET_ROWS` row, a `MUL_MAT` weight that fits, or another op's tensor. Unused pages and rows stay unmapped on the GPU. If a touched span does not fit the cache, that op stages through the arena.
+
+`get_max_size` is `SIZE_MAX` while HVVRAM is enabled, so a 262 MiB draft allocation is not rejected for exceeding 255 MiB VRAM.
+
+DEBUG builds (`NDEBUG` unset) account guard pages and one guard row after each tensor. Those guards are never allocated as usable storage: host mappings `mprotect` them `PROT_NONE`, and device packing counts them against the VRAM budget without `cuMemAlloc`. An overrun then faults or fails a range check instead of silently landing in the next tensor. Release builds omit the guards.
+
+## Mechanism (per touched tile)
+
+1. **Weights stay host- or NVM-mapped** when the buffer is HVVRAM-backed (Stage 0; see [LAYER.md](./LAYER.md)). Device-mapped tensors keep their VRAM pointers.
 2. **`nvso_client`** ensures domain + queue export + NVM map (`SM11_NVSO=1` default on FreeBSD).
-3. Each tile: **`NVSO_TILE_PIN`** wires the host pages, then **`NVGPU_DMA_POST`** records the H2D descriptor.
+3. Each staged tile: **`NVSO_TILE_PIN`** wires the host pages, then **`NVGPU_DMA_POST`** records the H2D descriptor.
 4. **Soft kmod today:** pin keeps pages resident; DMA post sets `NVSO_POST_SOFT`; **physical copy** is CUDA H2D. Then **`NVSO_TILE_UNPIN`**.
-5. PTX matmul runs on the GPU arena (`SM11_ARENA_MIB`, default 192). Host-backed `MUL_MAT` weights are tiled this way.
+5. PTX runs on the resident span or the GPU arena (`SM11_ARENA_MIB`, default 192). Host-backed `MUL_MAT`, `GET_ROWS`, and the other DFlash2 ops stage only the bytes they touch.
 
 Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 
@@ -61,6 +86,8 @@ Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 | `blocks_staged` | Tiles staged to GPU arena |
 | `bytes_staged` | Bytes copied (CUDA path) |
 | `prefetch_hits` | Software prefetch hits |
+| `resident_hits` | Touched spans already in the GPU cache |
+| `cache_used` | Bytes currently held for touched spans |
 | `stall_ms` | Host/SSD wait before copy |
 
 Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`).
@@ -72,7 +99,10 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | `SM11_NVSO` | `1` on FreeBSD, else `0` | Use `/dev/nvso0` ioctl path for tiles |
 | `NVSO_DEVICE` | `/dev/nvso0` | nvso control device |
 | `NVSO_LBA_COUNT` | large | Exported queue window (bytes/512 LBA geometry) |
-| `SM11_HVVVRAM` | `1` | Staged matvec when weight cache misses |
+| `SM11_HVVVRAM` | `1` | Hybrid HVVRAM mapping and staged ops when a span is not device-resident |
+| `SM11_HVVVRAM_MAP` | `hybrid` | `hybrid`, `device`, or `host` |
+| `SM11_HVVVRAM_CACHE_MIB` | `64` | GPU cache of touched host spans |
+| `SM11_VRAM_RESERVE_MIB` | `16` | Free VRAM kept for compute when deciding a device mapping |
 | `SM11_ARENA_MIB` | `192` | GPU arena size |
 | `SM11_PAGER_PREFETCH` | `1` | `__builtin_prefetch` on next host tile |
 | `SM11_PAGER_TIMING_PAD` | `0` | Research timing pad |

@@ -378,6 +378,14 @@ def compile_config(doc, base_dir=".", graph=None, here=None):
                 continue
             cfg["refused_routes"][r] = str(e)   # graph alias to a planned/slash-only node: 409, not dropped
     cfg["routes"] = routes
+    cfg["residency"] = doc.get("residency") if isinstance(doc.get("residency"), dict) else None
+    cfg["auto_route"] = bool(doc.get("auto_route")) or cfg["residency"] is not None
+    if not cfg["auto_route"] and graph is not None and doc.get("auto_route") is not False:
+        roles = set()
+        for n in (graph.get("nodes") or {}).values():
+            if isinstance(n, dict) and n.get("status") == "active":
+                roles.add(n.get("role"))
+        cfg["auto_route"] = bool(roles & {"vision", "omni"}) and bool(roles & {"coder", "chat", "general"})
     _check_cycles(cfg)
     for r, rt in routes.items():   # kinds must agree; chains/routers are chat only
         kinds = {cfg["nodes"][n]["kind"] for n in _leaf_nodes(cfg, r)}
@@ -812,14 +820,306 @@ def _raise_if_overflow(res, ref):
                        node=ref, n_prompt_tokens=up.get("n_prompt_tokens"), n_ctx=up.get("n_ctx"))
 
 
+_IMAGE_TYPES = {"image", "image_url", "input_image", "video", "video_url", "input_video"}
+_AUDIO_TYPES = {"audio", "audio_url", "input_audio", "input_audio_url"}
+_AGENTIC_RE = re.compile(
+    r"\b(agentic|coding|codebase|refactor|implement|compile|compiler|pull request|unit test|"
+    r"stack trace|traceback|bugfix|bug fix|source code|debug|patch|"
+    r"write (a |an |the )?(\w+ )?(function|script|patch|program|class|test)|"
+    r"fix (the |this )?(\w+ )?(bug|test|build)|shell command|terminal|"
+    r"python|javascript|typescript|rust|golang|c\+\+)\b", re.I)
+_STEM_RE = re.compile(
+    r"\b(math|mathematics|science|scientific|equation|theorem|prove|proof|integral|derivative|"
+    r"physics|chemistry|biology|calculus|algebra|geometry|hypothesis)\b", re.I)
+
+
+def request_modalities(body):
+    """Return (has_image, has_audio) for an OpenAI-style chat body."""
+    image = audio = False
+    def walk(obj):
+        nonlocal image, audio
+        if isinstance(obj, dict):
+            kind = str(obj.get("type") or "").lower()
+            if kind in _IMAGE_TYPES or "image_url" in obj or "input_image" in obj or "video_url" in obj:
+                image = True
+            if kind in _AUDIO_TYPES or "input_audio" in obj or "audio_url" in obj:
+                audio = True
+            for v in obj.values():
+                walk(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                walk(v)
+    if isinstance(body, dict):
+        walk(body.get("messages") or [])
+        if body.get("images"):
+            image = True
+        if body.get("audio"):
+            audio = True
+    return image, audio
+
+
+def request_is_agentic(body):
+    """Agentic coding workload: tool use, or a coding request."""
+    if not isinstance(body, dict):
+        return False
+    if body.get("tools") or body.get("tool_choice") not in (None, "none"):
+        return True
+    for m in body.get("messages") or []:
+        if not isinstance(m, dict):
+            continue
+        if m.get("role") in ("tool", "function") or m.get("tool_calls") or m.get("function_call"):
+            return True
+    text = _last_user(body) if isinstance(body.get("messages"), list) else ""
+    if _AGENTIC_RE.search(text or ""):
+        return True
+    return False
+
+
+def _route_role(cfg, name):
+    """Role of a router route: coder, chat, vision, omni, or ''."""
+    rt = (cfg.get("routes") or {}).get(name)
+    if not rt:
+        return ""
+    leaves = []
+    try:
+        leaves = _leaf_nodes(cfg, name)
+    except Exception:
+        leaves = []
+    graph = cfg.get("graph") or {}
+    gnodes = graph.get("nodes") or {}
+    members = ((cfg.get("residency") or {}).get("members") or {})
+    for leaf in leaves or [name]:
+        if leaf in members:
+            return members[leaf].get("role") or ""
+        node = cfg.get("nodes", {}).get(leaf) or {}
+        port = node.get("port")
+        for spec in members.values():
+            if spec.get("port") == port and spec.get("role"):
+                return spec["role"]
+        gname = leaf
+        if gname not in gnodes and gname.endswith("--node"):
+            gname = gname[:-6]
+        if gname in gnodes:
+            role = (gnodes[gname] or {}).get("role") or ""
+            if role:
+                return "chat" if role == "general" else role
+        model = str(node.get("model") or "")
+        if "omni" in model:
+            return "omni"
+        if "vl" in model:
+            return "vision"
+    if name in ("coder", "chat", "vision", "omni"):
+        return name
+    if name in ("general",):
+        return "chat"
+    if name in ("vl",):
+        return "vision"
+    return ""
+
+
+def _role_route(cfg, role):
+    """A routable route whose target has this role, preferring the role's own name."""
+    routes = cfg.get("routes") or {}
+    names = [role]
+    if role == "chat":
+        names.append("general")
+    if role == "vision":
+        names.append("vl")
+    for n in names:
+        if n in routes and n not in (cfg.get("refused_routes") or {}):
+            return n
+    for n in routes:
+        if n in (cfg.get("refused_routes") or {}):
+            continue
+        if _route_role(cfg, n) == role:
+            return n
+    return None
+
+
+def auto_route_name(cfg, name, body):
+    """Pick the small-install role for this request.
+
+    Audio (alone or with an image) goes to Omni. An image goes to VL.
+    Agentic coding goes to coder. Math, science, and other text go to chat/general.
+    An explicit multimodal route is kept for text-only requests.
+    """
+    if not cfg.get("auto_route"):
+        return name
+    current = _route_role(cfg, name)
+    image, audio = request_modalities(body)
+    if audio:
+        return _role_route(cfg, "omni") or name
+    if image:
+        return _role_route(cfg, "vision") or _role_route(cfg, "omni") or name
+    if current in ("vision", "omni"):
+        return name
+    if current not in ("coder", "chat", "general") and name not in ("auto", "default", ""):
+        return name
+    text = ""
+    try:
+        text = _last_user(body) or ""
+    except Exception:
+        text = ""
+    if request_is_agentic(body) and not _STEM_RE.search(text):
+        return _role_route(cfg, "coder") or name
+    if _STEM_RE.search(text):
+        return _role_route(cfg, "chat") or name
+    if name in ("auto", "default", ""):
+        return _role_route(cfg, "chat") or _role_route(cfg, "coder") or name
+    if current == "coder":
+        # Plain text on the coder route is math/science/else unless it is an agentic coding turn.
+        return _role_route(cfg, "chat") or name
+    return name
+
+
+class _Residency:
+    """Swap the selected small-install primary in and stop its siblings."""
+
+    def __init__(self, plan):
+        self.plan = plan or {}
+        self.lock = threading.Lock()
+        self.procs = {}
+
+    def _alive(self, port):
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", int(port), timeout=1)
+            c.request("GET", "/health")
+            r = c.getresponse()
+            r.read()
+            c.close()
+            return r.status < 500
+        except Exception:
+            return False
+
+    def _state(self):
+        path = self.plan.get("state")
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        except Exception:
+            return {}
+
+    def _save(self, state):
+        path = self.plan.get("state")
+        if not path:
+            return
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(state, fh)
+        os.replace(tmp, path)
+
+    def ensure(self, graph_node):
+        members = self.plan.get("members") or {}
+        if graph_node not in members:
+            return
+        with self.lock:
+            target = members[graph_node]
+            if self._alive(target["port"]):
+                return
+            state = self._state()
+            evicted = set(state.get("evicted") or [])
+            for other, spec in members.items():
+                if other == graph_node:
+                    continue
+                if not self._alive(spec["port"]) and other not in self.procs:
+                    continue
+                self._stop(other, spec)
+                evicted.add(other)
+            evicted.discard(graph_node)
+            self._start(graph_node)
+            state["evicted"] = sorted(evicted)
+            state["active"] = graph_node
+            state["pids"] = [p.pid for p in self.procs.values() if p.poll() is None]
+            self._save(state)
+            deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "180"))
+            while time.time() < deadline:
+                if self._alive(target["port"]):
+                    return
+                proc = self.procs.get(graph_node)
+                if proc is not None and proc.poll() is not None:
+                    raise RouteError(503, f"node {graph_node} exited while swapping in", node=graph_node)
+                time.sleep(0.5)
+            raise RouteError(503, f"node {graph_node} did not become ready after swap", node=graph_node)
+
+    def _stop(self, name, spec):
+        import signal
+        proc = self.procs.pop(name, None)
+        if proc is not None and proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except Exception:
+                proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except Exception:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except Exception:
+                    proc.kill()
+            return
+        # The resident node was started by familia start. Stop whoever holds the port.
+        port = int(spec["port"])
+        try:
+            out = subprocess_out(["sh", "-c",
+                "for p in $(pgrep -f 'llama-server' || true); do "
+                "tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- '--port %d' && echo $p; done" % port])
+        except Exception:
+            out = ""
+        for pid in out.split():
+            try:
+                pid = int(pid)
+                try:
+                    os.killpg(os.getpgid(pid), signal.SIGTERM)
+                except Exception:
+                    os.kill(pid, signal.SIGTERM)
+            except Exception:
+                pass
+        deadline = time.time() + 15
+        while time.time() < deadline and self._alive(port):
+            time.sleep(0.2)
+
+    def _start(self, name):
+        import subprocess
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env = dict(os.environ)
+        env["FAMILIA_GRAPH"] = self.plan.get("graph") or os.path.join(root, "graph.yaml")
+        env["FAMILIA_HOST"] = self.plan.get("host") or env.get("FAMILIA_HOST", "")
+        proc = subprocess.Popen(
+            ["sh", os.path.join(root, "scripts", "serve.sh"), name],
+            cwd=root, env=env, start_new_session=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self.procs[name] = proc
+
+
+def subprocess_out(argv):
+    import subprocess
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return ""
+
+
 class Router:
     def __init__(self, cfg, handoff=kv_handoff_to):
         self.cfg = cfg
         self.handoff = handoff
         self._turns = {}
+        self.residency = _Residency(cfg.get("residency")) if cfg.get("residency") else None
 
     def node(self, n):
         return self.cfg["nodes"][n]
+
+    def _graph_node(self, ref, n):
+        members = (self.cfg.get("residency") or {}).get("members") or {}
+        if ref in members:
+            return ref
+        if ref.endswith("--node") and ref[:-6] in members:
+            return ref[:-6]
+        for name, spec in members.items():
+            if spec.get("port") == n.get("port"):
+                return name
+        return None
 
     def run(self, ref, path, body, trail, stream_to=None, agentic=True):
         """Resolve ref (route or node) and serve. Returns (status, headers, raw, node_name).
@@ -828,6 +1128,10 @@ class Router:
                                               and self.cfg["routes"][ref]["nodes"] == [ref] and ref in self.cfg["nodes"]):
             return self.route(ref, path, body, trail, stream_to)
         n = self.node(ref)
+        if self.residency is not None and not n.get("remote"):
+            gname = self._graph_node(ref, n)
+            if gname:
+                self.residency.ensure(gname)
         if agentic and path == "/v1/chat/completions" and tool_loop.wants_loop(n.get("agent_loop"), body):
             return self._agentic(ref, n, path, body, stream_to)
         tgt = self.cfg["nodes"].get(n.get("handoff_to") or "")
@@ -1173,6 +1477,10 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                 self.close_connection = True
                 return self._err(400, "request body must be a JSON object")
             name = str(body.get("model") or "").strip()
+            if cfg.get("auto_route") and (name in cfg["routes"] or name in ("auto", "default", "")):
+                chosen = auto_route_name(cfg, name, body)
+                if chosen and chosen in cfg["routes"]:
+                    name = chosen
             if name in cfg["refused_routes"]:
                 return self._err(409, cfg["refused_routes"][name], route=name)
             if name not in cfg["routes"]:

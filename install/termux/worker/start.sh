@@ -15,9 +15,11 @@ have termux-wake-lock && termux-wake-lock || warn "no termux-wake-lock; Android 
 
 NAME=$(host_name_resolve) || die "worker name unknown; run setup.sh or pass --name once"
 TEXT_PORT=$(fw_text_port)
+CHAT_PORT=$(fw_chat_port)
 VIS_PORT=$(fw_vision_port "$NAME")
 AUD_PORT=$(fw_audio_port "$NAME")
-for _p in "$TEXT_PORT" "$VIS_PORT" "$AUD_PORT"; do
+OMNI_PORT=$(fw_omni_port "$NAME")
+for _p in "$TEXT_PORT" "$CHAT_PORT" "$VIS_PORT" "$OMNI_PORT"; do
   if fw_port_reserved "$_p"; then
     die "port $_p is reserved; set FW_PORT / FW_VISION_PORT / FW_AUDIO_PORT"
   fi
@@ -54,8 +56,10 @@ wait_healthy() {
 script_for() {
   case "$1" in
     minicpm5) echo "$SWARM_DIR/serve-text-minicpm5.sh" ;;
-    lfm3) echo "$SWARM_DIR/serve-text-lfm3.sh" ;;
+    lfm3|lfm3coder) echo "$SWARM_DIR/serve-coder.sh" ;;
+    lfm3chat) echo "$SWARM_DIR/serve-chat.sh" ;;
     lfm3vl) echo "$SWARM_DIR/serve-vision.sh" ;;
+    lfm3omni) echo "$SWARM_DIR/serve-omni.sh" ;;
     lfm3audio) echo "$SWARM_DIR/serve-audio.sh" ;;
     *) echo "$SWARM_DIR/serve-$1.sh" ;;
   esac
@@ -63,8 +67,10 @@ script_for() {
 
 port_for() {
   case "$1" in
-    minicpm5|lfm3) echo "$TEXT_PORT" ;;
+    minicpm5|lfm3|lfm3coder) echo "$TEXT_PORT" ;;
+    lfm3chat) echo "$CHAT_PORT" ;;
     lfm3vl) echo "$VIS_PORT" ;;
+    lfm3omni) echo "$OMNI_PORT" ;;
     lfm3audio) echo "$AUD_PORT" ;;
     *) return 1 ;;
   esac
@@ -72,8 +78,10 @@ port_for() {
 
 pidfile_for() {
   case "$1" in
-    minicpm5|lfm3) echo "$FW_STATE/llama.pid" ;;
+    minicpm5|lfm3|lfm3coder) echo "$FW_STATE/llama.pid" ;;
+    lfm3chat) echo "$FW_STATE/chat.pid" ;;
     lfm3vl) echo "$FW_STATE/vision.pid" ;;
+    lfm3omni) echo "$FW_STATE/omni.pid" ;;
     lfm3audio) echo "$FW_STATE/audio.pid" ;;
     *) echo "$FW_STATE/$1.pid" ;;
   esac
@@ -81,8 +89,10 @@ pidfile_for() {
 
 log_for() {
   case "$1" in
-    minicpm5|lfm3) echo "$SWARM_DIR/logs/llama-text.log" ;;
+    minicpm5|lfm3|lfm3coder) echo "$SWARM_DIR/logs/llama-text.log" ;;
+    lfm3chat) echo "$SWARM_DIR/logs/llama-chat.log" ;;
     lfm3vl) echo "$SWARM_DIR/logs/llama-vision.log" ;;
+    lfm3omni) echo "$SWARM_DIR/logs/llama-omni.log" ;;
     lfm3audio) echo "$SWARM_DIR/logs/llama-audio.log" ;;
     *) echo "$SWARM_DIR/logs/llama-$1.log" ;;
   esac
@@ -178,8 +188,10 @@ printf '%s\n' "$VISION" > "$FW_STATE/vision"
 printf '%s\n' "$AUDIO" > "$FW_STATE/audio"
 printf '%s\n' "${AVAIL:--}" > "$FW_STATE/mem-mib"
 printf '%s\n' "$TEXT_PORT" > "$FW_STATE/text-port"
+printf '%s\n' "$CHAT_PORT" > "$FW_STATE/chat-port"
 printf '%s\n' "$VIS_PORT" > "$FW_STATE/vision-port"
 printf '%s\n' "$AUD_PORT" > "$FW_STATE/audio-port"
+printf '%s\n' "$OMNI_PORT" > "$FW_STATE/omni-port"
 printf '%s\n' "$PRELOAD" > "$FW_STATE/preload"
 printf '%s\n' "$MMAX" > "$FW_STATE/models-max"
 printf '%s\n' "$(sidecar_budget_mib)" > "$FW_STATE/sidecar-budget"

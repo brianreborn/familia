@@ -225,7 +225,48 @@ elif [ "$UNINSTALL" != 1 ] && [ -f "$PREFIX/repo/scripts/sync_pins.py" ]; then
   python3 "$PREFIX/repo/scripts/sync_pins.py" --root "$PREFIX/repo" --install-hooks || true
 fi
 
-# 2. llama.cpp CPU runtime, sha256 verified against the release API digest
+# miryam's Intel iGPU is Vulkan. Build llama.cpp on miryam itself with GPU=vulkan.
+_familia_miryam_vulkan() {
+  _mh=$(hostname 2>/dev/null || true)
+  _mh=${_mh%%.*}
+  [ "$_mh" = miryam ] || [ "${FAMILIA_HOST:-}" = miryam ] || [ "${FORCE_HOST:-}" = miryam ]
+}
+if [ "$RUNTIME" = 1 ] && [ "$(uname -s)" = Linux ] && _familia_miryam_vulkan; then
+  _src=""
+  for _c in "$PREFIX/repo/code-bootstraps-llama.cpp" "$PREFIX/src/code-bootstraps-llama.cpp" "$PREFIX/code-bootstraps-llama.cpp"; do
+    [ -f "$_c/scripts/build-linux.sh" ] && { _src=$_c; break; }
+  done
+  if [ -n "$_src" ]; then
+    _gpu=${FAMILIA_BACKEND:-${GPU:-vulkan}}
+    [ "$_gpu" = auto ] && _gpu=vulkan
+    say "miryam: building llama.cpp natively with GPU=$_gpu"
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] GPU=$_gpu BUILD=1 sh $_src/scripts/build-linux.sh"
+    else
+      (
+        cd "$_src"
+        FAMILIA_BACKEND="$_gpu" GPU="$_gpu" BUILD=1 sh scripts/build-linux.sh
+      ) || die "miryam llama.cpp GPU=$_gpu build failed"
+      . "$_src/config/llama-pin.env"
+      _bdir="$_src/build-linux-$(uname -m)-${_gpu}-$LLAMA_TAG"
+      [ -x "$_bdir/bin/llama-server" ] || die "miryam GPU build did not produce $_bdir/bin/llama-server"
+      if [ "$_gpu" = vulkan ]; then
+        ls "$_bdir"/bin/libggml-vulkan.so* >/dev/null 2>&1 || \
+          LD_LIBRARY_PATH="$_bdir/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$_bdir/bin/llama-server" --list-devices 2>&1 | grep -qi vulkan || \
+          die "miryam llama.cpp build has no Vulkan backend"
+      fi
+      mkdir -p "$BIN_DIR" "$PREFIX/runtime/current"
+      ln -sfn "$_bdir/bin/llama-server" "$BIN_DIR/llama-server"
+      ln -sfn "$_bdir/bin/llama-server" "$PREFIX/runtime/current/llama-server"
+    fi
+    RUNTIME=0
+  else
+    ASSET_RE='bin-ubuntu-vulkan-x64\.(tar\.gz|zip)$'
+    say "miryam: no llama.cpp source checkout; selecting the Vulkan runtime asset"
+  fi
+fi
+
+# 2. llama.cpp runtime, sha256 verified against the release API digest
 if [ "$RUNTIME" = 1 ] && [ "$CHANNEL" = stable ] && [ "$BUILD_SET" = 0 ]; then
   if [ -f "$PREFIX/repo/scripts/channel.py" ]; then
     BUILD=$(python3 "$PREFIX/repo/scripts/channel.py" resolve llama.cpp --asset-re "$ASSET_RE") ||

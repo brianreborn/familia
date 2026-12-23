@@ -73,16 +73,34 @@ home.models.stop|models|Home: stop models (--apply)|item:home.models.stop
 home.models.status|models|Home: models status|item:home.models.status
 home.talk|models|Talk to the protomodel|item:home.talk
 home.find-models|models|Find more models|item:home.find-models
-node.vulkan-igpu-decision|models|node vulkan-igpu-decision (decision on miryam)|graph:nodes.vulkan-igpu-decision
-node.vulkan-handset-decision|models|node vulkan-handset-decision (decision on phone7)|graph:nodes.vulkan-handset-decision
-node.vulkan-handset-general|models|node vulkan-handset-general (general on phone8)|graph:nodes.vulkan-handset-general
-node.lfm3-vision-chat-1|models|node lfm3-vision-chat-1 (image chat on galaxy1)|graph:nodes.lfm3-vision-chat-1
-node.lfm3-vision-chat-2|models|node lfm3-vision-chat-2 (image chat on galaxy2)|graph:nodes.lfm3-vision-chat-2
-node.coder|models|node coder (coder on miryam)|graph:nodes.coder
-node.embed|models|node embed (embed on miryam)|graph:nodes.embed
-node.freebsd-coder|models|node freebsd-coder (small FreeBSD coder)|graph:nodes.freebsd-coder
-node.dogfood-decision|models|node dogfood-decision (decision on box)|graph:nodes.dogfood-decision
-node.dogfood-coder|models|node dogfood-coder (coder on box)|graph:nodes.dogfood-coder
+node.coder|models|node coder (LFM3 coder on miryam)|graph:nodes.coder
+node.laptop-chat|models|node laptop-chat (LFM3 chat on miryam)|graph:nodes.laptop-chat
+node.laptop-vision|models|node laptop-vision (LFM3-VL on miryam)|graph:nodes.laptop-vision
+node.laptop-omni|models|node laptop-omni (LFM3-Omni on miryam)|graph:nodes.laptop-omni
+node.freebsd-coder|models|node freebsd-coder (LFM3 coder on angel)|graph:nodes.freebsd-coder
+node.freebsd-chat|models|node freebsd-chat (LFM3 chat on angel)|graph:nodes.freebsd-chat
+node.freebsd-vision|models|node freebsd-vision (LFM3-VL on angel)|graph:nodes.freebsd-vision
+node.freebsd-omni|models|node freebsd-omni (LFM3-Omni on angel)|graph:nodes.freebsd-omni
+node.unmeasured-coder|models|node unmeasured-coder (LFM3 coder on godslove)|graph:nodes.unmeasured-coder
+node.unmeasured-chat|models|node unmeasured-chat (LFM3 chat on godslove)|graph:nodes.unmeasured-chat
+node.unmeasured-vision|models|node unmeasured-vision (LFM3-VL on godslove)|graph:nodes.unmeasured-vision
+node.unmeasured-omni|models|node unmeasured-omni (LFM3-Omni on godslove)|graph:nodes.unmeasured-omni
+node.dogfood-coder|models|node dogfood-coder (LFM3 coder on box)|graph:nodes.dogfood-coder
+node.dogfood-chat|models|node dogfood-chat (LFM3 chat on box)|graph:nodes.dogfood-chat
+node.dogfood-vision|models|node dogfood-vision (LFM3-VL on box)|graph:nodes.dogfood-vision
+node.dogfood-omni|models|node dogfood-omni (LFM3-Omni on box)|graph:nodes.dogfood-omni
+node.bigram-coder|models|node bigram-coder (LFM3 coder on centos10-bigram)|graph:nodes.bigram-coder
+node.bigram-chat|models|node bigram-chat (LFM3 chat on centos10-bigram)|graph:nodes.bigram-chat
+node.bigram-vision|models|node bigram-vision (LFM3-VL on centos10-bigram)|graph:nodes.bigram-vision
+node.bigram-omni|models|node bigram-omni (LFM3-Omni on centos10-bigram)|graph:nodes.bigram-omni
+node.handset-coder|models|node handset-coder (LFM3 coder on galaxy1)|graph:nodes.handset-coder
+node.handset-chat|models|node handset-chat (LFM3 chat on galaxy1)|graph:nodes.handset-chat
+node.lfm3-vision-chat-1|models|node lfm3-vision-chat-1 (LFM3-VL on galaxy1)|graph:nodes.lfm3-vision-chat-1
+node.handset-omni|models|node handset-omni (LFM3-Omni on galaxy1)|graph:nodes.handset-omni
+node.handset2-coder|models|node handset2-coder (LFM3 coder on galaxy2)|graph:nodes.handset2-coder
+node.handset2-chat|models|node handset2-chat (LFM3 chat on galaxy2)|graph:nodes.handset2-chat
+node.lfm3-vision-chat-2|models|node lfm3-vision-chat-2 (LFM3-VL on galaxy2)|graph:nodes.lfm3-vision-chat-2
+node.handset2-omni|models|node handset2-omni (LFM3-Omni on galaxy2)|graph:nodes.handset2-omni
 node.fleet-guardian|models|node fleet-guardian (guardian on miryam)|graph:nodes.fleet-guardian
 node.freebsd-guardian|models|node freebsd-guardian (guardian on angel)|graph:nodes.freebsd-guardian
 

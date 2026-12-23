@@ -46,7 +46,7 @@ OBSOLETE_HOST_KINDS = {
 # Overrides: host notes, generate_graph --set, host-overrides.yaml, explicit nodes in graph.yaml.
 DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
     "phone": {
-        "roles": ["decision", "general", "chat"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 5120,
         "transports": ["ssh"],
         "offload_prefer": "vulkan",
@@ -59,7 +59,7 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         ),
     },
     "tablet": {
-        "roles": ["decision", "chat", "general"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 4096,
         "transports": ["ssh", "local"],
         "offload_prefer": "vulkan",
@@ -68,25 +68,25 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "notes": "Phone-class stack with slightly larger ctx budget; still one heavy job at a time.",
     },
     "watch": {
-        "roles": ["decision"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 768,
         "transports": ["ssh"],
         "offload_prefer": "none",
         "ctx_bias": "tiny",
         "parallel_bias": 1,
-        "notes": "Wearable edge: single tiny decision model; no coder/embed by default.",
+        "notes": "Wearable edge: small LFM3 coder, chat/general, VL, and Omni.",
     },
     "laptop": {
-        "roles": ["coder", "chat", "embed"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 3072,
         "transports": ["local", "ssh"],
         "offload_prefer": "auto",
         "ctx_bias": "medium",
         "parallel_bias": 1,
-        "notes": "Dev laptop (e.g. miryam): coder+chat+embed; never pack RAM (docs/ram-safety.md).",
+        "notes": "Dev laptop (e.g. miryam): LFM3 coder, chat/general, VL, and Omni; never pack RAM (docs/ram-safety.md).",
     },
     "notebook": {
-        "roles": ["coder", "chat", "embed"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 3072,
         "transports": ["local", "ssh"],
         "offload_prefer": "auto",
@@ -95,7 +95,7 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "notes": "Thin/portable PC — same starter shape as laptop; tune reserve after measure.",
     },
     "desktop": {
-        "roles": ["coder", "chat", "embed", "guardian"],
+        "roles": ["coder", "chat", "vision", "omni", "guardian"],
         "reserve_ram_mib": 4096,
         "transports": ["local", "ssh"],
         "offload_prefer": "auto",
@@ -107,7 +107,7 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         ),
     },
     "1U": {
-        "roles": ["coder", "chat", "embed", "guardian"],
+        "roles": ["coder", "chat", "vision", "omni", "guardian"],
         "reserve_ram_mib": 6144,
         "transports": ["ssh", "local"],
         "offload_prefer": "auto",
@@ -116,7 +116,7 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "notes": "Small rack server: same roles as desktop with higher reserve and SSH-first mesh.",
     },
     "2U": {
-        "roles": ["coder", "chat", "embed", "reasoning", "guardian"],
+        "roles": ["coder", "chat", "vision", "omni", "reasoning", "guardian"],
         "reserve_ram_mib": 8192,
         "transports": ["ssh", "local", "nfs"],
         "offload_prefer": "auto",
@@ -125,7 +125,7 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "notes": "Medium server: add reasoning; more parallel slots; shared storage optional.",
     },
     "3U": {
-        "roles": ["coder", "chat", "embed", "reasoning", "vision", "guardian"],
+        "roles": ["coder", "chat", "vision", "omni", "reasoning", "guardian"],
         "reserve_ram_mib": 12288,
         "transports": ["ssh", "local", "nfs", "zfs"],
         "offload_prefer": "auto",
@@ -134,34 +134,34 @@ DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
         "notes": "Large server: broad role set; fleet hub / agency host candidate.",
     },
     "console": {
-        "roles": ["chat", "decision", "vision"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 4096,
         "transports": ["local"],
         "offload_prefer": "auto",
         "ctx_bias": "medium",
         "parallel_bias": 1,
-        "notes": "Living-room / game console class: chat+decision+vision; coder not default.",
+        "notes": "Living-room / game console class: small LFM3 coder, chat/general, VL, and Omni.",
     },
     "appliance": {
-        "roles": ["decision", "guardian"],
+        "roles": ["coder", "chat", "vision", "omni", "guardian"],
         "reserve_ram_mib": 2048,
         "transports": ["local"],
         "offload_prefer": "none",
         "ctx_bias": "short",
         "parallel_bias": 1,
         "notes": (
-            "Dedicated appliance (NAS, filter, lab gadget): minimal decision + guardian "
+            "Dedicated appliance (NAS, filter, lab gadget): small LFM3 stack + guardian "
             "seatbelts; default-deny beyond owned fleet — protect home appliances from accidental scans."
         ),
     },
     "drone": {
-        "roles": ["decision"],
+        "roles": ["coder", "chat", "vision", "omni"],
         "reserve_ram_mib": 1024,
         "transports": ["ssh"],
         "offload_prefer": "none",
         "ctx_bias": "tiny",
         "parallel_bias": 1,
-        "notes": "Air/edge vehicle: tiny on-board decision only; telemetry via SSH/mesh, no heavy stack.",
+        "notes": "Air/edge vehicle: small LFM3 coder, chat/general, VL, and Omni; telemetry via SSH/mesh.",
     },
     "unknown": {
         "roles": [],

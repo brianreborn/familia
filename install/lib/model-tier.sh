@@ -127,7 +127,8 @@ sidecar_budget_mib() {
   if [ -n "${FW_SIDECAR_BUDGET_MIB:-}" ]; then echo "$FW_SIDECAR_BUDGET_MIB"; return; fi
   awk -F'\t' '
     /^#/ || NF<10 {next}
-    $3=="sidecar" { s+=($10+0); n++ }
+    # A draft sidecar is swapped with its text primary, so it is not an always-resident sidecar.
+    $3=="sidecar" && $2!="draft" { s+=($10+0); n++ }
     END {
       floor=256
       if (s<floor) s=floor
@@ -147,7 +148,7 @@ primary_budget_mib() {
 # How many of (default text, vl, audio) fit in the primary budget, in that order.
 # LFM3 text is not preloaded (explicit ask only).
 _primary_order() {
-  echo "$(default_text_key) lfm3vl lfm3audio"
+  echo "$(default_text_key) lfm3chat lfm3vl lfm3omni"
 }
 
 models_max() {
@@ -294,7 +295,7 @@ _FW_SERVER_TOOLS="read_file,file_glob_search,grep_search,exec_shell_command,writ
 
 tools_flags() {
   # tools_flags KEY [BIND]
-  # Catalog roles text, vision, and audio get the full server-tools grant on a
+  # Catalog roles text, coder, chat, vision, audio, and omni get the full server-tools grant on a
   # loopback bind. The catalog key is the role, so this does not read FAMILIA_NODE_TYPE.
   # Router and any other role get no grant. A non-loopback bind gets no grant.
   _bind=${2:-127.0.0.1}
@@ -304,7 +305,7 @@ tools_flags() {
   esac
   _role=$(model_field "$1" role) || return 0
   case "$_role" in
-    text|vision|audio) printf '%s\n' "--tools $_FW_SERVER_TOOLS" ;;
+    text|coder|chat|vision|audio|omni) printf '%s\n' "--tools $_FW_SERVER_TOOLS" ;;
   esac
 }
 
@@ -328,6 +329,8 @@ fw_port_reserved() {
 }
 
 fw_text_port() { echo "${FW_PORT:-18114}"; }
+fw_chat_port() { echo "${FW_CHAT_PORT:-18115}"; }
+fw_omni_port() { fw_audio_port "${1:-}"; }
 fw_vision_port() {
   [ -n "${FW_VISION_PORT:-}" ] && { echo "$FW_VISION_PORT"; return; }
   case "${1:-}" in galaxy2) echo 18112 ;; *) echo 18110 ;; esac
@@ -341,8 +344,8 @@ url_is_loopback() {
   printf '%s' "$1" | grep -Eq '^https?://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/?$'
 }
 
-# Install order: default text first, then LFM3 text, VL, audio. Sidecars are not downloaded.
-stack_install_order() { echo "$(default_text_key) lfm3 lfm3vl lfm3audio"; }
+# Install order: default text first, then LFM3 text, DFlash2 draft, VL, Omni.
+stack_install_order() { echo "$(default_text_key) lfm3 lfm3coder lfm3chat lfm3dflash2 lfm3vl lfm3omni"; }
 
 # Compat wrappers (old drop-tier names). Prefer preload_primaries / swap_plan.
 stack_need_mib() {
@@ -437,13 +440,15 @@ profile_args() {
     "$(profile_field "$1" "$2" batch)" "$(profile_field "$1" "$2" ubatch)" "$(profile_field "$1" "$2" threads)"
 }
 
-# profile_need_mib TIER KEY: weights + mmproj + f16 KV at the profile ctx + 256 overhead
-# (+256 image encode for a key with an mmproj).
+# profile_need_mib TIER KEY: weights + mmproj + resident f16 KV window + 256 overhead
+# (+256 image encode for a key with an mmproj). The server still serves the profile ctx;
+# KV beyond the resident window is spilled rather than cutting context.
 profile_need_mib() {
   has_profile "$1" "$2" || return 1
   _b=$(model_field "$2" bytes); _mb=$(model_field "$2" mmproj_bytes)
   _ctx=$(profile_field "$1" "$2" ctx); _kv=$(profile_field "$1" "$2" kv_kib_per_token)
   awk -v b="${_b:-0}" -v m="${_mb:-0}" -v c="$_ctx" -v k="$_kv" 'BEGIN{
+    if (c > 16384) c = 16384
     n=int((b+m+1048575)/1048576) + int((c*k+1023)/1024) + 256; if (m+0>0) n+=256; printf "%d", n }'
 }
 

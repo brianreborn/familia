@@ -1,5 +1,5 @@
 #!/bin/sh
-# prefetch-first-models.sh: free-download first-try CPU models (protomodel / safe-build).
+# prefetch-first-models.sh: free-download the small LFM3 install models.
 # Soft-fail. Foreground mode does the work; --background detaches to .cache log.
 # CPU/safe models only — no GGUF-on-8600. Called from the gum home / setup / proto paths.
 # Usage:
@@ -53,11 +53,12 @@ if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
   exit 0
 fi
 
-# First-try CPU models (protomodel chat face + safe-build decision/route).
-# bartowski SmolLM2-135M Q4_0 (~100MB class); ggml-org Laya-Q8_0 (~429MB).
+# First-try models: the small LFM3 install (coder/chat text, DFlash2 draft, VL, Omni).
 MODELS="
-bartowski/SmolLM2-135M-Instruct-GGUF@09816acd5d99df7be770d85ea30822623dab342c|SmolLM2-135M-Instruct-Q4_0.gguf|chat
-ggml-org/Laya-GGUF@da4b4753d62197659d8c90103cd4c43bef9afea6|Laya-Q8_0.gguf|decision
+AtomicChat/LFM3-1.7B-Uncensored-GGUF@8851ef23eecf16f8d1bae46408cccd4249284bad|LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf|coder
+LiquidAI/LFM3-1.7B-DFlash2-GGUF@d061c25fbbc1c516a1e0ff077e0195bf860d2277|LFM3-1.7B-DFlash2-Q4_K_M.gguf|draft
+LiquidAI/LFM3-VL-2B-GGUF@017b19da2dcffadb41d67745941f3d785f0d162f|LFM3-VL-2B-Q4_K_M.gguf|vision
+LiquidAI/LFM3-Omni-2B-GGUF@5e850dad8e109c728e99d24660fed65bb3c2c362|LFM3-Omni-2B-Q4_K_M.gguf|omni
 "
 
 do_fetch() {

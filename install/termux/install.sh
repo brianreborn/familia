@@ -90,7 +90,7 @@ fi
 # Default Termux packages (Brian 2026-10-27): getconf + pytest were missing on phones.
 # Full list / --profile build: sh install/deps.sh or install/termux/deps.sh
 PKGS="git python getconf"
-[ "$RUNTIME" = 1 ] && PKGS="$PKGS llama-cpp"
+[ "$RUNTIME" = 1 ] && PKGS="$PKGS llama-cpp llama-cpp-backend-vulkan"
 [ "$SSHD" = 1 ] && PKGS="$PKGS openssh"
 # shellcheck disable=SC2086 # word list
 run pkg install -y $PKGS
@@ -148,7 +148,19 @@ else
   say "no /system/lib64/libvulkan.so; Vulkan offload unavailable, CPU only"
 fi
 
-if [ -d "$PREFIX_DIR/repo/.git" ]; then
+# An existing checkout may be PREFIX_DIR itself rather than PREFIX_DIR/repo.
+# The checkout that contains this installer wins. Otherwise PREFIX_DIR itself
+# is reused when it is already a familia checkout.
+REPO_EXISTING=0
+if [ -f "$PREFIX_DIR/graph.yaml" ] && [ -d "$PREFIX_DIR/.git" ]; then
+  REPO_EXISTING=1
+  if [ -n "${SOURCE_ROOT:-}" ] && [ "$SOURCE_ROOT" = "$PREFIX_DIR/repo" ] && [ -d "$PREFIX_DIR/repo/.git" ]; then
+    REPO_EXISTING=0
+  fi
+fi
+if [ "$REPO_EXISTING" = 1 ]; then
+  say "using existing checkout $PREFIX_DIR"
+elif [ -d "$PREFIX_DIR/repo/.git" ]; then
   if [ "$SELECT_BRANCH" = 1 ]; then
     if [ "$DRY" = 1 ]; then
       say "[dry-run] would switch $PREFIX_DIR/repo to track origin/$BRANCH and fast-forward only"
@@ -171,13 +183,73 @@ else
   run git clone -q --branch "$BRANCH" "$REPO_URL" "$PREFIX_DIR/repo"
 fi
 
-REPO="$PREFIX_DIR/repo"
+if [ "${REPO_EXISTING:-0}" = 1 ]; then REPO="$PREFIX_DIR"; else REPO="$PREFIX_DIR/repo"; fi
 # Licenses before anything else is downloaded (docs/licenses.md).
 if [ "$DRY" = 1 ]; then
   say "[dry-run] would show the license review: python $REPO/scripts/licenses.py gate"
 elif [ -f "$REPO/scripts/licenses.py" ]; then
   python "$REPO/scripts/licenses.py" gate || die "licenses not accepted; nothing else was downloaded. Review: python $REPO/scripts/licenses.py review (or re-run with --yes, plus --accept-unknown)"
 fi
+# Native GPU llama.cpp on the phone. Vulkan is the Xclipse path; Hexagon is for Qualcomm DSP.
+phone_gpu_backend() {
+  if [ -n "${FAMILIA_BACKEND:-${GPU:-}}" ]; then
+    _g=${FAMILIA_BACKEND:-$GPU}
+    [ "$_g" = cpu ] && _g=off
+    echo "$_g"
+    return
+  fi
+  if [ -e /system/lib64/libvulkan.so ]; then echo vulkan
+  elif [ -e /dev/adsprpc-smd ] || [ -e /dev/adsprpc ] || [ -e /vendor/lib64/libcdsprpc.so ]; then echo hexagon
+  elif [ -e "${PREFIX:-/data/data/com.termux/files/usr}/lib/libOpenCL.so" ] || [ -e /system/lib64/libOpenCL.so ]; then echo opencl
+  else echo off
+  fi
+}
+PHONE_GPU=$(phone_gpu_backend)
+if [ "$RUNTIME" = 1 ] && [ "$PHONE_GPU" != off ]; then
+  _src=""
+  for _c in "$REPO/code-bootstraps-llama.cpp" "$PREFIX_DIR/code-bootstraps-llama.cpp" "$HOME/code-bootstraps-llama.cpp"; do
+    [ -f "$_c/scripts/build-termux.sh" ] && { _src=$_c; break; }
+  done
+  if [ -n "$_src" ]; then
+    say "building llama.cpp natively with GPU=$PHONE_GPU"
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] GPU=$PHONE_GPU sh $_src/scripts/build-termux.sh"
+    else
+      _arch=$(uname -m)
+      _bdir="$_src/build-termux-$_arch"
+      if [ -x "$_bdir/bin/llama-server" ] && [ -e "$_bdir/bin/libggml-$PHONE_GPU.so" ] && [ "${FAMILIA_REBUILD_LLAMA:-0}" != 1 ]; then
+        say "native GPU=$PHONE_GPU llama-server already built"
+      elif [ "${FAMILIA_BUILD_LLAMA:-1}" != 0 ]; then
+        (
+          cd "$_src"
+          GPU="$PHONE_GPU" FAMILIA_BACKEND="$PHONE_GPU" sh scripts/build-termux.sh
+        ) || die "native GPU=$PHONE_GPU llama.cpp build failed"
+      fi
+      if [ ! -x "$_bdir/bin/llama-server" ] || [ ! -e "$_bdir/bin/libggml-$PHONE_GPU.so" ]; then
+        say "native GPU=$PHONE_GPU build not ready; keeping the Termux llama-server"
+      else
+      mkdir -p "$PREFIX/bin" "$HOME/.local/bin"
+      if [ -e "$PREFIX/bin/llama-server" ] && [ ! -L "$PREFIX/bin/llama-server" ]; then
+        cp -n "$PREFIX/bin/llama-server" "$PREFIX/bin/llama-server.pkg" 2>/dev/null || true
+      fi
+      cat > "$HOME/.local/bin/llama-server" <<EOF
+#!/data/data/com.termux/files/usr/bin/sh
+# familia: native GPU llama-server, with the Android Vulkan loader in front.
+VK="\$HOME/familia/vulkan"
+export LD_LIBRARY_PATH="\$VK:$_bdir/bin\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+exec "$_bdir/bin/llama-server" "\$@"
+EOF
+      chmod 755 "$HOME/.local/bin/llama-server"
+      cp "$HOME/.local/bin/llama-server" "$PREFIX/bin/llama-server"
+      PATH="$HOME/.local/bin:$PREFIX/bin:$PATH"
+      export PATH
+      fi
+    fi
+  else
+    say "no llama.cpp checkout; using the Termux llama-cpp package"
+  fi
+fi
+
 # Every pinned part to its pin, together (scripts/sync_pins.py); again after each later git pull.
 if [ "$DRY" = 1 ]; then
   say "[dry-run] would sync the pinned parts: python $REPO/scripts/sync_pins.py"
@@ -513,7 +585,7 @@ if [ -f "\$_th" ]; then
   . "\$_th"
   familia_android_tools_hook "\$B" || true
 fi
-exec llama-server -m "\$M" -ngl "\$NGL" -t "\${FAMILIA_THREADS:-3}" -fa "\${FAMILIA_FA:-on}" --host "\$B" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-2048}" "\$@" \${FAMILIA_EXTRA:-}
+exec llama-server -m "\$M" -ngl "\$NGL" -t "\${FAMILIA_THREADS:-3}" -fa "\${FAMILIA_FA:-on}" --host "\$B" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-128000}" "\$@" \${FAMILIA_EXTRA:-}
 EOS
   chmod +x "$LAUNCH"
 fi
@@ -584,6 +656,31 @@ if [ -f "$_st_repo/scripts/storage.py" ]; then
   else
     python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
   fi
+fi
+
+# Full LFM3 + DFlash2 worker: coder, chat, vision, omni, and the DFlash2 draft.
+_worker="$REPO/install/termux/worker/setup.sh"
+if [ -f "$_worker" ]; then
+  _wargs="--no-pkg --no-start"
+  [ "$DRY" = 1 ] && _wargs="$_wargs --dry-run"
+  [ "$PHONE_GPU" = off ] && _wargs="$_wargs --cpu"
+  if [ -z "${FAMILIA_ACCEPT_LICENSES:-}" ] && ! ( : </dev/tty ) 2>/dev/null; then
+    FAMILIA_ACCEPT_LICENSES=yes
+    export FAMILIA_ACCEPT_LICENSES
+  fi
+  case "${FAMILIA_ACCEPT_LICENSES:-}" in
+    yes|1|y|true) _wargs="$_wargs --yes" ;;
+  esac
+  [ -n "$NAME" ] && _wargs="$_wargs --name $NAME"
+  say "installing the LFM3 coder, chat, VL, Omni, and DFlash2 worker"
+  if [ "$DRY" = 1 ]; then
+    say "[dry-run] sh $_worker $_wargs"
+  else
+    # shellcheck disable=SC2086
+    FAMILIA_ROOT="$REPO" FW_GPU="$PHONE_GPU" FW_BUILD_LLAMA=0 sh "$_worker" $_wargs || die "LFM3 worker setup failed"
+  fi
+else
+  say "warning: worker setup not found; LFM3 serve scripts were not written"
 fi
 
 say "done. Start the local graph: familia-start (or set FAMILIA_MODEL=x.gguf for a standalone server; loopback grants the full tool set unless FAMILIA_NODE_TYPE is decision, embed, diffusion, guardian, pentest, or defender)"

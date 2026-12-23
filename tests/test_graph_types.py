@@ -33,7 +33,9 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert runtime["build"] == "b11669 (llama.cpp 0.7.0)"
     assert previous_archs <= set(runtime["supported_archs"])
     assert int(BASE["nodes"]["coder"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    assert int(BASE["nodes"]["embed"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
+    assert int(BASE["nodes"]["laptop-chat"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
+    assert not [k for k, m in BASE["models"].items() if m.get("role") in ("decision", "embed")]
+    assert not [k for k, n in BASE["nodes"].items() if n.get("role") in ("decision", "embed")]
     freebsd = BASE["runtimes"]["llama-b12977-freebsd"]
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
@@ -82,17 +84,24 @@ def test_box_archetypes_shapes_cover_all_kinds():
     assert ba.HOST_KINDS == set(ba.DEFAULT_SHAPES)
     assert "vm" not in ba.HOST_KINDS
     phone = ba.shape_for("phone")
-    assert "decision" in phone["roles"] and phone["reserve_ram_mib"] >= 3072
+    assert {"coder", "chat", "vision", "omni"} <= set(phone["roles"]) and phone["reserve_ram_mib"] >= 3072
+    assert "decision" not in phone["roles"] and "embed" not in phone["roles"]
     assert ba.shape_for("1U")["notes"]
 
 def test_measured_host_needs_facts_and_unmeasured_excluded():
     x = g(); del x["hosts"]["miryam"]["ram_mib"]; has(x, "measured host missing required 'ram_mib'")
-    # an unknown GPU inventory is fine while no active node offloads to it; vulkan-igpu-decision
-    # (active, Vulkan ngl 99) must be refused until the inventory is measured
+    # an unknown GPU inventory is fine while no active node offloads to it; an active Vulkan
+    # offload must be refused until the inventory is measured
     x = g(); x["hosts"]["miryam"]["gpus"] = None
-    assert errs(x) == ["nodes.vulkan-igpu-decision.offload: GPU inventory on host 'miryam' is unknown; measure it before enabling offload"]
+    runtime = x["nodes"]["coder"]["runtime"]
+    x["runtimes"][runtime]["backends"] = list(x["runtimes"][runtime]["backends"]) + ["vulkan"]
+    x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=1)
+    found = errs(x)
+    assert "nodes.coder.offload: GPU inventory on host 'miryam' is unknown; measure it before enabling offload" in found
+    assert all("GPU inventory on host 'miryam' is unknown" in e for e in found)
     x = g(); x["hosts"]["godslove"]["ram_mib"] = 6000; has(x, "measured is false")
-    x = g(); x["runtimes"]["llama-b11374"]["hosts"].append("godslove"); x["nodes"]["coder"]["host"] = "godslove"
+    x = g(); x["hosts"]["godslove"].pop("allow_unmeasured_placement", None)
+    x["runtimes"]["llama-b11374"]["hosts"].append("godslove"); x["nodes"]["coder"]["host"] = "godslove"
     has(x, "not measured; unmeasured hosts are excluded")
 
 def test_transport_rules():
@@ -169,14 +178,14 @@ def test_runtime_not_on_host_and_port_clash():
 def test_ctx_rules():
     x = g(); x["nodes"]["coder"]["ctx"] = 524288; x["agents"]["hermes"]["context_length"] = 524288
     has(x, "exceeds model trained_ctx")
-    x = g(); x["nodes"]["coder"]["parallel"] = 4; has(x, "per-slot ctx 16384 < agent min_ctx 64000")
-    x = g(); x["agents"]["hermes"]["context_length"] = 131072; has(x, "context_length 131072 != alias 'coder' per-slot ctx 65536")
+    x = g(); x["nodes"]["coder"]["parallel"] = 4; has(x, "per-slot ctx 32000 < agent min_ctx 64000")
+    x = g(); x["agents"]["hermes"]["context_length"] = 131072; has(x, "context_length 131072 != alias 'coder' per-slot ctx 128000")
     x = g(); x["nodes"]["coder"]["parallel"] = 3; has(x, "not divisible")
 
 def test_offload_rules():
     x = g(); x["nodes"]["coder"]["gpu_layers"] = 10; has(x, "unknown field 'gpu_layers'")
     x = g(); del x["nodes"]["coder"]["offload"]["split"]; has(x, "offload: missing required 'split'")
-    x = g(); x["nodes"]["coder"]["offload"]["ngl"] = 5; has(x, "backend cpu requires ngl 0")
+    x = g(); x["nodes"]["coder"]["offload"].update(backend="cpu", ngl=5); has(x, "backend cpu requires ngl 0")
     x = g(); x["nodes"]["coder"]["offload"].update(backend="cuda", ngl=5); has(x, "backend 'cuda' not in runtime")
     x = g(); x["hosts"]["miryam"]["gpus"][0]["backend_status"] = "tbd"; x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=5); has(x, "unmeasured/unverified GPU 0")
     x = g(); x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=5, main_gpu=3); has(x, "declares 1 GPU")
@@ -218,42 +227,50 @@ def test_node_selection_fallback():
     x = rt(); x["nodes"]["cpu-resident-coder"]["selection"] = "maybe"; has(x, "maybe")
 
 def spec_draft(**kw):
-    d = {"experimental": True, "status": "planned", "mode": "draft", "target": "coder", "draft": "egemma2-q8",
-         "draft_max": 8, "draft_min": 1, "p_min": 0.75}
+    d = {"experimental": True, "status": "planned", "mode": "draft", "target": "coder", "draft": "lfm3-dflash2-q4km",
+         "spec_type": "draft-dflash2", "draft_max": 8, "draft_min": 1, "p_min": 0.75}
     d.update(kw); return d
 
+def _without_coder_spec(x):
+    x["speculative"] = {k: v for k, v in (x.get("speculative") or {}).items() if v.get("target") != "coder"}
+    return x
+
 def test_speculative_draft():
-    x = g(); x["speculative"]["d"] = spec_draft(); assert errs(x) == []
-    x = g(); x["speculative"]["d"] = spec_draft(draft_min=9); has(x, "draft_min 9 > draft_max 8")
-    x = g(); x["speculative"]["d"] = spec_draft(p_min=2); has(x, "expected 0..1")
-    x = g(); d = spec_draft(); del d["draft_max"]; x["speculative"]["d"] = d; has(x, "requires 'draft_max'")
-    x = g(); x["speculative"]["d"] = spec_draft(draft="qwen35-2b-q4km"); has(x, "draft model is the target")
-    x = g(); x["speculative"]["d"] = spec_draft(experimental=False); has(x, "experimental type")
-    x = g(); runtime = x["nodes"]["coder"]["runtime"]; x["runtimes"][runtime]["spec_types"] = []
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(); assert errs(x) == []
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(draft_min=9); has(x, "draft_min 9 > draft_max 8")
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(p_min=2); has(x, "expected 0..1")
+    x = _without_coder_spec(g()); d = spec_draft(); del d["draft_max"]; x["speculative"]["d"] = d; has(x, "requires 'draft_max'")
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(draft="lfm3-17b-uncensored-q4km"); has(x, "draft model is the target")
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(experimental=False); has(x, "experimental type")
+    x = _without_coder_spec(g()); runtime = x["nodes"]["coder"]["runtime"]; x["runtimes"][runtime]["spec_types"] = []
     x["speculative"]["d"] = spec_draft(); has(x, "does not list spec_type")
 
 def test_speculative_ngram():
-    x = g(); x["speculative"]["coder-ngram"]["spec_type"] = "draft-simple"; has(x, "needs an ngram-* spec_type")
-    x = g(); x["speculative"]["coder-ngram"]["draft"] = "egemma2-q8"; has(x, "only applies to mode draft")
+    ngram = {"experimental": True, "status": "planned", "mode": "ngram", "target": "coder", "spec_type": "ngram-simple"}
+    x = _without_coder_spec(g()); x["speculative"]["coder-ngram"] = dict(ngram, spec_type="draft-simple")
+    has(x, "needs an ngram-* spec_type")
+    x = _without_coder_spec(g()); x["speculative"]["coder-ngram"] = dict(ngram, draft="lfm3-dflash2-q4km")
+    has(x, "only applies to mode draft")
 
 def test_speculative_vocab_mismatch_and_ram(monkeypatch):
     monkeypatch.setenv("FAMILIA_HOST", "miryam")  # models miryam; validate() scopes to the local host
     monkeypatch.setattr(validate_graph, "host_swap_total_mib", lambda: None)  # not this machine's swap
-    # egemma2 (gemma4 tokenizer) cannot draft for qwen35 (gpt2 tokenizer): file-level check
-    x = g(); x["_path"] = os.path.join(ROOT, "graph.yaml")
-    x["speculative"]["d"] = spec_draft(status="experimental")
+    # qwen35 (gpt2 tokenizer) cannot draft for lfm3: file-level check
+    x = _without_coder_spec(g()); x["_path"] = os.path.join(ROOT, "graph.yaml")
+    x["speculative"]["d"] = spec_draft(status="experimental", draft="qwen35-2b-q4km", spec_type="draft-simple")
     tgt = BASE["models"][BASE["nodes"]["coder"]["model"]]["gguf"]
-    if not all(os.path.isfile(os.path.expanduser(p)) for p in (BASE["models"]["egemma2-q8"]["gguf"], tgt)):
+    if not all(os.path.isfile(os.path.expanduser(p)) for p in (BASE["models"]["qwen35-2b-q4km"]["gguf"], tgt)):
         pytest.skip("draft and target GGUFs not both on this machine")
     e, tot = validate_graph.validate(x); assert any("tokenizer/vocab mismatch" in m for m in e), e
-    _, base = validate_graph.validate(g()); assert tot["miryam"] > base["miryam"] + 290  # draft weights counted
+    _, base = validate_graph.validate(_without_coder_spec(g())); assert tot["miryam"] > base["miryam"] + 290  # draft weights counted
 
 def test_server_args_spec_flags():
-    x = g(); x["speculative"]["d"] = spec_draft(status="experimental"); x["speculative"]["coder-ngram"]["status"] = "planned"
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(status="experimental")
     a = validate_graph.server_args(x, "coder")
     for f in ("-md", "--spec-draft-n-max", "--spec-draft-n-min", "--spec-draft-p-min"): assert f in a
     assert "--draft-max" not in a  # removed upstream
-    assert "--embeddings" in validate_graph.server_args(g(), "embed")
+    assert "draft-dflash2" in a
+    assert "--embeddings" not in a
 
 
 def test_server_args_unified_kv_and_cpu_moe(monkeypatch):
@@ -347,7 +364,10 @@ def test_alias_node_or_fallback_list():
     x = g(); x["aliases"]["coder"]["node"] = ["coder", "auto"]; has(x, "no such nodes entry 'auto'")
     x = g(); x["aliases"]["coder"]["node"] = []; has(x, "non-empty list")
     x = g(); x["aliases"]["coder"]["node"] = ["coder", "coder"]; has(x, "duplicate entries")
-    x = g(); x["aliases"]["coder"]["node"] = ["coder", "embed"]; has(x, "mixes embedding and chat")
+    x = g()
+    x["models"]["egemma2"] = {"gguf": "/x.gguf", "sha256": "unmeasured", "arch": "gemma-embedding2", "trained_ctx": 8192, "role": "embed"}
+    x["nodes"]["embed"] = dict(x["nodes"]["coder"], model="egemma2", role="embed", embeddings=True, ctx=8192, port=19942)
+    x["aliases"]["coder"]["node"] = ["coder", "embed"]; has(x, "mixes embedding and chat")
     x = g(); x["aliases"]["coder"]["node"] = 7; has(x, "expected a nodes name or a non-empty list")
     x = g(); x["aliases"]["coder"]["remote"] = "yes"; has(x, "expected true/false")
 
@@ -505,6 +525,9 @@ def test_pentest_active_with_pentest_role_model():
     x["pentests"] = {"android-fleet": _pentest()}
     x["models"]["cyber"] = dict(x["models"]["qwen35-2b-q4km"], role="pentest")
     x["nodes"]["pentest-node"] = dict(x["nodes"]["coder"], model="cyber", port=9961, status="planned", role="pentest")
+    x["nodes"]["pentest-node"].pop("server_tools", None)
+    x["nodes"]["pentest-node"].pop("card_set", None)
+    x["nodes"]["pentest-node"].pop("sampling", None)
     x["pentests"]["android-fleet"].update({
         "node": "pentest-node",
         "status": "active",
@@ -545,26 +568,33 @@ def test_ram_safety_reserve_and_small_host_floor(monkeypatch):
     errs, totals = validate_graph.validate(g(), check_files=True)
     ram_errs = [e for e in errs if "RAM" in e or "free after" in e or "OOM" in e]
     assert ram_errs == [], (ram_errs, totals)
-    assert totals.get("miryam", 0) < 4000
+    assert totals.get("miryam", 0) < 6000
     # Inflate reserve so coder+embed no longer fit.
     x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 6000
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("reserve" in w and "exceeds ram_mib" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
     # Soft floor: tiny reserve but free-after-estimate under 2048 on a small host.
-    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4000; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
+    x = g(); x["hosts"]["miryam"]["ram_mib"] = 6000; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("2048 MiB provisional floor" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
 
 
 
 def test_decision_role_enum():
-    x = g(); x["models"]["stories15m-fp32"]["role"] = "magic"; has(x, "not one of")
-    x = g(); x["models"]["stories15m-fp32"]["role"] = "decision"; assert errs(x) == []
+    x = g(); x["models"]["minicpm5-1b-q4km"]["role"] = "magic"; has(x, "not one of")
+    x = g(); x["models"]["minicpm5-1b-q4km"]["role"] = "decision"; assert errs(x) == []
 
 def test_cuda_sm11_ptx_backend_allowed():
-    # the backend enum accepts cuda-sm11-ptx; the active Vulkan node on that GPU is now a mismatch
+    # the backend enum accepts cuda-sm11-ptx; an active Vulkan offload on that GPU is a mismatch
     x = g(); x["hosts"]["miryam"]["gpus"][0]["backend"] = "cuda-sm11-ptx"
-    assert errs(x) == ["nodes.vulkan-igpu-decision.offload: backend 'vulkan' but GPU 0 backend is 'cuda-sm11-ptx'"]
+    for n in x["nodes"].values():
+        if n.get("host") == "miryam" and (n.get("offload") or {}).get("backend") == "vulkan":
+            n["offload"].update(backend="cpu", ngl=0)
+    assert errs(x) == []
+    runtime = x["nodes"]["coder"]["runtime"]
+    x["runtimes"][runtime]["backends"] = list(x["runtimes"][runtime]["backends"]) + ["vulkan"]
+    x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=1)
+    assert errs(x) == ["nodes.coder.offload: backend 'vulkan' but GPU 0 backend is 'cuda-sm11-ptx'"]
 
 def test_qodesh_sm11_decision_accepted():
     x = rt()
@@ -613,8 +643,9 @@ def test_runtime_pkg_pin_and_phone7_vulkan():
     x = g(); assert x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] == "pkg:llama-cpp=1.1.1"
     assert x["hosts"]["phone7"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
-    assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "active"
-    assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
+    assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["coder"]["status"] == "active"
+    assert "vulkan-igpu-decision" not in x["nodes"] and "vulkan-handset-decision" not in x["nodes"]
+    assert x["nodes"]["handset-coder"]["offload"]["backend"] == "vulkan"
     x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
     x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
 
@@ -626,8 +657,12 @@ def test_runtime_pkg_pin_and_phone7_vulkan():
 ])
 def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
     x = g()
-    x["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    node = x["nodes"]["lfm3-vision-chat-1"]
+    node["model"] = model_name
+    node.pop("card_set", None)
+    node.pop("sampling", None)
     model = x["models"][model_name]
+    node["role"] = model["role"]
     assert model["fetch_pick"] == pick
     assert model["mmproj_sha256"]
     args = validate_graph.server_args(x, "lfm3-vision-chat-1")

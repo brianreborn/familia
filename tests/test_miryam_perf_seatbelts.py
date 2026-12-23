@@ -25,22 +25,30 @@ def test_bin_pack_detection():
     assert not mps.bin_is_vulkan_pack("code-bootstraps-llama.cpp/bin/llama-b11669-linux-x64-cpu/llama-server")
 
 
-def test_coder_default_is_cpu_pack_without_ngram():
-    """#82/#83: stock coder uses CPU pack and does not emit speculative flags."""
+def test_coder_default_is_vulkan_pack_with_dflash2():
+    """miryam coder uses the native Vulkan build; the small LFM3 install attaches DFlash2."""
     a = validate_graph.server_args(g(), "coder")
-    assert mps.bin_is_cpu_pack(a[0]) or not mps.bin_is_vulkan_pack(a[0])
-    assert "--spec-type" not in a
-    assert "--no-op-offload" not in a  # CPU pack: no need
+    assert mps.bin_is_vulkan_pack(a[0])
+    assert a[a.index("-ngl") + 1] == "99"
+    assert a[a.index("--spec-type") + 1] == "draft-dflash2"
+    assert "--no-op-offload" not in a
 
 
-def test_coder_ngram_is_planned_opt_in():
+def test_freebsd_chat_sm11_fit_uses_cuda_device_zero():
+    """nv_sglrun exposes only G84 as cuda device 0; graph inventory may use main_gpu 1."""
+    a = validate_graph.server_args(g(), "freebsd-chat")
+    assert a[a.index("-mg") + 1] == "0"
+    assert "--no-kv-offload" in a
+    assert a[a.index("--fit") + 1] == "on"
+
+
+def test_coder_dflash2_is_attached():
     x = g()
-    sp = x["speculative"]["coder-ngram"]
-    assert sp["status"] == "planned"
-    assert sp["spec_type"] == "ngram-mod"
-    sp["status"] = "experimental"
+    specs = [sp for sp in x["speculative"].values() if sp.get("target") == "coder"]
+    assert specs and specs[0]["spec_type"] == "draft-dflash2"
+    assert specs[0]["draft"] == "lfm3-dflash2-q4km"
     a = validate_graph.server_args(x, "coder")
-    assert a[a.index("--spec-type") + 1] == "ngram-mod"
+    assert a[a.index("--spec-type") + 1] == "draft-dflash2"
 
 
 def test_prefer_cpu_runtime_rewrites_vulkan_ngl0(tmp_path):
@@ -48,6 +56,10 @@ def test_prefer_cpu_runtime_rewrites_vulkan_ngl0(tmp_path):
     x["_path"] = os.path.join(ROOT, "graph.yaml")
     # Point coder at a Vulkan runtime that exists in the graph.
     assert "llama-b11374" in x["runtimes"]
+    x["nodes"]["coder"]["model"] = "qwen35-2b-q4km"
+    x["nodes"]["coder"].pop("card_set", None)
+    x["nodes"]["coder"].pop("sampling", None)
+    x["speculative"] = {k: v for k, v in (x.get("speculative") or {}).items() if v.get("target") != "coder"}
     x["nodes"]["coder"]["runtime"] = "llama-b11374"
     x["nodes"]["coder"]["offload"] = {"backend": "cpu", "ngl": 0, "split": "none", "main_gpu": 0}
     bin_path, rt_used, notes = mps.prefer_cpu_runtime_bin(x, "coder")
@@ -89,7 +101,9 @@ def test_no_op_offload_when_stuck_on_vulkan_only(tmp_path):
 def test_server_env_hides_vk_for_backend_cpu():
     x = g()
     name = "coder"
-    assert x["nodes"][name]["offload"]["ngl"] == 0
+    assert x["nodes"][name]["offload"]["ngl"] == 99
+    assert validate_graph.server_env(x, name, {}).get("GGML_VK_VISIBLE_DEVICES") != ""
+    x["nodes"][name]["offload"] = {"backend": "cpu", "ngl": 0, "split": "none", "main_gpu": 0}
     assert validate_graph.server_env(x, name, {})["GGML_VK_VISIBLE_DEVICES"] == ""
     assert validate_graph.server_env(x, name, {"GGML_VK_VISIBLE_DEVICES": "0"})["GGML_VK_VISIBLE_DEVICES"] == "0"
 
@@ -113,7 +127,12 @@ def test_apply_no_op_offload_idempotent():
 
 def test_thread_oversubscribe_note_when_vulkan_peer_active():
     x = g()
-    x["nodes"]["vulkan-igpu-decision"]["status"] = "active"
+    peer = copy.deepcopy(x["nodes"]["coder"])
+    peer["port"] = 19941
+    peer["status"] = "active"
+    peer["offload"] = {"backend": "vulkan", "ngl": 99, "split": "none", "main_gpu": 0}
+    x["nodes"]["vulkan-peer"] = peer
+    x["nodes"]["coder"]["offload"] = {"backend": "cpu", "ngl": 0, "split": "none", "main_gpu": 0}
     x["nodes"]["coder"]["threads"] = 8
     notes = mps.warn_thread_oversubscribe(x, "coder")
     assert any("Vulkan peer" in n for n in notes)

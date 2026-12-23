@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
     --name) shift; NAME=${1:-} ;;
     --tier) shift; TIER_FLAG=${1:-}; FW_TIER=$TIER_FLAG; export FW_TIER ;;
     --model) shift; MODEL_PIN=${1:-} ;;
-    --small) MODEL_PIN=minicpm5 ;;
+    --small) MODEL_PIN=lfm3; FW_DEVICE_TIER=small; export FW_DEVICE_TIER ;;
     --model-file) shift; MODEL_FILE=${1:-} ;;
     --mode) shift; MODE=${1:-} ;;
     --cpu) CPU=1 ;;
@@ -39,6 +39,7 @@ while [ $# -gt 0 ]; do
     --vision) warn "--vision is not opt-in; VL stays on disk and is preloaded or swapped in when the primary budget allows" ;;
     --update) UPDATE=1; NOSTART=1 ;;
     --dry-run|-n) DRY=1 ;;
+    --yes|-y) FAMILIA_ACCEPT_LICENSES=yes; FAMILIA_ONESHOT_YES=1; export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES ;;
     -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown flag $1 (see --help)" ;;
   esac
@@ -48,6 +49,18 @@ run() { if [ "$DRY" = 1 ]; then say "[dry-run] $*"; else "$@"; fi; }
 tty_ok() { [ -t 0 ] || ( : </dev/tty ) 2>/dev/null; }
 ask() {
   [ "$UPDATE" = 1 ] && return 1
+  case "$1" in
+    Accept\ the\ license*)
+      case "${FAMILIA_ACCEPT_LICENSES:-}" in
+        yes|1|y|true) return 0 ;;
+      esac
+      ;;
+    *)
+      case "${FAMILIA_ACCEPT_LICENSES:-}" in
+        yes|1|y|true) return 1 ;;
+      esac
+      ;;
+  esac
   tty_ok || die "needs a real terminal to answer: $1"
   printf '%s [y/N] ' "$1" >&2
   if [ -t 0 ]; then read -r a || a=n; else read -r a </dev/tty || a=n; fi
@@ -143,8 +156,97 @@ if [ "$NOPKG" = 0 ]; then
 fi
 for c in git python3 curl; do have "$c" || [ "$DRY" = 1 ] || die "missing $c"; done
 have llama-server || [ "$DRY" = 1 ] || die "no llama-server (pkg install llama-cpp)"
+# Build llama.cpp on this phone with the GPU backend the device can use.
+# Vulkan is preferred (Xclipse). Hexagon is used on Qualcomm DSP phones. OpenCL is next.
+phone_gpu_backend() {
+  if [ "$CPU" = 1 ]; then echo off; return; fi
+  if [ -n "${FW_GPU:-${FAMILIA_BACKEND:-${GPU:-}}}" ]; then
+    echo "${FW_GPU:-${FAMILIA_BACKEND:-$GPU}}"
+    return
+  fi
+  if [ -e /system/lib64/libvulkan.so ]; then echo vulkan
+  elif [ -e /dev/adsprpc-smd ] || [ -e /dev/adsprpc ] || [ -e /vendor/lib64/libcdsprpc.so ]; then echo hexagon
+  elif [ -e "${PREFIX:-/data/data/com.termux/files/usr}/lib/libOpenCL.so" ] || [ -e /system/lib64/libOpenCL.so ]; then echo opencl
+  else echo off
+  fi
+}
+phone_llama_src() {
+  for _c in "${FAMILIA_ROOT:-}/code-bootstraps-llama.cpp" "${FAMILIA_ROOT:-}/repo/code-bootstraps-llama.cpp" \
+            "${REPO:-}/code-bootstraps-llama.cpp" "${FW_HOME:-}/familia/code-bootstraps-llama.cpp" \
+            "${FW_HOME:-}/code-bootstraps-llama.cpp"; do
+    [ -f "$_c/scripts/build-termux.sh" ] && { echo "$_c"; return 0; }
+  done
+  return 1
+}
+FW_GPU_BACKEND=$(phone_gpu_backend)
+export FW_GPU_BACKEND
+if [ "$FW_GPU_BACKEND" != off ]; then
+  _src=$(phone_llama_src || true)
+  if [ -n "$_src" ]; then
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] GPU=$FW_GPU_BACKEND sh $_src/scripts/build-termux.sh"
+    else
+      _bdir="$_src/build-termux-$arch"
+      if [ -x "$_bdir/bin/llama-server" ] && [ -e "$_bdir/bin/libggml-$FW_GPU_BACKEND.so" ] && [ "${FAMILIA_REBUILD_LLAMA:-0}" != 1 ]; then
+        say "native GPU=$FW_GPU_BACKEND llama-server already built"
+        mkdir -p "$FW_PREFIX/bin" "$FW_HOME/.local/bin"
+        if [ -e "$FW_PREFIX/bin/llama-server" ] && [ ! -L "$FW_PREFIX/bin/llama-server" ]; then
+          cp -n "$FW_PREFIX/bin/llama-server" "$FW_PREFIX/bin/llama-server.pkg" 2>/dev/null || true
+        fi
+        cat > "$FW_HOME/.local/bin/llama-server" <<EOF
+#!/data/data/com.termux/files/usr/bin/sh
+VK="\$HOME/familia/vulkan"
+export LD_LIBRARY_PATH="\$VK:$_bdir/bin\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+exec "$_bdir/bin/llama-server" "\$@"
+EOF
+        chmod 755 "$FW_HOME/.local/bin/llama-server"
+        cp "$FW_HOME/.local/bin/llama-server" "$FW_PREFIX/bin/llama-server"
+        PATH="$FW_HOME/.local/bin:$FW_PREFIX/bin:$PATH"
+        export PATH
+      elif [ "${FW_BUILD_LLAMA:-1}" = 0 ]; then
+        say "native GPU=$FW_GPU_BACKEND build not ready; keeping the installed llama-server"
+      else
+      say "building llama.cpp on this phone with GPU=$FW_GPU_BACKEND"
+      if ( cd "$_src" && GPU="$FW_GPU_BACKEND" FAMILIA_BACKEND="$FW_GPU_BACKEND" sh scripts/build-termux.sh ); then
+        _bdir="$_src/build-termux-$arch"
+        if [ -x "$_bdir/bin/llama-server" ] && [ -e "$_bdir/bin/libggml-$FW_GPU_BACKEND.so" ]; then
+          mkdir -p "$FW_PREFIX/bin" "$FW_HOME/.local/bin"
+          if [ -e "$FW_PREFIX/bin/llama-server" ] && [ ! -L "$FW_PREFIX/bin/llama-server" ]; then
+            cp -n "$FW_PREFIX/bin/llama-server" "$FW_PREFIX/bin/llama-server.pkg" 2>/dev/null || true
+          fi
+          cat > "$FW_HOME/.local/bin/llama-server" <<EOF
+#!/data/data/com.termux/files/usr/bin/sh
+VK="\$HOME/familia/vulkan"
+export LD_LIBRARY_PATH="\$VK:$_bdir/bin\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+exec "$_bdir/bin/llama-server" "\$@"
+EOF
+          chmod 755 "$FW_HOME/.local/bin/llama-server"
+          cp "$FW_HOME/.local/bin/llama-server" "$FW_PREFIX/bin/llama-server"
+          PATH="$FW_HOME/.local/bin:$FW_PREFIX/bin:$PATH"
+          export PATH
+        fi
+      else
+        warn "native GPU=$FW_GPU_BACKEND llama.cpp build failed; keeping the installed llama-server"
+      fi
+      fi
+    fi
+  else
+    warn "no llama.cpp checkout; using the installed llama-server"
+  fi
+fi
+if have llama-server && [ "$FW_GPU_BACKEND" = vulkan ]; then
+  _vkdir="${FW_HOME}/.cache/familia-vulkan"
+  mkdir -p "$_vkdir" 2>/dev/null || true
+  if [ -e /system/lib64/libvulkan.so ]; then
+    ln -sf /system/lib64/libvulkan.so "$_vkdir/libvulkan.so" 2>/dev/null || true
+    ln -sf /system/lib64/libvulkan.so "$_vkdir/libvulkan.so.1" 2>/dev/null || true
+  fi
+  _devs=$(LD_LIBRARY_PATH="$_vkdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" llama-server --list-devices 2>&1 || true)
+  printf '%s\n' "$_devs" | grep -qi vulkan || warn "llama-server does not list a Vulkan device"
+  unset _vkdir _devs
+fi
 # MiniCPM5-1B GGUF architecture is llama; LFM3 / VL / Audio are lfm3. Termux llama-cpp 1.1.1
-# already lists both. No source build or forced upgrade is required for this stack.
+# already lists both. The worker builds the pinned llama.cpp with the phone GPU backend.
 
 # ---- 2. GitHub auth (interactive device flow) -------------------------------------------------
 LOGIN=""
@@ -154,6 +256,7 @@ if have gh; then
     say "gh: logged in (login recorded in $FW_STATE/login; not shipped)"
   elif [ "$DRY" = 1 ]; then say "[dry-run] would run: gh auth login (device flow, GH_CONFIG_DIR=$GH_CONFIG_DIR)"
   elif [ "$UPDATE" = 1 ]; then warn "gh not logged in; skip login on --update (re-run setup.sh interactively)"
+  elif ! tty_ok; then warn "gh not logged in; skip interactive login (re-run setup.sh on a terminal)"
   else
     say "gh not logged in. Starting device flow: open the URL it prints, enter the code, log in as the swarm RUNNER account (not the repo owner)."
     mkdir -p "$GH_CONFIG_DIR"; chmod 700 "$GH_CONFIG_DIR" "$SWARM_DIR"
@@ -178,6 +281,8 @@ if [ -d "$REPO/.git" ]; then
     warn "checkout is on '${cur:-detached}', not $BRANCH: left as is (no switch). The worker uses scripts from this tree."
   elif ! git -C "$REPO" rev-parse -q --verify "origin/$BRANCH" >/dev/null; then
     warn "no origin/$BRANCH ref; left as is"
+  elif [ "$dirty" != 0 ]; then
+    say "local changes in $REPO kept; not fast-forwarding"
   elif git -C "$REPO" merge-base --is-ancestor HEAD "origin/$BRANCH" 2>/dev/null; then
     if [ "$(git -C "$REPO" rev-parse HEAD)" != "$(git -C "$REPO" rev-parse "origin/$BRANCH")" ]; then
       if [ "$dirty" != 0 ]; then
@@ -221,10 +326,20 @@ if [ ! -f "$SP_SRC" ]; then
   fi
 fi
 
-# Keep a copy of install/lib next to the worker so start.sh can source it if the
-# checkout does not yet have these files (they land on main when Release Engineer merges).
+# Keep a copy of the worker scripts and install/lib next to the installed worker
+# so start.sh and the serve scripts use this checkout's phone_graph.py.
 if [ "$DRY" = 0 ]; then
   mkdir -p "$FW_DIR/lib"
+  _wsrc="$REPO/install/termux/worker"
+  [ -d "$_wsrc" ] || _wsrc="$HERE"
+  if [ "$(CDPATH= cd -- "$_wsrc" && pwd)" != "$(CDPATH= cd -- "$FW_DIR" && pwd)" ]; then
+    for f in "$_wsrc/"*; do
+      [ -f "$f" ] || continue
+      base=$(basename "$f")
+      cp -f "$f" "$FW_DIR/$base.tmp" && mv -f "$FW_DIR/$base.tmp" "$FW_DIR/$base"
+    done
+    chmod 755 "$FW_DIR/"*.sh 2>/dev/null || true
+  fi
   if [ -f "$MODEL_CATALOG" ]; then
     if [ -d "$MODEL_TIER_DIR" ]; then
       for f in "$MODEL_TIER_DIR/"*; do
@@ -261,11 +376,25 @@ fetch_blob() { # fetch_blob PATH SHA BYTES URL LICENSE LICURL LABEL
       return 0
     else warn "$MODEL_FILE fails sha256/size; ignored"; fi
   fi
-  for c in "$_path" "$FW_HOME/storage/downloads/$(basename "$_path")" "$FW_HOME/$(basename "$_path")"; do
+  _base=$(basename "$_path")
+  _found="$_path $FW_HOME/storage/downloads/$_base $FW_HOME/$_base"
+  for c in "$FW_HOME/.local/share/gguf/models/general/$_base" \
+           "$FW_HOME/.local/share/gguf/models/draft/$_base" \
+           "$FW_HOME/.local/share/gguf/models-inactive/general/$_base" \
+           "$FW_HOME/.config/familia/models/$_base" \
+           "$FW_HOME/.local/share/gguf/models-optional/"*/"$_base"; do
+    [ -f "$c" ] && _found="$_found $c"
+  done
+  for c in $_found; do
     [ -f "$c" ] || continue
     say "verifying $c ..."
     if sha_ok "$c" "$_sha" "$_bytes"; then
-      if [ "$c" != "$_path" ]; then run cp "$c" "$_path.part" && run mv "$_path.part" "$_path"; fi
+      if [ "$c" != "$_path" ]; then
+        run mkdir -p "$(dirname "$_path")"
+        if [ "$DRY" = 1 ]; then say "[dry-run] link $c $_path"
+        elif ln "$c" "$_path" 2>/dev/null || ln -s "$c" "$_path" 2>/dev/null; then :
+        else run cp "$c" "$_path.part" && run mv "$_path.part" "$_path"; fi
+      fi
       [ "$DRY" = 1 ] || printf '%s:%s' "$_sha" "$_bytes" > "$_path.verified"
       return 0
     else warn "$c fails sha256/size; ignored"; fi
@@ -334,6 +463,31 @@ else
     fi
     install_key "$k" || warn "could not install $k"
   done
+  # The fleet graph names these locations. Link the installed blobs there.
+  link_graph_model() { # link_graph_model SRC DEST
+    [ -f "$1" ] || return 0
+    [ "$1" = "$2" ] && return 0
+    if [ -e "$2" ] || [ -L "$2" ]; then
+      if [ "$(readlink -f "$2" 2>/dev/null || echo "$2")" = "$(readlink -f "$1" 2>/dev/null || echo "$1")" ]; then
+        return 0
+      fi
+      return 0
+    fi
+    run mkdir -p "$(dirname "$2")"
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] ln -s $1 $2"
+    else
+      ln -s "$1" "$2" 2>/dev/null || ln "$1" "$2" 2>/dev/null || cp -f "$1" "$2"
+    fi
+  }
+  _g="$FW_HOME/.local/share/gguf"
+  link_graph_model "$(model_path lfm3dflash2)" "$_g/models/draft/LFM3-1.7B-DFlash2-Q4_K_M.gguf"
+  link_graph_model "$(model_path lfm3vl)" "$_g/models-optional/lfm3-vl/LFM3-VL-2B-Q4_K_M.gguf"
+  link_graph_model "$(mmproj_path lfm3vl)" "$_g/models-optional/lfm3-vl/mmproj-LFM3-VL-2B-Q8_0.gguf"
+  link_graph_model "$(model_path lfm3omni)" "$_g/models-optional/lfm3-omni/LFM3-Omni-2B-Q4_K_M.gguf"
+  link_graph_model "$(mmproj_path lfm3omni)" "$_g/models-optional/lfm3-omni/mmproj-LFM3-Omni-2B-Q8_0.gguf"
+  link_graph_model "$(model_path lfm3)" "$_g/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf"
+  unset _g
 fi
 
 # ---- 5. server keys, vulkan shim, serve + loop scripts ---------------------------------------
@@ -388,6 +542,15 @@ write_serve() {
   _pctx=$(profile_field "$DEVICE_TIER" "$_key" ctx 2>/dev/null || echo "$_ctx")
   _rest=$(printf '%s' "$_pargs" | sed 's/^-c [0-9]* //')
   [ -n "$_rest" ] || _rest="-t 2"
+  _draftarg=""
+  _draftflag=""
+  case "$_key" in
+    lfm3|lfm3coder|lfm3chat)
+      _dg=$(model_path lfm3dflash2)
+      _draftarg="--draft \"$_dg\""
+      _draftflag="-md \"$_dg\" --spec-type draft-dflash2 --spec-draft-n-max 15 --spec-draft-n-min 0 --spec-draft-p-min 0.0 -ngld 0"
+      ;;
+  esac
   if [ "$DRY" = 0 ]; then
     cat > "$_script" <<EOS
 #!/bin/sh
@@ -404,12 +567,12 @@ FLAGS="$_samp $_rest"
 IDLE_NICE="$(case "$(uname -s)" in Linux) echo 19 ;; *) echo 20 ;; esac)"
 ION=""; command -v ionice >/dev/null 2>&1 && ION="ionice -c3"
 # The graph runs from a full checkout (scripts/ and registry/): the sparse overlay has neither.
-_R=""; for _c in "$FAMILIA_ROOT/repo" "$FAMILIA_ROOT" "$REPO"; do
+_R=""; for _c in "$REPO" "$FAMILIA_ROOT" "$FAMILIA_ROOT/repo"; do
   [ -f "\$_c/scripts/start_graph.py" ] && [ -f "\$_c/generated/graph-minimal.yaml" ] && { _R="\$_c"; break; }; done
 _GD="$SWARM_DIR/generated/$_role"
 if [ -n "\$_R" ] && mkdir -p "\$_GD" \\
    && _h=\$(python3 "$FW_DIR/phone_graph.py" --repo "\$_R" --out "\$_GD/graph-phone.yaml" --role "$_role" --key "$_key" \\
-        --model "$_gg" $_mmarg --port $_port --ctx \${FW_CTX:-$_pctx} --ngl "\$NGL" --bin "\$(command -v llama-server)" --flags "\$FLAGS") \\
+        --model "$_gg" $_mmarg $_draftarg --port $_port --ctx \${FW_CTX:-$_pctx} --ngl "\$NGL" --bin "\$(command -v llama-server)" --flags "\$FLAGS") \\
    && python3 "\$_R/scripts/licenses.py" check --quiet --graph "\$_GD/graph-phone.yaml" >/dev/null 2>&1; then
   FAMILIA_GENERATED_DIR="\$_GD"; export FAMILIA_GENERATED_DIR
   exec \$ION nice -n "\$IDLE_NICE" python3 "\$_R/scripts/start_graph.py" --graph "\$_GD/graph-phone.yaml" --host "\$_h"
@@ -417,7 +580,7 @@ fi
 # No graph, or its licenses are not accepted yet (a person accepts them at a terminal: scripts/licenses.py review --graph FILE).
 echo "serve-$_role: deprecated: no usable graph for key $_key (or licenses not accepted); building the llama-server command line here, removed in 0.7.0" >&2
 EXTRA="$_samp"
-exec \$ION nice -n "\$IDLE_NICE" llama-server -m "$_gg" $_mmflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
+exec \$ION nice -n "\$IDLE_NICE" llama-server -m "$_gg" $_mmflag $_draftflag --host 127.0.0.1 --port $_port -c \${FW_CTX:-$_pctx} -np 1 $_rest -ngl "\$NGL" \\
   --alias $_role --api-key-file "$_kf" --ui-agent --ui-config-file "$SWARM_DIR/llama-chat.json" \$EXTRA
 EOS
     chmod 700 "$_script"
@@ -431,9 +594,20 @@ if [ "$DRY" = 0 ]; then
   chmod 600 "$SWARM_DIR/llama-chat.json"
 fi
 # Write a serve script for every primary role so start.sh / ensure-role.sh can swap at runtime.
+CHAT_PORT=$(fw_chat_port)
+OMNI_PORT=$(fw_omni_port "$NAME")
+for _p in "$CHAT_PORT" "$OMNI_PORT"; do
+  if fw_port_reserved "$_p"; then
+    die "port $_p is reserved (Polyglos / familia / Termux services). Set FW_CHAT_PORT / FW_OMNI_PORT."
+  fi
+  ensure_key "$_p"
+done
 write_serve text-minicpm5 minicpm5 "$TEXT_PORT"
-write_serve text-lfm3 lfm3 "$TEXT_PORT"
+write_serve coder lfm3coder "$TEXT_PORT"
+write_serve chat lfm3chat "$CHAT_PORT"
+write_serve text-lfm3 lfm3coder "$TEXT_PORT"
 write_serve vision lfm3vl "$VIS_PORT"
+write_serve omni lfm3omni "$OMNI_PORT"
 write_serve audio lfm3audio "$AUD_PORT"
 say "server-side sampler flags come from models.tsv and must win. Text, vision, and audio servers get the full --tools grant and Enable MCP. swarm-pull sends that tool list and no sampler override."
 # Default text server is the tier default (LFM3 on every tier). MiniCPM5 is swapped in on an explicit ask.

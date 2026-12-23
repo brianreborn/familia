@@ -331,7 +331,7 @@ def check_node(g, name, n, errs):
         errs.append(f"nodes.{name}: name is not a valid Windows file name (reserved device name or trailing dot/space)")
     h, r, m = lookup(g, "hosts", n.get("host")), lookup(g, "runtimes", n.get("runtime")), lookup(g, "models", n.get("model"))
     planned = n.get("status") == "planned"
-    if h is not None and h.get("measured") is not True and not planned:
+    if h is not None and h.get("measured") is not True and not planned and h.get("allow_unmeasured_placement") is not True:
         errs.append(f"nodes.{name}: host {n['host']!r} is not measured; unmeasured hosts are excluded from placement")
     if r is not None and not planned and n.get("host") not in (r.get("hosts") or []):
         errs.append(f"nodes.{name}: runtime {n['runtime']!r} is not installed on host {n.get('host')!r} (runtime hosts: {r.get('hosts')})")
@@ -523,7 +523,7 @@ def check_augmentation(g, name, a, errs):
         script = os.path.join(os.path.dirname(__file__), "augmentations", kind)
         if not os.path.isfile(script):
             errs.append(f"{w}: no scripts/augmentations/{kind} for active kind")
-    if kind == "callo" and isinstance(t.get("parallel"), int):
+    if kind == "callo" and a.get("status") != "planned" and isinstance(t.get("parallel"), int):
         s = a.get("settings") if isinstance(a.get("settings"), dict) else {}
         slots = s.get("s1_slots", 1)
         if isinstance(slots, int) and not isinstance(slots, bool) and slots >= t["parallel"]:
@@ -818,6 +818,8 @@ TYPES = {
                 "measured": req("bool"), "os": opt("str"), "cpu": opt("str"), "threads": opt("int", min=1),
                 "ram_mib": opt("int", min=1), "gpus": req("gpus", nullable=True),
                 "reserve_ram_mib": opt("int", min=0), "notes": opt("str"), "reported": opt("any"),
+                # Declared small-install placement on a host whose inventory is only reported.
+                "allow_unmeasured_placement": opt("bool"),
                 "sidecar_ram_mib": opt("int", min=0),  # RAM budget for class: sidecar models on this host (default 1024)
                 "windows": opt("any"),
                 # OS hostnames that map to this graph host (select_host / start.sh); not DNS
@@ -844,7 +846,7 @@ TYPES = {
                    "model_formats": opt("strlist"), "modalities": opt("strlist"),
                    "health_path": opt("str")}, check_runtime, doc="inference engine build"),
     "models": T({"gguf": req("str"), "sha256": req("sha"), "arch": req("str"), "trained_ctx": req("int", min=1),
-                "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "draft"}),
+                "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "omni", "diffusion", "pentest", "guardian", "draft"}),
                  "derived_from": opt("any"),
                  "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
                  # per-layer embedding (n-gram) table passed as --ple PATH (Qwen4 GSQ-RCO / UD shard 2); optional
@@ -864,7 +866,7 @@ TYPES = {
                 "ctx": req("int", min=1), "parallel": req("int", min=1),
                 "kv_type": req("enum", choices={"f16", "bf16", "q8_0", "q4_0", "f32"}), "flash_attn": req("bool"),
                 "offload": req("any"), "bind": req("str"), "port": req("int", min=1),
-                "cache_ram_mib": req("int", min=0), "status": req("enum", choices={"active", "planned"}),
+                "cache_ram_mib": req("int", min=0), "status": req("enum", choices={"active", "planned", "experimental"}),
                 "embeddings": opt("bool"), "threads": opt("int", min=1), "scale_down": opt("any"),
                 "load_mode": opt("enum", choices={"auto", "mmap", "none"}),
                 "context_shift": opt("any"),  # false | true | N: --context-shift --keep N (every non-embedding node defaults on)
@@ -884,7 +886,11 @@ TYPES = {
                 "tool_capable": opt("bool"), "tool_route": opt("ref", ref="nodes"),
                 # type/role the node provides (coder|chat|embed|…). Design law: type implies
                 # capability; placement is host:. Prefer type-named keys in private host graphs.
-                "role": opt("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "general"})},
+                "role": opt("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "omni", "diffusion", "pentest", "guardian", "general"}),
+                "batch": opt("int", min=1), "ubatch": opt("int", min=1),
+                # resident (default): familia start launches it. on-demand: installed and routable,
+                # launched by the router when a request selects it, swapping out sibling primaries.
+                "residency": opt("enum", choices={"resident", "on-demand"})},
                check_node, doc="model instance on host+runtime"),
     "speculative": T({"experimental": req("bool"), "status": req("enum", choices={"planned", "experimental", "active"}),
                       "mode": req("enum", choices={"draft", "ngram", "mtp"}), "target": req("ref", ref="nodes"),

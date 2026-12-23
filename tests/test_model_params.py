@@ -212,6 +212,14 @@ def test_validate_graph_args_and_usage():
     assert ex.value.code == 0
     g = vg.load(os.path.join(ROOT, "graph.yaml"))
     g["_path"] = os.path.join(ROOT, "graph.yaml")
+    g["models"]["fixture-embed"] = {"gguf": "/x.gguf", "sha256": "unmeasured", "arch": "gemma-embedding2",
+                                    "trained_ctx": 8192, "role": "embed",
+                                    "db": "unsloth--embeddinggemma-2-GGUF--embeddinggemma-2-Q8_0"}
+    g["nodes"]["embed"] = dict(g["nodes"]["coder"], model="fixture-embed", role="embed", embeddings=True,
+                               ctx=8192, port=19942, cache_ram_mib=0)
+    g["nodes"]["embed"].pop("card_set", None)
+    g["nodes"]["embed"].pop("sampling", None)
+    g["nodes"]["embed"].pop("server_tools", None)
     a = vg.server_args(g, "embed")
     s = " ".join(a)
     assert "--embeddings" in a and "--pooling mean" in s and "--ubatch-size 8192" in s and "--batch-size 8192" in s

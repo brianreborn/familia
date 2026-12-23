@@ -6,7 +6,8 @@ Usage:
 
 Picks generated/graph-HOST.yaml when the repo has one for this host (the
 hostname pin, FAMILIA_HOST, or the OS name decides HOST). Otherwise it takes
-the minimal sample (one coder, placeholder host "local"), the same graph type
+the small sample (LFM3 coder and chat/general with DFlash2, plus VL and Omni;
+placeholder host "local"), the same graph type
 scripts/graph_samples.py writes. Active nodes are pointed at --bin, the
 llama-server this install put on disk. Nothing else is changed: ports, model,
 server_tools grants, opt-outs, and the fail-closed roles stay as the graph says.
@@ -27,6 +28,9 @@ def pick(repo, host):
     for name in ("graph-%s.local.yaml" % host, "graph-%s.yaml" % host):
         if host and os.path.isfile(os.path.join(gen, name)):
             return os.path.join(gen, name), host
+    small = os.path.join(gen, "graph-small.yaml")
+    if os.path.isfile(small):
+        return small, "local"
     return os.path.join(gen, "graph-minimal.yaml"), "local"
 
 

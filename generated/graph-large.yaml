@@ -4,34 +4,33 @@
 version: 2
 hosts:
   local:
-    kind: desktop
+    host_id: this host-372efeab
+    kind: laptop
     measured: true
-    os: freebsd
-    cpu: Intel(R) Core(TM) i5-4570 CPU @ 3.20GHz
+    addr: REPLACE_ME
+    user: REPLACE_ME
+    port: 22
+    os: linux
+    cpu: Intel Core i5-7200U
     threads: 4
-    ram_mib: 24442
-    reserve_ram_mib: 4096
+    ram_mib: 7270
+    reserve_ram_mib: 3072
     gpus:
-    - vendor: Intel Corporation
-      model: Xeon E3-1200 v3/4th Gen Core Processor Integrated Graphics Controller
-      vram_mib: null
+    - vendor: intel
+      model: Intel HD Graphics 620 (KBL GT2, integrated)
+      vram_mib: 0
       backend: vulkan
-      backend_status: tbd
+      backend_status: verified
+      driver: Mesa 26.0.8 Intel Vulkan
       compute_capability: null
-      driver: null
-      measured: false
-      notes: PCI inventory measured 2026-11-18; i915kms loaded; Vulkan probe found
-        only llvmpipe, not a physical Intel ICD
-    - vendor: NVIDIA Corporation
-      model: G84 [GeForce 8600 GT]
-      vram_mib: null
-      backend: cuda-sm11-ptx
-      backend_status: tbd
-      compute_capability: '1.1'
-      driver: null
-      measured: false
-      notes: PCI inventory measured 2026-11-18; CUDA 6.5/NVIDIA 341 support set is
-        operator-reported but not verified as a FreeBSD runtime on this host
+      measured: true
+      notes: 'SmolLM2-135M Q4_0: CPU -t2 pp64 430.4 / tg32 101.4 t/s; Vulkan -ngl
+        99 pp64 320.0 / tg32 46.2 t/s (the iGPU is slower than the CPU for this model).
+        Concurrency 2026-10-10 08:40 PT with llama-b11541: CPU stand-in coder LFM2.5-1.2B
+        Q4_K_M -t3 alone pp128 43.5 / tg64 13.9, Vulkan SmolLM2 Q4_0 -t1 alone pp128
+        325.8 / tg64 45.8; together CPU pp128 26.9 / tg64 14.7, Vulkan pp128 134.4
+        / tg64 16.9; min MemAvailable 3160 MiB. Real coder (Qwen3.5-2B, 64k ctx) not
+        run: would leave under 3 GiB free.'
 transports:
   local-loopback:
     kind: local
@@ -39,40 +38,36 @@ transports:
     to: local
 meshes: {}
 runtimes:
-  llama-b12977-freebsd:
+  llama-b13450-linux-vulkan:
     kind: llama-server
-    build: b12977 (llama.cpp 1.1.1, FreeBSD x86_64 CPU build)
-    commit: f1ede44c26dfe03518d9e5502d28daa03653bf61
-    bin: ~/.local/share/familia/runtime/b12977/llama-server
+    build: b13574 (fork master, Linux x86_64 Vulkan; built natively on the Intel iGPU
+      host)
+    min_build: 13450
+    commit: d715e10a4e92cf3c7fbec4902691272ae64372c1
+    bin: code-bootstraps-llama.cpp/build-linux-x86_64-vulkan-b12977/bin/llama-server
     hosts:
     - local
     supported_archs:
-    - qwen35
-    - gemma-embedding2
     - llama
-    - lfm2
-    - modern-bert
+    - lfm3
+    - dflash
     - qwen2
-    - gemma2
-    - gemma3
+    - qwen35
     - gpt-oss
+    - gemma-embedding2
+    - lfm2
     backends:
     - cpu
+    - vulkan
     spec_types:
     - draft-simple
+    - draft-dflash2
     - ngram-simple
     - ngram-map-k
     - ngram-map-k4v
     - ngram-mod
     - ngram-cache
 models:
-  qwen35-2b-q4km:
-    gguf: ~/.local/share/gguf/models/coder/Qwen3.5-2B-Q4_K_M.gguf
-    sha256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
-    arch: qwen35
-    trained_ctx: 262144
-    role: coder
-    db: unsloth--Qwen3.5-2B-GGUF--Qwen3.5-2B-Q4_K_M
   dolphin3-cyber-8b-q2k:
     gguf: ~/.local/share/gguf/models/pentest/Dolphin3.0-Llama3.1-8B-abliterated.Q2_K.gguf
     sha256: 8944d35bdd613fe9279198b76eebeb9ab79c09a2bba526988ee3e3297862ea91
@@ -83,64 +78,245 @@ models:
       is registry HF LFS oid; verify with activate_guardian_weights.py --measure.
       Fetch before activating fleet-guardian / freebsd-guardian.
     db: RavichandranJ--Dolphin3-Cyber-8B-GGUF--Dolphin3.0-Llama3.1-8B-abliterated.Q2_K
+  lfm3-17b-uncensored-q4km:
+    gguf: ~/.local/share/gguf/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
+    sha256: b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d
+    arch: lfm3
+    trained_ctx: 262144
+    role: chat
+    text_roles:
+    - general
+    - coder
+    fetch_pick: default
+    db: AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M
+    notes: 'Text-role evidence: code-bootstraps-llama.cpp@6ab58d7 config/model-sets.json
+      and config/models-manifest.json map this same GGUF to general and coder profiles.
+      This does not declare audio or vision capability. llama-bench b11944 this host
+      x86_64 CPU 8t: pp512 184, tg128 22 t/s (#183).'
+  lfm3-dflash2-q4km:
+    gguf: ~/.local/share/gguf/models/draft/LFM3-1.7B-DFlash2-Q4_K_M.gguf
+    sha256: 1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204
+    arch: dflash
+    trained_ctx: 128000
+    role: draft
+    class: sidecar
+    fetch_pick: lfm3-dflash2
+    db: LiquidAI--LFM3-1.7B-DFlash2-GGUF--LFM3-1.7B-DFlash2-Q4_K_M
+    notes: Speculative sidecar for LFM3 targets via --spec-type draft-dflash2. Not
+      a chat model. Fetch with code-bootstraps-llama.cpp/scripts/fetch-models.sh --pick
+      lfm3-dflash2.
+  lfm3-vl-2b-q4km:
+    gguf: ~/.local/share/gguf/models-optional/lfm3-vl/LFM3-VL-2B-Q4_K_M.gguf
+    sha256: 56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-vl/mmproj-LFM3-VL-2B-Q8_0.gguf
+    mmproj_sha256: c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab
+    fetch_pick: lfm3-vl
+    arch: lfm3
+    trained_ctx: 128000
+    role: vision
+    notes: 'opt-in vision; mmproj-LFM3-VL-2B-Q8_0.gguf sha256 c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab.
+      Tested b11944: image prompt answered.'
+    db: LiquidAI--LFM3-VL-2B-GGUF--LFM3-VL-2B-Q4_K_M
+  lfm3-omni-2b-q4km:
+    gguf: ~/.local/share/gguf/models-optional/lfm3-omni/LFM3-Omni-2B-Q4_K_M.gguf
+    sha256: 9f8d30e9d4fd7a9349d586e077988229b3ca0a0e4ad730897563d1eccc9893e2
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-omni/mmproj-LFM3-Omni-2B-Q8_0.gguf
+    mmproj_sha256: 720ff4fc09df0e026c4ec641d0c698bf27b5bcd50561944c88eda5e3dffe1839
+    fetch_pick: lfm3-omni
+    arch: lfm3
+    trained_ctx: 128000
+    role: omni
+    notes: 'opt-in image+audio; mmproj-LFM3-Omni-2B-Q8_0.gguf sha256 720ff4fc09df0e026c4ec641d0c698bf27b5bcd50561944c88eda5e3dffe1839.
+      PARTIAL TESTED: image OK, audio reply untested.'
+    db: LiquidAI--LFM3-Omni-2B-GGUF--LFM3-Omni-2B-Q4_K_M
 nodes:
   coder:
-    model: qwen35-2b-q4km
+    model: lfm3-17b-uncensored-q4km
     role: coder
     host: local
-    runtime: llama-b12977-freebsd
-    ctx: 65536
+    runtime: llama-b13450-linux-vulkan
+    ctx: 128000
     parallel: 1
-    kv_type: q8_0
+    kv_type: f16
     flash_attn: true
     threads: 2
+    batch: 256
+    ubatch: 128
     offload:
-      backend: cpu
-      ngl: 0
+      backend: vulkan
+      ngl: 99
       split: none
       main_gpu: 0
     bind: 127.0.0.1
-    port: 18200
-    cache_ram_mib: 256
+    port: 9941
+    cache_ram_mib: 128
     load_mode: mmap
     status: active
+    residency: resident
+    card_set: General (chat, tool use, agents, coding
     server_tools: all
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
     override_reasons:
-      ctx: bounded this host coder profile; installed and verified small coder model;
-        larger candidates are excluded
-    note: Keep this host on the measured small coder path.
+      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+    note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
+      coding). DFlash2 sidecar attached.
+  chat:
+    model: lfm3-17b-uncensored-q4km
+    role: chat
+    host: local
+    runtime: llama-b13450-linux-vulkan
+    ctx: 128000
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
+    offload:
+      backend: vulkan
+      ngl: 99
+      split: none
+      main_gpu: 0
+    bind: 127.0.0.1
+    port: 9942
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: on-demand
+    card_set: Math & STEM (math, science
+    sampling:
+      temp: 1.0
+      top-p: 0.95
+      top-k: 20
+      min-p: 0.0
+    override_reasons:
+      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+      card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
+        science, and other non-agentic turns
+    note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
+      sidecar attached.
+  vision:
+    model: lfm3-vl-2b-q4km
+    role: vision
+    host: local
+    runtime: llama-b13450-linux-vulkan
+    ctx: 128000
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
+    offload:
+      backend: vulkan
+      ngl: 99
+      split: none
+      main_gpu: 0
+    bind: 127.0.0.1
+    port: 9943
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: on-demand
+    card_set: Sampling parameters
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    note: LFM3-VL for image requests. The router sends image inputs here.
+  omni:
+    model: lfm3-omni-2b-q4km
+    role: omni
+    host: local
+    runtime: llama-b13450-linux-vulkan
+    ctx: 128000
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
+    offload:
+      backend: vulkan
+      ngl: 99
+      split: none
+      main_gpu: 0
+    bind: 127.0.0.1
+    port: 9944
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: on-demand
+    card_set: 'Recommended sampling: greedy decoding'
+    sampling:
+      temp: 0
+      repeat-penalty: 1.2
+    note: LFM3-Omni for audio and mixed image+audio requests. The router sends those
+      inputs here.
   guardian:
     model: dolphin3-cyber-8b-q2k
     role: guardian
     host: local
-    runtime: llama-b12977-freebsd
-    ctx: 8192
+    runtime: llama-b13450-linux-vulkan
+    ctx: 128000
     parallel: 1
     kv_type: q8_0
     flash_attn: true
     threads: 2
     offload:
-      backend: cpu
-      ngl: 0
+      backend: vulkan
+      ngl: 99
       split: none
       main_gpu: 0
     bind: 127.0.0.1
-    port: 18203
+    port: 18202
     cache_ram_mib: 256
     status: planned
     card_set: 5. Recommended settings
     override_reasons:
-      ctx: guardian advisory node on this host; 8192 keeps KV modest beside the active
-        coder
-      card_set: same Recommended settings card as Ubuntu guardian node
-    note: 'Guardian/defender on this host (FreeBSD jump). Planned until weights on
-      this host + measured sha. Private graph key is guardian (scripts/generate_graph.py
-      this host). Seatbelts: tools dual-disable default. Ready-check (Boundary, no
-      activate): python3 scripts/guardian_ready.py'
-speculative: {}
+      ctx: 8B Q2_K advisory node; 8192 keeps KV small beside coder:9941 on this host
+      card_set: card has two sampling sets and no soft default; pick Recommended settings
+        for authorized-fleet advisory
+    note: 'Guardian/defender node (owned-fleet). Seatbelts on by default: empty tools.allow
+      + launch_test_only. Launch-test: sh with-fleet.sh --role guardian --launch-test
+      Operator model start: FAMILIA_OPERATOR_CONFIRM=yes sh with-fleet.sh --role guardian
+      --operator-start (menus: agents.guardian-launch-test / agents.guardian-start).'
+augmentations: {}
+speculative:
+  coder-dflash2:
+    experimental: true
+    status: experimental
+    mode: draft
+    target: coder
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for coder; draft stays on CPU (draft_ngl 0).
+  chat-dflash2:
+    experimental: true
+    status: experimental
+    mode: draft
+    target: chat
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for laptop-chat; draft stays on CPU (draft_ngl 0).
 pentests:
-  freebsd-guardian:
-    name: freebsd-guardian
+  fleet:
+    name: fleet
     node: guardian
     agent: pentest-ops
     scope:
@@ -153,26 +329,44 @@ pentests:
     requires_operator_confirm: true
     launch_test_only: true
     status: planned
-    notes: 'Guardian on the FreeBSD host (host id this host). Same seatbelts as pentests.fleet.
-      Launch-test: sh with-fleet.sh --role freebsd-guardian --launch-test'
+    notes: 'Guardian/defender node flavor (owned-fleet). Seatbelts on by default.
+      Automation: sh with-fleet.sh --role guardian --launch-test (aliases: fleet,
+      pentest, defender). Operator model start: FAMILIA_OPERATOR_CONFIRM=yes sh with-fleet.sh
+      --role guardian --operator-start. tools.allow stays empty until the operator
+      expands it; no live scans while empty.'
 gateways:
-  local:
+  roomz:
     kind: green-roomz
     host: local
-    port: 18080
+    port: 9931
 aliases:
   guardian:
     node: guardian
-    gateway: local
+    gateway: roomz
+  omni:
+    node: omni
+    gateway: roomz
   coder:
     node: coder
-    gateway: local
+    gateway: roomz
+  chat:
+    node: chat
+    gateway: roomz
+  vision:
+    node: vision
+    gateway: roomz
+  general:
+    node: chat
+    gateway: roomz
+  vl:
+    node: vision
+    gateway: roomz
 agents:
   hermes:
     kind: hermes-agent
     host: local
     min_ctx: 64000
-    context_length: 65536
+    context_length: 128000
     aliases:
       main: coder
       auxiliary: coder
@@ -188,7 +382,7 @@ agents:
     kind: hermes-agent
     host: local
     min_ctx: 64000
-    context_length: 65536
+    context_length: 128000
     aliases:
       main: coder
       auxiliary: coder
@@ -196,8 +390,8 @@ agents:
     kind: hermes-agent
     host: local
     prompt_profile: lean
-    min_ctx: 8192
-    context_length: 8192
+    min_ctx: 64000
+    context_length: 128000
     aliases:
       main: guardian
       auxiliary: guardian
@@ -214,6 +408,12 @@ agencies:
     - config-graph
     assignments:
       config-graph: hermes
+chats:
+  pair-transcript:
+    experimental: true
+    via: irc
+    config: ~/.config/familia/irc.yaml
+    channel: '#pair'
 kv_channels: {}
 options: {}
 harnesses:

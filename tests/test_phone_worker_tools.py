@@ -28,6 +28,8 @@ SETUP = ROOT / "install/termux/worker/setup.sh"
 def _answer_tier(argv, env, timeout=60):
     """Run setup on a terminal and accept the one tier prompt."""
     import pty
+    env = dict(env)
+    env.setdefault("FAMILIA_ONESHOT_DOWNLOAD", "0")
     pid, fd = pty.fork()
     if pid == 0:
         os.chdir(ROOT)
@@ -379,10 +381,10 @@ def test_installed_fresh_setup_offers_the_phone_tier(tmp_path):
     assert proc.returncode == 0, proc.stderr
     assert "type yes" in proc.stderr
     assert "tier=phone" in proc.stderr
-    assert "MiniCPM5-1B" in proc.stderr and "LFM3" in proc.stderr
+    assert "LFM3-coder" in proc.stderr and "LFM3-Omni" in proc.stderr
     conf = (home / ".config" / "familia" / "tier.conf").read_text(encoding="ascii")
     assert "tier=phone" in conf
-    assert "stack=MiniCPM5-1B,LFM3" in conf
+    assert "stack=LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni" in conf
     mini = extra_line(home / "swarm" / "serve-text-minicpm5.sh")
     assert "--jinja" in mini.split()
     assert mini.split()[mini.split().index("--tools") + 1] == FULL

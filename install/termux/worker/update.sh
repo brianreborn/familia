@@ -80,7 +80,18 @@ if [ "$NOFETCH" != 1 ]; then
   fi
 fi
 
-if [ -d "$OVERLAY_CACHE/install/termux/worker" ]; then
+_local=""
+for _c in "${FAMILIA_ROOT:-$FW_HOME/familia}" "${FAMILIA_ROOT:-$FW_HOME/familia}/repo"; do
+  if [ -f "$_c/install/lib/models.tsv" ] && grep -q '^lfm3dflash2' "$_c/install/lib/models.tsv" 2>/dev/null; then
+    _local=$_c
+    break
+  fi
+done
+if [ -n "$_local" ] && [ "${FW_UPDATE_OVERLAY:-0}" != 1 ]; then
+  install_tree "$_local" || die "local worker install failed"
+  mkdir -p "$FW_STATE"
+  printf '%s local\n' "$(date -Iseconds 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S')" > "$FW_STATE/last-update"
+elif [ -d "$OVERLAY_CACHE/install/termux/worker" ]; then
   if [ "$NOFETCH" != 1 ] && [ -f "$OVERLAY_CACHE/install/termux/worker/update.sh" ] && \
      ! cmp -s "$OVERLAY_CACHE/install/termux/worker/update.sh" "$HERE/update.sh" 2>/dev/null; then
     install_tree "$OVERLAY_CACHE" || die "overlay install failed"
