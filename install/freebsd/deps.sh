@@ -3,6 +3,7 @@
 # The FreeBSD installer builds llama.cpp from the pinned brianreborn fork.
 # For a direct code-bootstraps build:
 #   BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh
+#   BUILD_DIR=build-freebsd GPU=sm11 FAMILIA_BACKEND=sm11 SM11_LIBCUDA=/path/libcuda.so.1 BUILD=1 (G84, GGML_SM11 — not nvcc CUDA)
 # getconf is in the FreeBSD base system (no package).
 # Usage:
 #   sh install/freebsd/deps.sh
@@ -59,7 +60,8 @@ say "missing:${missing:- (none)}"
 PYV=311; command -v python3 >/dev/null 2>&1 && PYV=$(python3 -c 'import sys; print("%d%d" % sys.version_info[:2])')
 say "pkg names (reference): git curl python3 py$PYV-pyyaml py$PYV-pytest cmake ninja llvm"
 say "getconf: FreeBSD base — no package"
-say "llama.cpp: BUILD_DIR=build-freebsd GPU=off  (from code-bootstraps-llama.cpp/scripts/build-linux.sh)"
+say "llama.cpp CPU: BUILD_DIR=build-freebsd GPU=off"
+say "llama.cpp G84 SM11: GPU=sm11 FAMILIA_BACKEND=sm11 SM11_LIBCUDA=<driver libcuda> BUILD=1 (code-bootstraps scripts/build-linux.sh)"
 say "home of the safe-mode *build* AI: pinned code-bootstraps-llama.cpp"
 
 # Map to FreeBSD pkg names (best-effort; py version may differ)

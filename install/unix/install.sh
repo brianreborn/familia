@@ -392,18 +392,22 @@ if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then
     say "installing llama-cpp via Termux pkg..."
     pkg install -y llama-cpp 2>/dev/null || say "warning: pkg install llama-cpp failed (ensure repo is updated)"
   elif [ "$PLATFORM" = "freebsd" ]; then
-    say "FreeBSD source build for llama.cpp..."
+    say "FreeBSD source build via code-bootstraps-llama.cpp (CPU default; GPU=sm11 for G84)..."
     LLAMA_SRC="$SRC_DIR/code-bootstraps-llama.cpp"
-    if [ ! -d "$LLAMA_SRC" ]; then
-      git clone -q https://github.com/brianreborn/llama.cpp.git "$LLAMA_SRC" 2>/dev/null || true
-    fi
-    if [ -d "$LLAMA_SRC" ] && command -v cmake >/dev/null 2>&1; then
+    if [ -f "$LLAMA_SRC/scripts/build-linux.sh" ]; then
       (
         cd "$LLAMA_SRC"
-        cmake -B build -DGGML_OPENMP=OFF -DLLAMA_BUILD_EXAMPLES=OFF >/dev/null 2>&1
-        cmake --build build -j"$(getconf NPROCESSORS_ONLN 2>/dev/null || echo 2)" --target llama-server >/dev/null 2>&1
-        cp build/bin/llama-server "$BIN_DIR/llama-server" 2>/dev/null || true
-      ) || say "warning: FreeBSD llama.cpp source build failed; check cmake/compiler"
+        fb=${FAMILIA_BACKEND:-${GPU:-cpu}}
+        [ "$fb" = off ] && fb=cpu
+        BUILD_DIR=${BUILD_DIR:-build-freebsd} BUILD=1 \
+          FAMILIA_BACKEND="$fb" GPU="$fb" INSTALL_ACK=${INSTALL_ACK:-yes} \
+          sh scripts/build-linux.sh
+        bd=${BUILD_DIR:-build-freebsd}
+        case "$bd" in /*) bbin="$bd/bin/llama-server" ;; *) bbin="$LLAMA_SRC/$bd/bin/llama-server" ;; esac
+        cp "$bbin" "$BIN_DIR/llama-server" 2>/dev/null || true
+      ) || say "warning: FreeBSD llama.cpp source build failed; check cmake/compiler and SM11_LIBCUDA for sm11"
+    else
+      say "warning: code-bootstraps-llama.cpp not present under $SRC_DIR; skipping llama build"
     fi
   else
     ASSET_RE=""
