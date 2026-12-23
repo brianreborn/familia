@@ -19,6 +19,7 @@ esac
 [ "$_hybrid" = 1 ] || { unset _hybrid; return 0 2>/dev/null || exit 0; }
 unset _hybrid
 
+export PATH="${NV_SGLRUN_PATH:-/home/green/workspace/libc6-shim/bin}:$PATH"
 export NV_SGLRUN=${NV_SGLRUN:-nv-sglrun}
 command -v "$NV_SGLRUN" >/dev/null 2>&1 || {
   echo "nv-sglrun-env: $NV_SGLRUN not on PATH (required for Linux libcuda on FreeBSD)" >&2
@@ -34,8 +35,8 @@ if [ -z "${LIBC6_SHIM:-}" ]; then
   done
 fi
 
-# dlopen target inside the Linux CUDA namespace (not the FreeBSD host path).
-export SM11_LIBCUDA=${SM11_LIBCUDA:-/usr/lib/libcuda.so.1}
+# 64-bit Linux libcuda for FreeBSD binaries under nv-sglrun (32-bit is /compat/linux/usr/lib).
+export SM11_LIBCUDA=${SM11_LIBCUDA:-/compat/linux/usr/lib64/libcuda.so.1}
 # Legacy 340.x / G84: cuCtxCreate often needs SCHED_BLOCKING_SYNC (4), not flags=0.
 export SM11_CTX_FLAGS=${SM11_CTX_FLAGS:-4}
 
@@ -64,11 +65,13 @@ sm11_llama_env() {
   export FAMILIA_BACKEND=${FAMILIA_BACKEND:-sm11}
 }
 
-# Run a command under nv-sglrun with correct inner env (optional libc6 for tools).
+# Run a command under nv-sglrun. Do not LD_PRELOAD libc6-shim here: nv-sglrun already
+# execs c6-shim-env + LD_LIBMAP for glibc; a second preload breaks cuCtxCreate (driver OOM).
 nv_sglrun() {
-  if [ -n "${LIBC6_SHIM:-}" ]; then
-    "$NV_SGLRUN" env LD_PRELOAD="$LIBC6_SHIM" SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" SM11_CTX_FLAGS="${SM11_CTX_FLAGS:-}" "$@"
-  else
-    "$NV_SGLRUN" env SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" SM11_CTX_FLAGS="${SM11_CTX_FLAGS:-}" "$@"
-  fi
+  _lc=${SM11_LIBCUDA:-/compat/linux/usr/lib64/libcuda.so.1}
+  "$NV_SGLRUN" env \
+    SM11_LIBCUDA="$_lc" \
+    SM11_PTX="${SM11_PTX:-}" \
+    SM11_CTX_FLAGS="${SM11_CTX_FLAGS:-4}" \
+    "$@"
 }

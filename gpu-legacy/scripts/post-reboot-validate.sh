@@ -35,12 +35,12 @@ SERVER="$CBL/build-freebsd-amd64-sm11-b12977/bin/llama-server"
 sm11_llama_env
 nv_sglrun "$SERVER" --version | grep -q '13574' || fail "llama-server not build 13574 (under nv-sglrun)"
 
+sh "$(dirname -- "$0")/cuda-driver-probe.sh" || fail "CUDA cuCtxCreate under nv-sglrun (see cuda-driver-probe.sh)"
+
 SM11_DIR="$CBL/llama.cpp/ggml/src/ggml-sm11"
 sm11_prepare_ptx
 (c++ -std=c++17 -O2 -o /tmp/test_sm11_live "$SM11_DIR/test_sm11_live.cpp" -ldl -lm) || fail "test_sm11_live compile"
-if ! nv_sglrun /tmp/test_sm11_live "$SM11_PTX"; then
-  printf 'post-reboot: WARN test_sm11_live failed (cuCtxCreate); LFM3 CPU smoke may still pass\n' >&2
-fi
+nv_sglrun /tmp/test_sm11_live "$SM11_PTX" || fail "test_sm11_live PTX kernels"
 
 sh "$(dirname -- "$0")/ensure-lfm3-gguf.sh"
 sh "$(dirname -- "$0")/lfm3-serve-smoke.sh" || fail "lfm3 serve smoke (chat + draft-dflash2)"
