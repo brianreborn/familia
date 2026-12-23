@@ -66,9 +66,13 @@ cat <<EOF
 
 CUDA on FreeBSD is Linux/glibc under nv-sglrun (not native cuInit). Before reboot:
   sh gpu-legacy/scripts/pre-reboot-validate.sh
-Privilege elevation (operator, after clean boot):
+Boot install (recommended):
+  sudo sh gpu-legacy/scripts/install-angel-kmods.sh
+  sudo REBOOT=1 sh gpu-legacy/scripts/install-angel-kmods.sh
+One-shot load without install:
   sudo kldload $NVSO_DIR/nvso.ko
-  $NVSO_DIR/tools/nvsoctl -d /dev/nvso0
+  sh gpu-legacy/scripts/post-kldload.sh
+  # or: (cd $NVSO_DIR && make tools) && $NVSO_DIR/tools/nvsoctl -d /dev/nvso0
 If nvidia.ko was rebuilt and the live module must be replaced:
   sudo kldunload nvidia
   sudo kldload $NVIDIA_SRC/nvidia.ko

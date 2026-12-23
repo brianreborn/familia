@@ -355,5 +355,8 @@ if [ -e /dev/nvso0 ] && [ "$had_dev" -eq 0 ]; then
   die "/dev/nvso0 appeared during the userspace smoke"
 fi
 
-make clean >/dev/null
+# Leave tools/nvsoctl for post-reboot-validate (live round-trip after smoke).
+if [ "${NVSO_SMOKE_LEAVE_TOOLS:-0}" != 1 ]; then
+  make clean >/dev/null
+fi
 printf 'nvso-smoke: ok (userspace ABI, dry-run, and client exits; no kernel domain)\n'

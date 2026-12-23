@@ -14,15 +14,20 @@ NVSO=${NVSO:-$ROOT/nvso}
 PYTHON=${PYTHON:-/home/green/.pyenv/versions/3.11.15/bin/python3.11}
 # shellcheck source=/dev/null
 . "$(dirname -- "$0")/nv-sglrun-env.sh"
+# shellcheck source=/dev/null
+. "$(dirname -- "$0")/nvsoctl-bin.sh"
 fail() { printf 'post-reboot: %s\n' "$1" >&2; exit 1; }
 
 echo "post-reboot-validate: familia=$FAMILIA"
 
-[ -e /dev/nvso0 ] || fail "/dev/nvso0 missing (sudo kldload $NVSO/nvso.ko)"
+[ -e /dev/nvso0 ] || fail "/dev/nvso0 missing (nvso_load in loader.conf or kldload)"
 
-sh "$NVSO/smoke-userspace.sh" || fail "nvso userspace smoke"
+NVSOCTL_BIN=$(ensure_nvsoctl) || fail "nvsoctl not built (make tools or install-angel-kmods)"
 
-"$NVSO/tools/nvsoctl" -d /dev/nvso0 || fail "nvsoctl ioctl round-trip"
+"$NVSOCTL_BIN" -d /dev/nvso0 || fail "nvsoctl ioctl round-trip"
+
+# smoke ends with make clean unless NVSO_SMOKE_LEAVE_TOOLS=1
+NVSO_SMOKE_LEAVE_TOOLS=1 sh "$NVSO/smoke-userspace.sh" || fail "nvso userspace smoke"
 
 SERVER="$CBL/build-freebsd-amd64-sm11-b12977/bin/llama-server"
 [ -x "$SERVER" ] || fail "missing $SERVER (GPU=sm11 BUILD_DIR=build-freebsd-amd64-sm11-b12977 scripts/build-linux.sh)"
