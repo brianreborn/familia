@@ -358,8 +358,16 @@ def validate(graph, check_files=True, host=None):
         if not os.path.isfile(dp): errs.append(f"speculative.{sn}: draft file not found: {dp}"); continue
         dmeta = gguf_meta(dp)
         tv, dv = vocab(metas[sp["target"]]), vocab(dmeta)
-        if tv != dv or None in tv:
+        # DFlash2 borrows the target embeddings; draft GGUF arch is dflash, not a vocab twin.
+        if sp.get("spec_type") != "draft-dflash2" and (tv != dv or None in tv):
             errs.append(f"speculative.{sn}: tokenizer/vocab mismatch target {tv[:2]} hash {str(tv[2])[:12]} vs draft {dv[:2]} hash {str(dv[2])[:12]}")
+        if sp.get("spec_type") == "draft-dflash2":
+            tarch = (metas[sp["target"]] or {}).get("general.architecture")
+            darch = dmeta.get("general.architecture")
+            if tarch not in (None, "lfm3"):
+                errs.append(f"speculative.{sn}: draft-dflash2 target arch {tarch!r} is not lfm3")
+            if darch not in (None, "dflash"):
+                errs.append(f"speculative.{sn}: draft-dflash2 draft arch {darch!r} is not dflash")
         dctx = sp.get("draft_ctx", t["ctx"])
         dkv = kv_mib(dmeta, dmeta.get("general.architecture"), dctx, sp.get("draft_kv_type", t["kv_type"])) or 0
         totals[t["host"]] = totals.get(t["host"], 0.0) + os.path.getsize(dp) / 2**20 + dkv  # draft weights + its KV

@@ -43,6 +43,7 @@ cat >"$work/abi.c" <<'EOF'
 
 _Static_assert(NVSO_ABI_VERSION == 2, "abi");
 _Static_assert(NVSO_CAP_SOFT_DOMAINS == 0x0001u, "cap");
+_Static_assert(NVSO_CAP_TILES == 0x0002u, "tiles cap");
 _Static_assert(NVSO_POST_SOFT == 0x0001u, "post soft");
 _Static_assert(sizeof(struct nvso_pll_cfg) == 16, "pll");
 _Static_assert(sizeof(struct nvso_domain_create_req) == 40, "create size");
@@ -53,6 +54,9 @@ _Static_assert(sizeof(struct nvgpu_dma_desc) == 32, "desc size");
 _Static_assert(sizeof(struct nvgpu_dma_post_req) == 24, "post size");
 _Static_assert(sizeof(struct nvso_domain_gate_req) == 16, "gate size");
 _Static_assert(sizeof(struct nvso_irq_attach_req) == 24, "irq size");
+_Static_assert(sizeof(struct nvso_tile_pin_req) == 40, "tile pin size");
+_Static_assert(sizeof(struct nvso_tile_unpin_req) == 16, "tile unpin size");
+_Static_assert(sizeof(struct nvso_tile_stats_req) == 40, "tile stats size");
 _Static_assert(offsetof(struct nvso_domain_create_req, domain_id) == 4, "id off");
 _Static_assert(offsetof(struct nvso_domain_create_req, pll) == 8, "pll off");
 _Static_assert(offsetof(struct nvso_domain_create_req, status) == 36, "status off");
@@ -62,6 +66,9 @@ _Static_assert((unsigned long)NVSSD_QUEUE_EXPORT == 0xc0384e03UL, "export ioctl"
 _Static_assert((unsigned long)NVGPU_DMA_POST == 0xc0184e04UL, "post ioctl");
 _Static_assert((unsigned long)NVSO_DOMAIN_GATE == 0xc0104e05UL, "gate ioctl");
 _Static_assert((unsigned long)NVSO_IRQ_ATTACH == 0xc0184e06UL, "irq ioctl");
+_Static_assert((unsigned long)NVSO_TILE_PIN == 0xc0284e07UL, "tile pin ioctl");
+_Static_assert((unsigned long)NVSO_TILE_UNPIN == 0xc0104e08UL, "tile unpin ioctl");
+_Static_assert((unsigned long)NVSO_TILE_STATS == 0xc0284e09UL, "tile stats ioctl");
 
 static unsigned long
 freebsd_iowr(unsigned long len, unsigned long num)
@@ -78,12 +85,15 @@ main(void)
             (unsigned long)NVSSD_QUEUE_EXPORT != freebsd_iowr(56, 3) ||
             (unsigned long)NVGPU_DMA_POST != freebsd_iowr(24, 4) ||
             (unsigned long)NVSO_DOMAIN_GATE != freebsd_iowr(16, 5) ||
-            (unsigned long)NVSO_IRQ_ATTACH != freebsd_iowr(24, 6)) {
+            (unsigned long)NVSO_IRQ_ATTACH != freebsd_iowr(24, 6) ||
+            (unsigned long)NVSO_TILE_PIN != freebsd_iowr(40, 7) ||
+            (unsigned long)NVSO_TILE_UNPIN != freebsd_iowr(16, 8) ||
+            (unsigned long)NVSO_TILE_STATS != freebsd_iowr(40, 9)) {
                 fprintf(stderr, "nvso-smoke: ioctl encoding != FreeBSD _IOWR\n");
                 return 1;
         }
-        printf("nvso ABI %d (soft domains CAP 0x%x)\n",
-            NVSO_ABI_VERSION, NVSO_CAP_SOFT_DOMAINS);
+        printf("nvso ABI %d (soft domains CAP 0x%x tiles CAP 0x%x)\n",
+            NVSO_ABI_VERSION, NVSO_CAP_SOFT_DOMAINS, NVSO_CAP_TILES);
         printf("  NVSO_DOMAIN_CREATE   0x%lx  alias nvso_domain_create\n",
             (unsigned long)NVSO_DOMAIN_CREATE);
         printf("  NVSO_MAP             0x%lx  alias nvso_map\n",
@@ -96,6 +106,12 @@ main(void)
             (unsigned long)NVSO_DOMAIN_GATE);
         printf("  NVSO_IRQ_ATTACH      0x%lx  alias nvso_irq_attach\n",
             (unsigned long)NVSO_IRQ_ATTACH);
+        printf("  NVSO_TILE_PIN        0x%lx  alias nvso_tile_pin\n",
+            (unsigned long)NVSO_TILE_PIN);
+        printf("  NVSO_TILE_UNPIN      0x%lx  alias nvso_tile_unpin\n",
+            (unsigned long)NVSO_TILE_UNPIN);
+        printf("  NVSO_TILE_STATS      0x%lx  alias nvso_tile_stats\n",
+            (unsigned long)NVSO_TILE_STATS);
         return 0;
 }
 EOF
@@ -270,6 +286,11 @@ int ioctl(int fd, unsigned long req, ...)
                         post->status = 0;
                         post->soft_flags = NVSO_POST_SOFT;
                 }
+                if (req == (unsigned long)NVSO_TILE_PIN && arg != NULL) {
+                        struct nvso_tile_pin_req *pin = arg;
+                        pin->status = 0;
+                        pin->tile_id = 1;
+                }
                 return 0;
         }
         fprintf(stderr, "nvso-smoke: bad client mode\n");
@@ -323,7 +344,7 @@ run_timeout "$work/ok.out" "$work/ok.err" \
 [ "$rc" -eq 0 ] || die "injected status-0 client exited $rc, want 0"
 [ -s "$work/ok.count" ] || die "injected status-0 client wrote no ioctl count"
 ok_calls=$(cat "$work/ok.count")
-[ "$ok_calls" -eq 7 ] || die "injected status-0 client issued $ok_calls ioctls, want 7"
+[ "$ok_calls" -eq 10 ] || die "injected status-0 client issued $ok_calls ioctls, want 10"
 grep -q 'soft round-trip done' "$work/ok.out" || die "injected status-0 client omitted the done line"
 grep -q 'soft bookkeeping only' "$work/ok.out" || die "injected status-0 client omitted the soft-post note"
 if [ -e /dev/nvso0 ] && [ "$had_dev" -eq 0 ]; then

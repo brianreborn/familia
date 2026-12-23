@@ -1,6 +1,6 @@
 .\" Copyright (c) 2026 familia / green-roomz R&D
 .\" SPDX-License-Identifier: BSD-2-Clause
-.Dd October 26, 2026
+.Dd December 23, 2026
 .Dt NVSO 9
 .Os
 .Sh NAME
@@ -9,10 +9,16 @@
 .Nm nvssd_queue_export ,
 .Nm nvgpu_dma_post ,
 .Nm nvso_domain_gate ,
-.Nm nvso_irq_attach
+.Nm nvso_irq_attach ,
+.Nm nvso_kern_tile_pin ,
+.Nm nvso_kern_tile_unpin ,
+.Nm nvso_kern_tile_stats ,
+.Nm nvso_tile_unpin_domain ,
+.Nm nvso_domain_lookup
 .Nd kernel methods for nvso(4) (research)
 .Sh SYNOPSIS
 .In sys/nvso_if.h
+.In nvso_var.h
 .Ft int
 .Fn nvso_domain_create "struct nvso_softc *sc" "struct nvso_domain_create_req *req"
 .Ft int
@@ -25,17 +31,39 @@
 .Fn nvso_domain_gate "struct nvso_softc *sc" "struct nvso_domain_gate_req *req"
 .Ft int
 .Fn nvso_irq_attach "struct nvso_softc *sc" "struct nvso_irq_attach_req *req"
+.Ft int
+.Fn nvso_kern_tile_pin "struct nvso_softc *sc" "struct thread *td" "struct nvso_tile_pin_req *req"
+.Ft int
+.Fn nvso_kern_tile_unpin "struct nvso_softc *sc" "struct thread *td" "struct nvso_tile_unpin_req *req"
+.Ft int
+.Fn nvso_kern_tile_stats "struct nvso_softc *sc" "struct nvso_tile_stats_req *req"
+.Ft void
+.Fn nvso_tile_unpin_domain "struct nvso_softc *sc" "struct thread *td" "struct nvso_domain *d"
+.Ft "struct nvso_domain *"
+.Fn nvso_domain_lookup "struct nvso_softc *sc" "uint32_t id"
 .Sh DESCRIPTION
 These methods implement the kernel side of the
 .Xr nvso 4
 ioctl ABI.
-They are dispatched from
+Domain, map, gate, and irq handlers live in
+.Pa nvso.c .
+SSD export lives in
+.Pa nvso_ssd.c .
+DMA post lives in
+.Pa nvso_gpu.c .
+Tile pin, unpin, stats, and domain-wide unpin live in
+.Pa nvso_tile.c .
+.Pp
 .Fn nvso_ioctl
-via
-.Vt struct nvso_methods .
+holds
+.Va sc->lock
+for the duration of each request.
+Backends may call
+.Fn nvso_domain_lookup
+while that lock is held.
 .Pp
 Name pairing
-(ioctl constant, and the lowercase macro that expands to that constant):
+.Pq ioctl constant, and the lowercase macro that expands to that constant :
 .Bl -column "NVSSD_QUEUE_EXPORT" "nvssd_queue_export"
 .It Dv NVSO_DOMAIN_CREATE Ta Fn nvso_domain_create
 .It Dv NVSO_MAP Ta Fn nvso_map
@@ -43,28 +71,98 @@ Name pairing
 .It Dv NVGPU_DMA_POST Ta Fn nvgpu_dma_post
 .It Dv NVSO_DOMAIN_GATE Ta Fn nvso_domain_gate
 .It Dv NVSO_IRQ_ATTACH Ta Fn nvso_irq_attach
+.It Dv NVSO_TILE_PIN Ta Fn nvso_kern_tile_pin
+.It Dv NVSO_TILE_UNPIN Ta Fn nvso_kern_tile_unpin
+.It Dv NVSO_TILE_STATS Ta Fn nvso_kern_tile_stats
 .El
 .Pp
 Those lowercase identifiers in
 .Pa nvso_ioctl.h
 are macros for the ioctl numbers.
-The softc stores function pointers:
+The softc stores function pointers for the original six methods:
 .Fn nvso_soft_domain_create ,
+.Fn nvso_soft_map ,
 .Fn nvso_ssd_queue_export ,
 .Fn nvso_gpu_dma_post ,
-and the static gate and irq handlers.
+.Fn nvso_soft_gate ,
+and
+.Fn nvso_soft_irq .
+Tile methods are called from the ioctl switch directly.
 .Pa nvso_if.h
 is a method-table sketch and is not a generated kobj interface.
+.Ss Domain and map
+.Fn nvso_domain_create
+rejects a mismatched
+.Va abi_version ,
+assigns a free domain id, stores PLL, flags, and MMU handle, and
+increments
+.Va sc->ndomains .
+.Fn nvso_map
+records VA, size, flags, and NVM offset.
+Neither method wires pages;
+.Fn nvso_kern_tile_pin
+is the residency hold for a host tile.
+.Ss SSD export and DMA post
+.Fn nvssd_queue_export
+stores geometry on the domain.
+.Fn nvgpu_dma_post
+.Fn copyin Ns s
+up to
+.Dv NVSO_MAX_DMA_DESCS
+descriptors, rejects unknown
+.Va dir
+values, updates
+.Va sc->dma_sum ,
+and sets
+.Dv NVSO_POST_SOFT .
+Neither function programs hardware.
+.Ss Tiles
+.Fn nvso_kern_tile_pin
+validates the domain,
+.Va len
+.Pq 1.. Ns Dv NVSO_TILE_MAX_BYTES ,
+and a free tile slot, then wires the calling thread's userspace range
+.Va host_va .. host_va+len
+so the OS pager keeps those pages resident for the subsequent CUDA H2D.
+It stores
+.Va gpu_dst
+for accounting only.
+.Va tile_id
+0 assigns
+.Va next_tile_id .
 .Pp
-SSD export and GPU DMA backends live in
-.Pa nvso_ssd.c
-and
-.Pa nvso_gpu.c .
-ABI 2 soft path: domain create/map/gate/irq and soft queue export / DMA post
-return 0 (bookkeeping only). Real SSD/GPU DMA is not implemented.
+.Fn nvso_kern_tile_unpin
+unwires one tile, or every tile in the domain when
+.Va tile_id
+is 0.
+.Fn nvso_tile_unpin_domain
+is the detach and domain-teardown helper.
+.Fn nvso_kern_tile_stats
+fills live counts;
+.Va domain_id
+0 sums every in-use domain and sets
+.Va cap_flags
+to
+.Dv NVSO_CAP_SOFT_DOMAINS | NVSO_CAP_TILES .
+.Pp
+Tile wiring does not allocate GPU memory and does not call CUDA.
+The OS pager remains responsible for faulting pages in from the mapped
+file or swap.
 .Sh RETURN VALUES
-.Rv -std
+Methods that take a request set
+.Va req->status
+to an errno-style value and return the same value.
+.Fn nvso_tile_unpin_domain
+returns no value.
+.Fn nvso_domain_lookup
+returns
+.Dv NULL
+when
+.Fa id
+is unused or out of range.
+.Rv -std nvso_domain_create nvso_map nvssd_queue_export nvgpu_dma_post nvso_domain_gate nvso_irq_attach nvso_kern_tile_pin nvso_kern_tile_unpin nvso_kern_tile_stats
 .Sh SEE ALSO
-.Xr nvso 4
+.Xr nvso 4 ,
+.Xr nvsoctl 1
 .Sh AUTHORS
 familia / green-roomz R&D

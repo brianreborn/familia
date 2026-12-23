@@ -196,8 +196,8 @@ usage(const char *argv0)
 static void
 print_abi(void)
 {
-        printf("nvso ABI %d (soft domains CAP 0x%x)\n",
-            NVSO_ABI_VERSION, NVSO_CAP_SOFT_DOMAINS);
+        printf("nvso ABI %d (soft domains CAP 0x%x tiles CAP 0x%x)\n",
+            NVSO_ABI_VERSION, NVSO_CAP_SOFT_DOMAINS, NVSO_CAP_TILES);
         printf("  NVSO_DOMAIN_CREATE   0x%lx  alias nvso_domain_create\n",
             (unsigned long)NVSO_DOMAIN_CREATE);
         printf("  NVSO_MAP             0x%lx  alias nvso_map\n",
@@ -210,6 +210,12 @@ print_abi(void)
             (unsigned long)NVSO_DOMAIN_GATE);
         printf("  NVSO_IRQ_ATTACH      0x%lx  alias nvso_irq_attach\n",
             (unsigned long)NVSO_IRQ_ATTACH);
+        printf("  NVSO_TILE_PIN        0x%lx  alias nvso_tile_pin\n",
+            (unsigned long)NVSO_TILE_PIN);
+        printf("  NVSO_TILE_UNPIN      0x%lx  alias nvso_tile_unpin\n",
+            (unsigned long)NVSO_TILE_UNPIN);
+        printf("  NVSO_TILE_STATS      0x%lx  alias nvso_tile_stats\n",
+            (unsigned long)NVSO_TILE_STATS);
 }
 
 /* Close and signal failure. A later step must not look like success. */
@@ -235,6 +241,10 @@ main(int argc, char **argv)
         struct nvssd_queue_export_req qreq;
         struct nvgpu_dma_post_req preq;
         struct nvgpu_dma_desc descs[2];
+        struct nvso_tile_pin_req treq;
+        struct nvso_tile_stats_req sreq;
+        struct nvso_tile_unpin_req ureq;
+        static char tile_page[4096];
 
         while ((opt = getopt(argc, argv, "nld:h")) != -1) {
                 switch (opt) {
@@ -347,6 +357,35 @@ main(int argc, char **argv)
                 return 3;
         if (preq.soft_flags & NVSO_POST_SOFT)
                 printf("  (soft bookkeeping only — no hardware DMA)\n");
+
+        memset(&treq, 0, sizeof(treq));
+        treq.domain_id = creq.domain_id;
+        treq.host_va = (uint64_t)(uintptr_t)tile_page;
+        treq.len = 64;
+        treq.gpu_dst = 0;
+        rc = ioctl(fd, NVSO_TILE_PIN, &treq);
+        printf("TILE_PIN:       ioctl=%d errno=%s status=%u tile_id=%u\n",
+            rc, rc < 0 ? strerror(errno) : "0", treq.status, treq.tile_id);
+        if (step_failed(fd, rc, treq.status))
+                return 3;
+
+        memset(&sreq, 0, sizeof(sreq));
+        sreq.domain_id = creq.domain_id;
+        rc = ioctl(fd, NVSO_TILE_STATS, &sreq);
+        printf("TILE_STATS:     ioctl=%d errno=%s status=%u live=%u bytes=%llu cap=0x%x\n",
+            rc, rc < 0 ? strerror(errno) : "0", sreq.status, sreq.tiles_live,
+            (unsigned long long)sreq.bytes_pinned, sreq.cap_flags);
+        if (step_failed(fd, rc, sreq.status))
+                return 3;
+
+        memset(&ureq, 0, sizeof(ureq));
+        ureq.domain_id = creq.domain_id;
+        ureq.tile_id = treq.tile_id;
+        rc = ioctl(fd, NVSO_TILE_UNPIN, &ureq);
+        printf("TILE_UNPIN:     ioctl=%d errno=%s status=%u\n",
+            rc, rc < 0 ? strerror(errno) : "0", ureq.status);
+        if (step_failed(fd, rc, ureq.status))
+                return 3;
 
         close(fd);
         printf("soft round-trip done on %s\n", dev);

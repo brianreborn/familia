@@ -121,3 +121,39 @@ int sm11_nvso_post_h2d(uint64_t host_src, uint64_t gpu_dst, uint32_t len) {
     if (rc < 0 || preq.status != 0) return -1;
     return 0;
 }
+
+int sm11_nvso_tile_pin(uint64_t host_src, uint32_t len, uint64_t gpu_dst) {
+    struct nvso_tile_pin_req req;
+    int rc;
+
+    if (!sm11_nvso_enabled()) return 0;
+    if (!g_nvso.ready && sm11_nvso_ensure() != 0) return 0;
+    if (len == 0 || host_src == 0) return -1;
+
+    memset(&req, 0, sizeof(req));
+    req.domain_id = g_nvso.domain_id;
+    req.tile_id = 0;
+    req.host_va = host_src;
+    req.len = len;
+    req.gpu_dst = gpu_dst;
+    rc = ioctl(g_nvso.fd, NVSO_TILE_PIN, &req);
+    if (rc < 0 || req.status != 0 || req.tile_id == 0) return -1;
+    return (int)req.tile_id;
+}
+
+int sm11_nvso_tile_unpin(uint32_t tile_id) {
+    struct nvso_tile_unpin_req req;
+    int rc;
+
+    if (!g_nvso.ready || tile_id == 0) return 0;
+    memset(&req, 0, sizeof(req));
+    req.domain_id = g_nvso.domain_id;
+    req.tile_id = tile_id;
+    rc = ioctl(g_nvso.fd, NVSO_TILE_UNPIN, &req);
+    if (rc < 0 || req.status != 0) return -1;
+    return 0;
+}
+
+int sm11_nvso_tile_unpin_all(void) {
+    return sm11_nvso_tile_unpin(0);
+}

@@ -1,83 +1,389 @@
 .\" Copyright (c) 2026 familia / green-roomz R&D
 .\" SPDX-License-Identifier: BSD-2-Clause
-.Dd October 26, 2026
+.Dd December 23, 2026
 .Dt NVSO 4
 .Os
 .Sh NAME
 .Nm nvso
-.Nd research driver for soft SO domains and SSD DMA bookkeeping
+.Nd research driver for soft SO domains, HVVRAM bookkeeping, and host tile pins
 .Sh SYNOPSIS
 .Cd device nvso
 .Sh DESCRIPTION
 The
 .Nm
-driver exposes a character device
+driver is a FreeBSD research character device.
+It exposes
 .Pa /dev/nvso0
-and an ioctl ABI for creating isolated compute domains, mapping address
-ranges (including NVM-backed regions), exporting SSD queue geometry, and
-posting GPU DMA descriptor lists.
+and an ioctl ABI for isolated compute domains, address-range records,
+SSD queue-geometry records, GPU DMA descriptor posts, and host-page tile
+pins.
+.Pp
+.Nm
+is
+.Em not
+the proprietary NVIDIA kernel module and does not probe NVIDIA PCI
+functions.
+Inference on a G84 still uses Linux-compat
+.Xr libcuda 3
+under
+.Nm nv-sglrun .
+The OS pager
+.Pq Xr mmap 2 , page cache, and swap
+owns weight residency.
+.Nm
+may record domains and pin host pages for one GPU tile; it does not
+replace the OS pager and does not move bytes between host, GPU, or SSD.
 .Pp
 This is a
 .Em research
 driver with a
 .Em soft
-HVVRAM domain path (ABI 2): domain create/map/gate/irq and soft queue
-export / DMA post succeed as in-kernel bookkeeping only.
-Stock NVIDIA G84 silicon does not implement independent SO clock domains
-as described in the design thread; open SandForce firmware is not included.
-Real SSD/GPU DMA is
+HVVRAM path
+.Pq ABI 2 :
+domain create/map/gate/irq, queue export, DMA post, and tile pin succeed
+as in-kernel bookkeeping
+.Pq and, for tiles, host-page residency .
+Stock NVIDIA G84 silicon does not implement independent SO clock domains.
+Open SandForce firmware is not included.
+Real SSD/GPU DMA, including
+.Dv NVGPU_DMA_PEER ,
+is
 .Em not
 implemented.
+A successful
+.Dv NVGPU_DMA_POST
+sets
+.Dv NVSO_POST_SOFT
+and leaves the physical copy to CUDA
+.Fn cuMemcpyHtoD
+or
+.Fn cuMemcpyDtoH
+in userspace.
+.Pp
+The public ABI lives in
+.In nvso.h
+and
+.In nvso_ioctl.h .
+.Dv NVSO_ABI_VERSION
+is 2.
+Capability bits:
+.Bl -tag -width "NVSO_CAP_SOFT_DOMAINSXX"
+.It Dv NVSO_CAP_SOFT_DOMAINS
+In-kernel domain table
+.Pq Li 0x0001 .
+.It Dv NVSO_CAP_TILES
+Host-page tile pin and accounting
+.Pq Li 0x0002 .
+.El
+.Pp
+Limits:
+.Bl -tag -width "NVSO_TILE_MAX_BYTESXX"
+.It Dv NVSO_MAX_DOMAINS
+32 domains.
+.It Dv NVSO_MAX_MAPS_PER_DOM
+64 map records per domain.
+.It Dv NVSO_MAX_DMA_DESCS
+256 descriptors per post.
+.It Dv NVSO_MAX_TILES
+256 live tiles per domain.
+.It Dv NVSO_TILE_MAX_BYTES
+64 MiB per tile pin.
+.El
+.Sh DEVICE NODE
+.Fn nvso_attach
+creates
+.Pa /dev/nvso0
+owned by
+.Li root:wheel
+mode
+.Li 0600 .
+Unprivileged processes cannot open the node.
+Load and round-trip require privilege; see
+.Sx EXAMPLES .
+.Sh OS PAGER AND TILES
+Weight files stay mapped by the OS.
+The SM11 pager copies a host tile into a bounded GPU arena with CUDA H2D.
+.Dv NVSO_TILE_PIN
+asks the kernel to keep that host range resident for the duration of the
+copy and to account the pin.
+.Dv NVSO_TILE_UNPIN
+releases the residency hold.
+Neither ioctl writes GPU memory, programs an SSD doorbell, or substitutes
+for
+.Xr mmap 2 .
+.Pp
+A pin records
+.Va domain_id ,
+.Va tile_id ,
+.Va host_va ,
+.Va len ,
+.Va flags ,
+and an opaque
+.Va gpu_dst
+.Pq a CUdeviceptr used only for accounting .
+.Va tile_id
+0 on pin means
+.Dq assign the next id .
+.Va tile_id
+0 on unpin means
+.Dq unpin every tile in the domain .
+.Va len
+must be non-zero and at most
+.Dv NVSO_TILE_MAX_BYTES .
+.Va host_va
+must name a currently mapped userspace range.
 .Sh IOCTLS
 Defined in
 .In nvso_ioctl.h
-(group
-.Ql N ) :
+.Pq group Ql N .
+Every request is
+.Dv _IOWR .
+The lowercase names in that header are macros for the ioctl numbers.
+Each request carries a
+.Va status
+field; a successful ioctl returns 0 and sets
+.Va status
+to 0.
 .Bl -tag -width "NVSSD_QUEUE_EXPORTXX"
 .It Dv NVSO_DOMAIN_CREATE
 Create a domain.
-Userspace name alias:
+.Vt struct nvso_domain_create_req :
+.Va abi_version
+must equal
+.Dv NVSO_ABI_VERSION ;
+.Va domain_id
+is preferred on input and assigned on output;
+.Va pll
+and
+.Va flags
+.Pq Dv NVSO_DOM_*
+are stored;
+.Va mmu_handle
+is opaque
+.Pq 0 means kernel-assigned .
+Alias:
 .Fn nvso_domain_create .
 .It Dv NVSO_MAP
-Map a VA range into a domain.
+Record a VA range on a domain.
+.Vt struct nvso_map_req :
+.Va domain_id ,
+.Va flags
+.Pq Dv NVSO_MAP_READ , WRITE , EXEC , NVM ,
+.Va va ,
+.Va size ,
+and
+.Va nvm_off
+when
+.Dv NVSO_MAP_NVM
+is set.
+Soft path: the record is stored; pages are not wired by this ioctl.
 Alias:
 .Fn nvso_map .
 .It Dv NVSSD_QUEUE_EXPORT
-Export raw SSD queue geometry into a domain.
+Store SSD queue geometry on a domain.
+.Vt struct nvssd_queue_export_req
+wraps
+.Vt struct nvssd_queue_geom
+.Pq Va queue_id , depth , sq_entry_bytes , cq_entry_bytes , raw_lba_base , raw_lba_count .
+.Va depth
+and
+.Va sq_entry_bytes
+must be non-zero.
+Soft path: no SandForce doorbell is programmed.
 Alias:
 .Fn nvssd_queue_export .
 .It Dv NVGPU_DMA_POST
-Post a DMA descriptor array (GPU/SSD/peer).
+Accept a descriptor array.
+.Vt struct nvgpu_dma_post_req :
+.Va domain_id ,
+.Va ndesc
+.Pq 1.. Ns Dv NVSO_MAX_DMA_DESCS ,
+.Va desc_user_ptr
+pointing at
+.Vt struct nvgpu_dma_desc Ns Bq Va ndesc .
+Each descriptor has
+.Va src ,
+.Va dst ,
+.Va len ,
+.Va dir
+.Pq Dv NVGPU_DMA_H2D , D2H , or PEER ,
+and
+.Va flags .
+On the soft path the kernel
+.Fn copyin Ns s
+the array, sums
+.Va len ,
+updates the softc DMA summary, and sets
+.Va soft_flags
+to
+.Dv NVSO_POST_SOFT .
+No bus DMA occurs.
 Alias:
 .Fn nvgpu_dma_post .
 .It Dv NVSO_DOMAIN_GATE
-Power-gate or ungate a domain.
+Power-gate or ungate a domain in software.
+.Vt struct nvso_domain_gate_req :
+.Va enable
+0 gates, 1 ungates.
 Alias:
 .Fn nvso_domain_gate .
 .It Dv NVSO_IRQ_ATTACH
-Attach a domain-local notification.
+Store a domain-local notification cookie.
+.Vt struct nvso_irq_attach_req :
+.Va irq_hint
+and
+.Va notify_user_ptr .
+No hardware IRQ is installed.
 Alias:
 .Fn nvso_irq_attach .
+.It Dv NVSO_TILE_PIN
+Pin a host range for one GPU H2D tile and account it.
+.Vt struct nvso_tile_pin_req .
+Does not copy bytes to the GPU.
+Alias:
+.Fn nvso_tile_pin .
+.It Dv NVSO_TILE_UNPIN
+Release one tile, or all tiles in the domain when
+.Va tile_id
+is 0.
+.Vt struct nvso_tile_unpin_req .
+Alias:
+.Fn nvso_tile_unpin .
+.It Dv NVSO_TILE_STATS
+Read pin accounting.
+.Vt struct nvso_tile_stats_req :
+.Va domain_id
+0 means global;
+outputs
+.Va tiles_live ,
+.Va bytes_pinned ,
+.Va pin_count ,
+.Va unpin_count ,
+and
+.Va cap_flags
+.Pq Dv NVSO_CAP_* .
+Alias:
+.Fn nvso_tile_stats .
+.El
+.Sh DOMAIN FLAGS
+.Bl -tag -width "NVSO_DOM_POWER_GATEDXX"
+.It Dv NVSO_DOM_PRIVATE
+Private domain
+.Pq Li 0x0001 .
+.It Dv NVSO_DOM_CDC_SAFE
+Cross-clock-domain safe request
+.Pq Li 0x0002 ; paper constraint .
+.It Dv NVSO_DOM_PINNED
+Caller requests pinned residency
+.Pq Li 0x0004 .
+.It Dv NVSO_DOM_POWER_GATED
+Created or currently gated
+.Pq Li 0x0008 .
+.El
+.Sh MAP FLAGS
+.Bl -tag -width "NVSO_MAP_NVMXX"
+.It Dv NVSO_MAP_READ
+Readable
+.Pq Li 0x0001 .
+.It Dv NVSO_MAP_WRITE
+Writable
+.Pq Li 0x0002 .
+.It Dv NVSO_MAP_EXEC
+Executable
+.Pq Li 0x0004 .
+.It Dv NVSO_MAP_NVM
+Backed by an exported SSD queue window
+.Pq Li 0x0008 .
+Soft path records the flag; it does not bind NVM hardware.
+.El
+.Sh DMA DIRECTIONS
+.Bl -tag -width "NVGPU_DMA_PEERXX"
+.It Dv NVGPU_DMA_H2D
+Host to device
+.Pq 1 .
+.It Dv NVGPU_DMA_D2H
+Device to host
+.Pq 2 .
+.It Dv NVGPU_DMA_PEER
+GPU to SSD peer
+.Pq 3 .
+Accepted on the soft path as a recorded direction only.
+Stage 3 hardware peer DMA is later work.
+.El
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er ENXIO
+The cdev has no softc.
+.It Bq Er ENOTTY
+Unknown ioctl.
+.It Bq Er EINVAL
+Bad ABI version, missing domain, zero size, bad descriptor direction,
+.Va ndesc
+out of range, or tile length out of range.
+.It Bq Er ENOSPC
+Domain, map, or tile table is full.
+.It Bq Er EFAULT
+.Fn copyin
+of a DMA descriptor array failed.
+.It Bq Er ENOMEM
+Descriptor scratch allocation failed.
+.It Bq Er EACCES
+Open of
+.Pa /dev/nvso0
+denied
+.Pq mode 0600 .
 .El
 .Sh FILES
 .Bl -tag -width "/dev/nvso0"
 .It Pa /dev/nvso0
 Control device node.
+.It Pa gpu-legacy/nvso/include/nvso.h
+Shared ABI structures and limits.
+.It Pa gpu-legacy/nvso/include/nvso_ioctl.h
+Ioctl numbers and name aliases.
 .El
+.Sh EXAMPLES
+Userspace ABI dump, no device:
+.Bd -literal -offset indent
+./tools/nvsoctl -n
+.Ed
+.Pp
+Build and load the module on FreeBSD
+.Pq privilege required :
+.Bd -literal -offset indent
+make -f Makefile.kmod
+sudo kldload ./nvso.ko
+sudo ./tools/nvsoctl
+.Ed
+.Pp
+SM11 tile path: pin the host range, CUDA H2D the same bytes, then unpin.
+.Nm
+accounts the pin; CUDA moves the bytes; the OS pager supplies the pages.
 .Sh SEE ALSO
+.Xr nvsoctl 1 ,
 .Xr nvso 9 ,
-.Xr ioctl 2
+.Xr ioctl 2 ,
+.Xr mmap 2 ,
+.Xr kldload 8
 .Sh HISTORY
 The
 .Nm
 research driver first appeared in the familia
 .Pa gpu-legacy/nvso
-tree (2026-10-26).
-That history includes a FreeBSD 15.1
+tree
+.Pq 2026-10-26 .
+Commit
+.Li c3d9834
+records a FreeBSD 15.1
 .Pa nvso.ko
-build note.
-A live load is a separate, still pending step.
+build.
+A live load is a separate operator step.
+Tile pin ioctls 7\(en9 were added to the ABI headers so host tiles can be
+accounted without replacing the OS pager.
 .Sh BUGS
-Soft bookkeeping only; no hardware SSD/GPU DMA. Loading is for ABI bring-up only.
+Soft bookkeeping only; no hardware SSD/GPU DMA.
+.Dv NVGPU_DMA_PEER
+is recorded, not executed.
+The OS pager remains the data source for mapped weights.
 .Sh AUTHORS
 familia / green-roomz R&D
