@@ -301,7 +301,28 @@ def private_topology(graph: dict, host: str) -> dict:
                     continue
             kept[k] = v
         g[sec] = kept
+    _sync_agent_context_lengths(g)
     return g
+
+
+def _sync_agent_context_lengths(g: dict) -> None:
+    """Private graphs remap alias targets; match agent context_length to main per-slot ctx."""
+    import graph_types as gt
+
+    agents = g.get("agents") or {}
+    for av in agents.values():
+        if not isinstance(av, dict):
+            continue
+        main_alias = (av.get("aliases") or {}).get("main")
+        if not isinstance(main_alias, str):
+            continue
+        alias_rec = gt.lookup(g, "aliases", main_alias)
+        if alias_rec is None:
+            continue
+        node = gt.lookup(g, "nodes", gt.alias_primary(alias_rec))
+        s = gt.slot_ctx(node) if node else None
+        if s is not None:
+            av["context_length"] = s
 
 
 

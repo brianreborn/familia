@@ -597,6 +597,9 @@ models:
     arch: gpt-oss
     trained_ctx: 131072
     role: chat
+    text_roles:
+    - chat
+    - coder
     db: ggml-org--gpt-oss-20b-GGUF--gpt-oss-20b-MXFP4
     notes: 'R&D exception (Brian 2026-11-10 voice/chat): install gpt-oss-20b on angel.
       File is 12109566624 bytes. Harmony format needs --jinja. No node auto-starts
@@ -692,7 +695,7 @@ nodes:
     role: coder
     host: angel
     runtime: llama-b12977-freebsd
-    ctx: 262144
+    ctx: 131072
     parallel: 2
     kv_type: q4_0
     flash_attn: true
@@ -716,11 +719,8 @@ nodes:
       min-p: 0.0
       presence-penalty: 0.0
       repeat-penalty: 1.0
-    override_reasons:
-      ctx: 262K is the benchmark context recorded on the model card; card-native 1M
-        context is not being claimed for this launch
-    note: Nail-Qwen4 UD-IQ2_S coder with required mmproj; both split GGUF shards are
-      required.
+    note: "gpt-oss-20b MXFP4 CPU coder on angel (llama-b12977-freebsd); parallel 2\
+      \ \u2192 65536 per slot (hermes min_ctx 64000)."
   chat:
     model: lfm3-17b-uncensored-q4km
     role: chat
@@ -742,6 +742,9 @@ nodes:
     load_mode: mmap
     swap_budget_mib: 8192
     status: planned
+    override_reasons:
+      ctx: 8192 caps KV on the G84 SM11 path until LFM3+DFlash2 dual-stream paging
+        is measured on 255 MiB VRAM
     note: Uncensored LFM3 Q4_K_M with DFlash2 sidecar. Weights stay mmap/OS-pager;
       SM11 tiles into the G84 arena. Do not co-start with freebsd-coder until measured.
   guardian:
@@ -840,14 +843,14 @@ gateways:
     host: angel
     port: 18080
 aliases:
-  guardian:
-    node: guardian
+  chat:
+    node: chat
     gateway: local
   coder:
     node: coder
     gateway: local
-  chat:
-    node: chat
+  guardian:
+    node: guardian
     gateway: local
 agents:
   hermes:
