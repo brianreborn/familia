@@ -583,7 +583,7 @@ def download_row(row, out_dir):
     sys.stderr.write("oneshot: downloading %s\n" % row["file"])
     _link = None
     try:
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts"))
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
         import storage
         dest, _link = storage.place_new_download(dest)
     except Exception as exc:  # storage.yaml problems never block the tier download
