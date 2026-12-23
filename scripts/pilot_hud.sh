@@ -80,7 +80,7 @@ pilot_strip() {
 
 pilot_instruments() {
   # Two instruments: foreground compute vs background download.
-  # pilot_instruments "REACTOR BUILD: configure" "PREFETCHING ORDNANCE: SmolLM+Laya"
+  # pilot_instruments "REACTOR BUILD: configure" "PREFETCHING ORDNANCE: LFM3 small install"
   fg=${1:-REACTOR: idle}
   bg=${2:-ORDNANCE: idle}
   _pilot_osc working --id home/instruments --msg "$fg | $bg" --title "instruments"

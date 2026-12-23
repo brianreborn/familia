@@ -17,10 +17,14 @@ CLS=$(model_class "$KEY") || die "unknown model key $KEY"
 NAME=$(host_name_resolve) || NAME=$(cfg_get name "")
 TEXT_PORT=$(fw_text_port)
 [ -s "$FW_STATE/text-port" ] && TEXT_PORT=$(cat "$FW_STATE/text-port")
+CHAT_PORT=$(fw_chat_port)
+[ -s "$FW_STATE/chat-port" ] && CHAT_PORT=$(cat "$FW_STATE/chat-port")
 VIS_PORT=$(fw_vision_port "$NAME")
 [ -s "$FW_STATE/vision-port" ] && VIS_PORT=$(cat "$FW_STATE/vision-port")
 AUD_PORT=$(fw_audio_port "$NAME")
 [ -s "$FW_STATE/audio-port" ] && AUD_PORT=$(cat "$FW_STATE/audio-port")
+OMNI_PORT=$(fw_omni_port "$NAME")
+[ -s "$FW_STATE/omni-port" ] && OMNI_PORT=$(cat "$FW_STATE/omni-port")
 
 resident_read() {
   if [ -s "$FW_STATE/resident" ]; then
@@ -35,8 +39,10 @@ resident_write() {
 script_for() {
   case "$1" in
     minicpm5) echo "$SWARM_DIR/serve-text-minicpm5.sh" ;;
-    lfm3) echo "$SWARM_DIR/serve-text-lfm3.sh" ;;
+    lfm3|lfm3coder) echo "$SWARM_DIR/serve-coder.sh" ;;
+    lfm3chat) echo "$SWARM_DIR/serve-chat.sh" ;;
     lfm3vl) echo "$SWARM_DIR/serve-vision.sh" ;;
+    lfm3omni) echo "$SWARM_DIR/serve-omni.sh" ;;
     lfm3audio) echo "$SWARM_DIR/serve-audio.sh" ;;
     *) echo "$SWARM_DIR/serve-$1.sh" ;;
   esac
@@ -44,8 +50,10 @@ script_for() {
 
 port_for() {
   case "$1" in
-    minicpm5|lfm3) echo "$TEXT_PORT" ;;
+    minicpm5|lfm3|lfm3coder) echo "$TEXT_PORT" ;;
+    lfm3chat) echo "$CHAT_PORT" ;;
     lfm3vl) echo "$VIS_PORT" ;;
+    lfm3omni) echo "$OMNI_PORT" ;;
     lfm3audio) echo "$AUD_PORT" ;;
     *) return 1 ;;
   esac
@@ -53,8 +61,10 @@ port_for() {
 
 pidfile_for() {
   case "$1" in
-    minicpm5|lfm3) echo "$FW_STATE/llama.pid" ;;
+    minicpm5|lfm3|lfm3coder) echo "$FW_STATE/llama.pid" ;;
+    lfm3chat) echo "$FW_STATE/chat.pid" ;;
     lfm3vl) echo "$FW_STATE/vision.pid" ;;
+    lfm3omni) echo "$FW_STATE/omni.pid" ;;
     lfm3audio) echo "$FW_STATE/audio.pid" ;;
     *) echo "$FW_STATE/$1.pid" ;;
   esac
@@ -62,8 +72,10 @@ pidfile_for() {
 
 log_for() {
   case "$1" in
-    minicpm5|lfm3) echo "$SWARM_DIR/logs/llama-text.log" ;;
+    minicpm5|lfm3|lfm3coder) echo "$SWARM_DIR/logs/llama-text.log" ;;
+    lfm3chat) echo "$SWARM_DIR/logs/llama-chat.log" ;;
     lfm3vl) echo "$SWARM_DIR/logs/llama-vision.log" ;;
+    lfm3omni) echo "$SWARM_DIR/logs/llama-omni.log" ;;
     lfm3audio) echo "$SWARM_DIR/logs/llama-audio.log" ;;
     *) echo "$SWARM_DIR/logs/llama-$1.log" ;;
   esac
@@ -94,8 +106,8 @@ start_key() {
   fi
   # Text models share a port: stop the other text primary first.
   case "$_k" in
-    minicpm5) stop_key lfm3 ;;
-    lfm3) stop_key minicpm5 ;;
+    minicpm5) stop_key lfm3; stop_key lfm3coder ;;
+    lfm3|lfm3coder) stop_key minicpm5 ;;
   esac
   mkdir -p "$(dirname "$_log")"
   nohup "$_script" >> "$_log" 2>&1 &

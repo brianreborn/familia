@@ -42,6 +42,22 @@ umask 077
 TMP=$(mktemp -d "${TMPDIR:-${PREFIX:-/tmp}/tmp}/fwboot.XXXXXX" 2>/dev/null || mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# An existing checkout is the source of the worker. Do not replace it with an older archive.
+LOCAL_ROOT=""
+if [ -z "${FW_BOOTSTRAP_ARCHIVE:-}" ]; then
+  _self=$(CDPATH= cd -- "$(dirname -- "$0")/../.." 2>/dev/null && pwd || true)
+  for _c in "$_self" "${FAMILIA_ROOT:-$DEST/familia}" "$DEST/familia/repo"; do
+    [ -n "$_c" ] || continue
+    if [ -d "$_c/install/termux/worker" ] && [ -f "$_c/install/lib/model-tier.sh" ]; then
+      LOCAL_ROOT=$_c
+      break
+    fi
+  done
+fi
+if [ -n "$LOCAL_ROOT" ]; then
+  ROOT=$LOCAL_ROOT
+  say "using existing checkout $ROOT"
+else
 case "$ARCHIVE" in
   /*|./*) cp "$ARCHIVE" "$TMP/src.tar.gz" ;;
   file://*) cp "${ARCHIVE#file://}" "$TMP/src.tar.gz" ;;
@@ -59,6 +75,7 @@ for d in "$TMP/src"/* "$TMP/src"; do
   [ -d "$d/install/termux/worker" ] && [ -f "$d/install/lib/model-tier.sh" ] && ROOT=$d && break
 done
 [ -n "$ROOT" ] || die "archive is missing install/lib or install/termux/worker"
+fi
 
 say "installing worker into $DEST/familia-worker (lib from install/lib)"
 mkdir -p "$DEST/familia-worker/lib" "$DEST/familia-worker/graph" "$DEST/.termux/boot"
@@ -85,4 +102,25 @@ fi
 [ -f "$ROOT/install/termux/README-A57.md" ] && cp -f "$ROOT/install/termux/README-A57.md" "$DEST/README-A57.md"
 trap - EXIT
 rm -rf "$TMP"
+# Automatic install: accept the pinned model licenses unless the caller asks to be prompted.
+_auto=1
+for _a in "$@"; do
+  [ "$_a" = --interactive ] && _auto=0
+  [ "$_a" = --yes ] && _auto=0
+  [ "$_a" = -y ] && _auto=0
+done
+if [ "$_auto" = 1 ]; then
+  FAMILIA_ACCEPT_LICENSES=${FAMILIA_ACCEPT_LICENSES:-yes}
+  FAMILIA_ONESHOT_YES=${FAMILIA_ONESHOT_YES:-1}
+  export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+fi
+if [ "$#" -gt 0 ]; then
+  _n=$#
+  while [ "$_n" -gt 0 ]; do
+    _a=$1
+    shift
+    [ "$_a" = --interactive ] || set -- "$@" "$_a"
+    _n=$((_n - 1))
+  done
+fi
 exec sh "$DEST/familia-worker/setup.sh" "$@"

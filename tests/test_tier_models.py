@@ -69,12 +69,12 @@ def test_phone_tier_text_key_is_the_promoted_review_model():
 def test_vision_switch_budget_check():
     big = dict(FW_DEVICE_TIER="large", FW_MEM_TOTAL_MIB="7431")
     ok = _tier('vision_switch_check 2000 lfm3', **big)
-    assert ok.returncode == 0 and "stop=lfm3" in ok.stdout and "need=1851" in ok.stdout, ok.stdout
+    assert ok.returncode == 0 and "stop=lfm3" in ok.stdout and "need=1947" in ok.stdout, ok.stdout
     # Text plus vision plus audio does not fit the A57 budget: refused, nothing stopped.
     assert _tier('vision_switch_check 2000 "lfm3 lfm3audio"', **big).returncode == 1
     assert "live-memory-under-floor" in _tier('vision_switch_check 200 ""', **big).stdout
-    small = _tier('vision_switch_check 3000 minicpm5', FW_DEVICE_TIER="small", FW_MEM_TOTAL_MIB="3800")
-    assert small.returncode == 1 and "no-vision-profile" in small.stdout
+    small = _tier('vision_switch_check 3000 lfm3', FW_DEVICE_TIER="small", FW_MEM_TOTAL_MIB="3800")
+    assert "no-vision-profile" not in small.stdout
 
 
 @pytest.mark.skipif(not shutil.which("git") or not shutil.which("sh"), reason="needs git and sh")
@@ -103,12 +103,15 @@ def test_large_tier_setup_writes_tier_serve_scripts(tmp_path):
     swarm = home / "swarm"
     assert (swarm / "serve-text.sh").resolve() == (swarm / "serve-text-lfm3.sh").resolve()
     lfm = (swarm / "serve-text-lfm3.sh").read_text(encoding="utf-8")
-    assert "-c ${FW_CTX:-16384} -np 1 -b 512 -ub 256 -t 3" in lfm
+    assert "-c ${FW_CTX:-128000} -np 1 -b 512 -ub 256 -t 3" in lfm
+    assert "--spec-type draft-dflash2" in lfm
+    assert (swarm / "serve-coder.sh").is_file() and (swarm / "serve-chat.sh").is_file()
+    assert (swarm / "serve-omni.sh").is_file()
     flags = extra_line(swarm / "serve-text-lfm3.sh").split()
-    assert flags[flags.index("--reasoning") + 1] == "off" and flags.count("--reasoning") == 1
+    assert flags[flags.index("--reasoning") + 1] == "on" and flags.count("--reasoning") == 1
     assert "--reasoning-budget" not in flags and "--temp" in flags and "--jinja" in flags
     vis = (swarm / "serve-vision.sh").read_text(encoding="utf-8")
-    assert "-c ${FW_CTX:-8192} -np 1 -b 512 -ub 512 -t 3" in vis and "--mmproj" in vis
+    assert "-c ${FW_CTX:-128000} -np 1 -b 512 -ub 512 -t 3" in vis and "--mmproj" in vis
     conf = (swarm / "swarm-pull.conf").read_text(encoding="utf-8")
     assert "SWARM_MODEL_THREADS=3" in conf and "SWARM_MODEL_THINK=0" in conf
     assert (home / ".config" / "familia-worker" / "device-tier").read_text().strip() == "large"

@@ -34,25 +34,20 @@ Menu: **`setup.deps`** (“Install local OS packages this host needs”),
 
 | Field | Value |
 |---|---|
-| Role in code-bootstraps | **`decision`** (router alias **`route`**) |
-| File | **`Laya-Q8_0.gguf`** |
-| HF | [`ggml-org/Laya-GGUF`](https://huggingface.co/ggml-org/Laya-GGUF) @ `da4b4753d62197659d8c90103cd4c43bef9afea6` |
-| Size / quant | ~449 MB, Q8_0 |
-| sha256 | `c06528c5746d3bb8baa72a27938be95abbfd0b226f8471e8a9e365ed0bb066d2` |
-| Manifest | `code-bootstraps-llama.cpp/config/models-manifest.json` (`pick=default`, `role=decision`) |
-| Endpoint | `POST /v1/systemone` (not chat) |
+| Role | **`coder`** |
+| File | **`LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf`** |
+| HF | [`AtomicChat/LFM3-1.7B-Uncensored-GGUF`](https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF) @ `8851ef23eecf16f8d1bae46408cccd4249284bad` |
+| sha256 | `b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d` |
+| Draft | **`LFM3-1.7B-DFlash2-Q4_K_M.gguf`** (`draft-dflash2`) |
 
-This is already the **default** decision model in the pinned component — no new
-download. Familia does not re-host the weights; it syncs the pin via `pins.txt`
-and dispatches (`./start.sh --bootstrap`, deps helpers, graph alias).
+Familia does not re-host the weights; it syncs the pin via `pins.txt`
+and dispatches (`./start.sh --bootstrap`, deps helpers, graph alias `coder`).
 
 ### Chat face for build help (familia graph)
 
-Laya evaluates the whole prompt in one batch for **routing**; it cannot hold a
-deps/build conversation. For that, graph alias **`safe-build`** points at the
-existing SmolLM2-135M decision-size node **`vulkan-igpu-decision`**
-(`SmolLM2-135M-Instruct.Q4_0`, role `decision`) — same size class, already
-verified on miryam/phones. System text:
+The decision and embed models were removed from the graph. For deps/build
+conversation, graph alias **`coder`** points at the local LFM3 coder node
+(LFM3-1.7B-Uncensored-AD-Q4_K_M with DFlash2). System text:
 [`harness/safe-build/systemprompt.md`](../harness/safe-build/systemprompt.md).
 
 When using code-bootstraps alone (`./start.sh` / `--bootstrap`), light **chat**
@@ -62,8 +57,8 @@ coder for safe-mode.
 
 ## What “safe-mode model” means
 
-- **Always-on, small, CPU-friendly** — decision/route size (Laya) or SmolLM-scale
-  chat for Q&A; never a full coding agent.
+- **Always-on, small, CPU-friendly** — the small LFM3 coder for Q&A; never a
+  full coding agent.
 - Helps **install packages, configure toolchains, and build** (llama.cpp, local
   tools).
 - Non-goals: full Hermes-class coding agent, fleet orchestration, pentest roles.
@@ -96,13 +91,10 @@ labels, not `-ngl` targets. See `docs/graph-types.md` and centos10-bigram (#113)
 ## Path today
 
 1. **`setup.deps`** / `sh install/deps.sh --install [--profile build]`
-2. **`setup.safe-build`** — print the Laya pin + SmolLM chat-face notes
+2. **`setup.safe-build`** — print the LFM3 coder build-helper notes
 3. Build / serve from the pin: `./start.sh --bootstrap` (code-bootstraps router)
-   or graph gateway alias **`safe-build`** once `vulkan-igpu-decision` is active
+   or graph gateway alias **`coder`**
 
 ## Still optional (follow-up)
 
-1. Always-on dedicated `safe-build` **CPU** node (planned → active) on weak hosts —
-   beyond the alias stub → `vulkan-igpu-decision`.
-2. Cross-link from the **code-bootstraps** README back here if/when the decision
-   default GGUF moves off Laya.
+1. Cross-link from the **code-bootstraps** README back here.

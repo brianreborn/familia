@@ -45,6 +45,16 @@ def bin_is_cpu_pack(bin_path: str) -> bool:
     )
 
 
+def _prefer_termux_native_llama_server(b: str) -> str:
+    """Termux: ~/.local/bin/llama-server wraps the Vulkan build; avoid stale repo-root stubs."""
+    if os.path.basename(b) != "llama-server" or os.path.dirname(b):
+        return b
+    local = os.path.expanduser("~/.local/bin/llama-server")
+    if os.access(local, os.X_OK):
+        return local
+    return b
+
+
 def _runtime_bin(graph, runtime_name: str) -> Optional[str]:
     r = (graph.get("runtimes") or {}).get(runtime_name) or {}
     b = r.get("bin")
@@ -54,8 +64,13 @@ def _runtime_bin(graph, runtime_name: str) -> Optional[str]:
     if os.path.isabs(b):
         return b
     if not os.path.dirname(b):
-        return b  # bare executable name: resolved on PATH, never against graph.yaml (main's rule)
+        return _prefer_termux_native_llama_server(b)  # PATH name; prefer native wrapper on phones
     root = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
+    # Private graphs live in generated/; runtime bins are relative to the familia root.
+    if os.path.basename(root) == "generated" and not os.path.exists(os.path.join(root, b)):
+        parent = os.path.dirname(root)
+        if os.path.exists(os.path.join(parent, b)) or b.startswith("code-bootstraps-llama.cpp"):
+            root = parent
     return os.path.join(root, b)
 
 

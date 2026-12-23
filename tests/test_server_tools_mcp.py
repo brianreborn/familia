@@ -273,11 +273,16 @@ def test_explicit_env_key_still_wins(tmp_path, monkeypatch):
 
 def test_nexus_route_uses_target_nodes_key(tmp_path, monkeypatch):
     g = copy.deepcopy(GRAPH)
-    g["agents"]["hermes"]["aliases"] = {"main": "vulkan-igpu-decision", "auxiliary": "vulkan-igpu-decision"}
+    g["models"]["fixture-decision"] = dict(g["models"]["minicpm5-1b-q4km"], role="decision")
+    g["nodes"]["fixture-decision"] = dict(g["nodes"]["coder"], model="fixture-decision", role="decision",
+                                          port=19941, server_tools=[], status="active")
+    g["nodes"]["fixture-decision"].pop("card_set", None)
+    g["nodes"]["fixture-decision"].pop("sampling", None)
+    g["agents"]["hermes"]["aliases"] = {"main": "fixture-decision", "auxiliary": "fixture-decision"}
     r = hh.route_tools(g, "hermes")
     assert r["mode"] == "nexus"
     tport = g["nodes"][r["node"]]["port"]
-    set_port_key(tmp_path, tport, "KEY-OF-TARGET"); set_port_key(tmp_path, g["nodes"]["vulkan-igpu-decision"]["port"], "KEY-OF-OWN")
+    set_port_key(tmp_path, tport, "KEY-OF-TARGET"); set_port_key(tmp_path, g["nodes"]["fixture-decision"]["port"], "KEY-OF-OWN")
     _, cfg = render_cfg(g, tmp_path, monkeypatch)
     assert cfg["model"]["default"] == r["node"] and cfg["model"]["api_key"] == "KEY-OF-TARGET"
     assert cfg["auxiliary"]["compression"]["api_key"] == "KEY-OF-OWN"

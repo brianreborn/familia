@@ -13,7 +13,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 # Matches models.role enum in graph_types (+ general as phone/chat stand-in).
 NODE_ROLES = frozenset(
-    {"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "general"}
+    {"chat", "coder", "decision", "reasoning", "embed", "vision", "omni", "diffusion", "pentest", "guardian", "general"}
 )
 
 
@@ -170,6 +170,10 @@ def private_topology(graph: dict, host: str) -> dict:
     aliases_out = {}
     for role in local_keys:
         aliases_out[role] = {"node": role, "gateway": gw0}
+    if "chat" in local_keys:
+        aliases_out.setdefault("general", {"node": "chat", "gateway": gw0})
+    if "vision" in local_keys:
+        aliases_out.setdefault("vl", {"node": "vision", "gateway": gw0})
     # Keep any already-local aliases that still resolve
     for k, v in (g.get("aliases") or {}).items():
         if isinstance(v, dict) and v.get("gateway") in gateways and \
@@ -210,6 +214,11 @@ def private_topology(graph: dict, host: str) -> dict:
         k: v for k, v in (g.get("pentests") or {}).items()
         if isinstance(v, dict) and v.get("node") in local_keys
     }
+    if isinstance(g.get("augmentations"), dict):
+        g["augmentations"] = {
+            k: v for k, v in g["augmentations"].items()
+            if isinstance(v, dict) and v.get("target") in local_keys
+        }
     # Pentests / harnesses may reference agents hosted elsewhere in the fleet
     # (e.g. pentest-ops on miryam). Keep those agent descriptors so private
     # graphs still validate (ref=agents). Remap aliases onto local type names.

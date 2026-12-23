@@ -1,18 +1,29 @@
 #!/bin/sh
-# LFM3 (+ optional DFlash2) serve smoke on angel: graph argv, nv-sglrun, health, one completion.
+# LFM3 (+ optional DFlash2) serve smoke: graph argv, health, one completion.
+# Default: freebsd-chat on :18210 under nv-sglrun (G84 SM11).
+# Miryam: NODE=laptop-chat PORT=9942 FAMILIA_SKIP_NV_SGLRUN=1
 # Does not require validate_graph.py to pass fleet-wide (builds argv via server_args).
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 FAMILIA=$(CDPATH= cd -- "$ROOT/.." && pwd)
 CBL=${CBL:-$FAMILIA/code-bootstraps-llama.cpp}
-PYTHON=${PYTHON:-/home/green/.pyenv/versions/3.11.15/bin/python3.11}
-NODE=${NODE:-lfm3-angel-chat}
+if [ -z "${PYTHON:-}" ]; then
+  if [ -x /home/green/.pyenv/versions/3.11.15/bin/python3.11 ]; then
+    PYTHON=/home/green/.pyenv/versions/3.11.15/bin/python3.11
+  else
+    PYTHON=python3
+  fi
+fi
+NODE=${NODE:-freebsd-chat}
 PORT=${PORT:-18210}
-SPEC=${SPEC:-1}   # 1 = append lfm3-angel-dflash2 flags when present in graph.yaml
+SPEC=${SPEC:-1}   # 1 = append freebsd-chat-dflash2 flags when present in graph.yaml
+SKIP_SPEC=${SKIP_SPEC:-0}  # 1 = force freebsd-chat-dflash2 planned (main-only SM11 smoke)
 LOG=${LOG:-/tmp/lfm3-serve-smoke.log}
 HEALTH_WAIT=${HEALTH_WAIT:-600}
-COMPLETION_WAIT=${COMPLETION_WAIT:-300}
+# G84 SM11 can be ~30–40s/decode token after load; 300s often dies mid-prompt/generation.
+COMPLETION_WAIT=${COMPLETION_WAIT:-1800}
+SMOKE_MAX_TOKENS=${SMOKE_MAX_TOKENS:-16}
 STOP_SERVER=${STOP_SERVER:-1}
 
 # shellcheck source=/dev/null
@@ -30,29 +41,33 @@ print(familia_auth._read(sys.argv[2]))
 [ -n "$KEY" ] || fail "no API key in $KF (start via serve.sh once or add a key line)"
 
 sh "$(dirname -- "$0")/ensure-lfm3-gguf.sh"
-sm11_llama_env
+if [ "${FAMILIA_SKIP_NV_SGLRUN:-0}" != 1 ]; then
+  sm11_llama_env
+fi
 
-ARGS=$("$PYTHON" - "$FAMILIA" "$NODE" "$SPEC" <<'PY'
+ARGS=$("$PYTHON" - "$FAMILIA" "$NODE" "$SPEC" "$SKIP_SPEC" <<'PY'
 import os, shlex, sys
-familia, node, spec = sys.argv[1:4]
+familia, node, spec, skip_spec = sys.argv[1:5]
 sys.path.insert(0, os.path.join(familia, "scripts"))
 import validate_graph as vg, hosts_overlay, tools_persist
 graph = vg.load(os.path.join(familia, "graph.yaml"))
 graph["_path"] = os.path.join(familia, "graph.yaml")
 hosts_overlay.merge_connection_overlay(graph, graph_path=graph["_path"])
 tools_persist.restore_server_tools(graph)
+sp_key = sp = None
+for k, v in (graph.get("speculative") or {}).items():
+    if isinstance(v, dict) and v.get("target") == node and v.get("spec_type") == "draft-dflash2":
+        sp_key, sp = k, v
+        break
+if skip_spec == "1" and sp and sp_key:
+    sp = dict(sp)
+    sp["status"] = "planned"
+    graph.setdefault("speculative", {})[sp_key] = sp
+elif spec == "1" and sp and sp_key and sp.get("status") == "planned":
+    sp = dict(sp)
+    sp["status"] = "experimental"
+    graph.setdefault("speculative", {})[sp_key] = sp
 a = vg.server_args(graph, node)
-if spec == "1":
-    sp = graph.get("speculative", {}).get("lfm3-angel-dflash2")
-    if sp:
-        draft = os.path.expanduser(graph["models"][sp["draft"]]["gguf"])
-        a += [
-            "-md", draft, "--spec-type", sp["spec_type"],
-            "--spec-draft-n-max", str(sp["draft_max"]),
-            "--spec-draft-n-min", str(sp["draft_min"]),
-            "--spec-draft-p-min", str(sp["p_min"]),
-            "-ngld", str(sp.get("draft_ngl", 0)),
-        ]
 print(shlex.join(a))
 PY
 ) || fail "server_args build failed"
@@ -63,7 +78,12 @@ if curl -sf --max-time 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
 else
   rm -f "$LOG"
   printf 'lfm3-serve-smoke: starting (log=%s)\n' "$LOG" >&2
-  eval "nv_sglrun $ARGS" >>"$LOG" 2>&1 &
+  printf 'lfm3-serve-smoke: live tail -> tail -f %s  (or: sh gpu-legacy/scripts/smoke-live-konsole.sh)\n' "$LOG" >&2
+  if [ "${FAMILIA_SKIP_NV_SGLRUN:-0}" = 1 ]; then
+    eval "$ARGS" >>"$LOG" 2>&1 &
+  else
+    eval "nv_sglrun $ARGS" >>"$LOG" 2>&1 &
+  fi
   SRV=$!
   ok=0
   i=0
@@ -87,7 +107,7 @@ BODY=$(curl -sS --max-time "$COMPLETION_WAIT" \
   -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   "http://127.0.0.1:$PORT/v1/chat/completions" \
-  -d '{"messages":[{"role":"user","content":"Reply with the single word: ok"}],"max_tokens":64,"temperature":0.1}') \
+  -d "{\"messages\":[{\"role\":\"user\",\"content\":\"Reply with the single word: ok\"}],\"max_tokens\":${SMOKE_MAX_TOKENS},\"temperature\":0.1}") \
   || fail "chat completion request failed"
 
 echo "$BODY" | "$PYTHON" -c "

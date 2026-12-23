@@ -78,6 +78,21 @@ runtimes:
     - cpu
     spec_types: []
     bin: E:/temp/llama-cpu/llama-server.exe
+models:
+  stories15m-fp32:
+    gguf: 'E:/temp/gpu-legacy/stories15M.bin'
+    sha256: cd590644d963867a2b6e5a1107f51fad663c41d79c149fbecbbb1f95fa81f49a
+    arch: llama2c
+    trained_ctx: 256
+    role: decision
+    db: karpathy--tinyllamas--stories15M
+  smollm2-135m-q4:
+    gguf: 'E:/temp/models/SmolLM2-135M-Instruct.Q4_0.gguf'
+    sha256: unmeasured
+    arch: llama
+    trained_ctx: 8192
+    role: decision
+    db: QuantFactory--SmolLM2-135M-Instruct-GGUF--SmolLM2-135M-Instruct.Q4_0
 nodes:
   cuda-sm11-decision:
     model: stories15m-fp32

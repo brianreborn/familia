@@ -51,7 +51,7 @@ def test_sample_carries_one_placeholder_host_and_no_fleet_names(t):
 def test_sample_roles_grow_with_the_type():
     roles = {t: set(familia_yaml.loads(_sample(t).read_text(encoding="utf-8"))["nodes"]) for t in TYPES}
     assert roles["minimal"] == {"coder"}
-    assert roles["small"] == {"coder", "embed"}
+    assert roles["small"] == {"coder", "chat", "vision", "omni"}
     assert roles["minimal"] < roles["small"] < roles["medium"]
 
 
@@ -98,7 +98,7 @@ def test_builder_writes_the_requested_type(tmp_path):
     assert r.returncode == 0, r.stderr
     out = tmp_path / "graph-small.yaml"
     assert out.is_file()
-    assert set(familia_yaml.loads(out.read_text(encoding="utf-8"))["nodes"]) == {"coder", "embed"}
+    assert set(familia_yaml.loads(out.read_text(encoding="utf-8"))["nodes"]) == {"coder", "chat", "vision", "omni"}
     bad = subprocess.run([sys.executable, str(ROOT / "scripts" / "graph_samples.py"), "--type", "small", "--from", "nope"],
                          cwd=str(ROOT), env=env, capture_output=True, text=True)
     assert bad.returncode == 2 and "no host" in bad.stderr and "Traceback" not in bad.stderr

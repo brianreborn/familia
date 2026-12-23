@@ -420,8 +420,16 @@ def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety
             raise StartupError(str(error)) from error
         fp_capture = None
         if check_files:
-            if "/" not in argv[0] and shutil.which(argv[0]):
-                binary = Path(shutil.which(argv[0]))  # runtime without bin: llama-server on PATH
+            if "/" not in argv[0]:
+                # Termux: familia's Vulkan wrapper lives in ~/.local/bin ahead of $PREFIX.
+                local_llama = Path.home() / ".local" / "bin" / argv[0]
+                found = shutil.which(argv[0])
+                if local_llama.is_file() and os.access(local_llama, os.X_OK):
+                    binary = local_llama
+                elif found:
+                    binary = Path(found)  # runtime without bin: llama-server on PATH
+                else:
+                    binary = Path(argv[0])
             else:
                 binary = Path(argv[0]).expanduser()
             if not binary.is_absolute():
@@ -513,6 +521,18 @@ def ensure_local_models(root, graph, nodes, env):
                  else root / Path(path).expanduser()).is_file()
             for path in paths
         ):
+            missing_by_pick[pick] = True
+    wanted = set(nodes)
+    for sp in (graph.get("speculative") or {}).values():
+        if not isinstance(sp, dict) or sp.get("target") not in wanted or sp.get("status") == "planned":
+            continue
+        draft = (graph.get("models") or {}).get(sp.get("draft"))
+        if not isinstance(draft, dict) or not draft.get("fetch_pick"):
+            continue
+        pick = draft["fetch_pick"]
+        models_by_pick.setdefault(pick, []).append(draft)
+        path = Path(draft["gguf"]).expanduser()
+        if not (path if path.is_absolute() else root / path).is_file():
             missing_by_pick[pick] = True
 
     for pick in sorted(missing_by_pick):
@@ -650,8 +670,39 @@ def router_upstream_timeout(graph):
     return None
 
 
+def residency_plan(graph, host, graph_path=None):
+    """Swap group for the small LFM3 install on one host.
+
+    On-demand nodes stay installed and routable, but familia start does not launch them.
+    The router swaps the selected member in and stops the other members of the group.
+    """
+    members = {}
+    for name, node in (graph.get("nodes") or {}).items():
+        if not isinstance(node, dict) or node.get("host") != host or node.get("status") != "active":
+            continue
+        if node.get("residency") not in ("resident", "on-demand"):
+            continue
+        role = node.get("role") or name
+        if role not in ("coder", "chat", "general", "vision", "omni"):
+            continue
+        members[name] = {
+            "role": "chat" if role == "general" else role,
+            "port": node.get("port"),
+            "residency": node.get("residency"),
+        }
+    if not any(m["residency"] == "on-demand" for m in members.values()):
+        return None
+    state = str(CACHE / f"residency-{host}.json")
+    return {
+        "graph": str(graph_path or (ROOT / "graph.yaml")),
+        "host": host,
+        "state": state,
+        "members": members,
+    }
+
+
 def gateway_command(host, gateway_name, gateway, aliases, green_roomz, omitted_aliases=None,
-                    upstream_timeout_s=None):
+                    upstream_timeout_s=None, residency=None):
     """argv for one local gateway: green-roomz graph-proxy for plain one-node aliases, else
     scripts/graph_router.py (fallback lists, remote members) on the same port."""
     if needs_router(aliases, gateway):
@@ -659,6 +710,9 @@ def gateway_command(host, gateway_name, gateway, aliases, green_roomz, omitted_a
         path = CACHE / f"graph-router-{host}-{gateway_name}.json"
         tmp = path.with_suffix(".json.tmp")
         routes_doc = router_routes(aliases, omitted_aliases)
+        if residency:
+            routes_doc["residency"] = residency
+            routes_doc["auto_route"] = True
         if upstream_timeout_s is not None:
             routes_doc["upstream_timeout_s"] = upstream_timeout_s
         tmp.write_text(json.dumps(routes_doc, indent=2) + "\n", encoding="utf-8")
@@ -719,6 +773,25 @@ def _signal_group(child, sig):
     except (ProcessLookupError, PermissionError):
         pass
     child.send_signal(sig)
+
+
+def _stop_residency(residency):
+    """Stop swap-group servers the router started after familia start."""
+    if not residency:
+        return
+    try:
+        state = json.loads(Path(residency["state"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError):
+        return
+    for pid in state.get("pids") or []:
+        try:
+            os.killpg(int(pid), signal.SIGTERM)
+        except (OSError, ValueError, ProcessLookupError):
+            pass
+    try:
+        Path(residency["state"]).unlink()
+    except OSError:
+        pass
 
 
 def _stop_children(children):
@@ -926,12 +999,18 @@ def run(args=None):
             raise StartupError("pinned Green-Roomz checkout is missing; synchronize pins before starting")
 
         children = []
+        residency = None
         def interrupt(signum, frame):
             raise KeyboardInterrupt
 
         signal.signal(signal.SIGTERM, interrupt)
         try:
+            residency = residency_plan(graph, host, graph_path)
             for name, argv, fp_capture in plans:
+                if (graph["nodes"][name].get("residency") == "on-demand"):
+                    print(f"familia-graph: node {name} is on-demand; the router swaps it in when a request selects it",
+                          file=sys.stderr)
+                    continue
                 # Race TOCTOU: re-stat fingerprint as late as practical before spawn.
                 import miryam_perf_seatbelts as mps
                 binary = Path(argv[0]).expanduser()
@@ -966,7 +1045,8 @@ def run(args=None):
                 child = subprocess.Popen(
                     gateway_command(host, gateway_name, gateway, aliases, green_roomz,
                                     omitted_aliases=omitted_aliases,
-                                    upstream_timeout_s=router_upstream_timeout(graph)),
+                                    upstream_timeout_s=router_upstream_timeout(graph),
+                                    residency=residency),
                     cwd=ROOT,
                     env=node_launch_env(launch_env, "gateway-" + gateway_name, str(CACHE), str(CACHE)),
                     start_new_session=True,
@@ -980,17 +1060,31 @@ def run(args=None):
                       f"({', '.join(aliases)})")
 
             while True:
+                evicted = set()
+                if residency:
+                    try:
+                        evicted = set(json.loads(Path(residency["state"]).read_text(encoding="utf-8")).get("evicted") or [])
+                    except (OSError, ValueError, KeyError):
+                        evicted = set()
+                alive = []
                 for child, label in children:
                     status = child.poll()
                     if status is not None:
+                        node_name = label[5:] if label.startswith("node ") else ""
+                        if node_name and node_name in evicted:
+                            continue
                         raise StartupError(f"{label} exited with status {status}; stopping this graph's services")
+                    alive.append((child, label))
+                children[:] = alive
                 time.sleep(1)
         except KeyboardInterrupt:
             print("familia-graph: stopping graph services", file=sys.stderr)
             _stop_children(children)
+            _stop_residency(residency)
             return 130
         except BaseException:
             _stop_children(children)
+            _stop_residency(residency)
             raise
     except (OSError, ValueError, StartupError) as error:
         print(f"familia-graph: {error}", file=sys.stderr)

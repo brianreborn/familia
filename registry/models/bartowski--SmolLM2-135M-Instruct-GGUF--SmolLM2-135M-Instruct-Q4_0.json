@@ -623,8 +623,7 @@
   }
  },
  "found_in": [
-  "add-model.sh --fetch",
-  "graph.yaml models.smollm2-135m-q4-linux"
+  "add-model.sh --fetch"
  ],
  "match": "LFS sha256 match",
  "local_check": {

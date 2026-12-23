@@ -12,6 +12,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from retired_hosts import with_retired  # noqa: E402
 # Same-host routing cases use the retired qodesh nodes (removed from graph.yaml 2026-11-23) as a fixture.
 GRAPH = with_retired(yaml.safe_load(open(os.path.join(ROOT, "graph.yaml"))))
+# Synthetic non-tool node. Decision models are no longer in the live catalog.
+GRAPH["models"]["fixture-decision"] = dict(GRAPH["models"]["minicpm5-1b-q4km"], role="decision")
+GRAPH["nodes"]["fixture-decision"] = dict(GRAPH["nodes"]["handset-coder"], model="fixture-decision", role="decision",
+                                           host="phone7", port=19910, server_tools=[], status="active")
+GRAPH["nodes"]["fixture-decision"].pop("card_set", None)
+GRAPH["nodes"]["fixture-decision"].pop("sampling", None)
 STUB = os.path.join(ROOT, "tests", "fixtures", "mcp_stub", "server.py")
 
 
@@ -31,11 +37,11 @@ def cfg_of(g, tmp_path, monkeypatch, user=None):
 
 
 def test_non_tool_capable_reaches_tool_via_nexus(tmp_path, monkeypatch):
-    # vulkan-handset-decision: decision model (no tool calls), no tool-capable node on phone7;
+    # fixture-decision: decision model (no tool calls), no tool-capable node on phone7;
     # phone7 shares the lan-nexus ssh mesh with miryam/qodesh, so tools route there.
-    g = g_main("vulkan-handset-decision", status="active")
+    g = g_main("fixture-decision", status="active")
     g["agents"]["hermes"]["prompt_profile"] = "full"
-    assert not hh.tool_capable(g, "vulkan-handset-decision")
+    assert not hh.tool_capable(g, "fixture-decision")
     r = hh.route_tools(g, "hermes")
     assert r["mode"] == "nexus" and r["via"] == "lan-nexus"
     assert g["nodes"][r["node"]]["host"] in g["meshes"]["lan-nexus"]["members"]
@@ -44,7 +50,7 @@ def test_non_tool_capable_reaches_tool_via_nexus(tmp_path, monkeypatch):
     cfg = cfg_of(g, tmp_path, monkeypatch)
     assert cfg["model"]["default"] == r["node"]
     assert cfg["model"]["base_url"] == f"http://10.9.9.9:{g['nodes'][r['node']]['port']}/v1"
-    assert cfg["auxiliary"]["compression"]["model"] == "vulkan-handset-decision"  # aux stays on the own node
+    assert cfg["auxiliary"]["compression"]["model"] == "fixture-decision"  # aux stays on the own node
 
 
 def test_non_tool_capable_prefers_same_host():
@@ -123,9 +129,9 @@ def test_discovery_skips_off_loopback_mesh_peer_without_server_tools():
     # Boundary B1: off-loopback mesh peer, no server_tools key → vg.tool_policy already
     # returns [] (capable + non-loopback + no key / no route). _discovery_ok requires
     # policy != [], so that peer is skipped. (No extra bind check needed in harness.)
-    g = g_main("vulkan-handset-decision", status="active")
+    g = g_main("fixture-decision", status="active")
     for k, n in g["nodes"].items():
-        if k != "vulkan-handset-decision" and not hh.tool_free(g, k):
+        if k != "fixture-decision" and not hh.tool_free(g, k):
             n["status"] = "planned"
     peer = "coder"
     g["nodes"][peer]["status"] = "active"
@@ -158,6 +164,7 @@ def test_server_tools_opt_out_on_direct_node():
     # #345: off-loopback without server_tools is not direct and does not fall through
     # to discovery (rebinding cannot implicitly forward). Only an explicit tool_route wins.
     g2 = g_main("coder", bind="0.0.0.0")
+    g2["nodes"]["coder"].pop("server_tools", None)
     assert "server_tools" not in g2["nodes"]["coder"]
     assert hh.vg.tool_policy(g2, "coder") == []
     r2 = hh.route_tools(g2, "hermes")
@@ -184,9 +191,9 @@ def test_defender_node_gets_no_tools():
 
 def test_tool_free_node_is_never_a_nexus_target():
     # Mesh case: only tool-capable candidates left are guardian/pentest → none, not into them.
-    g = g_main("vulkan-handset-decision", status="active")
+    g = g_main("fixture-decision", status="active")
     for k, n in g["nodes"].items():
-        if k != "vulkan-handset-decision" and not hh.tool_free(g, k): n["status"] = "planned"
+        if k != "fixture-decision" and not hh.tool_free(g, k): n["status"] = "planned"
     for k in ("fleet-guardian", "freebsd-guardian"): g["nodes"][k]["status"] = "active"
     r = hh.route_tools(g, "hermes")
     assert r["mode"] == "none" and r["node"] is None
@@ -215,9 +222,9 @@ def test_nexus_never_routes_into_guardian_pentest_or_defender_same_host():
 def test_nexus_never_routes_into_pentest_even_when_flagged_tool_capable():
     # Even an explicit tool_capable=True on a pentest/guardian must not make it a nexus target
     # (CFG-PENT-POL-004: never an auto-route target in any mode).
-    g = g_main("vulkan-handset-decision", status="active")
+    g = g_main("fixture-decision", status="active")
     for k, n in g["nodes"].items():
-        if k != "vulkan-handset-decision" and not hh.tool_free(g, k): n["status"] = "planned"
+        if k != "fixture-decision" and not hh.tool_free(g, k): n["status"] = "planned"
     g["nodes"]["fleet-guardian"]["status"] = "active"
     g["nodes"]["fleet-guardian"]["tool_capable"] = True
     r = hh.route_tools(g, "hermes")

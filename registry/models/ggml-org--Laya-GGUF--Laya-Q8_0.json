@@ -18,7 +18,7 @@
  "card_ctx": null,
  "card_ctx_source": null,
  "base_model": "convaiinnovations/laya",
- "base_revision": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+ "base_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
  "card_defaults": null,
  "card_defaults_source": null,
  "card_default_set": null,
@@ -61,138 +61,93 @@
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L15-15",
+   "source": "convaiinnovations/laya README.md:L84-84",
    "file": "README.md",
    "lines": [
-    15,
-    15
+    84,
+    84
    ],
    "lang": "bash",
    "tool": "pip",
    "kind": "command",
    "text": "pip install laya",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L37-55",
+   "source": "convaiinnovations/laya README.md:L106-124",
    "file": "README.md",
    "lines": [
-    37,
-    55
+    106,
+    124
    ],
    "lang": "python",
    "tool": "python",
    "kind": "code",
    "text": "from laya import Router\n\nrouter = Router()  # downloads a checkpoint on first use; Router(preload=True) loads all three up front\n\nstate = \"Hi, we were billed twice for March. Please refund the duplicate today or we will cancel our plan.\"\nquestions = {\n    \"department\": {\"type\": \"choice\", \"instructions\": \"Which department should handle this?\",\n                   \"criteria\": {\"billing\": \"invoices, payments, refunds\",\n                                \"technical\": \"bugs, outages, system errors\",\n                                \"other\": \"everything else\"}},\n    \"urgency\": {\"type\": \"score\", \"instructions\": \"How urgent is this?\",\n                \"criteria\": [\"not urgent\", \"soon\", \"blocking\"]},\n    \"churn_risk\": {\"type\": \"noul\", \"instructions\": \"Does the user threaten to cancel or leave?\"},\n}\n\nresult = router.predict(state, questions)\nprint(result[\"answers\"][\"department\"][\"choice\"])  # billing\nprint(result[\"answers\"][\"churn_risk\"][\"noul\"])    # probability the answer is yes\nprint(result[\"routing\"][\"model\"])                 # english",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L61-66",
+   "source": "convaiinnovations/laya README.md:L130-135",
    "file": "README.md",
    "lines": [
-    61,
-    66
+    130,
+    135
    ],
    "lang": "python",
    "tool": "python",
    "kind": "code",
    "text": "for text in [\"मुझसे मार्च में दो बार शुल्क लिया गया, कृपया डुप्लिकेट राशि वापस करें।\",\n             \"La aplicación se cierra cada vez que abro la configuración.\"]:\n    r = router.predict(text, {\"department\": questions[\"department\"]})\n    print(r[\"routing\"][\"model\"], r[\"answers\"][\"department\"][\"choice\"])\n# multilingual billing\n# multilingual technical",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L108-108",
+   "source": "convaiinnovations/laya README.md:L177-177",
    "file": "README.md",
    "lines": [
-    108,
-    108
+    177,
+    177
    ],
    "lang": "bash",
    "tool": "pip",
    "kind": "command",
    "text": "pip install laya",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L112-161",
+   "source": "convaiinnovations/laya README.md:L181-230",
    "file": "README.md",
    "lines": [
-    112,
-    161
+    181,
+    230
    ],
    "lang": "python",
    "tool": "python",
    "kind": "code",
    "text": "import laya\nfrom laya import Router\n\n# Preload checkpoints into memory for instant sub-35ms routing\nrouter = Router(preload=True)\n\nstate = {\n    \"from\": \"user@acme.com\",\n    \"subject\": \"Duplicate charge on invoice #4411\",\n    \"body\": \"Hi, we were billed twice for March. Please refund the duplicate today or we will cancel our plan.\"\n}\n\nquestions = {\n    \"department\": {\n        \"type\": \"choice\",\n        \"instructions\": \"Which department should handle this request?\",\n        \"criteria\": {\n            \"billing\": \"invoices, payments, refunds\",\n            \"technical\": \"bugs, outages, system errors\",\n            \"sales\": \"pricing, new contracts\",\n            \"other\": \"everything else\"\n        }\n    },\n    \"urgency\": {\n        \"type\": \"score\",\n        \"instructions\": \"How urgent is this request?\",\n        \"criteria\": [\"not urgent\", \"soon\", \"critical deadline or blocking issue\"]\n    },\n    \"churn_risk\": {\n        \"type\": \"noul\",\n        \"instructions\": \"Does the user threaten to cancel or leave?\"\n    },\n    \"refund_requested\": {\n        \"type\": \"noul\",\n        \"instructions\": \"Does the user explicitly request a refund?\"\n    }\n}\n\n# 1. English state -> automatically routed to ModernBERT-large (39.5 ms)\nres_en = router.predict(state, questions)\nprint(\"Department :\", res_en[\"answers\"][\"department\"][\"choice\"])  # -> billing (confidence: 0.94)\nprint(\"Routing    :\", res_en[\"routing\"][\"model\"])                 # -> english\n\n# 2. Hindi state -> automatically routed to mmBERT-base (100+ languages, 32.8 ms)\nres_hi = router.predict({\"body\": \"मुझसे दो बार शुल्क लिया गया, कृपया पैसे वापस करें।\"}, questions)\nprint(\"Department :\", res_hi[\"answers\"][\"department\"][\"choice\"])  # -> billing (confidence: 0.86)\nprint(\"Routing    :\", res_hi[\"routing\"][\"model\"])                 # -> multilingual\n\n# 3. Explicit override when you already know the checkpoint\nres_td = router.predict(state, questions, model=\"typed-decisions\")",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L167-172",
+   "source": "convaiinnovations/laya README.md:L236-241",
    "file": "README.md",
    "lines": [
-    167,
-    172
+    236,
+    241
    ],
    "lang": "python",
    "tool": "python",
    "kind": "code",
    "text": "res_hi[\"routing\"]\n# {\n#   'model': 'multilingual',\n#   'repo': 'convaiinnovations/laya/multilingual',\n#   'reason': 'non-Latin script (devanagari, 100% of letters); the English checkpoint cannot read it'\n# }",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
-   "scope": "model"
-  },
-  {
-   "source": "convaiinnovations/laya README.md:L196-197",
-   "file": "README.md",
-   "lines": [
-    196,
-    197
-   ],
-   "lang": "python",
-   "tool": "python",
-   "kind": "code",
-   "text": "router.predict(state, questions, lang_guess=\"ro\")              # a code you already know\nrouter = Router(preload=True, lang_guess=my_lid)               # or install one for every request",
-   "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
-   "scope": "model"
-  },
-  {
-   "source": "convaiinnovations/laya README.md:L207-223",
-   "file": "README.md",
-   "lines": [
-    207,
-    223
-   ],
-   "lang": "python",
-   "tool": "python",
-   "kind": "code",
-   "text": "# Every checkpoint resident in memory; language flips cost detection only (<1 ms)\nrouter = Router(preload=True)\nrouter = Router(preload=True, device=\"cuda\")\n\n# Or preload only the specific checkpoints you serve:\nrouter.preload([\"english\", \"multilingual\"])\n\n# If your app already built an agent, attach it to avoid duplicate VRAM:\nrouter.attach(\"english\", existing_agent)\n\n# Manage resident memory (default keeps two hot: english + multilingual, LRU eviction)\nrouter = Router(max_loaded=3)       # all three hot, e.g. with auto_task_detection\nrouter = Router(max_loaded=1)       # memory-constrained host, reloads on every switch\nrouter.unload()                     # free memory\n\nwith Router() as r:                 # releases the models when the block ends\n    r.predict(state, questions)",
-   "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
-   "scope": "model"
-  },
-  {
-   "source": "convaiinnovations/laya README.md:L239-252",
-   "file": "README.md",
-   "lines": [
-    239,
-    252
-   ],
-   "lang": "python",
-   "tool": "python",
-   "kind": "code",
-   "text": "import laya\n\n# 1. Load from the repo root or subfolders (downloads only the requested weights)\nagent = laya.load(\"convaiinnovations/laya\")                           # English root (~808 MB)\nagent_ml = laya.load(\"convaiinnovations/laya\", subfolder=\"multilingual\") # 100+ languages (~647 MB)\nagent_td = laya.load(\"convaiinnovations/laya\", subfolder=\"typed-decisions\")\n\n# 2. Run all questions in ONE single forward pass (~35 ms on GPU)\nresult = agent.predict(state, questions)\nanswers = result[\"answers\"]\n\nprint(\"Department :\", answers[\"department\"][\"choice\"])   # -> billing (confidence: 0.94)\nprint(\"Urgency    :\", answers[\"urgency\"][\"score\"])        # -> 1.84 / 2.0\nprint(\"Churn Risk :\", answers[\"churn_risk\"][\"noul\"])       # -> 0.892 (89.2% probability)",
-   "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
@@ -202,42 +157,87 @@
     265,
     266
    ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "router.predict(state, questions, lang_guess=\"ro\")              # a code you already know\nrouter = Router(preload=True, lang_guess=my_lid)               # or install one for every request",
+   "doc": "base-card",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+   "scope": "model"
+  },
+  {
+   "source": "convaiinnovations/laya README.md:L276-292",
+   "file": "README.md",
+   "lines": [
+    276,
+    292
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "# Every checkpoint resident in memory; language flips cost detection only (<1 ms)\nrouter = Router(preload=True)\nrouter = Router(preload=True, device=\"cuda\")\n\n# Or preload only the specific checkpoints you serve:\nrouter.preload([\"english\", \"multilingual\"])\n\n# If your app already built an agent, attach it to avoid duplicate VRAM:\nrouter.attach(\"english\", existing_agent)\n\n# Manage resident memory (default keeps two hot: english + multilingual, LRU eviction)\nrouter = Router(max_loaded=3)       # all three hot, e.g. with auto_task_detection\nrouter = Router(max_loaded=1)       # memory-constrained host, reloads on every switch\nrouter.unload()                     # free memory\n\nwith Router() as r:                 # releases the models when the block ends\n    r.predict(state, questions)",
+   "doc": "base-card",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+   "scope": "model"
+  },
+  {
+   "source": "convaiinnovations/laya README.md:L308-321",
+   "file": "README.md",
+   "lines": [
+    308,
+    321
+   ],
+   "lang": "python",
+   "tool": "python",
+   "kind": "code",
+   "text": "import laya\n\n# 1. Load from the repo root or subfolders (downloads only the requested weights)\nagent = laya.load(\"convaiinnovations/laya\")                           # English root (~808 MB)\nagent_ml = laya.load(\"convaiinnovations/laya\", subfolder=\"multilingual\") # 100+ languages (~647 MB)\nagent_td = laya.load(\"convaiinnovations/laya\", subfolder=\"typed-decisions\")\n\n# 2. Run all questions in ONE single forward pass (~35 ms on GPU)\nresult = agent.predict(state, questions)\nanswers = result[\"answers\"]\n\nprint(\"Department :\", answers[\"department\"][\"choice\"])   # -> billing (confidence: 0.94)\nprint(\"Urgency    :\", answers[\"urgency\"][\"score\"])        # -> 1.84 / 2.0\nprint(\"Churn Risk :\", answers[\"churn_risk\"][\"noul\"])       # -> 0.892 (89.2% probability)",
+   "doc": "base-card",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+   "scope": "model"
+  },
+  {
+   "source": "convaiinnovations/laya README.md:L334-335",
+   "file": "README.md",
+   "lines": [
+    334,
+    335
+   ],
    "lang": "bash",
    "tool": "pip",
    "kind": "command",
    "text": "pip install \"laya[serve]\"\nLAYA_DEVICE=cuda LAYA_PRELOAD=1 laya-serve        # 0.0.0.0:8000, preloads the checkpoints",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L270-273",
+   "source": "convaiinnovations/laya README.md:L339-342",
    "file": "README.md",
    "lines": [
-    270,
-    273
+    339,
+    342
    ],
    "lang": "bash",
    "tool": "curl",
    "kind": "command",
    "text": "curl -s localhost:8000/v1/systemone -H 'Content-Type: application/json' -d '{\n  \"state\": {\"document\": \"I was charged twice. Please fix this ASAP.\"},\n  \"questions\": {\"billing\": {\"type\": \"noul\", \"instructions\": \"Is this ticket about billing?\"}}\n}'",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
-   "source": "convaiinnovations/laya README.md:L368-369",
+   "source": "convaiinnovations/laya README.md:L437-438",
    "file": "README.md",
    "lines": [
-    368,
-    369
+    437,
+    438
    ],
    "lang": "python",
    "tool": "python",
    "kind": "code",
    "text": "  {\"type\": \"choice\", \"instructions\": \"Is this review positive?\",\n   \"criteria\": {\"A\": \"yes, the review is positive\", \"B\": \"no, the review is negative\"}}",
    "doc": "base-card",
-   "doc_sha": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "doc_sha": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "scope": "model"
   },
   {
@@ -1391,8 +1391,8 @@
   "gated": false
  },
  "base_snapshot": {
-  "path": "convaiinnovations--laya/7b928d828b7b0e022f929d9bd2e44165aa270148",
-  "fetched_bytes": 43540985,
+  "path": "convaiinnovations--laya/ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+  "fetched_bytes": 43546176,
   "errors": null,
   "gated": false
  },
@@ -1445,162 +1445,162 @@
    "size": 1913,
    "sha256": null,
    "blob": "dceb67c98a62aff599412b8884267372c16870bf",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "README.md": {
-   "size": 23187,
+   "size": 28378,
    "sha256": null,
-   "blob": "ac11a565c217959d0cb062748a2f83e05da446a5",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "blob": "265bc127ae3d5d2e32f9dfafd6adae6f6bf922ce",
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/laya_benchmark.png": {
    "size": 260892,
    "sha256": "e01e49f0d842b4616e44c4c9a0feb92a9ae45efeb533f8f838888715dc89c2b9",
    "blob": "b514d800b01bdc9eeb5df4fa37294fd63262ca64",
-   "verified": "lfs-sha256",
-   "fetched": true
+   "fetched": true,
+   "verified": "lfs-sha256"
   },
   "assets/laya_benchmark_common.png": {
    "size": 278159,
    "sha256": "183b0b17e8d90e091582e415d9f1da0ef34b40c3db6ccd2c8bbfd2b9232b95a6",
    "blob": "98b8f335652d8f051f9d7c213c4dd20d22d280ec",
-   "verified": "lfs-sha256",
-   "fetched": true
+   "fetched": true,
+   "verified": "lfs-sha256"
   },
   "assets/laya_vs_jev.png": {
    "size": 216412,
    "sha256": "5c06517ea7f3e5f3f84873ddaa3cb470f101ad0276f921c58886f8fb12fbe0a8",
    "blob": "30ec453679622fbc541fe6fb68cf81665d6fcc6d",
-   "verified": "lfs-sha256",
-   "fetched": true
+   "fetched": true,
+   "verified": "lfs-sha256"
   },
   "assets/laya_vs_jev_full.png": {
    "size": 487005,
    "sha256": "ee47b751d524a0bb65159e026141b4ce70cc83d03b14df8ec68afbc7bcdb95b3",
    "blob": "2725f4d30d16b2868229a754d1290e23dfdbbfe1",
-   "verified": "lfs-sha256",
-   "fetched": true
+   "fetched": true,
+   "verified": "lfs-sha256"
   },
   "assets/logo-lockup-dark.png": {
    "size": 27666,
    "sha256": null,
    "blob": "dd36fd15f0b8e78ab37571146f3342695f476257",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-lockup-dark.svg": {
    "size": 1590,
    "sha256": null,
    "blob": "4c554bff104db984f9e7fbeee6723089b6caadb5",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-lockup.png": {
    "size": 26761,
    "sha256": null,
    "blob": "4eb8314e10129298d87fc8961431fb8bdf455fcc",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-lockup.svg": {
    "size": 1590,
    "sha256": null,
    "blob": "df3c20fd2c2cd346763b2a19847549dc7a15e125",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-mark-ink.png": {
    "size": 17378,
    "sha256": null,
    "blob": "3de0fb5871026c69bfcf6a2171af9878d190c21d",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-mark-ink.svg": {
    "size": 1320,
    "sha256": null,
    "blob": "81a5dc2ea0be5588ff56d1843d257e89a3132f07",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-mark-mono.svg": {
    "size": 1380,
    "sha256": null,
    "blob": "d5ea7429b190610006a5ffd6d1b3957da9f8dad8",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-mark.png": {
    "size": 17962,
    "sha256": null,
    "blob": "c90077fc8eab8c7689ad748aeefa763bfab5f595",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "assets/logo-mark.svg": {
    "size": 1320,
    "sha256": null,
    "blob": "ba86d6a056c48d2ecb28e2ae516d40ceadcdc185",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "config.json": {
    "size": 160,
    "sha256": null,
    "blob": "7b4305a11f6d6936882e99492abe8e34d8ae6e3a",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "email_utils.py": {
    "size": 3937,
    "sha256": null,
    "blob": "7fad36ed6e631fb3fb62c7ad26cc440923efca27",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "encoder/config.json": {
    "size": 2083,
    "sha256": null,
    "blob": "5881ba831f2db5ce0f606bbaa1f2668e1e6cb706",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "eval/benchmark_comparison.png": {
    "size": 467466,
    "sha256": "78e4b926bfca3950ff5441d1030a1453515973fbe5d7dd70a1c764a81f0d3d38",
    "blob": "4beb2735e3f259c78787d082870b70c08f758ebe",
-   "verified": "lfs-sha256",
-   "fetched": true
+   "fetched": true,
+   "verified": "lfs-sha256"
   },
   "eval/reliability_eval_in.png": {
    "size": 65436,
    "sha256": null,
    "blob": "ec88017c0d24d9eefaabd7540916dc9b244e06a7",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "eval/reliability_eval_zs.png": {
    "size": 72014,
    "sha256": null,
    "blob": "e17099e08c5c1970de51c4c00db674635c8a28db",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "eval/results.json": {
    "size": 2976,
    "sha256": null,
    "blob": "db4219c92927e0c5d3f44daca3133eb3d179b836",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "eval/results.md": {
    "size": 1608,
    "sha256": null,
    "blob": "99340c1099ebe7139cb33acab5f57735626ce7f2",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "model.safetensors": {
    "size": 842609210,
@@ -1613,8 +1613,8 @@
    "size": 1938,
    "sha256": null,
    "blob": "0de0e2d30638873790cf962def52e2acf4db3eef",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "multilingual/model.safetensors": {
    "size": 643835514,
@@ -1627,64 +1627,64 @@
    "size": 472,
    "sha256": null,
    "blob": "00e35f88bb731bb9126a914666ab1cdac8a204c8",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "multilingual/tokenizer/tokenizer.json": {
    "size": 34363188,
    "sha256": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f",
    "blob": "56d765858ed38eaabd35cd90759cbb1f89b0baa4",
-   "verified": "lfs-sha256",
-   "fetched": true
+   "fetched": true,
+   "verified": "lfs-sha256"
   },
   "multilingual/tokenizer/tokenizer_config.json": {
    "size": 524,
    "sha256": null,
    "blob": "c255ac0c8cb34a37d066cd0dafe313fd769d27ae",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "rl_agent_api.py": {
    "size": 4732,
    "sha256": null,
    "blob": "51b0c3b899d2f6b45c1ffe5a57522f75a686f2bc",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "rl_agent_config.json": {
    "size": 745,
    "sha256": null,
    "blob": "3e4fcbf12cf36164ce18a1398aa9f35f58375ae0",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "rl_common.py": {
    "size": 19139,
    "sha256": null,
    "blob": "d90d564964bcdc77586a257b0acccb5b7b19d6cf",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "tokenizer/tokenizer.json": {
    "size": 3583228,
    "sha256": null,
    "blob": "2f4d8583e507b7466d2490e2d6c045647a822698",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "tokenizer/tokenizer_config.json": {
    "size": 308,
    "sha256": null,
    "blob": "9fd800115c5c92353220aa66addfce67a9135f32",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "typed-decisions/encoder/config.json": {
    "size": 2084,
    "sha256": null,
    "blob": "d4be4829750fb04c0aa8b9897c3ea827f76c0109",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "typed-decisions/model.safetensors": {
    "size": 842609220,
@@ -1697,39 +1697,38 @@
    "size": 847,
    "sha256": null,
    "blob": "5f0e1d5f2366fe8ba2ff330dffaeed53b469e97e",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "typed-decisions/tokenizer/tokenizer.json": {
    "size": 3583228,
    "sha256": null,
    "blob": "2f4d8583e507b7466d2490e2d6c045647a822698",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   },
   "typed-decisions/tokenizer/tokenizer_config.json": {
    "size": 337,
    "sha256": null,
    "blob": "ed1ffabc2ce11120754705709569e365e46da71a",
-   "verified": "git-blob-sha1",
-   "fetched": true
+   "fetched": true,
+   "verified": "git-blob-sha1"
   }
  },
  "found_in": [
-  "add-model.sh --fetch",
-  "manifest decision/default"
+  "add-model.sh --fetch"
  ],
  "match": null,
  "local_check": {
   "host": "angel",
   "sha256_ok": true,
-  "checked": "2026-12-17"
+  "checked": "2026-12-22"
  },
  "unknown": [
   "card_defaults: the card and generation_config.json state no sampling values"
  ],
  "warnings": null,
- "updated": "2026-12-17",
+ "updated": "2026-12-22",
  "by": "scripts/model_db.py",
  "gguf_meta": {
   "general.architecture": "modern-bert",
@@ -1815,7 +1814,7 @@
   {
    "repo": "convaiinnovations/laya",
    "api_id": "convaiinnovations/laya",
-   "revision": "7b928d828b7b0e022f929d9bd2e44165aa270148",
+   "revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
    "via": "card base_model",
    "card_data": {
     "license": "apache-2.0",
@@ -1828,7 +1827,8 @@
      "F32": 3,
      "F16": 421293827
     },
-    "total": 421293830
+    "total": 421293830,
+    "totalFileSize": 842609210
    },
    "license_files": null
   }
@@ -1865,6 +1865,10 @@
   {
    "repo": "ggml-org/convert",
    "why": "inference/training tool repo"
+  },
+  {
+   "repo": "NandhaKishorM/vegaml",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
   },
   {
    "repo": "AbdelStark/jev-benchmarks",
@@ -1989,17 +1993,24 @@
   },
   "ctx_statements": {
    "effective": {
-    "value": 8192,
-    "quote": "* **High-cardinality label spaces (>20 options at default settings):** On Banking77, Jev scores 0.870 (on 72 labels) while Laya scores 0.425 (on 77 labels at default 256-token head budget). Options share a fixed `head_max_len` budget (192 t"
+    "value": 73728,
+    "quote": "- **73,728 tokens of context.** Whole contracts, threads and logs in one read."
    },
-   "source": "convaiinnovations/laya README.md:L330",
+   "source": "convaiinnovations/laya README.md:L39",
    "values": [
+    {
+     "value": {
+      "value": 73728,
+      "quote": "- **73,728 tokens of context.** Whole contracts, threads and logs in one read."
+     },
+     "source": "convaiinnovations/laya README.md:L39"
+    },
     {
      "value": {
       "value": 8192,
       "quote": "* **High-cardinality label spaces (>20 options at default settings):** On Banking77, Jev scores 0.870 (on 72 labels) while Laya scores 0.425 (on 77 labels at default 256-token head budget). Options share a fixed `head_max_len` budget (192 t"
      },
-     "source": "convaiinnovations/laya README.md:L330"
+     "source": "convaiinnovations/laya README.md:L399"
     },
     {
      "value": {

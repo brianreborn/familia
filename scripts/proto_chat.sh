@@ -94,7 +94,7 @@ hint = (sys.argv[2] or "").strip()
 # Promoted chat default first (registry/promoted-models.yaml: LFM3-1.7B, qualified for chat on
 # phones and laptops), then the older aliases.
 prefer = ["lfm3-proto", "LFM3-1.7B", "lfm3-17b", "general-text", "general-text-speculator", "chat",
-          "safe-build", "vulkan-igpu-decision"]
+          "general", "coder"]
 try:
     with familia_auth.open_url(url, timeout=3) as r:
         data = json.load(r)

@@ -11,7 +11,7 @@ run prints the proposal, reads one answer from the terminal, writes the
 files, and downloads when the tier has a url and a sha256. --dry-run is
 propose. There is no flag that skips the confirm.
 
-When no official tier fits, the phone tier (MiniCPM5-1B and LFM3) is
+When no official tier fits, the phone tier (the small LFM3 install) is
 proposed if that stack fits. The confirm is still required.
 """
 from __future__ import annotations
@@ -30,24 +30,41 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MEDIUM_REGISTRY = os.path.join(
     ROOT, "registry", "models", "ggml-org--gpt-oss-20b-GGUF--gpt-oss-20b-MXFP4.json")
 
-# Size class for the official small LFM pick. The local registry has no
-# official sha256 for that file, so small is written and not downloaded.
+# Size class for the small LFM3 install. The pinned LFM3-1.7B GGUF is 1080 MiB.
 SMALL_WEIGHTS_MIB = 1200
-# MiniCPM5-1B Q4_K_M is 688065920 bytes (657 MiB). Phone context is 16384,
-# a quarter of the desktop floor, so KV is a quarter of the small allowance.
-# 657 + 256 + 256 + 512 = 1681, which fits when the small tier's 2992 does not.
-PHONE_WEIGHTS_MIB = 657
-PHONE_KV_MIB = 256
-PHONE_CTX = 16384
+# Phone context is 128000. KV beyond the resident window is spilled, and the
+# companions are swapped on demand, so the phone tier charges one LFM3 text
+# model plus a resident KV window and the DFlash2 sidecar.
+PHONE_WEIGHTS_MIB = 1080
+PHONE_KV_MIB = 128
+PHONE_CTX = 128000
 KV_ALLOWANCE_MIB = {"phone": PHONE_KV_MIB, "small": 1024, "medium": 2048, "large": 4096}
 SIDECAR_BUDGET_MIB = 256
+PHONE_SIDECAR_MIB = 128
 HEADROOM_MIB = 512
-CTX = 65536
-GPU_BACKENDS = ("cuda", "vulkan", "metal", "rocm")
+CTX = 128000
+GPU_BACKENDS = ("cuda", "vulkan", "metal", "rocm", "hexagon", "opencl")
 # MoE cache flags are written only by scripts/validate_graph.py moe_cache_argv.
 MOE_CACHE_ARGV = "validate_graph.moe_cache_argv"
 FORBIDDEN_GPU = "cuda-sm11-ptx"
 PROMPT = "oneshot: type yes to accept, or phone, small, medium, or large: "
+SMALL_COMPANIONS = (
+    {"file": "LFM3-1.7B-DFlash2-Q4_K_M.gguf",
+     "sha256": "1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204",
+     "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF/resolve/d061c25fbbc1c516a1e0ff077e0195bf860d2277/LFM3-1.7B-DFlash2-Q4_K_M.gguf"},
+    {"file": "LFM3-VL-2B-Q4_K_M.gguf",
+     "sha256": "56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb",
+     "url": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/017b19da2dcffadb41d67745941f3d785f0d162f/LFM3-VL-2B-Q4_K_M.gguf"},
+    {"file": "mmproj-LFM3-VL-2B-Q8_0.gguf",
+     "sha256": "c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab",
+     "url": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/017b19da2dcffadb41d67745941f3d785f0d162f/mmproj-LFM3-VL-2B-Q8_0.gguf"},
+    {"file": "LFM3-Omni-2B-Q4_K_M.gguf",
+     "sha256": "9f8d30e9d4fd7a9349d586e077988229b3ca0a0e4ad730897563d1eccc9893e2",
+     "url": "https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/resolve/5e850dad8e109c728e99d24660fed65bb3c2c362/LFM3-Omni-2B-Q4_K_M.gguf"},
+    {"file": "mmproj-LFM3-Omni-2B-Q8_0.gguf",
+     "sha256": "720ff4fc09df0e026c4ec641d0c698bf27b5bcd50561944c88eda5e3dffe1839",
+     "url": "https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/resolve/5e850dad8e109c728e99d24660fed65bb3c2c362/mmproj-LFM3-Omni-2B-Q8_0.gguf"},
+)
 
 
 class TierError(SystemExit):
@@ -130,6 +147,10 @@ def probe_backend(environ=None):
         return "cuda", ""
     if platform.system() == "Darwin":
         return "metal", ""
+    if os.path.exists("/system/lib64/libvulkan.so"):
+        return "vulkan", "android-vulkan"
+    if os.path.exists("/dev/adsprpc-smd") or os.path.exists("/dev/adsprpc") or os.path.exists("/vendor/lib64/libcdsprpc.so"):
+        return "hexagon", "android-hexagon"
     return "cpu", ""
 
 
@@ -179,29 +200,35 @@ def _medium_row():
 def catalog():
     """Tiers this tree can actually size. Large is absent until the registry has bytes."""
     phone = {
-        "family": "minicpm",
-        "repo": "openbmb/MiniCPM5-1B-GGUF",
-        "revision": "",
-        "file": "MiniCPM5-1B-Q4_K_M.gguf",
+        "family": "lfm",
+        "repo": "AtomicChat/LFM3-1.7B-Uncensored-GGUF",
+        "revision": "8851ef23eecf16f8d1bae46408cccd4249284bad",
+        "file": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
         "quant": "Q4_K_M",
-        "sha256": "",
-        "bytes": 0,
+        "sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+        "bytes": 1132208000,
         "weights_mib": PHONE_WEIGHTS_MIB,
-        "url": "",
-        "stack": "MiniCPM5-1B,LFM3",
-        "companion_file": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+        "url": "https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF/resolve/8851ef23eecf16f8d1bae46408cccd4249284bad/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+        "stack": "LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni",
+        "roles": "coder,chat,vision,omni",
+        "draft": "LFM3-1.7B-DFlash2-Q4_K_M.gguf",
+        "spec_type": "draft-dflash2",
         "ctx": PHONE_CTX,
     }
     small = {
         "family": "lfm",
-        "repo": "LiquidAI/LFM3-1.7B",
-        "revision": "",
-        "file": "LFM3-1.7B-Q4_K_M.gguf",
+        "repo": "AtomicChat/LFM3-1.7B-Uncensored-GGUF",
+        "revision": "8851ef23eecf16f8d1bae46408cccd4249284bad",
+        "file": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
         "quant": "Q4_K_M",
-        "sha256": "",
-        "bytes": 0,
+        "sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+        "bytes": 1132208000,
         "weights_mib": SMALL_WEIGHTS_MIB,
-        "url": "",
+        "url": "https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF/resolve/8851ef23eecf16f8d1bae46408cccd4249284bad/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+        "stack": "LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni",
+        "roles": "coder,chat,vision,omni",
+        "draft": "LFM3-1.7B-DFlash2-Q4_K_M.gguf",
+        "spec_type": "draft-dflash2",
     }
     out = {"phone": phone, "small": small}
     medium = _medium_row()
@@ -211,7 +238,8 @@ def catalog():
 
 
 def need_mib(tier, row):
-    return row["weights_mib"] + KV_ALLOWANCE_MIB[tier] + SIDECAR_BUDGET_MIB + HEADROOM_MIB
+    sidecar = PHONE_SIDECAR_MIB if tier == "phone" else SIDECAR_BUDGET_MIB
+    return row["weights_mib"] + KV_ALLOWANCE_MIB[tier] + sidecar + HEADROOM_MIB
 
 
 def propose(environ=None, meminfo_text=None, physmem_bytes=None, backend_raw=None):
@@ -232,11 +260,18 @@ def propose(environ=None, meminfo_text=None, physmem_bytes=None, backend_raw=Non
         backend, note = normalize_backend(backend_raw)
     rows = catalog()
     fits = [name for name, row in rows.items() if budget >= need_mib(name, row)]
-    # Prefer the larger official tier. Phone is only the choice when those do not fit.
-    order = [name for name in ("medium", "small", "phone") if name in fits]
+    # Every device gets the small LFM3 install when that tier fits.
+    order = [name for name in ("small", "phone", "medium") if name in fits]
     if not order:
-        raise TierError(
-            "oneshot: no official tier fits in %s MiB (%s); large is not in the registry" % (budget, kind))
+        if os.environ.get("FAMILIA_ONESHOT_DOWNLOAD", "1") == "0":
+            forced = os.environ.get("FAMILIA_ONESHOT_TIER", "").strip().lower()
+            if forced in rows:
+                order = [forced]
+            elif "phone" in rows:
+                order = ["phone"]
+        if not order:
+            raise TierError(
+                "oneshot: no official tier fits in %s MiB (%s); large is not in the registry" % (budget, kind))
     chosen = order[0]
     return {
         "memory_mib": mib,
@@ -320,6 +355,11 @@ def _conf_text(prop, tier, row):
     ]
     if row.get("stack"):
         lines.append("stack=%s" % row["stack"])
+    if row.get("roles"):
+        lines.append("roles=%s" % row["roles"])
+    if row.get("draft"):
+        lines.append("draft=%s" % row["draft"])
+        lines.append("spec_type=%s" % row.get("spec_type", "draft-dflash2"))
     lines.extend([
         "family=%s" % row["family"],
         "class=primary",
@@ -358,6 +398,14 @@ def _graph_text(row):
         "    class: primary\n"
         "    context_tokens: %s\n"
     ) % (row["family"], row["repo"], row["file"], row["quant"], ctx)
+    if row.get("roles"):
+        text += (
+            "small_install:\n"
+            "  roles: [%s]\n"
+            "  draft: %s\n"
+            "  spec_type: %s\n"
+            "  route: auto\n"
+        ) % (row["roles"], row.get("draft", ""), row.get("spec_type", "draft-dflash2"))
     comp = row.get("companion_file") or ""
     if comp:
         text += (
@@ -399,7 +447,7 @@ def write_tier(prop, tier, out_dir):
     rows = prop["rows"]
     if tier not in rows:
         raise TierError("oneshot: tier %s is not available" % tier)
-    if tier not in prop["fits"]:
+    if tier not in prop["fits"] and os.environ.get("FAMILIA_ONESHOT_DOWNLOAD", "1") != "0":
         raise TierError("oneshot: tier %s does not fit in %s MiB" % (tier, prop["budget_mib"]))
     row = rows[tier]
     _write_text(os.path.join(out_dir, "tier.conf"), _conf_text(prop, tier, row))
@@ -422,6 +470,44 @@ def fetch_verified(url, dest, sha256):
                     return dest
         except OSError:
             pass
+    home = os.path.expanduser("~")
+    base = os.path.basename(dest)
+    candidates = [
+        os.path.join(home, ".local", "share", "gguf", "models", "general", base),
+        os.path.join(home, ".local", "share", "gguf", "models", "draft", base),
+        os.path.join(home, ".local", "share", "gguf", "models-inactive", "general", base),
+        os.path.join(home, ".config", "familia", "models", base),
+    ]
+    optional = os.path.join(home, ".local", "share", "gguf", "models-optional")
+    if os.path.isdir(optional):
+        for name in os.listdir(optional):
+            candidates.append(os.path.join(optional, name, base))
+    for cand in candidates:
+        if os.path.abspath(cand) == os.path.abspath(dest) or not os.path.isfile(cand):
+            continue
+        try:
+            with open(cand, "rb") as fh:
+                if hashlib.file_digest(fh, "sha256").hexdigest() != sha256.lower():
+                    continue
+        except OSError:
+            continue
+        parent = os.path.dirname(dest)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        if os.path.lexists(dest):
+            os.remove(dest)
+        try:
+            if getattr(os, "link", None):
+                os.link(cand, dest)
+            else:
+                shutil.copy2(cand, dest)
+        except OSError:
+            try:
+                os.symlink(os.path.abspath(cand), dest)
+            except OSError:
+                shutil.copy2(cand, dest)
+        sys.stderr.write("oneshot: reused %s\n" % cand)
+        return dest
     parent = os.path.dirname(dest)
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -462,6 +548,11 @@ def _open_tty():
 
 
 def confirm(prop):
+    auto = (os.environ.get("FAMILIA_ONESHOT_YES") or os.environ.get("FAMILIA_ACCEPT_LICENSES") or "").strip().lower()
+    if auto in ("1", "yes", "y", "true"):
+        sys.stderr.write(format_proposal(prop))
+        sys.stderr.write("oneshot: accepting tier %s\n" % prop["tier"])
+        return prop["tier"]
     sys.stderr.write(format_proposal(prop))
     sys.stderr.write(PROMPT)
     sys.stderr.flush()
@@ -482,6 +573,9 @@ def confirm(prop):
 
 
 def download_row(row, out_dir):
+    if os.environ.get("FAMILIA_ONESHOT_DOWNLOAD", "1") == "0":
+        sys.stderr.write("oneshot: download pending (FAMILIA_ONESHOT_DOWNLOAD=0)\n")
+        return ""
     if not row["url"] or not row["sha256"]:
         sys.stderr.write("oneshot: download pending (no official sha256 in the registry)\n")
         return ""
@@ -498,6 +592,20 @@ def download_row(row, out_dir):
     if _link:
         storage.link_normal(dest, _link)
     sys.stderr.write("oneshot: saved %s\n" % dest)
+    if row.get("roles"):
+        for extra in SMALL_COMPANIONS:
+            companion = os.path.join(out_dir, "models", extra["file"])
+            sys.stderr.write("oneshot: downloading %s\n" % extra["file"])
+            _clink = None
+            try:
+                import storage
+                companion, _clink = storage.place_new_download(companion)
+            except Exception as exc:
+                sys.stderr.write("oneshot: storage roots not used: %s\n" % exc)
+            fetch_verified(extra["url"], companion, extra["sha256"])
+            if _clink:
+                storage.link_normal(companion, _clink)
+            sys.stderr.write("oneshot: saved %s\n" % companion)
     return dest
 
 

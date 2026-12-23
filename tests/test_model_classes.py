@@ -30,7 +30,9 @@ def errs(x):
 
 # ------------------------------------------------------------------ schema
 def test_baseline_graph_has_no_class_keys_and_is_valid():
-    assert errs(g()) == [] and all("class" not in m for m in BASE["models"].values())
+    assert errs(g()) == []
+    assert all("class" not in m or m.get("role") == "draft" for m in BASE["models"].values())
+    assert BASE["models"]["lfm3-dflash2-q4km"]["class"] == "sidecar"
 
 
 @pytest.mark.parametrize("value", ["primary", "sidecar"])
@@ -134,7 +136,7 @@ def test_budget_is_per_host_and_configurable():
 
 def test_validate_without_files_is_unchanged_by_sidecar_class():
     x = g()
-    x["models"][x["nodes"]["embed"]["model"]]["class"] = "sidecar"
+    x["models"][x["nodes"]["coder"]["model"]]["class"] = "sidecar"
     base_errs, _ = vg.validate(g(), check_files=False)
     new_errs, _ = vg.validate(x, check_files=False)
     assert new_errs == base_errs

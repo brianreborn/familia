@@ -5,7 +5,13 @@ GGUF_HOME=${GGUF_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/gguf}
 MAIN=$GGUF_HOME/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
 DRAFT=$GGUF_HOME/models/draft/LFM3-1.7B-DFlash2-Q4_K_M.gguf
 WANT_DRAFT_SHA=1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204
-PYTHON=${PYTHON:-/home/green/.pyenv/versions/3.11.15/bin/python3.11}
+if [ -z "${PYTHON:-}" ]; then
+  if [ -x /home/green/.pyenv/versions/3.11.15/bin/python3.11 ]; then
+    PYTHON=/home/green/.pyenv/versions/3.11.15/bin/python3.11
+  else
+    PYTHON=python3
+  fi
+fi
 
 fail() { printf 'ensure-lfm3-gguf: %s\n' "$1" >&2; exit 1; }
 

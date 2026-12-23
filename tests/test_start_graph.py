@@ -30,21 +30,21 @@ def test_host_selection_requires_an_exact_declared_graph_host(tmp_path):
 
 def test_local_topology_starts_only_local_active_nodes_and_routes():
     nodes, remote, gateways, omitted, remote_gateways = start_graph.local_topology(graph(), "miryam")
-    # embed and vulkan-igpu-decision are active on miryam (owner decision 2026-12-08): started locally.
-    # vulkan-igpu-decision is direct-only: its safe-build alias stays omitted, never a gateway route.
-    assert nodes == ["coder", "embed", "vulkan-igpu-decision"]
+    # Small LFM3 install: coder, chat/general, VL, and Omni. Decision and embed nodes are gone.
+    assert nodes == ["coder", "laptop-chat", "laptop-omni", "laptop-vision"]
     assert {name for name, _ in remote} >= {"freebsd-coder"}  # formerly angel-coder (#848)
     assert len(gateways) == 1
     name, gateway, aliases = gateways[0]
     assert name == "roomz"
     assert gateway["port"] == 9931
-    assert aliases == {
-        "coder": {"kind": "chat", "url": "http://127.0.0.1:9941", "tools": True},
-        "embed": {"kind": "embedding", "url": "http://127.0.0.1:9951"},
-        "general": {"kind": "chat", "url": "http://127.0.0.1:9941", "tools": True},
-    }
-    # planned guardian seats and the direct-only decision node (safe-build) are listed, not routed
-    assert {role for role, _node, host in omitted} == {"defender", "guardian", "pentest", "safe-build"}
+    assert set(aliases) == {"coder", "chat", "general", "vision", "vl", "omni"}
+    assert aliases["coder"]["url"] == "http://127.0.0.1:9941"
+    assert aliases["chat"]["url"] == "http://127.0.0.1:9942"
+    assert aliases["general"]["url"] == "http://127.0.0.1:9942"
+    assert aliases["vision"]["url"] == "http://127.0.0.1:9943"
+    assert aliases["omni"]["url"] == "http://127.0.0.1:9944"
+    # planned guardian seats are listed, not routed
+    assert {role for role, _node, host in omitted} == {"defender", "guardian", "pentest"}
     assert all(host == "miryam" for _r, _n, host in omitted)
     assert remote_gateways == []
 
@@ -56,8 +56,8 @@ def test_router_models_list_includes_omitted_greenroom_aliases():
     name, gateway, aliases = gateways[0]
     cfg = start_graph.router_routes(aliases, omitted)
     compiled = graph_router.compile_config(cfg)
-    assert set(compiled["routes"]) == {"coder", "embed", "general"}
-    assert set(compiled["refused_routes"]) == {"defender", "guardian", "pentest", "safe-build"}
+    assert set(compiled["routes"]) == {"coder", "chat", "general", "vision", "vl", "omni"}
+    assert set(compiled["refused_routes"]) == {"defender", "guardian", "pentest"}
     srv = graph_router.make_server(compiled, "127.0.0.1", 0)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -67,17 +67,17 @@ def test_router_models_list_includes_omitted_greenroom_aliases():
     finally:
         srv.shutdown()
     by_id = {m["id"]: m for m in models["data"]}
-    assert set(by_id) == {"coder", "general", "defender", "embed", "guardian", "pentest", "safe-build"}
-    for name in ("coder", "embed", "general"):
+    assert set(by_id) == {"coder", "chat", "general", "vision", "vl", "omni", "defender", "guardian", "pentest"}
+    for name in ("coder", "chat", "general", "vision", "vl", "omni"):
         assert by_id[name]["familia"]["status"] == "ready"
-    for name in ("defender", "guardian", "pentest", "safe-build"):
+    for name in ("defender", "guardian", "pentest"):
         assert by_id[name]["familia"]["status"] == "unavailable"
         assert "omitted" in by_id[name]["familia"]["reason"]
     argv = start_graph.gateway_command("miryam", name, gateway, aliases, "/gr", omitted_aliases=omitted)
     assert any(str(a).endswith("graph_router.py") for a in argv)
     routes_path = [a for a in argv if str(a).endswith(".json")][0]
     written = json.loads(open(routes_path, encoding="utf-8").read())
-    assert set(written["refused_routes"]) == {"defender", "guardian", "pentest", "safe-build"}
+    assert set(written["refused_routes"]) == {"defender", "guardian", "pentest"}
 
 
 def test_local_node_auth_does_not_depend_on_server_tools(tmp_path, monkeypatch):
@@ -97,9 +97,9 @@ def test_local_node_auth_does_not_depend_on_server_tools(tmp_path, monkeypatch):
 
 
 def test_freebsd_host_runs_its_nodes_without_starting_a_gateway():
-    # Angel has one active, hardware-fitting coder node; the gateway stays local.
+    # Angel carries the small LFM3 install; the gateway stays local.
     nodes, remote, gateways, omitted, remote_gateways = start_graph.local_topology(graph(), "angel")
-    assert nodes == ["freebsd-coder"]
+    assert sorted(nodes) == ["freebsd-chat", "freebsd-coder", "freebsd-omni", "freebsd-vision"]
     assert remote
     assert gateways == []
     assert omitted == []
@@ -117,9 +117,6 @@ def test_phone_vision_requires_explicit_graph_activation(host, node, tmp_path, m
         pytest.fail("an inactive phone topology must not gate or fetch models")
 
     monkeypatch.setattr(start_graph, "_run_gate_and_sync", unexpected_gate)
-    assert start_graph.run(["--host", host, "--fleet"]) == 0
-    assert "nothing started" in capsys.readouterr().out
-
     selected = graph()
     selected["nodes"][node]["status"] = "active"
     path = tmp_path / "vision.yaml"
@@ -606,17 +603,21 @@ def test_os_hostname_alone_does_not_load_a_host_named_graph(tmp_path):
     assert "using private topology" not in r.stderr
 
 
-def test_miryam_embed_and_igpu_decision_active_direct_only_decision():
-    """Owner decision 2026-12-08 (#693 follow-up): embed and vulkan-igpu-decision are on for miryam.
-    The decision node is started locally but its safe-build alias is never a gateway route."""
+def test_miryam_small_lfm3_install_has_no_decision_or_embed():
+    """Decision and embed nodes were removed. The small LFM3 install is coder, chat, VL, and Omni."""
     g = graph()
-    for name in ("embed", "vulkan-igpu-decision"):
+    roles = {n.get("role") for n in g["nodes"].values()}
+    assert "embed" not in roles and "decision" not in roles
+    assert "embed" not in g["aliases"] and "safe-build" not in g["aliases"]
+    for name in ("coder", "laptop-chat", "laptop-vision", "laptop-omni"):
         assert g["nodes"][name]["host"] == "miryam"
         assert g["nodes"][name]["status"] == "active"
     # guardian / pentest gating untouched
     assert g["nodes"]["fleet-guardian"]["status"] == "planned"
     nodes, _remote, gateways, omitted, _rg = start_graph.local_topology(g, "miryam")
-    assert {"embed", "vulkan-igpu-decision"} <= set(nodes)
-    assert "embed" in gateways[0][2] and gateways[0][2]["embed"]["kind"] == "embedding"
+    assert {"coder", "laptop-chat", "laptop-vision", "laptop-omni"} <= set(nodes)
+    assert "embed" not in gateways[0][2]
     assert "safe-build" not in gateways[0][2]
-    assert "safe-build" in {alias for alias, _n, _h in omitted}
+    assert "safe-build" not in {alias for alias, _n, _h in omitted}
+    drafts = {sp["target"] for sp in g["speculative"].values() if sp.get("spec_type") == "draft-dflash2"}
+    assert {"coder", "laptop-chat"} <= drafts

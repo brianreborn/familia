@@ -110,6 +110,18 @@ bin="$(argv_tool binary)"
 case "$bin" in */*)
   if [ ! -x "$bin" ]; then
     _fb=""
+    _mh=${FAMILIA_HOST:-$(hostname 2>/dev/null || true)}
+    _mh=${_mh%%.*}
+    if [ "$_mh" = miryam ] && [ "${FAMILIA_MIRYAM_GPU:-1}" != 0 ]; then
+      for _cand in \
+        "$here/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server \
+        "$HOME/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server
+      do
+        if [ -x "$_cand" ]; then _fb="$_cand"; fi
+      done
+      unset _cand
+    fi
+    unset _mh
     case "$bin" in
       */llama-b[0-9]*-linux-x64-cpu/llama-server|*/llama-b[0-9]*-linux-x64-cpu/llama-server.exe)
         _pack="${bin%/*}"
@@ -137,6 +149,55 @@ case "$bin" in */*)
     fi
   fi ;;
 esac
+# miryam uses its Intel iGPU through Vulkan. A stale CPU runtime or -ngl 0 is
+# rewritten to the native Vulkan build and GPU layers unless FAMILIA_MIRYAM_GPU=0.
+_miryam_host=${FAMILIA_HOST:-}
+if [ -z "$_miryam_host" ]; then
+  _miryam_host=$(hostname 2>/dev/null || true)
+  _miryam_host=${_miryam_host%%.*}
+fi
+if [ "$_miryam_host" = miryam ] && [ "${FAMILIA_MIRYAM_GPU:-1}" != 0 ]; then
+  case "$bin" in
+    *vulkan*) ;;
+    *)
+      _vk_bin=""
+      for _cand in \
+        "$here/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server \
+        "$HOME/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server
+      do
+        if [ -x "$_cand" ]; then _vk_bin=$_cand; fi
+      done
+      if [ -n "$_vk_bin" ]; then
+        say "miryam: using native Vulkan runtime $_vk_bin"
+        bin=$_vk_bin
+      else
+        say "miryam: no native Vulkan llama-server; build one with GPU=vulkan sh code-bootstraps-llama.cpp/scripts/build-linux.sh"
+      fi
+      unset _vk_bin _cand
+      ;;
+  esac
+  _ngl_m="$(argv_tool ngl)"
+  case "${_ngl_m:-0}" in
+    ''|0)
+      args="$(python3 -c 'import shlex,sys
+a=shlex.split(sys.argv[1])
+flags=("-ngl","--n-gpu-layers","--gpu-layers")
+hit=False
+for i,v in enumerate(a[:-1]):
+    if v in flags:
+        a[i+1]="99"; hit=True
+if not hit:
+    a[1:1]=["-ngl","99"]
+print(shlex.join(a))' "$args")"
+      say "miryam: offloading GPU layers with -ngl 99 (Vulkan)"
+      ;;
+  esac
+  unset _ngl_m
+  if [ "${GGML_VK_VISIBLE_DEVICES+set}" = set ] && [ -z "${GGML_VK_VISIBLE_DEVICES}" ]; then
+    unset GGML_VK_VISIBLE_DEVICES
+  fi
+fi
+unset _miryam_host
 # Angel hybrid + FreeBSD: libcuda via nv-sglrun (libc6-shim only inside the executor).
 _nvso_hybrid=0
 case "$(uname -s 2>/dev/null)" in

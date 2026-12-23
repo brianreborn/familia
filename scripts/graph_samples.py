@@ -7,8 +7,8 @@ role. The source host (--from) only says which hardware facts and placements to 
 its name never appears in the output.
 
   graph_samples.py --type minimal --from HOST   # one coder
-  graph_samples.py --type small   --from HOST   # coder + embed
-  graph_samples.py --type medium  --from HOST   # coder, embed, decision, guardian
+  graph_samples.py --type small   --from HOST   # coder, chat, vision, omni
+  graph_samples.py --type medium  --from HOST   # coder, chat, vision, omni, guardian
   graph_samples.py --type large   --from HOST   # every role the source host runs
 
 Writes generated/graph-TYPE.yaml (honours FAMILIA_GENERATED_DIR). `full` is graph.yaml itself.
@@ -33,8 +33,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCAL = "local"
 TYPE_ROLES = {
     "minimal": ("coder",),
-    "small": ("coder", "embed"),
-    "medium": ("coder", "embed", "decision", "guardian"),
+    "small": ("coder", "chat", "vision", "omni"),
+    "medium": ("coder", "chat", "vision", "omni", "guardian"),
     "large": None,  # every role the source host runs
 }
 
@@ -69,7 +69,10 @@ def build(graph: dict, host: str, gtype: str) -> dict:
             if isinstance(v, dict) and v.get("target") in nodes}
     for v in spec.values():
         keep_models.add(v.get("draft"))
-    g["speculative"] = spec
+    # Speculative names such as laptop-chat-dflash2 must not carry the source host.
+    g["speculative"] = {
+        "%s-dflash2" % v.get("target"): v for v in spec.values()
+    }
     g["models"] = {k: v for k, v in (g.get("models") or {}).items() if k in keep_models}
     for sec in ("gateways", "agents"):
         for v in (g.get(sec) or {}).values():

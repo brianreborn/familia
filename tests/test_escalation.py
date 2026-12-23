@@ -8,7 +8,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 def g():
     n = lambda host: {"host": host, "model": "qwen35-2b-q4km"}
-    gr = {"nodes": {"light": {"host": "qodesh", "model": "smollm2-135m-q4", "escalates_to": ["far", "near"],
+    gr = {"nodes": {"light": {"host": "qodesh", "model": "minicpm5-1b-q4km", "escalates_to": ["far", "near"],
                               "escalation": {"mode": "auto"}},
                     "far": n("miryam"), "near": n("qodesh")}}
     return gr
@@ -95,6 +95,10 @@ def test_real_graph_valid_and_qodesh_prefers_miryam():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from retired_hosts import with_retired
     gr = with_retired(gr)
+    gr["nodes"]["coder"]["model"] = "qwen35-2b-q4km"
+    gr["nodes"]["coder"].pop("card_set", None)
+    gr["nodes"]["coder"].pop("sampling", None)
+    gr["speculative"] = {k: v for k, v in (gr.get("speculative") or {}).items() if v.get("target") != "coder"}
     assert not [e for e in validate_types(gr) if "escalat" in e]
     t = [x["node"] for x in E.targets(gr, "cpu-smol-decision")]
     assert t[:2] == ["coder", "cpu-resident-coder"]

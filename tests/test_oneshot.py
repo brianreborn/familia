@@ -27,8 +27,9 @@ def test_tier_follows_memory_not_a_host_name():
     low = _prop(8192, "cpu", FAMILIA_HOST="galaxy9", HOSTNAME="box")
     high = _prop(20000, "cpu", FAMILIA_HOST="galaxy9", HOSTNAME="box")
     assert low["tier"] == "small" and low["family"] == "lfm"
-    assert high["tier"] == "medium" and high["family"] == "gpt"
-    assert low["tier"] != high["tier"]
+    # Every device gets the small LFM3 install when that tier fits.
+    assert high["tier"] == "small" and high["family"] == "lfm"
+    assert "medium" in high["fits"]
     assert "galaxy9" not in oneshot.format_proposal(low)
     assert "box" not in oneshot.format_proposal(high)
 
@@ -46,8 +47,10 @@ def test_medium_bytes_come_from_the_registry_row():
 def test_small_has_no_invented_sha256():
     prop = _prop(8192, "cpu")
     row = prop["rows"]["small"]
-    assert row["sha256"] == "" and row["url"] == ""
-    assert row["repo"] == "LiquidAI/LFM3-1.7B"
+    assert row["sha256"] == "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d"
+    assert row["url"].startswith("https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF/")
+    assert row["repo"] == "AtomicChat/LFM3-1.7B-Uncensored-GGUF"
+    assert row["stack"] == "LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni"
 
 
 def test_unreadable_memory_refuses():
@@ -73,9 +76,9 @@ def test_phone_tier_is_offered_below_the_official_floor():
     low = _prop(2081, "cpu")
     assert low["tier"] == "phone"
     row = low["rows"]["phone"]
-    assert row["stack"] == "MiniCPM5-1B,LFM3"
-    assert row["file"] == "MiniCPM5-1B-Q4_K_M.gguf"
-    assert row["sha256"] == "" and row["url"] == ""
+    assert row["stack"] == "LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni"
+    assert row["file"] == "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf"
+    assert row["sha256"] == "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d"
     phone_need = oneshot.need_mib("phone", row)
     small_need = oneshot.need_mib("small", low["rows"]["small"])
     assert small_need == 2992
@@ -83,7 +86,7 @@ def test_phone_tier_is_offered_below_the_official_floor():
     assert phone_need > 512
     text = oneshot.format_proposal(low)
     assert "tier=phone" in text
-    assert "stack=MiniCPM5-1B,LFM3" in text
+    assert "stack=LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni" in text
     assert _prop(small_need, "cpu")["tier"] == "small"
     with pytest.raises(oneshot.TierError, match="no official tier"):
         _prop(phone_need - 1, "cpu")
@@ -93,7 +96,7 @@ def test_forbidden_gpu_stays_on_cpu_parameters():
     prop = _prop(8192, "cuda-sm11-ptx")
     assert prop["backend"] == "cpu" and prop["backend_note"] == "forbidden-gpu"
     args = oneshot.llama_args(prop, "small")
-    assert args[:4] == ["-c", "65536", "--jinja"]
+    assert args[:4] == ["-c", "128000", "--jinja"]
     assert "-cmoe" not in args and "--moe-cache-mib" not in args and "-lm" not in args
 
 
@@ -102,7 +105,7 @@ def test_gpu_backend_does_not_repeat_moe_cache_flags(tmp_path):
     assert prop["backend"] == "cuda"
     oneshot.write_tier(prop, "small", str(tmp_path))
     tokens = (tmp_path / "llama.args").read_text(encoding="ascii").split()
-    assert tokens == ["-c", "65536", "--jinja"]
+    assert tokens == ["-c", "128000", "--jinja"]
     for flag in ("-cmoe", "--cpu-moe", "--moe-cache-mib", "-lm", "--load-mode"):
         assert flag not in tokens
     assert oneshot.MOE_CACHE_ARGV == "validate_graph.moe_cache_argv"
@@ -200,6 +203,7 @@ def _child_env(tmp_path, **extra):
     env.pop("FAMILIA_ONESHOT_OUT", None)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHON"] = sys.executable
+    env["FAMILIA_ONESHOT_DOWNLOAD"] = "0"
     env.update(extra)
     return env
 
@@ -211,9 +215,9 @@ def test_one_pass_confirm_writes_the_tier(tmp_path):
     conf = tmp_path / ".config" / "familia" / "tier.conf"
     text = conf.read_text(encoding="ascii")
     assert "tier=small" in text
-    assert "download=pending" in text
+    assert "download=ready" in text
     args = (tmp_path / ".config" / "familia" / "llama.args").read_text(encoding="ascii")
-    assert "-c\n65536\n" in args
+    assert "-c\n128000\n" in args
     assert "-cmoe" not in args
     code2, out2, sent2 = _pty(["sh", SH], env, "yes\n")
     assert sent2 and code2 == 0, out2
@@ -225,7 +229,7 @@ def test_one_pass_gpu_leaves_moe_flags_to_the_graph(tmp_path):
     code, out, sent = _pty(["sh", SH], env, "yes\n")
     assert sent and code == 0, out
     args = (tmp_path / ".config" / "familia" / "llama.args").read_text(encoding="ascii")
-    assert "-c\n65536\n" in args
+    assert "-c\n128000\n" in args
     for flag in ("-cmoe", "--moe-cache-mib", "-lm"):
         assert flag not in args
 
@@ -242,17 +246,17 @@ def test_low_memory_confirm_writes_the_phone_tier_without_a_download(tmp_path):
     env = _child_env(tmp_path, FAMILIA_RAM_MIB="2081", FAMILIA_BACKEND="cpu")
     code, out, sent = _pty(["sh", SH], env, "yes\n")
     assert sent and code == 0, out
-    assert "MiniCPM5-1B" in out and "LFM3" in out
+    assert "LFM3-coder" in out and "LFM3-Omni" in out
     conf = (tmp_path / ".config" / "familia" / "tier.conf").read_text(encoding="ascii")
     assert "tier=phone" in conf
-    assert "stack=MiniCPM5-1B,LFM3" in conf
-    assert "download=pending" in conf
+    assert "stack=LFM3-coder,LFM3-chat,LFM3-DFlash2,LFM3-VL,LFM3-Omni" in conf
+    assert "download=ready" in conf
     args = (tmp_path / ".config" / "familia" / "llama.args").read_text(encoding="ascii")
     assert "--jinja" in args
     assert "-cmoe" not in args
     assert not (tmp_path / ".config" / "familia" / "models").exists()
     graph = (tmp_path / ".config" / "familia" / "graph-node.yaml").read_text(encoding="ascii")
-    assert "MiniCPM5-1B-Q4_K_M.gguf" in graph
+    assert "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf" in graph
     assert "LFM3-1.7B" in graph
     assert "hosts:" not in graph
     script = open(SH, encoding="utf-8").read()

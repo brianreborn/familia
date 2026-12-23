@@ -123,7 +123,7 @@ def test_checked_in_launches_do_not_gain_moe_flags():
 
 def test_server_args_appends_the_cache_for_a_gpu_moe_node():
     graph = validate_graph.load(os.path.join(ROOT, "graph.yaml"))
-    name = "vulkan-igpu-decision"
+    name = "freebsd-coder"
     before = validate_graph.server_args(graph, name)
     changed = copy.deepcopy(graph)
     model = changed["nodes"][name]["model"]

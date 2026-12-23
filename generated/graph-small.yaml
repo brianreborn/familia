@@ -4,32 +4,15 @@
 version: 2
 hosts:
   local:
-    kind: laptop
+    host_id: this host-06f5df8d
+    kind: desktop
     measured: true
-    addr: REPLACE_ME
-    user: REPLACE_ME
-    port: 22
     os: linux
-    cpu: Intel Core i5-7200U
-    threads: 4
-    ram_mib: 7270
-    reserve_ram_mib: 3072
-    gpus:
-    - vendor: intel
-      model: Intel HD Graphics 620 (KBL GT2, integrated)
-      vram_mib: 0
-      backend: vulkan
-      backend_status: verified
-      driver: Mesa 26.0.8 Intel Vulkan
-      compute_capability: null
-      measured: true
-      notes: 'SmolLM2-135M Q4_0: CPU -t2 pp64 430.4 / tg32 101.4 t/s; Vulkan -ngl
-        99 pp64 320.0 / tg32 46.2 t/s (the iGPU is slower than the CPU for this model).
-        Concurrency 2026-10-10 08:40 PT with llama-b11541: CPU stand-in coder LFM2.5-1.2B
-        Q4_K_M -t3 alone pp128 43.5 / tg64 13.9, Vulkan SmolLM2 Q4_0 -t1 alone pp128
-        325.8 / tg64 45.8; together CPU pp128 26.9 / tg64 14.7, Vulkan pp128 134.4
-        / tg64 16.9; min MemAvailable 3160 MiB. Real coder (Qwen3.5-2B, 64k ctx) not
-        run: would leave under 3 GiB free.'
+    cpu: Intel(R) Xeon(R) Processor
+    threads: 8
+    ram_mib: 16002
+    reserve_ram_mib: 4096
+    gpus: null
 transports:
   local-loopback:
     kind: local
@@ -37,141 +20,273 @@ transports:
     to: local
 meshes: {}
 runtimes:
-  llama-b11944:
+  llama-b13450-linux:
     kind: llama-server
-    build: b11944 (legacy tested release; exact upstream tag commit retained)
-    commit: 1b4554eff124a8f0033bc09b3f708a5e51cbda15
-    bin: code-bootstraps-llama.cpp/bin/llama-b11944-linux-x64-cpu/llama-server
+    build: b13574 (fork master, Linux x86_64 CPU; same pin as this host SM11 build)
+    min_build: 13450
+    commit: d715e10a4e92cf3c7fbec4902691272ae64372c1
+    bin: code-bootstraps-llama.cpp/build-linux-x86_64-off-b12977/bin/llama-server
     hosts:
     - local
     supported_archs:
-    - qwen35
-    - gemma-embedding2
     - llama
-    - lfm2
     - lfm3
+    - dflash
     - qwen2
-    - gemma2
-    - gemma3
+    - qwen35
+    - gpt-oss
+    - gemma-embedding2
+    - lfm2
     backends:
     - cpu
-    - vulkan
     spec_types:
     - draft-simple
+    - draft-dflash2
     - ngram-simple
     - ngram-map-k
     - ngram-map-k4v
     - ngram-mod
     - ngram-cache
 models:
-  qwen35-2b-q4km:
-    gguf: ~/.local/share/gguf/models/coder/Qwen3.5-2B-Q4_K_M.gguf
-    sha256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
-    arch: qwen35
+  lfm3-17b-uncensored-q4km:
+    gguf: ~/.local/share/gguf/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
+    sha256: b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d
+    arch: lfm3
     trained_ctx: 262144
-    role: coder
-    db: unsloth--Qwen3.5-2B-GGUF--Qwen3.5-2B-Q4_K_M
-  qwen35-08b-q4km:
-    gguf: ~/.local/share/gguf/models/draft/Qwen3.5-0.8B-Q4_K_M.gguf
-    sha256: bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
-    arch: qwen35
-    trained_ctx: 262144
-    role: coder
-    db: unsloth--Qwen3.5-0.8B-GGUF--Qwen3.5-0.8B-Q4_K_M
-  egemma2-q8:
-    gguf: ~/.local/share/gguf/models/embed/embeddinggemma-2-Q8_0.gguf
-    sha256: 6f1bd4ac6c5df7444f9cca7ca36cafe6cfa34cd6f49fefb1e0b4be8143aed8bc
-    arch: gemma-embedding2
-    trained_ctx: 262144
-    role: embed
-    db: unsloth--embeddinggemma-2-GGUF--embeddinggemma-2-Q8_0
+    role: chat
+    text_roles:
+    - general
+    - coder
+    fetch_pick: default
+    db: AtomicChat--LFM3-1.7B-Uncensored-GGUF--LFM3-1.7B-Uncensored-AD-Q4_K_M
+    notes: 'Text-role evidence: code-bootstraps-llama.cpp@6ab58d7 config/model-sets.json
+      and config/models-manifest.json map this same GGUF to general and coder profiles.
+      This does not declare audio or vision capability. llama-bench b11944 this host
+      x86_64 CPU 8t: pp512 184, tg128 22 t/s (#183).'
+  lfm3-dflash2-q4km:
+    gguf: ~/.local/share/gguf/models/draft/LFM3-1.7B-DFlash2-Q4_K_M.gguf
+    sha256: 1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204
+    arch: dflash
+    trained_ctx: 128000
+    role: draft
+    class: sidecar
+    fetch_pick: lfm3-dflash2
+    db: LiquidAI--LFM3-1.7B-DFlash2-GGUF--LFM3-1.7B-DFlash2-Q4_K_M
+    notes: Speculative sidecar for LFM3 targets via --spec-type draft-dflash2. Not
+      a chat model. Fetch with code-bootstraps-llama.cpp/scripts/fetch-models.sh --pick
+      lfm3-dflash2.
+  lfm3-vl-2b-q4km:
+    gguf: ~/.local/share/gguf/models-optional/lfm3-vl/LFM3-VL-2B-Q4_K_M.gguf
+    sha256: 56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-vl/mmproj-LFM3-VL-2B-Q8_0.gguf
+    mmproj_sha256: c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab
+    fetch_pick: lfm3-vl
+    arch: lfm3
+    trained_ctx: 128000
+    role: vision
+    notes: 'opt-in vision; mmproj-LFM3-VL-2B-Q8_0.gguf sha256 c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab.
+      Tested b11944: image prompt answered.'
+    db: LiquidAI--LFM3-VL-2B-GGUF--LFM3-VL-2B-Q4_K_M
+  lfm3-omni-2b-q4km:
+    gguf: ~/.local/share/gguf/models-optional/lfm3-omni/LFM3-Omni-2B-Q4_K_M.gguf
+    sha256: 9f8d30e9d4fd7a9349d586e077988229b3ca0a0e4ad730897563d1eccc9893e2
+    mmproj: ~/.local/share/gguf/models-optional/lfm3-omni/mmproj-LFM3-Omni-2B-Q8_0.gguf
+    mmproj_sha256: 720ff4fc09df0e026c4ec641d0c698bf27b5bcd50561944c88eda5e3dffe1839
+    fetch_pick: lfm3-omni
+    arch: lfm3
+    trained_ctx: 128000
+    role: omni
+    notes: 'opt-in image+audio; mmproj-LFM3-Omni-2B-Q8_0.gguf sha256 720ff4fc09df0e026c4ec641d0c698bf27b5bcd50561944c88eda5e3dffe1839.
+      PARTIAL TESTED: image OK, audio reply untested.'
+    db: LiquidAI--LFM3-Omni-2B-GGUF--LFM3-Omni-2B-Q4_K_M
 nodes:
   coder:
-    status: active
-    model: qwen35-2b-q4km
+    model: lfm3-17b-uncensored-q4km
     role: coder
     host: local
-    runtime: llama-b11944
-    ctx: 65536
-    override_reasons:
-      ctx: 'this host has 7270 MiB with a 3072 MiB reserve: at 262144 the q8_0 KV
-        is ~1650 MiB and cache_ram must cover a slot''s prompt state (~1650 MiB),
-        about 2.4 GiB more than at 65536 (426 MiB KV); 65536 meets hermes min_ctx
-        64000'
-    parallel: 1
-    kv_type: q8_0
-    flash_attn: true
-    offload:
-      backend: cpu
-      ngl: 0
-      split: none
-      main_gpu: 0
-    threads: 3
-    slot_save: true
-    spill_path: ~/.cache/familia/spill/coder
-    load_mode: none
-    bind: 127.0.0.1
-    port: 9941
-    cache_ram_mib: 256
-  embed:
-    status: active
-    model: egemma2-q8
-    role: embed
-    host: local
-    runtime: llama-b11944
-    ctx: 8192
+    runtime: llama-b13450-linux
+    ctx: 128000
     parallel: 1
     kv_type: f16
-    flash_attn: false
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
     offload:
       backend: cpu
       ngl: 0
       split: none
       main_gpu: 0
     bind: 127.0.0.1
-    port: 9951
-    embeddings: true
-    cache_ram_mib: 0
+    port: 18121
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: resident
+    card_set: General (chat, tool use, agents, coding
+    server_tools: all
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    override_reasons:
+      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+    note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
+      coding). DFlash2 sidecar attached.
+  chat:
+    model: lfm3-17b-uncensored-q4km
+    role: chat
+    host: local
+    runtime: llama-b13450-linux
+    ctx: 128000
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
+    offload:
+      backend: cpu
+      ngl: 0
+      split: none
+      main_gpu: 0
+    bind: 127.0.0.1
+    port: 18122
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: on-demand
+    card_set: Math & STEM (math, science
+    sampling:
+      temp: 1.0
+      top-p: 0.95
+      top-k: 20
+      min-p: 0.0
+    override_reasons:
+      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+      card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
+        science, and other non-agentic turns
+    note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
+      sidecar attached.
+  vision:
+    model: lfm3-vl-2b-q4km
+    role: vision
+    host: local
+    runtime: llama-b13450-linux
+    ctx: 128000
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
+    offload:
+      backend: cpu
+      ngl: 0
+      split: none
+      main_gpu: 0
+    bind: 127.0.0.1
+    port: 18123
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: on-demand
+    card_set: Sampling parameters
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    note: LFM3-VL for image requests. The router sends image inputs here.
+  omni:
+    model: lfm3-omni-2b-q4km
+    role: omni
+    host: local
+    runtime: llama-b13450-linux
+    ctx: 128000
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 2
+    batch: 256
+    ubatch: 128
+    offload:
+      backend: cpu
+      ngl: 0
+      split: none
+      main_gpu: 0
+    bind: 127.0.0.1
+    port: 18124
+    cache_ram_mib: 128
+    load_mode: mmap
+    status: active
+    residency: on-demand
+    card_set: 'Recommended sampling: greedy decoding'
+    sampling:
+      temp: 0
+      repeat-penalty: 1.2
+    note: LFM3-Omni for audio and mixed image+audio requests. The router sends those
+      inputs here.
+augmentations: {}
 speculative:
-  coder-draft:
+  coder-dflash2:
     experimental: true
-    status: planned
+    status: experimental
     mode: draft
     target: coder
-    spec_type: draft-simple
-    draft: qwen35-08b-q4km
-    draft_max: 8
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
     draft_min: 0
-    p_min: 0.75
+    p_min: 0.0
     draft_ngl: 0
-  coder-ngram:
+    notes: DFlash2 sidecar for dogfood-coder; draft stays on CPU (draft_ngl 0).
+  chat-dflash2:
     experimental: true
-    status: active
-    mode: ngram
-    target: coder
-    spec_type: ngram-simple
+    status: experimental
+    mode: draft
+    target: chat
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for dogfood-chat; draft stays on CPU (draft_ngl 0).
 pentests: {}
 gateways:
-  roomz:
+  local:
     kind: green-roomz
     host: local
-    port: 9931
+    port: 18080
 aliases:
-  embed:
-    node: embed
-    gateway: roomz
   coder:
     node: coder
-    gateway: roomz
+    gateway: local
+  chat:
+    node: chat
+    gateway: local
+  vision:
+    node: vision
+    gateway: local
+  omni:
+    node: omni
+    gateway: local
   general:
-    node: coder
-    gateway: roomz
+    node: chat
+    gateway: local
+  vl:
+    node: vision
+    gateway: local
 agents:
   hermes:
     kind: hermes-agent
     host: local
     min_ctx: 64000
-    context_length: 65536
+    context_length: 128000
     aliases:
       main: coder
       auxiliary: coder
@@ -187,7 +302,7 @@ agents:
     kind: hermes-agent
     host: local
     min_ctx: 64000
-    context_length: 65536
+    context_length: 128000
     aliases:
       main: coder
       auxiliary: coder
@@ -204,6 +319,12 @@ agencies:
     - config-graph
     assignments:
       config-graph: hermes
+chats:
+  pair-transcript:
+    experimental: true
+    via: irc
+    config: ~/.config/familia/irc.yaml
+    channel: '#pair'
 kv_channels: {}
 options: {}
 harnesses:

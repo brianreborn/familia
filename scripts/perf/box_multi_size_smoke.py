@@ -86,18 +86,10 @@ def chat(port: int, prompt: str, *, thinking: bool | None, max_tokens: int = 32)
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--decision-port", type=int, default=18120)
     ap.add_argument("--coder-port", type=int, default=18121)
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
     rows = []
-    rows.append(
-        {
-            "node": "dogfood-decision",
-            "port": args.decision_port,
-            **chat(args.decision_port, "In one sentence, what is a decision?", thinking=None),
-        }
-    )
     rows.append(
         {
             "node": "dogfood-coder",
