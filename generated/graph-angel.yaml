@@ -369,9 +369,9 @@ runtimes:
     - ngram-cache
   llama-b13450-freebsd:
     kind: llama-server
-    build: b13570 (fork master + ggml-sm11, FreeBSD x86_64)
+    build: b13571 (fork master + ggml-sm11, FreeBSD x86_64)
     min_build: 13450
-    commit: ded0ecd24b566b462f459d934aed42241306dea4
+    commit: db1c58904c4e8b0560905bf6ec68fc73bd05d077
     bin: code-bootstraps-llama.cpp/build-freebsd-amd64-sm11-b12977/bin/llama-server
     hosts:
     - angel
