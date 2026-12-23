@@ -36,6 +36,8 @@ fi
 
 # dlopen target inside the Linux CUDA namespace (not the FreeBSD host path).
 export SM11_LIBCUDA=${SM11_LIBCUDA:-/usr/lib/libcuda.so.1}
+# Legacy 340.x / G84: cuCtxCreate often needs SCHED_BLOCKING_SYNC (4), not flags=0.
+export SM11_CTX_FLAGS=${SM11_CTX_FLAGS:-4}
 
 # Concatenated PTX bundle for ggml-sm11 (set SM11_PTX or call sm11_prepare_ptx).
 sm11_prepare_ptx() {
@@ -65,8 +67,8 @@ sm11_llama_env() {
 # Run a command under nv-sglrun with correct inner env (optional libc6 for tools).
 nv_sglrun() {
   if [ -n "${LIBC6_SHIM:-}" ]; then
-    "$NV_SGLRUN" env LD_PRELOAD="$LIBC6_SHIM" SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" "$@"
+    "$NV_SGLRUN" env LD_PRELOAD="$LIBC6_SHIM" SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" SM11_CTX_FLAGS="${SM11_CTX_FLAGS:-}" "$@"
   else
-    "$NV_SGLRUN" env SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" "$@"
+    "$NV_SGLRUN" env SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" SM11_CTX_FLAGS="${SM11_CTX_FLAGS:-}" "$@"
   fi
 }
