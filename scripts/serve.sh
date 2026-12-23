@@ -137,9 +137,16 @@ case "$bin" in */*)
     fi
   fi ;;
 esac
-# FreeBSD + GPU/SM11: libcuda is Linux-compat; nv-sglrun wraps the server (incl. -lcuda links).
-# libc6-shim (glibc compat) is often installed beside nv-sglrun — set LIBC6_SHIM to its .so path.
-if [ "$(uname -s 2>/dev/null)" = "FreeBSD" ]; then
+# Angel hybrid + FreeBSD: libcuda via nv-sglrun (libc6-shim only inside the executor).
+_nvso_hybrid=0
+case "$(uname -s 2>/dev/null)" in
+  FreeBSD) _nvso_hybrid=1 ;;
+  Linux)
+    if uname -a 2>/dev/null | grep -qi freebsd; then _nvso_hybrid=1; fi
+    if [ -d /compat/linux/usr/lib ]; then _nvso_hybrid=1; fi
+    ;;
+esac
+if [ "$_nvso_hybrid" = 1 ]; then
   _ngl_sm11="$(argv_tool ngl)"
   case "${_ngl_sm11:-0}" in ''|*[!0-9]*) _ngl_sm11=0 ;; esac
   _wrap_sm11=0
@@ -148,20 +155,16 @@ if [ "$(uname -s 2>/dev/null)" = "FreeBSD" ]; then
     case "${FAMILIA_BACKEND:-}" in sm11|cuda-sm11*|auto) _wrap_sm11=1 ;; esac
   fi
   if [ "$_wrap_sm11" = 1 ]; then
-  if [ -n "${LIBC6_SHIM:-}" ]; then
-    export LD_PRELOAD="${LIBC6_SHIM}${LD_PRELOAD:+:$LD_PRELOAD}"
-  elif [ -n "${FAMILIA_LD_PRELOAD:-}" ]; then
-    export LD_PRELOAD="${FAMILIA_LD_PRELOAD}${LD_PRELOAD:+:$LD_PRELOAD}"
-  fi
     if [ -z "${NV_SGLRUN:-}${FAMILIA_LLAMA_WRAPPER:-}" ] && command -v nv-sglrun >/dev/null 2>&1; then
       export FAMILIA_LLAMA_WRAPPER=nv-sglrun
-      say "FreeBSD SM11/CUDA: wrapping llama-server with nv-sglrun"
+      say "hybrid SM11/CUDA: wrapping llama-server with nv-sglrun"
     elif [ -n "${NV_SGLRUN:-}" ]; then
       export FAMILIA_LLAMA_WRAPPER="${NV_SGLRUN}"
     fi
   fi
   unset _ngl_sm11 _wrap_sm11
 fi
+unset _nvso_hybrid
 # Race TOCTOU: capture Platform fingerprint after bin check; re-assert immediately before
 # exec/spawn (swap window between PolicyGate/first refuse and screen attach). Soft skip
 # when scripts/refuse_soname_skew.py is not present yet.
