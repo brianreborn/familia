@@ -60,8 +60,8 @@ say "missing:${missing:- (none)}"
 PYV=311; command -v python3 >/dev/null 2>&1 && PYV=$(python3 -c 'import sys; print("%d%d" % sys.version_info[:2])')
 say "pkg names (reference): git curl python3 py$PYV-pyyaml py$PYV-pytest cmake ninja llvm"
 say "getconf: FreeBSD base — no package"
-say "llama.cpp CPU: BUILD_DIR=build-freebsd GPU=off"
-say "llama.cpp G84 SM11: GPU=sm11 FAMILIA_BACKEND=sm11 SM11_LIBCUDA=<driver libcuda> BUILD=1 (code-bootstraps scripts/build-linux.sh)"
+say "llama.cpp: cd code-bootstraps-llama.cpp && BUILD=1 sh start.sh  (auto-detects SM11 on G84 + libcuda)"
+say "llama.cpp override: GPU=off (cpu) or GPU=sm11; SM11_LIBCUDA only if auto search fails"
 say "home of the safe-mode *build* AI: pinned code-bootstraps-llama.cpp"
 
 # Map to FreeBSD pkg names (best-effort; py version may differ)

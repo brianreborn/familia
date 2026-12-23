@@ -392,12 +392,12 @@ if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then
     say "installing llama-cpp via Termux pkg..."
     pkg install -y llama-cpp 2>/dev/null || say "warning: pkg install llama-cpp failed (ensure repo is updated)"
   elif [ "$PLATFORM" = "freebsd" ]; then
-    say "FreeBSD source build via code-bootstraps-llama.cpp (CPU default; GPU=sm11 for G84)..."
+    say "FreeBSD source build via code-bootstraps-llama.cpp (auto: SM11 when G84 + libcuda)..."
     LLAMA_SRC="$SRC_DIR/code-bootstraps-llama.cpp"
     if [ -f "$LLAMA_SRC/scripts/build-linux.sh" ]; then
       (
         cd "$LLAMA_SRC"
-        fb=${FAMILIA_BACKEND:-${GPU:-cpu}}
+        fb=${FAMILIA_BACKEND:-${GPU:-auto}}
         [ "$fb" = off ] && fb=cpu
         BUILD_DIR=${BUILD_DIR:-build-freebsd} BUILD=1 \
           FAMILIA_BACKEND="$fb" GPU="$fb" INSTALL_ACK=${INSTALL_ACK:-yes} \
