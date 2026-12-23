@@ -37,11 +37,36 @@ fi
 # dlopen target inside the Linux CUDA namespace (not the FreeBSD host path).
 export SM11_LIBCUDA=${SM11_LIBCUDA:-/usr/lib/libcuda.so.1}
 
+# Concatenated PTX bundle for ggml-sm11 (set SM11_PTX or call sm11_prepare_ptx).
+sm11_prepare_ptx() {
+  if [ -n "${SM11_PTX:-}" ] && [ -r "${SM11_PTX}" ]; then
+    return 0
+  fi
+  _familia=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+  _cbl=${CBL:-$_familia/code-bootstraps-llama.cpp}
+  _dir="$_cbl/llama.cpp/ggml/src/ggml-sm11"
+  SM11_PTX=${SM11_PTX:-/tmp/sm11_all.ptx}
+  export SM11_PTX
+  cat "$_dir/kernels_sm11.ptx" \
+      "$_dir/kernels_sm11_extra.ptx" \
+      "$_dir/kernels_sm11_fattn.ptx" \
+      "$_dir/kernels_sm11_kquant.ptx" >"$SM11_PTX"
+}
+
+sm11_llama_env() {
+  sm11_prepare_ptx
+  _familia=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+  _cbl=${CBL:-$_familia/code-bootstraps-llama.cpp}
+  _bin="$_cbl/build-freebsd-amd64-sm11-b12977/bin"
+  export LD_LIBRARY_PATH="$_bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  export FAMILIA_BACKEND=${FAMILIA_BACKEND:-sm11}
+}
+
 # Run a command under nv-sglrun with correct inner env (optional libc6 for tools).
 nv_sglrun() {
   if [ -n "${LIBC6_SHIM:-}" ]; then
-    "$NV_SGLRUN" env LD_PRELOAD="$LIBC6_SHIM" SM11_LIBCUDA="$SM11_LIBCUDA" "$@"
+    "$NV_SGLRUN" env LD_PRELOAD="$LIBC6_SHIM" SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" "$@"
   else
-    "$NV_SGLRUN" env SM11_LIBCUDA="$SM11_LIBCUDA" "$@"
+    "$NV_SGLRUN" env SM11_LIBCUDA="$SM11_LIBCUDA" SM11_PTX="${SM11_PTX:-}" "$@"
   fi
 }

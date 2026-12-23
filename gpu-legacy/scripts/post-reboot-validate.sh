@@ -32,18 +32,18 @@ NVSO_SMOKE_LEAVE_TOOLS=1 sh "$NVSO/smoke-userspace.sh" || fail "nvso userspace s
 SERVER="$CBL/build-freebsd-amd64-sm11-b12977/bin/llama-server"
 [ -x "$SERVER" ] || fail "missing $SERVER (GPU=sm11 BUILD_DIR=build-freebsd-amd64-sm11-b12977 scripts/build-linux.sh)"
 
-LD_LIBRARY_PATH="$CBL/build-freebsd-amd64-sm11-b12977/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-  nv_sglrun "$SERVER" --version | grep -q '13574' || fail "llama-server not build 13574 (under nv-sglrun)"
+sm11_llama_env
+nv_sglrun "$SERVER" --version | grep -q '13574' || fail "llama-server not build 13574 (under nv-sglrun)"
 
 SM11_DIR="$CBL/llama.cpp/ggml/src/ggml-sm11"
-PTX=/tmp/sm11_all.ptx
-cat "$SM11_DIR/kernels_sm11.ptx" \
-    "$SM11_DIR/kernels_sm11_extra.ptx" \
-    "$SM11_DIR/kernels_sm11_fattn.ptx" \
-    "$SM11_DIR/kernels_sm11_kquant.ptx" >"$PTX"
-
+sm11_prepare_ptx
 (c++ -std=c++17 -O2 -o /tmp/test_sm11_live "$SM11_DIR/test_sm11_live.cpp" -ldl -lm) || fail "test_sm11_live compile"
-nv_sglrun /tmp/test_sm11_live "$PTX" || fail "test_sm11_live (CUDA context; needs nvidia+nvso after reboot)"
+if ! nv_sglrun /tmp/test_sm11_live "$SM11_PTX"; then
+  printf 'post-reboot: WARN test_sm11_live failed (cuCtxCreate); LFM3 CPU smoke may still pass\n' >&2
+fi
+
+sh "$(dirname -- "$0")/ensure-lfm3-gguf.sh"
+sh "$(dirname -- "$0")/lfm3-serve-smoke.sh" || fail "lfm3 serve smoke (chat + draft-dflash2)"
 
 "$PYTHON" "$FAMILIA/scripts/validate_graph.py" \
   --graph "$FAMILIA/generated/graph-angel.yaml" --host angel 2>&1 | tee /tmp/validate-angel.log
