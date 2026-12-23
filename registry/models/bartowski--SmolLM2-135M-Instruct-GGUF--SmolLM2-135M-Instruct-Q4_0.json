@@ -630,11 +630,11 @@
  "local_check": {
   "host": "angel",
   "sha256_ok": true,
-  "checked": "2026-12-17"
+  "checked": "2026-12-22"
  },
  "unknown": null,
  "warnings": null,
- "updated": "2026-12-17",
+ "updated": "2026-12-22",
  "by": "scripts/model_db.py",
  "gguf_meta": {
   "general.architecture": "llama",
@@ -710,7 +710,8 @@
     "parameters": {
      "BF16": 134515008
     },
-    "total": 134515008
+    "total": 134515008,
+    "totalFileSize": 269060552
    },
    "license_files": null
   },
@@ -731,7 +732,8 @@
     "parameters": {
      "BF16": 134515008
     },
-    "total": 134515008
+    "total": 134515008,
+    "totalFileSize": 269060552
    },
    "license_files": null
   }

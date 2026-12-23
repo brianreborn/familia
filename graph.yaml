@@ -85,12 +85,12 @@ hosts:
         notes: PCI inventory measured 2026-11-18; i915kms loaded; Vulkan probe found only llvmpipe, not a physical Intel ICD
       - vendor: NVIDIA Corporation
         model: G84 [GeForce 8600 GT]
-        vram_mib: null
+        vram_mib: 255
         backend: cuda-sm11-ptx
         backend_status: tbd
         compute_capability: "1.1"
         driver: null
-        measured: false
+        measured: true
         notes: PCI inventory measured 2026-11-18; CUDA 6.5/NVIDIA 341 support set is operator-reported but not verified as a FreeBSD runtime on Angel
     local_names: [gabriel, Gabriel, uriel, Uriel, angel.local, uriel.local, gabriel.local]
     notes: >-
@@ -318,6 +318,18 @@ runtimes:
     backends: [cpu, vulkan]
     spec_types: [draft-simple, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
+
+  llama-b13450-freebsd:
+    kind: llama-server
+    build: b13450 (llama.cpp 1.2.0-dev, FreeBSD x86_64, commit c7f9e78d2)
+    min_build: 13450
+    commit: c7f9e78d2109592c86d18558b16608c4a0ca86df
+    bin: /usr/home/green/brianreborn/familia-0.6.0/src/familia/code-bootstraps-llama.cpp/llama.cpp/build/bin/llama-server
+    hosts: [angel]
+    supported_archs: [llama, lfm3, qwen2, qwen35, gpt-oss]
+    backends: [cpu, cuda-sm11-ptx]
+    spec_types: [ngram-simple]
+
   llama-b12977-freebsd:
     kind: llama-server
     build: b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)
@@ -409,6 +421,16 @@ models:
     trained_ctx: 8192
     role: decision
     db: bartowski--SmolLM2-135M-Instruct-GGUF--SmolLM2-135M-Instruct-Q4_0
+
+  smollm2-135m-q8:
+    gguf: ~/.local/share/gguf/hf-meta/bartowski--SmolLM2-135M-Instruct-GGUF/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q8_0.gguf
+    sha256: 5a1395716f7913741cc51d98581b9b1228d80987a9f7d3664106742eb06bba83
+    arch: llama
+    trained_ctx: 8192
+    role: decision
+    db: bartowski--SmolLM2-135M-Instruct-GGUF--SmolLM2-135M-Instruct-Q8_0
+    notes: "Same Instruct revision as the Q4_0 pin (09816acd). Q8_0 is 138 MiB and is the highest quant the sm11 kernels run. Fits the 8600 GT with a short q8 KV cache."
+
   smollm2-135m-q4-termux:
     gguf: ~/familia/models/SmolLM2-135M-Instruct-Q4_0.gguf   # phones; bartowski/SmolLM2-135M-Instruct-GGUF
     sha256: bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03
@@ -702,6 +724,24 @@ nodes:
     override_reasons:
       ctx: '262K is the benchmark context recorded on the model card; card-native 1M context is not being claimed for this launch'
     note: 'Nail-Qwen4 UD-IQ2_S coder with required mmproj; both split GGUF shards are required.'
+
+  cuda-sm11-decision:
+    model: smollm2-135m-q8
+    role: decision
+    host: angel
+    runtime: llama-b13450-freebsd
+    ctx: 2048
+    parallel: 1
+    kv_type: q8_0
+    flash_attn: false
+    threads: 2
+    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1}
+    bind: 127.0.0.1
+    port: 18210
+    cache_ram_mib: 0
+    load_mode: mmap
+    status: planned
+    note: "SmolLM2-135M Q8_0 on the G84 8600 GT. Weights fit in 255 MiB, so HVVRAM paging stays unused."
   dogfood-decision:
     model: smollm2-135m-q4-linux
     role: decision
@@ -896,8 +936,7 @@ aliases:
   general: {node: coder, gateway: roomz}
   embed: {node: embed, gateway: roomz}
   # safe-build: tiny *build helper* (docs/safe-mode-bootstrap.md, harness/safe-build/).
-  # code-bootstraps pin (decision/route): Laya-Q8_0.gguf (ggml-org/Laya-GGUF; /v1/systemone).
-  # Chat face: SmolLM2-135M decision-size — Laya cannot chat about deps/builds.
+  # code-bootstraps pin (decision): SmolLM2-135M-Instruct Q4_0. Laya is not used.
   # Optional follow-up: dedicated always-on CPU node (planned → active).
   safe-build: {node: vulkan-igpu-decision, gateway: roomz}  # SmolLM chat stand-in; planned OK
 
@@ -981,16 +1020,6 @@ options:
     gpu_candidate: false         # qodesh (8600 GT) retired 2026-11-23
     runtime_note: Diffusion LM; llama.cpp-compatible per post (drex-dlm runtime kind exists, unpinned).
     notes: "Possibly nace-ai/drex-dlm (EfficientDLM, 8.19B params, cc-by-nc-4.0) - link to Drex 1.1 not confirmed. At 8B it is not a 256 MB GPU fit either."
-  laya-q8:
-    role: decision
-    unverified: true
-    sources: ["https://github.com/brianreborn/familia/issues/53", "https://github.com/brianreborn/familia/issues/78"]
-    hf_repo: ggml-org/Laya-GGUF
-    db: ggml-org--Laya-GGUF--Laya-Q8_0
-    size_note: "Laya-Q8_0.gguf 449397600 bytes (~429 MiB); apache-2.0; miryam local_check sha256_ok 2026-10-19"
-    gpu_candidate: false
-    placement_note: "[qodesh retired 2026-11-23] CPU decision/chat candidate; fits miryam/qodesh/angel RAM. FreeBSD angel's llama-b12977-freebsd runtime lists modern-bert support. No node yet."
-    candidate_hosts: [miryam, angel]
   lfm25-350m-q4km:
     role: decision
     unverified: true
