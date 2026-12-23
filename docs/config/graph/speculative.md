@@ -15,7 +15,7 @@ Required fields have no defaults (validator: missing required → error). Consum
 | CFG-GRAPH-SPECULATIVE-002 | `status` | **req** | enum | one of `active`, `experimental`, `planned` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-SPECULATIVE-003 | `mode` | **req** | enum | one of `draft`, `ngram` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-SPECULATIVE-004 | `target` | **req** | ref | ref → `nodes` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/node_role.py`, `scripts/perf/spec_bench.py`, `scripts/validate_graph.py` |
-| CFG-GRAPH-SPECULATIVE-005 | `spec_type` | opt | enum | one of `draft-dflash`, `draft-dspark`, `draft-eagle3`, `draft-mtp`, `draft-simple`, `ngram-cache`, `ngram-map-k`, `ngram-map-k4v`, `ngram-mod`, `ngram-simple` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
+| CFG-GRAPH-SPECULATIVE-005 | `spec_type` | opt | enum | one of `draft-dflash`, `draft-dflash2`, `draft-dspark`, `draft-eagle3`, `draft-mtp`, `draft-simple`, `ngram-cache`, `ngram-map-k`, `ngram-map-k4v`, `ngram-mod`, `ngram-simple` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-SPECULATIVE-006 | `draft` | opt | ref | ref → `models` | IMPLEMENTED | `scripts/graph_types.py`, `scripts/perf/spec_bench.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-SPECULATIVE-007 | `draft_max` | opt | int | min 1 | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |
 | CFG-GRAPH-SPECULATIVE-008 | `draft_min` | opt | int | min 0 | IMPLEMENTED | `scripts/graph_types.py`, `scripts/validate_graph.py` |

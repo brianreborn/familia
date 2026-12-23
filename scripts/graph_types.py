@@ -470,7 +470,7 @@ ALTERNATE_ENGINE_KINDS = {
     "onnx-genai", "mnn", "ncnn", "candle",
 }
 
-SPEC_TYPES = {"draft-simple", "draft-eagle3", "draft-mtp", "draft-dflash", "draft-dspark",
+SPEC_TYPES = {"draft-simple", "draft-eagle3", "draft-mtp", "draft-dflash", "draft-dflash2", "draft-dspark",
               "ngram-simple", "ngram-map-k", "ngram-map-k4v", "ngram-mod", "ngram-cache"}
 
 def check_speculative(g, name, sp, errs):
@@ -486,6 +486,11 @@ def check_speculative(g, name, sp, errs):
         d = lookup(g, "models", sp.get("draft"))
         tm = lookup(g, "models", t.get("model")) if t else None
         if d is not None and tm is not None and d is tm: errs.append(f"{w}: draft model is the target model")
+        if st == "draft-dflash2":
+            if d is not None and d.get("arch") not in (None, "dflash"):
+                errs.append(f"{w}: draft-dflash2 requires draft arch dflash, got {d.get('arch')!r}")
+            if tm is not None and tm.get("arch") not in (None, "lfm3"):
+                errs.append(f"{w}: draft-dflash2 requires target arch lfm3, got {tm.get('arch')!r}")
         dm, dn = sp.get("draft_max"), sp.get("draft_min")
         if isinstance(dm, int) and isinstance(dn, int) and dn > dm: errs.append(f"{w}: draft_min {dn} > draft_max {dm}")
         p = sp.get("p_min")
@@ -839,7 +844,7 @@ TYPES = {
                    "model_formats": opt("strlist"), "modalities": opt("strlist"),
                    "health_path": opt("str")}, check_runtime, doc="inference engine build"),
     "models": T({"gguf": req("str"), "sha256": req("sha"), "arch": req("str"), "trained_ctx": req("int", min=1),
-                "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian"}),
+                "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "draft"}),
                  "derived_from": opt("any"),
                  "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
                  # per-layer embedding (n-gram) table passed as --ple PATH (Qwen4 GSQ-RCO / UD shard 2); optional

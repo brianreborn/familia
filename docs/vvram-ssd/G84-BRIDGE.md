@@ -26,6 +26,7 @@ familia/gpu-legacy/nvso/
   sys/nvso.c                # FreeBSD softc + /dev/nvso0; non-FreeBSD TU is an anchor
   sys/nvso_ssd.c            # soft geom store (nvssd_queue_export)
   sys/nvso_gpu.c            # soft copyin + summary (nvgpu_dma_post)
+  sys/nvso_tile.c           # host-page tile pin / unpin / stats
   man/man4/nvso.4           # device + ioctls
   man/man9/nvso.9           # kernel method names + ioctl aliases
   tools/nvsoctl.c           # -n exits 0; missing device without -n exits 2
@@ -46,6 +47,9 @@ Optional pointer: `familia/docs/vvram-ssd/README.md` → these notes + nvso path
 | `nvgpu_dma_post` | Post DMA descriptor list (GPU→SSD or peer) |
 | `nvso_domain_gate` | Power-gate / reconfigure domain |
 | `nvso_irq_attach` | Attach local IRQ / notification |
+| `nvso_tile_pin` | Wire OS-pager pages for one GPU H2D tile |
+| `nvso_tile_unpin` | Unwire one tile or all tiles in a domain |
+| `nvso_tile_stats` | Tile residency accounting |
 
 `nvso.4` / `nvso.9` pair ioctl names with method names. In the sources the lowercase names in `nvso_ioctl.h` (`nvso_domain_create` and the rest) are macros for the ioctl numbers. The softc stores function pointers (`nvso_soft_domain_create`, `nvso_ssd_queue_export`, `nvso_gpu_dma_post`, and the gate/irq handlers). `nvso_if.h` is a sketch and says it is not a generated kobj interface yet.
 

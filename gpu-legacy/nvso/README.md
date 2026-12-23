@@ -4,8 +4,9 @@ Research ABI for the Grok design thread (G84 independent SO domains + zero-copy 
 
 **Soft domain path (ABI 2):** in-kernel domain table — `domain_create` / `map` / `gate` /
 `irq_attach` return 0; `nvssd_queue_export` and `nvgpu_dma_post` accept geom/descriptors
-into softc summaries (`NVSO_POST_SOFT`). **Does not claim working hardware SO domains,
-open SandForce FW, or real GPU↔SSD DMA.**
+into softc summaries (`NVSO_POST_SOFT`). Tile pin/unpin/stats wire OS-pager host pages
+for one GPU H2D tile (`NVSO_CAP_TILES`). CUDA still moves bytes. **Does not claim working
+hardware SO domains, open SandForce FW, or real GPU↔SSD DMA.**
 
 Design notes: `docs/vvram-ssd/` — [HVVRAM-ARCHITECTURE.md](../../docs/vvram-ssd/HVVRAM-ARCHITECTURE.md),
 [FIRMWARE-PLAN.md](../../docs/vvram-ssd/FIRMWARE-PLAN.md),
@@ -24,10 +25,13 @@ Also mirrored under `/workspace/familia-install-notes/vvram-ssd/` when present.
 | `sys/nvso.c` | newbus + `/dev/nvso0` + soft domain ops |
 | `sys/nvso_ssd.c` | `nvssd_queue_export` → soft geom store |
 | `sys/nvso_gpu.c` | `nvgpu_dma_post` → soft copyin + summary |
+| `sys/nvso_tile.c` | host-page tile pin / unpin / stats |
 | `sys/nvso_if.h` | method table |
 | `man/man4/nvso.4` | device + ioctls |
 | `man/man9/nvso.9` | kernel methods + aliases |
-| `tools/nvsoctl.c` | ABI smoker (`-n`) + soft round-trip |
+| `man/man1/nvsoctl.1` | nvsoctl |
+| `tools/nvsoctl.c` | ABI smoker (`-n`) + soft round-trip including tiles |
+| `scripts/build-nvso.sh` | unprivileged tools + kmod build |
 
 ## Build and userspace smoke
 
@@ -113,6 +117,9 @@ These are the in-tree softc handlers. The userspace CI does not execute them.
 | `NVSO_IRQ_ATTACH` | Store cookie/hint |
 | `NVSSD_QUEUE_EXPORT` | Store geom on domain |
 | `NVGPU_DMA_POST` | copyin descs; update `dma_sum`; `soft_flags=NVSO_POST_SOFT` |
+| `NVSO_TILE_PIN` | `vm_map_wire` host pages; record tile (no GPU copy) |
+| `NVSO_TILE_UNPIN` | unwire one tile or all tiles in the domain |
+| `NVSO_TILE_STATS` | live tiles, bytes pinned, pin/unpin counts |
 
 ## Bridge
 

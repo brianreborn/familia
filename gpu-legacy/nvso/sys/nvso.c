@@ -4,7 +4,8 @@
  *
  * nvso(4) soft HVVRAM domain bookkeeping — FreeBSD-first research.
  * Soft path: domain_create / map / gate / irq_attach + soft SSD/GPU
- * bookkeeping succeed without claiming real G84/SandForce DMA.
+ * bookkeeping and host tile pin/unpin/stats. Does not claim real
+ * G84/SandForce DMA; CUDA H2D remains the byte mover.
  *
  * Build on FreeBSD: make -f Makefile.kmod
  * On Linux (Grok Bot box): headers + nvsoctl dry-run only; kmod skipped.
@@ -24,6 +25,8 @@
 #include <sys/fcntl.h>
 #include <sys/uio.h>
 #include <sys/ioccom.h>
+#include <sys/proc.h>
+#include <sys/pcpu.h>
 
 #include "../include/nvso.h"
 #include "../include/nvso_ioctl.h"
@@ -189,9 +192,24 @@ nvso_ioctl(struct cdev *dev, u_long cmd, caddr_t data, int fflag, struct thread 
         struct nvso_softc *sc = dev->si_drv1;
         int error = 0;
 
-        (void)fflag; (void)td;
+        (void)fflag;
         if (sc == NULL)
                 return (ENXIO);
+
+        /*
+         * Tile pin/unpin wire user pages and may sleep, so those two
+         * ioctls take and drop sc->lock inside nvso_tile.c.
+         */
+        switch (cmd) {
+        case NVSO_TILE_PIN:
+                return (nvso_kern_tile_pin(sc, td,
+                    (struct nvso_tile_pin_req *)(void *)data));
+        case NVSO_TILE_UNPIN:
+                return (nvso_kern_tile_unpin(sc, td,
+                    (struct nvso_tile_unpin_req *)(void *)data));
+        default:
+                break;
+        }
 
         mtx_lock(&sc->lock);
         switch (cmd) {
@@ -217,6 +235,10 @@ nvso_ioctl(struct cdev *dev, u_long cmd, caddr_t data, int fflag, struct thread 
         case NVSO_IRQ_ATTACH:
                 error = sc->methods.irq_attach(sc,
                     (struct nvso_irq_attach_req *)(void *)data);
+                break;
+        case NVSO_TILE_STATS:
+                error = nvso_kern_tile_stats(sc,
+                    (struct nvso_tile_stats_req *)(void *)data);
                 break;
         default:
                 error = ENOTTY;
@@ -254,7 +276,8 @@ nvso_attach(device_t dev)
                 return (ENOMEM);
         sc->cdev->si_drv1 = sc;
         device_printf(dev,
-            "soft domains attached (ABI %d); SSD/GPU DMA still soft bookkeeping\n",
+            "soft domains attached (ABI %d); tile pin accounts host pages; "
+            "SSD/GPU DMA still soft bookkeeping\n",
             NVSO_ABI_VERSION);
         return (0);
 }
@@ -263,11 +286,16 @@ static int
 nvso_detach(device_t dev)
 {
         struct nvso_softc *sc = device_get_softc(dev);
+        uint32_t i;
 
         if (sc->cdev != NULL) {
                 sc->cdev->si_drv1 = NULL;
                 destroy_dev(sc->cdev);
                 sc->cdev = NULL;
+        }
+        for (i = 0; i < NVSO_MAX_DOMAINS; i++) {
+                if (sc->domains[i].in_use)
+                        nvso_tile_unpin_domain(sc, curthread, &sc->domains[i]);
         }
         mtx_destroy(&sc->lock);
         return (0);

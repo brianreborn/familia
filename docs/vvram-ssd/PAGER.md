@@ -1,6 +1,6 @@
 # HVVRAM device pager (ggml-sm11 + nvso)
 
-**Policy:** On FreeBSD, weight tiles bound for the G84 arena should be **accounted through `nvso(4)` ioctls** (`nvso_map`, `nvssd_queue_export`, `nvgpu_dma_post`). Direct `cuMemcpyHtoD` from userspace is a **bring-up fallback** while the soft kmod only bookkeeps (`NVSO_POST_SOFT`) and until Stage 3 peer DMA exists.
+**Policy:** On FreeBSD, weight tiles bound for the G84 arena are **pinned and accounted through `nvso(4)`** (`NVSO_TILE_PIN` / `UNPIN` / `STATS`, plus map/export/post). The OS pager owns mmap, page cache, and swap. CUDA `cuMemcpyHtoD` still moves bytes. Peer DMA is later.
 
 This is **not** the proprietary NVIDIA kernel module. HVVRAM lives in the in-tree research module `gpu-legacy/nvso/` → `/dev/nvso0` (ABI 2). Inference still uses Linux-compat **`libcuda`** under **`nv-sglrun`** (+ **`libc6-shim`** when needed).
 
@@ -46,9 +46,9 @@ Reference simulator (no kmod): `gpu-legacy/nvso/tools/nvso_stage2_sim.c` impleme
 
 1. **Weights stay host- or NVM-mapped** (Stage 0; see [LAYER.md](./LAYER.md)).
 2. **`nvso_client`** ensures domain + queue export + NVM map (`SM11_NVSO=1` default on FreeBSD).
-3. Each tile: build `nvgpu_dma_desc` (`NVGPU_DMA_H2D` today; `PEER` later) → **`NVGPU_DMA_POST`**.
-4. **Soft kmod today:** ioctl accepts desc, sets `soft_flags=NVSO_POST_SOFT`; **physical copy** still via `sm11_htod` / CUDA until hardware path lands (`nvso_gpu.c` documents this).
-5. PTX matmul runs on the GPU arena (`SM11_ARENA_MIB`, default 192).
+3. Each tile: **`NVSO_TILE_PIN`** wires the host pages, then **`NVGPU_DMA_POST`** records the H2D descriptor.
+4. **Soft kmod today:** pin keeps pages resident; DMA post sets `NVSO_POST_SOFT`; **physical copy** is CUDA H2D. Then **`NVSO_TILE_UNPIN`**.
+5. PTX matmul runs on the GPU arena (`SM11_ARENA_MIB`, default 192). Host-backed `MUL_MAT` weights are tiled this way.
 
 Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 
@@ -83,7 +83,7 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | Claim | Status |
 |-------|--------|
 | HVVRAM device spine is nvso ioctls | **Yes** — ABI 2 in `include/nvso.h` |
-| SM11 pager uses nvso for tiles | **Partial** — `nvso_client.c` posts descs; CUDA still moves bytes on soft kmod |
+| SM11 pager uses nvso for tiles | **Yes** — pin + post + CUDA H2D; nvso does not move GPU bytes |
 | nvso performs real GPU↔SSD DMA | **No** — Stage 1 soft only; `NVSO_POST_SOFT` |
 | Stage 0 mmap works without nvso | **Yes** — LAYER / named large model |
 | Live angel `kldload` recorded in repo | **No** — build note `c3d9834`; host round-trip still operator-verified |

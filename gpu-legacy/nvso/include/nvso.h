@@ -29,7 +29,10 @@ extern "C" {
 
 /* Soft-path capability / result bits (documentation + nvsoctl). */
 #define NVSO_CAP_SOFT_DOMAINS   0x0001u  /* in-kernel domain table */
+#define NVSO_CAP_TILES          0x0002u  /* host-page tile pin + accounting */
 #define NVSO_POST_SOFT          0x0001u  /* dma_post: accepted soft-only */
+#define NVSO_MAX_TILES          256
+#define NVSO_TILE_MAX_BYTES     (64u * 1024u * 1024u)
 
 /* Domain flags (nvso_map / create) */
 #define NVSO_DOM_PRIVATE        0x0001u
@@ -123,6 +126,36 @@ struct nvso_irq_attach_req {
         uint64_t notify_user_ptr; /* optional eventfd-like cookie; FreeBSD: kevent later */
         uint32_t status;
         uint32_t pad;
+};
+
+/* Host tile pin: keep mmap/OS-pager pages resident for one GPU H2D tile.
+ * Does not move bytes to the GPU; CUDA H2D remains the data path. */
+struct nvso_tile_pin_req {
+        uint32_t domain_id;
+        uint32_t tile_id;        /* in: 0 = assign; out: assigned */
+        uint64_t host_va;
+        uint32_t len;
+        uint32_t flags;
+        uint64_t gpu_dst;        /* opaque CUdeviceptr for accounting */
+        uint32_t status;
+        uint32_t pad;
+};
+
+struct nvso_tile_unpin_req {
+        uint32_t domain_id;
+        uint32_t tile_id;        /* 0 = unpin all tiles in the domain */
+        uint32_t status;
+        uint32_t pad;
+};
+
+struct nvso_tile_stats_req {
+        uint32_t domain_id;      /* 0 = global */
+        uint32_t tiles_live;
+        uint64_t bytes_pinned;
+        uint64_t pin_count;
+        uint64_t unpin_count;
+        uint32_t status;
+        uint32_t cap_flags;      /* out: NVSO_CAP_* */
 };
 
 #ifdef __cplusplus

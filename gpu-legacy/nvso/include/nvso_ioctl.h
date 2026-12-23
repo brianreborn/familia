@@ -28,6 +28,9 @@
 #define NVGPU_DMA_POST          _IOWR(NVSO_IOC_GROUP, 4, struct nvgpu_dma_post_req)
 #define NVSO_DOMAIN_GATE        _IOWR(NVSO_IOC_GROUP, 5, struct nvso_domain_gate_req)
 #define NVSO_IRQ_ATTACH         _IOWR(NVSO_IOC_GROUP, 6, struct nvso_irq_attach_req)
+#define NVSO_TILE_PIN           _IOWR(NVSO_IOC_GROUP, 7, struct nvso_tile_pin_req)
+#define NVSO_TILE_UNPIN         _IOWR(NVSO_IOC_GROUP, 8, struct nvso_tile_unpin_req)
+#define NVSO_TILE_STATS         _IOWR(NVSO_IOC_GROUP, 9, struct nvso_tile_stats_req)
 
 /* Method-name aliases (documentation / binder glue) */
 #define nvso_domain_create      NVSO_DOMAIN_CREATE
@@ -36,5 +39,8 @@
 #define nvgpu_dma_post          NVGPU_DMA_POST
 #define nvso_domain_gate        NVSO_DOMAIN_GATE
 #define nvso_irq_attach         NVSO_IRQ_ATTACH
+#define nvso_tile_pin           NVSO_TILE_PIN
+#define nvso_tile_unpin         NVSO_TILE_UNPIN
+#define nvso_tile_stats         NVSO_TILE_STATS
 
 #endif /* _NVSO_IOCTL_H_ */
