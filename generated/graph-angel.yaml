@@ -369,10 +369,10 @@ runtimes:
     - ngram-cache
   llama-b13450-freebsd:
     kind: llama-server
-    build: b13450 (llama.cpp 1.2.0-dev, FreeBSD x86_64, commit c7f9e78d2)
+    build: b13570 (fork master + ggml-sm11, FreeBSD x86_64)
     min_build: 13450
-    commit: c7f9e78d2109592c86d18558b16608c4a0ca86df
-    bin: /usr/home/green/brianreborn/familia-0.6.0/src/familia/code-bootstraps-llama.cpp/llama.cpp/build/bin/llama-server
+    commit: ded0ecd24b566b462f459d934aed42241306dea4
+    bin: code-bootstraps-llama.cpp/build-freebsd-amd64-sm11-b12977/bin/llama-server
     hosts:
     - angel
     supported_archs:
