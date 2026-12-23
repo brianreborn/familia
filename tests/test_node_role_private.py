@@ -39,13 +39,12 @@ def test_private_angel_type_names_only():
     g = _fleet()
     priv = nr.private_topology(g, "angel")
     nodes = priv["nodes"]
-    assert set(nodes) == {"coder", "guardian"}
-    assert "chat" not in nodes
+    assert set(nodes) == {"coder", "guardian", "chat"}
     assert nodes["guardian"]["host"] == "angel"
     assert nodes["guardian"]["role"] == "guardian"
     assert nodes["guardian"]["status"] == "planned"
     assert nodes["coder"]["host"] == "angel"
-    assert nodes["coder"]["model"] == "qwen35-2b-q4km"
+    assert nodes["coder"]["model"] == "gpt-oss-20b-mxfp4"
     assert nodes["coder"]["status"] == "active"
     assert nodes["coder"]["role"] == "coder"
     for name in nodes:
@@ -83,7 +82,7 @@ def test_generate_graph_cli_angel(tmp_path):
     assert "freebsd-coder→coder" in r.stdout or "freebsd-coder->coder" in r.stdout
     out = os.path.join(str(tmp_path), "graph-angel.yaml")
     g = familia_yaml.loads(open(out, encoding="utf-8").read())
-    assert set(g["nodes"]) == {"coder", "guardian"}
+    assert set(g["nodes"]) == {"coder", "guardian", "chat"}
 
 
 def test_modify_graph_host_list_and_bad_model(tmp_path):
