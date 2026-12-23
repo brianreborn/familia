@@ -57,13 +57,16 @@ Optional pointer: `familia/docs/vvram-ssd/README.md` → these notes + nvso path
 
 ### angel (FreeBSD) — primary
 
+**Stack:** FreeBSD `nvso.ko` + Linux glibc CUDA via **`nv-sglrun`** (not native FreeBSD `libcuda` for `cuInit`). See `docs/vvram-ssd/PAGER.md` and `gpu-legacy/scripts/nv-sglrun-env.sh`.
+
 ```sh
 cd gpu-legacy/nvso
 make tools
 ./tools/nvsoctl -n             # exit 0: ABI + ioctl numbers; does not open a device
 sh smoke-userspace.sh          # same checks as the development CI job
-# FreeBSD module build (host with bsd.kmod.mk), not this CI job:
-# make -f Makefile.kmod
+sh ../scripts/prepare-angel-kmods.sh   # unprivileged: nvidia.ko + nvso.ko (no kldload)
+# After reboot + sudo kldload:
+# sh ../scripts/post-reboot-validate.sh
 ```
 
 `make depend all` does not build `nvso.ko`: `depend` is a no-op and `all` builds `nvsoctl` only. `make kmod` without `bsd.kmod.mk` prints a skip and exits 0 without a module. The FreeBSD sources are written so a loaded soft driver attaches as `nvso0` and the bookkeeping ioctls return 0. This tree does not record that attach. Hardware SSD/GPU DMA is not in the sources.

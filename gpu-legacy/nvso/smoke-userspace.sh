@@ -163,13 +163,15 @@ blocked(const char *fn, const char *path)
 }
 
 int open(const char *path, int flags, ...) { (void)flags; blocked("open", path); return -1; }
-int open64(const char *path, int flags, ...) { (void)flags; blocked("open64", path); return -1; }
 int openat(int fd, const char *path, int flags, ...) {
         (void)fd; (void)flags; blocked("openat", path); return -1;
 }
+#if defined(__linux__)
+int open64(const char *path, int flags, ...) { (void)flags; blocked("open64", path); return -1; }
 int openat64(int fd, const char *path, int flags, ...) {
         (void)fd; (void)flags; blocked("openat64", path); return -1;
 }
+#endif
 int ioctl(int fd, unsigned long req, ...) {
         (void)fd; (void)req; blocked("ioctl", NULL); return -1;
 }
@@ -252,7 +254,9 @@ allow_open(const char *path, int flags)
 }
 
 int open(const char *path, int flags, ...) { return allow_open(path, flags); }
+#if defined(__linux__)
 int open64(const char *path, int flags, ...) { return allow_open(path, flags); }
+#endif
 int openat(int fd, const char *path, int flags, ...) {
         (void)fd;
         (void)flags;

@@ -2,7 +2,11 @@
 
 **Policy:** On FreeBSD, weight tiles bound for the G84 arena are **pinned and accounted through `nvso(4)`** (`NVSO_TILE_PIN` / `UNPIN` / `STATS`, plus map/export/post). The OS pager owns mmap, page cache, and swap. CUDA `cuMemcpyHtoD` still moves bytes. Peer DMA is later.
 
-This is **not** the proprietary NVIDIA kernel module. HVVRAM lives in the in-tree research module `gpu-legacy/nvso/` → `/dev/nvso0` (ABI 2). Inference still uses Linux-compat **`libcuda`** under **`nv-sglrun`** (+ **`libc6-shim`** when needed).
+This is **not** the proprietary NVIDIA kernel module. HVVRAM lives in the in-tree research module `gpu-legacy/nvso/` → `/dev/nvso0` (ABI 2).
+
+### Hybrid architecture (angel)
+
+Angel is **FreeBSD-first** for the kernel and operators (`nvso.ko`, mmap pager, serve scripts), but **CUDA userland is Linux/glibc**: NVIDIA’s `libcuda.so` and GGML SM11’s driver-API `dlopen` path run inside **`nv-sglrun`**, with **`libc6-shim`** when glibc symbols are required. Do not call `cuInit` from a plain FreeBSD-linked binary; use `nv_sglrun` from `gpu-legacy/scripts/nv-sglrun-env.sh` (or `scripts/serve.sh`, which sets `FAMILIA_LLAMA_WRAPPER=nv-sglrun`). **Do not** export `LIBC6_SHIM` via host `LD_PRELOAD` — the shim is Linux ELF and loads inside the executor only. Host compat copies live under `/compat/linux/…`; inside the executor, `SM11_LIBCUDA=/usr/lib/libcuda.so.1` is usual.
 
 ## Architecture (aligned with [HVVRAM-ARCHITECTURE.md](./HVVRAM-ARCHITECTURE.md))
 

@@ -64,11 +64,15 @@ echo "prepare-angel-kmods: built $NVSO_DIR/nvso.ko"
 
 cat <<EOF
 
-Privilege elevation (operator, after this script):
+CUDA on FreeBSD is Linux/glibc under nv-sglrun (not native cuInit). Before reboot:
+  sh gpu-legacy/scripts/pre-reboot-validate.sh
+Privilege elevation (operator, after clean boot):
   sudo kldload $NVSO_DIR/nvso.ko
-  $NVSO_DIR/tools/nvsoctl
+  $NVSO_DIR/tools/nvsoctl -d /dev/nvso0
 If nvidia.ko was rebuilt and the live module must be replaced:
   sudo kldunload nvidia
   sudo kldload $NVIDIA_SRC/nvidia.ko
   or reboot if unload is unsafe (Xorg / nvidia currently attached).
+Then:
+  sh gpu-legacy/scripts/post-reboot-validate.sh
 EOF
