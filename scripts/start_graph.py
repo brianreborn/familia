@@ -420,8 +420,16 @@ def validate_local_nodes(graph, host, nodes, *, check_files, memory_usage_safety
             raise StartupError(str(error)) from error
         fp_capture = None
         if check_files:
-            if "/" not in argv[0] and shutil.which(argv[0]):
-                binary = Path(shutil.which(argv[0]))  # runtime without bin: llama-server on PATH
+            if "/" not in argv[0]:
+                # Termux: familia's Vulkan wrapper lives in ~/.local/bin ahead of $PREFIX.
+                local_llama = Path.home() / ".local" / "bin" / argv[0]
+                found = shutil.which(argv[0])
+                if local_llama.is_file() and os.access(local_llama, os.X_OK):
+                    binary = local_llama
+                elif found:
+                    binary = Path(found)  # runtime without bin: llama-server on PATH
+                else:
+                    binary = Path(argv[0])
             else:
                 binary = Path(argv[0]).expanduser()
             if not binary.is_absolute():
