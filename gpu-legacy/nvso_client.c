@@ -68,6 +68,9 @@ int sm11_nvso_ensure(void) {
     qreq.domain_id = g_nvso.domain_id;
     qreq.geom.queue_id = 1;
     qreq.geom.depth = 64;
+    /* Kernel rejects sq_entry_bytes == 0. Match nvsoctl soft geometry. */
+    qreq.geom.sq_entry_bytes = 64;
+    qreq.geom.cq_entry_bytes = 16;
     qreq.geom.raw_lba_base = 0;
     qreq.geom.raw_lba_count = (getenv("NVSO_LBA_COUNT") ? (uint64_t)strtoull(getenv("NVSO_LBA_COUNT"), NULL, 0) : 1024 * 1024);
     rc = ioctl(g_nvso.fd, NVSSD_QUEUE_EXPORT, &qreq);

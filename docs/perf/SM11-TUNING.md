@@ -68,6 +68,26 @@ HVVRAM does not make GPU MUL_MAT viable by copying a weight only when the op ask
 
 **Speed snapshot (same bullet prompt, no warmup, not scored — CPU was ~1 tok/s while equiv+M11 contended):** `/tmp/lfm3-greedy-nowarm-20261224` matrix row is timing-noise only.
 
+### 2026-12-24 SSM_CONV host path
+
+Pinned host staging is unavailable on this G84 stack: `cuMemAllocHost_v2` and `cuMemHostAlloc(..., 0)` return CUDA 999, `cuMemHostAlloc` DEVICEMAP returns 801, and `cuMemHostRegister_v2` returns 999. `cuMemAlloc` and pageable HtoD succeed. Synchronous `cuMemcpyDtoH` already drains the default stream, so the scheduler, `get_tensor`, and host-dest copies now DtoH without a separate event fence.
+
+LFM3-shaped microbench, `d_conv=6`, `n_embd=2048`, weights resident, CPU `-O2` single thread (`/tmp/sm11_ssm_shapes6`, `/tmp/sm11_ssm_mixed`):
+
+| n_t | GPU bounce ms | GPU kernel ms | CPU ms | live mixed host ms |
+|-----|---------------|---------------|--------|--------------------|
+| 1 | 0.146 | 0.057 | 0.009 | 0.051 |
+| 8 | 0.499 | 0.364 | 0.085 | 0.081 |
+| 32 | 1.795 | 1.395 | 0.891 | 0.718 |
+| 128 | 6.775 | 5.466 | 5.013 | 5.396 |
+| 512 | 34.107 | 25.390 | 14.439 | 22.164 |
+
+The GPU path lost at every measured shape. Live placement is activations on `SM11_Host`, conv weights and destination on the SM11 device. `SM11_SSM_CONV_HOST=1` now copies those small spans, caches the immutable weight host image, and runs the CPU kernel. `SM11_SSM_CONV_HOST=0` restores the GPU kernel.
+
+`SM11_GPU_OPS=SSM_CONV` also has to keep cache `CPY`/`CONT`/`DUP` supported. Those ops write recurrent state on SM11 buffers the CPU backend cannot reach. Offload stays false so ordinary copies are not pulled onto the GPU. A whitelist server that omitted that claim aborted at load on `cache_r_l0` `CPY`.
+
+Side probe `/tmp/sm11-hostconv-20261224/server6.err`, port 18510, `-ngl 99 -c 512`, `SM11_NVSO=0`: log `SSM_CONV host path ok dst_dev=1 sx_dev=0 c_dev=1`. The 48-token binary-search chat matched the CPU text byte for byte (`cpu-chat.txt` vs `sm11-chat6.txt`). That short chat is a correctness check, not a scored speed run. Angel `:18200` stayed on the CPU coder and was not restarted.
+
 **`SM11_GPU_MULMAT=1` + pager stats** (`PROFILED=1`, one coding task, 64 tokens, `/tmp/lfm3-mulmat-pager-20261224T071200`): server completed; end-of-run summary line `ahead_ops=0 ahead_hits=0 prefetch_ops=0 resident_hits=172 blocks_staged=86`. Stream-ahead did not record MUL_MAT overlap on this path. Harness 0/1 is from the 64-token cap (truncated answer), not an HTTP 500. Keep MUL_MAT off the fleet default.
 
 **MUL_MAT whitelist probe** (`/tmp/sm11-mulmat-whitelist-20261224`, 16-token chat, `GGML_SM11_PROFILE=1`):
@@ -158,7 +178,7 @@ Repair:
 - Batch-stage all needed rows in one H2D, then one dequant launch
 - Keep immutable embedding rows in the resident cache
 - If the destination is host-backed, gather on the host from mmap and skip the GPU round trip
-- Open `/dev/nvso0` as `root:video` 0660 so tile pin actually runs; today it is `0600 root:root`, so staging continues without pin
+- Keep `/dev/nvso0` at `root:video` 0660, and export a queue with nonzero `sq_entry_bytes`, so tile pin actually runs. A zero entry size makes queue export fail and staging continues without pin
 
 Success: SSM_CONV config decode ≥ 13.5 tok/s, prefill within ~5% of CPU, and CPU-s/tok recorded against the CPU-only baseline.
 

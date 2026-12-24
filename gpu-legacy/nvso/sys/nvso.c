@@ -178,13 +178,72 @@ nvso_soft_irq(struct nvso_softc *sc, struct nvso_irq_attach_req *r)
         return (0);
 }
 
+static d_open_t nvso_open;
 static d_ioctl_t nvso_ioctl;
+static d_priv_dtor_t nvso_fh_dtor;
+
+struct nvso_fh {
+        struct nvso_softc *sc;
+        uint32_t owned;         /* bitmask of domain ids created on this fd */
+};
 
 static struct cdevsw nvso_cdevsw = {
         .d_version = D_VERSION,
+        .d_open    = nvso_open,
         .d_ioctl   = nvso_ioctl,
         .d_name    = "nvso",
 };
+
+static void
+nvso_fh_dtor(void *data)
+{
+        struct nvso_fh *fh = data;
+        struct nvso_softc *sc;
+        uint32_t i;
+
+        if (fh == NULL)
+                return;
+        sc = fh->sc;
+        if (sc != NULL) {
+                for (i = 0; i < NVSO_MAX_DOMAINS; i++) {
+                        struct nvso_domain *d;
+
+                        if ((fh->owned & (1u << i)) == 0)
+                                continue;
+                        nvso_tile_unpin_domain(sc, curthread, &sc->domains[i]);
+                        mtx_lock(&sc->lock);
+                        d = &sc->domains[i];
+                        if (d->in_use && d->id == i) {
+                                bzero(d, sizeof(*d));
+                                if (sc->ndomains > 0)
+                                        sc->ndomains--;
+                        }
+                        mtx_unlock(&sc->lock);
+                }
+        }
+        free(fh, M_DEVBUF);
+}
+
+static int
+nvso_open(struct cdev *dev, int oflags, int devtype, struct thread *td)
+{
+        struct nvso_fh *fh;
+        int error;
+
+        (void)oflags;
+        (void)devtype;
+        (void)td;
+        if (dev->si_drv1 == NULL)
+                return (ENXIO);
+        fh = malloc(sizeof(*fh), M_DEVBUF, M_WAITOK | M_ZERO);
+        fh->sc = dev->si_drv1;
+        error = devfs_set_cdevpriv(fh, nvso_fh_dtor);
+        if (error != 0) {
+                free(fh, M_DEVBUF);
+                return (error);
+        }
+        return (0);
+}
 
 static int
 nvso_ioctl(struct cdev *dev, u_long cmd, caddr_t data, int fflag, struct thread *td)
@@ -216,6 +275,15 @@ nvso_ioctl(struct cdev *dev, u_long cmd, caddr_t data, int fflag, struct thread 
         case NVSO_DOMAIN_CREATE:
                 error = sc->methods.domain_create(sc,
                     (struct nvso_domain_create_req *)(void *)data);
+                if (error == 0) {
+                        struct nvso_fh *fh = NULL;
+                        struct nvso_domain_create_req *creq =
+                            (struct nvso_domain_create_req *)(void *)data;
+
+                        if (devfs_get_cdevpriv((void **)&fh) == 0 &&
+                            fh != NULL && creq->domain_id < NVSO_MAX_DOMAINS)
+                                fh->owned |= 1u << creq->domain_id;
+                }
                 break;
         case NVSO_MAP:
                 error = sc->methods.map(sc, (struct nvso_map_req *)(void *)data);

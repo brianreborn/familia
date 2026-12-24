@@ -356,6 +356,48 @@ if [ -n "${TERMUX_VERSION:-}" ] && [ "${FAMILIA_ANDROID_VULKAN:-1}" != 0 ]; then
   fi
   unset _ngl _vk_lib _vk_dir _vk_name
 fi
+# Termux b13574 runtimes discover backends from their own directory and need that
+# directory plus the Android Vulkan shim on LD_LIBRARY_PATH. Note9's API 29
+# runtime also needs the unwind shim, and only that runtime.
+if [ -n "${TERMUX_VERSION:-}" ]; then
+  _rt_bin=$bin
+  case "$_rt_bin" in
+    /*) ;;
+    *) _rt_bin=$(command -v "$_rt_bin" 2>/dev/null || true) ;;
+  esac
+  _rt_dir=
+  case "$_rt_bin" in
+    */*) _rt_dir=${_rt_bin%/*} ;;
+  esac
+  if [ -n "$_rt_dir" ] && [ -d "$_rt_dir" ]; then
+    LD_LIBRARY_PATH="$_rt_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+  fi
+  if [ -d "$HOME/familia/vulkan" ]; then
+    LD_LIBRARY_PATH="$HOME/familia/vulkan${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+  fi
+  case "$_rt_bin" in
+    *llama-b13574*)
+      if [ -n "$_rt_dir" ] && [ -d "$_rt_dir" ]; then
+        cd "$_rt_dir" || { say "cannot enter runtime directory $_rt_dir; not starting $node"; exit 1; }
+      fi
+      ;;
+  esac
+  case "$_rt_bin" in
+    *llama-b13574-api29*)
+      _unwind="$HOME/familia/lib-compat/libfamilia_unwind.so"
+      if [ -f "$_unwind" ]; then
+        LD_PRELOAD="$_unwind${LD_PRELOAD:+:$LD_PRELOAD}"
+        export LD_PRELOAD
+      else
+        say "Note9 unwind shim $_unwind is missing; not starting $node"
+        exit 1
+      fi
+      ;;
+  esac
+  unset _rt_bin _rt_dir _unwind
+fi
 # Vulkan builds allocate ~1.83 GB of host buffers in shmem even with -ngl 0, counted
 # against the memcap scope (LESSONS-LEARNED L-vkshm). With no GPU layers, hide Vulkan unless set.
 ngl="$(argv_tool ngl)"

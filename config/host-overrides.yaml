@@ -5,19 +5,19 @@
 galaxy1:
   nodes:
     handset-coder:
-      parallel: 2
+      parallel: 1
       ubatch: 64
     handset-chat:
-      parallel: 2
+      parallel: 1
       ubatch: 64
 
 galaxy2:
   nodes:
     handset2-coder:
-      parallel: 2
+      parallel: 1
       ubatch: 64
     handset2-chat:
-      parallel: 2
+      parallel: 1
       ubatch: 64
 
 miryam:

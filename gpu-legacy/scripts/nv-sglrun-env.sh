@@ -70,10 +70,9 @@ sm11_llama_env() {
   export SM11_HVVVRAM=${SM11_HVVVRAM:-1}
   export SM11_HVVVRAM_MAP=${SM11_HVVVRAM_MAP:-hybrid}
   export SM11_ARENA_MIB=${SM11_ARENA_MIB:-32}
-  # LFM3 memory module: SET_ROWS/FILL are always SM11-supported (exempt from cpu_all)
-  # and routed to the host fallback in sm11_dispatch_node.  Do not force them to CPU
-  # via SM11_CPU_OPS because that makes the scheduler unable to find a backend for
-  # cache tensors on SM11 buffers.
+  # LFM3 memory module: GET_ROWS/SET_ROWS/FILL and cache CPY/CONT/DUP stay
+  # SM11-supported under the SSM_CONV whitelist. CPU cannot run those ops on
+  # SM11-buffered state. Do not force them off via SM11_CPU_OPS.
   export SM11_CPU_OPS=${SM11_CPU_OPS:-}
   # Per-op bisect (2026-12-24): partial -ngl default ~6 tok/s; SM11_GPU_OPS=1 ~same;
   # only SSM_CONV ~12.5 tok/s on coding prompt vs ~14 CPU-only. Mandatory GET_ROWS/SET_ROWS/FILL stay on SM11.
@@ -85,6 +84,10 @@ sm11_llama_env() {
   # CONCAT/PAD/CONT on the named shortconv island. Default off: COPY=1 after
   # the resident PARAM fix recovered 5/6 but dropped coding median 16.53 → 13.46.
   export SM11_SHORTCONV_COPY=${SM11_SHORTCONV_COPY:-0}
+  # SSM_CONV runs on the CPU. Live LFM3 placement keeps weights and dst on
+  # the SM11 device, so the host path caches the small weight copy. Set 0 to
+  # bisect the GPU kernel.
+  export SM11_SSM_CONV_HOST=${SM11_SSM_CONV_HOST:-1}
 }
 
 # Variable passthrough into the nv-sglrun executor.

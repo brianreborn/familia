@@ -161,6 +161,8 @@ are stored;
 .Va mmu_handle
 is opaque
 .Pq 0 means kernel-assigned .
+The new domain belongs to the open descriptor that created it and is
+released, with any tile pins, when that descriptor's last close runs.
 Alias:
 .Fn nvso_domain_create .
 .It Dv NVSO_MAP

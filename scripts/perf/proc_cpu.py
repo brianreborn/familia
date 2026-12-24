@@ -7,6 +7,7 @@ median tok/s is close to the CPU-only baseline.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from typing import Optional

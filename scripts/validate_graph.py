@@ -1233,17 +1233,25 @@ def server_args(graph, name):
     _NODE_TAGS[name] = list(m.get("tags") or [])
     host_info = (graph.get("hosts") or {}).get(n.get("host")) or {}
     serve_ctx = n["ctx"]
+    serve_parallel = n["parallel"]
     if phone_ctx.is_phone_host(host_info):
-        serve_ctx = phone_ctx.phone_serve_ctx()
+        serve_host = n.get("host") or os.environ.get("FAMILIA_HOST")
+        serve_ctx = phone_ctx.phone_serve_ctx(serve_host)
         if serve_ctx != n.get("ctx"):
             WARNINGS.append(
-                f"nodes.{name}: serving ctx {serve_ctx} via FAMILIA_PHONE_CTX (graph nodes.{name}.ctx is {n.get('ctx')})"
+                f"nodes.{name}: serving ctx {serve_ctx} for host {serve_host} (graph nodes.{name}.ctx is {n.get('ctx')})"
             )
+        clamped = phone_ctx.phone_serve_parallel(serve_parallel)
+        if clamped != serve_parallel:
+            WARNINGS.append(
+                f"nodes.{name}: serving parallel {clamped} (graph nodes.{name}.parallel is {serve_parallel})"
+            )
+            serve_parallel = clamped
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
-         "-c", str(serve_ctx), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
+         "-c", str(serve_ctx), "-np", str(serve_parallel), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
-    if n["parallel"] > 1:
-        per_slot = n["ctx"] // n["parallel"]
+    if serve_parallel > 1:
+        per_slot = serve_ctx // serve_parallel
         a += ["--kv-unified", "--kv-unified-per-slot", str(per_slot)]
     if n.get("batch"):
         a += ["-b", str(n["batch"])]
@@ -1325,7 +1333,7 @@ def server_args(graph, name):
            if it["class"] == mp.REC and model_db._ovr(reasons, it["flag"])}
     for k in model_db.launch_sampling(e, n) if (e.get("required_params") or {}).get("kind") == "chat" else {}:
         ovr[model_db.SAMPLING_FLAGS[k].lstrip("-")] = True       # node.sampling (checked by check_graph)
-    miss = mp.missing_required(e["required_params"], a, serve_ctx, n.get("parallel") or 1, build, ovr)
+    miss = mp.missing_required(e["required_params"], a, serve_ctx, serve_parallel or 1, build, ovr)
     if miss:
         raise SystemExit("\n".join(f"graph: ERROR: nodes.{name}: {x}" for x in miss))
     # Speculative flags verified against b11374/b11539 --help; --draft-max/--draft-min were removed upstream.
