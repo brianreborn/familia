@@ -1,23 +1,17 @@
 #!/bin/sh
-# miryam-root-dns-hub.sh — run ON MIRYAM as root (hub DNS for *.familia)
+# dns-hub-root.sh — authoritative hub: NSD (LAN-bound :53) + systemd-resolved split DNS.
 #
-# What this does:
-#   1. Regenerates zone + configs from ~/familia graph + ~/.config/familia/hosts.local.yaml
-#   2. Installs authoritative NSD on 192.168.4.29:53 only (not 0.0.0.0 — avoids systemd-resolved conflict)
-#   3. Installs systemd-resolved drop-in: Domains=~familia → NSD hub; other names → router upstream
-#   4. Restarts nsd + systemd-resolved and runs quick checks
+# Run as root on the DNS hub host:
+#   sudo sh install/lib/dns-hub-root.sh
+#   sudo sh install/lib/dns-hub-root.sh --dry-run
 #
-# Review, then on miryam:
-#   sudo sh /home/green/familia/install/lib/miryam-root-dns-hub.sh
-#
-# Dry-run (print paths, no system changes):
-#   sudo sh /home/green/familia/install/lib/miryam-root-dns-hub.sh --dry-run
-#
-# Prereqs: nsd package installed (apt install nsd), green checkout at /home/green/familia
+# Hub IP: overlay dns.authoritative_addr or --listen ADDR.
+# Prereqs: nsd package (apt/pkg install nsd), familia checkout.
 set -eu
 
-CHECKOUT=/home/green/familia
-HUB_IP=192.168.4.29
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+CHECKOUT=$ROOT
+HUB_IP=
 ZONE=familia
 DRY=0
 PYTHON=${PYTHON:-python3}
@@ -27,9 +21,9 @@ while [ $# -gt 0 ]; do
     --dry-run|-n) DRY=1 ;;
     --checkout) [ $# -ge 2 ] || { echo "usage: --checkout PATH" >&2; exit 2; }
                 CHECKOUT=$2; shift ;;
-    --listen) [ $# -ge 2 ] || { echo "usage: --listen ADDR" >&2; exit 2; }
+    --listen|--hub) [ $# -ge 2 ] || { echo "usage: --listen ADDR" >&2; exit 2; }
               HUB_IP=$2; shift ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
   shift
@@ -40,12 +34,20 @@ if [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 
-if [ ! -x "$CHECKOUT/familia" ] && [ ! -f "$CHECKOUT/scripts/emit_dns_zone.py" ]; then
+if [ ! -f "$CHECKOUT/scripts/emit_dns_zone.py" ]; then
   echo "familia checkout not found at $CHECKOUT" >&2
   exit 1
 fi
 
-OVERLAY=/home/green/.config/familia/hosts.local.yaml
+_install_home() {
+  if [ -n "${SUDO_USER:-}" ]; then
+    getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || echo "$HOME"
+  else
+    echo "$HOME"
+  fi
+}
+
+OVERLAY=${FAMILIA_HOSTS_OVERLAY:-$(_install_home)/.config/familia/hosts.local.yaml}
 export FAMILIA_HOSTS_OVERLAY="$OVERLAY"
 GRAPH="$CHECKOUT/graph.yaml"
 
@@ -54,7 +56,18 @@ ZONE_FILE=/etc/nsd/familia.zone
 NSD_FRAG=/etc/nsd/nsd.conf.d/familia.conf
 RESOLVED_FRAG=/etc/systemd/resolved.conf.d/familia.conf
 
-echo "=== familia hub DNS (miryam) ==="
+command -v "$PYTHON" >/dev/null 2>&1 || { echo "python3 required" >&2; exit 1; }
+
+if [ -z "$HUB_IP" ]; then
+  HUB_IP=$("$PYTHON" "$CHECKOUT/scripts/emit_dns_zone.py" --graph "$GRAPH" status --json 2>/dev/null \
+    | "$PYTHON" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("hub_addr") or "")' 2>/dev/null || true)
+fi
+if [ -z "$HUB_IP" ]; then
+  echo "set dns.authoritative_addr in hosts.local.yaml or pass --listen ADDR" >&2
+  exit 1
+fi
+
+echo "=== familia hub DNS ==="
 echo "  checkout:  $CHECKOUT"
 echo "  overlay:   $OVERLAY"
 echo "  NSD bind:  ${HUB_IP}:53"
@@ -66,7 +79,6 @@ if [ ! -f "$OVERLAY" ]; then
   echo "warning: overlay missing ($OVERLAY); hub IP may fall back to graph only" >&2
 fi
 
-command -v "$PYTHON" >/dev/null 2>&1 || { echo "python3 required" >&2; exit 1; }
 command -v nsd >/dev/null 2>&1 || { echo "install nsd first: apt install nsd" >&2; exit 1; }
 
 mkdir -p "$GEN"
@@ -118,10 +130,11 @@ resolvectl flush-caches 2>/dev/null || true
 echo ""
 echo "=== checks ==="
 if command -v drill >/dev/null 2>&1; then
-  drill @"$HUB_IP" miryam."$ZONE" A || true
+  drill @"$HUB_IP" "miryam.$ZONE" A 2>/dev/null || drill @"$HUB_IP" "ns1.$ZONE" A 2>/dev/null || true
 fi
 if command -v resolvectl >/dev/null 2>&1; then
-  resolvectl query miryam."$ZONE" || true
+  resolvectl query "miryam.$ZONE" 2>/dev/null || true
 fi
 echo ""
-echo "Done. Apps using systemd-resolved should resolve *.${ZONE} via the hub."
+echo "Done. Install dns-hub-firewall.sh on the hub if LAN clients cannot reach :53."
+echo "Apps using systemd-resolved should resolve *.${ZONE} via the hub."

@@ -1,8 +1,8 @@
 #!/bin/sh
-# miryam: allow LAN → NSD on hub IP (UFW/iptables). Run once as root on miryam.
+# Hub host: allow LAN → NSD on hub IP (UFW/iptables). Run once as root on the hub.
 # Required when host firewall blocks inbound UDP/TCP 53 to the hub address.
 #
-#   sudo sh install/lib/dns-hub-firewall-miryam.sh
+#   sudo sh install/lib/dns-hub-firewall.sh
 set -eu
 MK_TAG=familia-dns-fw
 say() { printf '%s: %s\n' "$MK_TAG" "$*"; }

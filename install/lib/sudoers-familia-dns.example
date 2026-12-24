@@ -1,9 +1,13 @@
-# Copy to /etc/sudoers.d/familia-dns on hub hosts (e.g. miryam) after `visudo -c -f`:
-#   sudo cp install/lib/sudoers-familia-dns.example /etc/sudoers.d/familia-dns
-#   sudo chmod 440 /etc/sudoers.d/familia-dns
+# Copy to /etc/sudoers.d/familia-dns (see install/lib/dns-sudoers-install.sh).
+# Replace CHECKOUT with your familia tree path on this host.
 #
-# Lets the familia checkout owner run DNS hub scripts without a password (agent/CI).
+#   CHECKOUT=/home/green/familia
+#   sudo sed "s|/home/green/familia|$CHECKOUT|g" install/lib/sudoers-familia-dns.example | sudo tee /etc/sudoers.d/familia-dns
+#   sudo chmod 440 /etc/sudoers.d/familia-dns && sudo visudo -c -f /etc/sudoers.d/familia-dns
+
+green ALL=(root) NOPASSWD: /bin/sh /home/green/familia/install/lib/dns-hub-root.sh *
 green ALL=(root) NOPASSWD: /bin/sh /home/green/familia/install/lib/dns-hub-local-apply-generated.sh
 green ALL=(root) NOPASSWD: /bin/sh /home/green/familia/install/lib/dns-hub-local.sh *
+green ALL=(root) NOPASSWD: /bin/sh /home/green/familia/install/lib/dns-hub-firewall.sh
 green ALL=(root) NOPASSWD: /bin/sh /home/green/familia/install/lib/nsd-familia.sh *
 green ALL=(root) NOPASSWD: /bin/sh /home/green/familia/install/lib/resolved-familia.sh *
