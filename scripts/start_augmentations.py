@@ -18,7 +18,8 @@ def _health(url, key):
 
 def main():
     node, here = sys.argv[1], Path(sys.argv[2])
-    g = vg.load(str(here / "graph.yaml"))
+    graph = os.environ.get("FAMILIA_GRAPH") or str(here / "graph.yaml")
+    g = vg.load(graph)
     n = g["nodes"][node]
     m = g["models"][n["model"]]
     key_file = Path.home() / ".config/familia/instances" / str(n["port"]) / "api-keys"

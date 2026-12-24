@@ -185,6 +185,12 @@ Success: SSM_CONV config decode ≥ 13.5 tok/s, prefill within ~5% of CPU, and C
 #### progress:
 
 - GET_ROWS row cache already works (pager `resident_hits` on embedding rows). Remaining GET_ROWS cost is small in the SSM_CONV profile (~8 ms); batching is **deferred** until a fleet/DFlash2 profile shows it on the critical path.
+- 2026-12-24 host fallback now gathers F32 and Q4_K/Q5_K/Q6_K `GET_ROWS` with the CPU slice offsets. RMS_NORM/NORM host fallback matches the CPU float-square / float-sum formulas. SM11 RMS_NORM, NORM, and SOFT_MAX PTX keep approx div/sqrt/rcp, then one Newton step. GPU numeric check stays blocked while a CUDA process exit can panic the host. Fleet `SM11_GPU_OPS` stays `SSM_CONV`.
+- Later the same day: `sm11_norm_f32` subtracted the variance from each element because the variance pass reused the mean register. Writeback now subtracts a saved mean. G84 has no f64, so RMS_NORM, NORM, and SOFT_MAX thread sums use Kahan compensation. SOFT_MAX replaces `ex2.approx` with nearest reduction and a degree-6 polynomial; a host float check of that polynomial stayed within about `7e-9` of libm softmax on rows up to 2048. Host NORM now uses the CPU double sum and double variance. PTX was not loaded on the GPU. Fleet `SM11_GPU_OPS` stays `SSM_CONV`.
+- Host NORM now stores the double variance in a float before `sqrtf`, matching `ggml_compute_forward_norm_f32`. The SSM_CONV GPU kernel now refuses a non-contiguous tensor so a strided view uses the host fallback. PTX was still not loaded on the GPU. Fleet `SM11_GPU_OPS` stays `SSM_CONV`.
+- Re-read of the current kernels: LFM3 `MUL` of `[head, heads, tokens]` by a `[1, heads, tokens]` gate uses the per-dimension broadcast kernels, not the old flat modulo. A host index model of that gate shape had 0 mismatches. LFM3 RoPE is NEOX, and the NEOX kernel pairs `i` with `i + n_dims/2` and reads `pos[ne2]`. The NEOX exponent formula matches the CPU `base^(-2*pair/n_dims)` path; the PTX `lg2`/`ex2`/`sin`/`cos` approximations were not measured. `ADD`/`MUL`/`SUB`/`ROPE` now refuse a non-contiguous destination because those kernels write packed rows. The host softmax fallback now includes sinks; the host check matched the CPU sink formula within `1.5e-8`. PTX was still not loaded on the GPU. Fleet `SM11_GPU_OPS` stays `SSM_CONV`.
+- **2026-12-24 RoPE host:** `sm11_host_fallback` now implements `NORMAL`/`NEOX` RoPE with the same cache and pair rotation as `ggml_compute_forward_rope_flt`. `SM11_ROPE_HOST=1` skips the PTX kernel so `SM11_GPU_OPS=ROPE` bisects can chase `matrix-bullets` logits without loading RoPE on the card. PTX RoPE is still unmeasured on G84 while CUDA exit is unsafe.
+- **2026-12-24 packed dest + host bisect flags:** `SCALE`, `CLAMP`, and `UNARY` PTX kernels write packed rows, so a strided destination now falls back to the host. Host fallback covers SILU, GELU, RELU, SIGMOID, TANH, and CLAMP. `SM11_RMS_HOST`, `SM11_NORM_HOST`, and `SM11_SOFTMAX_HOST` skip those PTX kernels the same way `SM11_ROPE_HOST` does. Host check vs CPU: NEOX/NORMAL RoPE `1.2e-7`, RMS_NORM `0`, softmax sinks `1.5e-8`, SILU `1.2e-7`, CLAMP `0`. Fleet `SM11_GPU_OPS` stays `SSM_CONV`. PTX was not loaded on the GPU. Angel `:18200` stayed on PID 65469.
 
 ### 3. Fix placement locality, not just individual kernels
 
@@ -212,7 +218,7 @@ These already changed LFM3 greedy tokens when enabled alone:
 - **RMS_NORM / NORM** — output can match CPU within ~1e-6 and logits still move; placement, not just arithmetic
 - **SOFT_MAX** — same token flip
 - **ROPE** — NEOX path was a wild-store bug; it has not been re-benched on the current binary
-- **ADD / MUL / SUB** — flat modulo broadcast does not match LFM3 attention gating shapes
+- **ADD / MUL / SUB** — the same-shape kernels still use a flat repeat, and the broadcast kernels index each dimension separately. The LFM3 gate shape is the broadcast case.
 - **GET_ROWS** — multidimensional gathers were wrong before; keep the slice-offset path under test
 
 Rule: an op may join `SM11_GPU_OPS` only if isolated enablement matches CPU text **and** does not drop coding median. Speed without that gate is not a win. After that gate, a CPU-offload win counts even when tok/s is flat.

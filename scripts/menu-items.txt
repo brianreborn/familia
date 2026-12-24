@@ -106,6 +106,12 @@ irc.stop|Nexus chat (IRC)|Stop this host's IRC server|PY scripts/irc_nexus.py st
 irc.status|Nexus chat (IRC)|IRC: show the topology and whether this host's server is running|PY scripts/irc_nexus.py show|||
 irc.advanced|Nexus chat (IRC)|IRC advanced: ports, addresses, uplinks, TLS mode, channels, operator, bots, pair channel|PY scripts/irc_nexus.py advanced|||
 irc.service|Nexus chat (IRC)|IRC: write a systemd --user unit for this host (no root)|PY scripts/irc_nexus.py service|||
+dns.status|Fleet DNS|Show familia zone suffix, NSD hub IP, and drill/dig examples|PY scripts/emit_dns_zone.py --graph graph.yaml status|||
+dns.apply|Fleet DNS|Generate zone and resolver snippets under ~/.config/familia/dns|PY scripts/emit_dns_zone.py --graph graph.yaml apply|||
+dns.emit|Fleet DNS|Print the familia NSD zone (graph + hosts overlay)|PY scripts/emit_dns_zone.py --graph graph.yaml zone|||
+dns.nsd|Fleet DNS|Install/configure NSD on this hub for the familia zone (authoritative; needs sudo)|sh install/lib/nsd-familia.sh --graph graph.yaml|||
+dns.resolved|Fleet DNS|systemd-resolved split DNS for *.familia → NSD hub (needs sudo)|sh install/lib/resolved-familia.sh --graph graph.yaml|||
+dns.hub-local|Fleet DNS|Hub: NSD on LAN IP plus systemd-resolved split DNS (miryam-style; sudo)|sh install/lib/dns-hub-local.sh --graph graph.yaml|||
 adv.args|Advanced: models & graph|validate_graph: the llama-server arguments for one node|PY scripts/validate_graph.py --graph graph.yaml --args {NODE:node name, e.g. coder}|||python scripts\validate_graph.py --graph graph.yaml --args {NODE:node name, e.g. coder}
 adv.routes|Advanced: models & graph|graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools)|PY scripts/graph_router.py {ROUTES:routes file [examples/graphs/router/fallback.yaml]} --check|||python scripts\graph_router.py {ROUTES:routes file [examples\graphs\router\fallback.yaml]} --check
 adv.router-elevated-tools|Advanced: models & graph|Router: allow nodes with elevated tools (off by default; asks for confirmation)|PY scripts/elevated_tools.py toggle|||python scripts\elevated_tools.py toggle

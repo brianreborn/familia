@@ -164,3 +164,10 @@ swarm|raw|PY scripts/swarm_jobs.py prompt||python scripts\swarm_jobs.py prompt|q
 remote|raw|PY scripts/swarm_jobs.py command||python scripts\swarm_jobs.py command|queue a command for the swarm workers (they must opt in): [--project NAME] COMMAND...; prints where the result will appear
 irc install|irc.install
 irc|raw|PY scripts/irc_nexus.py|||nexus chat (IRC, #958): setup, advanced, show, set KEY VALUE, certs, conf, start, stop, status, service, pair-hook
+dns apply|dns.apply
+dns emit|dns.emit
+dns nsd|dns.nsd
+dns resolved|dns.resolved
+dns hub-local|dns.hub-local
+dns status|dns.status
+dns|raw|PY scripts/emit_dns_zone.py status|||fleet DNS (*.familia): familia dns status | dns apply | dns emit | sudo dns nsd — docs/design/dns-fleet.md

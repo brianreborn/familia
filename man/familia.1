@@ -134,6 +134,11 @@ Check the skills catalog and the skills in graph.yaml.
 Runs: \fBpython3 scripts/skills.py validate\fR
 .SS Reach tools (Agent\-Reach)
 .TP
+\fBreach install\fR
+Download Agent\-Reach pin only when not on PATH; wire MCP config.
+.br
+Runs: \fBpython3 scripts/mcp_ondemand.py install agent\-reach\fR
+.TP
 \fBreach status\fR
 Agent\-Reach: pin checkout, CLI, which agents are opted in.
 .br
@@ -516,6 +521,27 @@ Runs: \fBpython3 scripts/irc_nexus.py advanced\fR
 IRC: write a systemd \-\-user unit for this host (no root).
 .br
 Runs: \fBpython3 scripts/irc_nexus.py service\fR
+.SS Fleet DNS
+.TP
+\fBdns status\fR
+Show familia zone suffix, NSD hub IP, and drill/dig examples.
+.br
+Runs: \fBpython3 scripts/emit_dns_zone.py status \-\-graph graph.yaml\fR
+.TP
+\fBdns apply\fR
+Generate zone and resolver snippets under ~/.config/familia/dns.
+.br
+Runs: \fBpython3 scripts/emit_dns_zone.py apply \-\-graph graph.yaml\fR
+.TP
+\fBdns emit\fR
+Print the familia NSD zone (graph + hosts overlay).
+.br
+Runs: \fBpython3 scripts/emit_dns_zone.py zone \-\-graph graph.yaml\fR
+.TP
+\fBdns nsd\fR
+Install/configure NSD on this hub for the familia zone (authoritative; needs sudo).
+.br
+Runs: \fBsh install/lib/nsd\-familia.sh \-\-graph graph.yaml\fR
 .SS Advanced: models & graph
 .TP
 \fBmodel args\fR \fI<NODE>\fR
@@ -1024,6 +1050,11 @@ Runs: \fBpython3 scripts/swarm_jobs.py command\fR \fIARG\fR...
 nexus chat (IRC, #958): setup, advanced, show, set KEY VALUE, certs, conf, start, stop, status, service, pair\-hook.
 .br
 Runs: \fBpython3 scripts/irc_nexus.py\fR \fIARG\fR...
+.TP
+\fBdns\fR \fIARG\fR...
+fleet DNS (*.familia): familia dns status .
+.br
+Runs: \fBpython3 scripts/emit_dns_zone.py status\fR \fIARG\fR...
 .SS Built\-in commands
 .TP
 \fBhelp\fR [\fICOMMAND\fR]

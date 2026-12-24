@@ -44,3 +44,37 @@ hosts:
 #   nexus: [miryam]
 #   lan: {linux-55: home, miryam: home}
 #   host_keys: {miryam: "ssh-ed25519 AAAA..."}
+
+# External sendmail fleet repo (Grok Bot): familia does not run the MTA — only pointers.
+# fleet_external:
+#   repo: brianreborn/your-sendmail-fleet-repo
+#   mail: {domain: crew.example.internal, myname: miryam}
+#   ldap: {uri: ldaps://dc.example.internal, base_dn: DC=example,DC=internal}
+
+# DNS (docs/design/dns-fleet.md): default internal zone is host names under familia (miryam.familia).
+# Hubs run NSD; optional Unbound on any host (strongly on phones / DHCP-only clients).
+# Generate zone + templates: python3 scripts/emit_dns_zone.py all --graph graph.yaml --out-dir ./generated/dns
+#
+# dns:
+#   zone: familia                    # internal suffix (.familia); default if omitted
+#   krb5_realm: FAMILIA              # _kerberos TXT; default is uppercased apex label
+#   soa_host: miryam                  # SOA MNAME / default NS
+#   ns_hosts: [miryam]
+#   kdc_hosts: [miryam]               # static krb5 SRV targets (graph host keys)
+#   authoritative_addr: 192.168.4.29  # NSD hub IP for resolver templates
+#   upstream_dns: 192.168.4.1         # router DNS for Unbound/resolved FallbackDNS
+#
+# Multi-LAN + PKIX DN helpers (docs/design/fleet-external-integration.md):
+# network_defaults: {o: Familia, dc: [familia]}
+# networks:
+#   home:
+#     stability: permanent
+#     dn: {ou: [lan, home], dc: [familia]}
+#     prefix: 192.168.4.0/22
+#   wifi-direct:
+#     stability: ephemeral
+#     members: [galaxy1, galaxy2]
+# hosts:
+#   galaxy1:
+#     addrs: {wifi-direct: 192.168.49.1}
+#     macs: ["aa:bb:cc:dd:ee:01"]

@@ -1018,12 +1018,16 @@ class _Residency:
                 return
             state = self._state()
             evicted = set(state.get("evicted") or [])
+            previous = None
             for other, spec in members.items():
                 if other == graph_node:
                     continue
                 if not self._alive(spec["port"]) and other not in self.procs:
                     continue
+                previous = other
                 self._stop(other, spec)
+                if self._alive(spec["port"]):
+                    raise RouteError(503, f"node {other} did not stop for swap", node=other)
                 evicted.add(other)
             evicted.discard(graph_node)
             self._start(graph_node)
@@ -1032,51 +1036,133 @@ class _Residency:
             state["pids"] = [p.pid for p in self.procs.values() if p.poll() is None]
             self._save(state)
             deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "600"))
+            failure = None
             while time.time() < deadline:
                 if self._alive(target["port"]):
                     return
                 proc = self.procs.get(graph_node)
                 if proc is not None and proc.poll() is not None:
-                    raise RouteError(503, f"node {graph_node} exited while swapping in", node=graph_node)
+                    failure = f"node {graph_node} exited while swapping in"
+                    break
                 time.sleep(0.5)
-            raise RouteError(503, f"node {graph_node} did not become ready after swap", node=graph_node)
+            else:
+                failure = f"node {graph_node} did not become ready after swap"
+            if previous and previous in members:
+                self._start(previous)
+                restore_deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "600"))
+                while time.time() < restore_deadline and not self._alive(members[previous]["port"]):
+                    proc = self.procs.get(previous)
+                    if proc is not None and proc.poll() is not None:
+                        break
+                    time.sleep(0.5)
+            raise RouteError(503, failure or f"node {graph_node} swap failed", node=graph_node)
+
+    def _listen_pids(self, port):
+        """PIDs listening on a loopback port. Port lookup avoids pgrep -f, which matches the stop shell."""
+        import subprocess
+        port = int(port)
+        found = []
+        sockstat = "/usr/bin/sockstat" if os.path.exists("/usr/bin/sockstat") else None
+        if sockstat:
+            try:
+                out = subprocess.run([sockstat, "-l", "-p", str(port)], capture_output=True, text=True, timeout=5).stdout
+            except Exception:
+                out = ""
+            for line in out.splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 3 and parts[2].isdigit() and any(tok.endswith(":%d" % port) for tok in parts):
+                    found.append(int(parts[2]))
+        if found:
+            return sorted(set(found))
+        inodes = set()
+        for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+            try:
+                rows = open(table, encoding="utf-8").read().splitlines()[1:]
+            except OSError:
+                continue
+            for row in rows:
+                cols = row.split()
+                if len(cols) < 10 or cols[3] != "0A":
+                    continue
+                try:
+                    local_port = int(cols[1].rsplit(":", 1)[1], 16)
+                except (IndexError, ValueError):
+                    continue
+                if local_port == port:
+                    inodes.add(cols[9])
+        if inodes:
+            try:
+                pids = [name for name in os.listdir("/proc") if name.isdigit()]
+            except OSError:
+                pids = []
+            for pid in pids:
+                fd_dir = "/proc/%s/fd" % pid
+                try:
+                    fds = os.listdir(fd_dir)
+                except OSError:
+                    continue
+                for fd in fds:
+                    try:
+                        target = os.readlink(os.path.join(fd_dir, fd))
+                    except OSError:
+                        continue
+                    if target.startswith("socket:[") and target[8:-1] in inodes:
+                        found.append(int(pid))
+                        break
+        if found:
+            return sorted(set(found))
+        # Termux hides /proc/net/tcp. Match this user's llama-server by the port flag.
+        needle = ("--port %d" % port).encode()
+        try:
+            pids = [name for name in os.listdir("/proc") if name.isdigit()]
+        except OSError:
+            return []
+        for pid in pids:
+            try:
+                cmd = open("/proc/%s/cmdline" % pid, "rb").read().replace(b"\0", b" ")
+            except OSError:
+                continue
+            if b"llama-server" in cmd and needle in cmd:
+                found.append(int(pid))
+        return sorted(set(found))
 
     def _stop(self, name, spec):
         import signal
+        port = int(spec["port"])
         proc = self.procs.pop(name, None)
+        pids = self._listen_pids(port)
         if proc is not None and proc.poll() is None:
+            pids.append(proc.pid)
+        me = {os.getpid(), os.getppid()}
+        for pid in sorted(set(pids)):
+            if pid in me:
+                continue
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                os.kill(pid, signal.SIGTERM)
             except Exception:
-                proc.terminate()
+                pass
+        if proc is not None and proc.poll() is None:
             try:
                 proc.wait(timeout=10)
             except Exception:
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
+                    os.kill(proc.pid, signal.SIGKILL)
                 except Exception:
-                    proc.kill()
-            return
-        # The resident node was started by familia start. Stop whoever holds the port.
-        port = int(spec["port"])
-        try:
-            out = subprocess_out(["sh", "-c",
-                "for p in $(pgrep -f 'llama-server' || true); do "
-                "tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- '--port %d' && echo $p; done" % port])
-        except Exception:
-            out = ""
-        for pid in out.split():
-            try:
-                pid = int(pid)
-                try:
-                    os.killpg(os.getpgid(pid), signal.SIGTERM)
-                except Exception:
-                    os.kill(pid, signal.SIGTERM)
-            except Exception:
-                pass
-        deadline = time.time() + 15
+                    pass
+        deadline = time.time() + 30
         while time.time() < deadline and self._alive(port):
             time.sleep(0.2)
+        if self._alive(port):
+            for pid in self._listen_pids(port):
+                if pid in me:
+                    continue
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except Exception:
+                    pass
+            deadline = time.time() + 5
+            while time.time() < deadline and self._alive(port):
+                time.sleep(0.2)
 
     def _start(self, name):
         import subprocess
@@ -1084,10 +1170,19 @@ class _Residency:
         env = dict(os.environ)
         env["FAMILIA_GRAPH"] = self.plan.get("graph") or os.path.join(root, "graph.yaml")
         env["FAMILIA_HOST"] = self.plan.get("host") or env.get("FAMILIA_HOST", "")
+        # start_graph already accepted this selection. A swap has no terminal for the license prompt.
+        env["FAMILIA_ACCEPT_LICENSES"] = "yes"
+        # serve.sh only applies the Termux Vulkan loader and runtime directory when this is set.
+        if not env.get("TERMUX_VERSION") and os.path.isdir("/data/data/com.termux/files/usr"):
+            env["TERMUX_VERSION"] = "ssh"
+        log_dir = os.path.expanduser("~/.cache/familia/logs")
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, "swap-%s.log" % name)
+        log = open(log_path, "ab")
         proc = subprocess.Popen(
             ["sh", os.path.join(root, "scripts", "serve.sh"), name],
             cwd=root, env=env, start_new_session=True,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=log, stderr=subprocess.STDOUT,
         )
         self.procs[name] = proc
 
@@ -1114,11 +1209,22 @@ class Router:
         members = (self.cfg.get("residency") or {}).get("members") or {}
         if ref in members:
             return ref
-        if ref.endswith("--node") and ref[:-6] in members:
-            return ref[:-6]
-        for name, spec in members.items():
-            if spec.get("port") == n.get("port"):
-                return name
+        base = ref[:-6] if isinstance(ref, str) and ref.endswith("--node") else ref
+        if base in members:
+            return base
+        alias = {"vl": "vision", "general": "chat"}.get(base)
+        if alias in members:
+            return alias
+        port = n.get("port")
+        if port is None:
+            try:
+                port = urllib.parse.urlparse(n.get("url") or "").port
+            except Exception:
+                port = None
+        if port is not None:
+            for name, spec in members.items():
+                if spec.get("port") == port:
+                    return name
         return None
 
     def run(self, ref, path, body, trail, stream_to=None, agentic=True):

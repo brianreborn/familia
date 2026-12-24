@@ -771,7 +771,7 @@ nodes:
     threads: 2
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18210
     cache_ram_mib: 128
@@ -785,9 +785,9 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: 'Fleet serving context 128000; model card native 262144'
+      ctx: 'Fleet serving context 128000; model card native 262144. Angel chat stays on CPU until a CUDA process can exit without panicking the host'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
-    note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
+    note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached. CPU until CUDA close is safe.'
 
   freebsd-vision:
     model: lfm3-vl-2b-q4km
@@ -801,7 +801,7 @@ nodes:
     threads: 2
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18211
     cache_ram_mib: 128
@@ -815,7 +815,7 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
-    note: 'LFM3-VL for image requests. The router sends image inputs here.'
+    note: 'LFM3-VL for image requests. The router sends image inputs here. Angel serves VL on CPU until a CUDA process can exit without panicking the host.'
 
   freebsd-omni:
     model: lfm3-omni-2b-q4km
@@ -829,7 +829,7 @@ nodes:
     threads: 2
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18212
     cache_ram_mib: 128
@@ -840,7 +840,7 @@ nodes:
     sampling:
       temp: 0
       repeat-penalty: 1.2
-    note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here.'
+    note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here. Angel serves Omni on CPU until a CUDA process can exit without panicking the host.'
 
   unmeasured-coder:
     model: lfm3-17b-uncensored-q4km
