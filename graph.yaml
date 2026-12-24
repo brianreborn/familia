@@ -730,14 +730,14 @@ nodes:
     role: coder
     host: angel
     runtime: llama-b13450-freebsd
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 2
+    threads: 4
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18200
     cache_ram_mib: 128

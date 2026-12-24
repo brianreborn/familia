@@ -785,19 +785,18 @@ nodes:
     role: coder
     host: angel
     runtime: llama-b13450-freebsd
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 2
+    threads: 4
     batch: 128
     ubatch: 64
     offload:
-      backend: cuda-sm11-ptx
-      ngl: 99
+      backend: cpu
+      ngl: 0
       split: none
-      main_gpu: 1
-      vram_reserve_mib: 48
+      main_gpu: 0
     bind: 127.0.0.1
     port: 18200
     cache_ram_mib: 128
@@ -815,7 +814,8 @@ nodes:
     note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
       coding). DFlash2 sidecar attached.
     override_reasons:
-      ctx: Fleet serving context 128000; model card native 262144
+      ctx: Live angel coder is CPU LFM3+DFlash2 at context 65536; CUDA close still
+        panics
   chat:
     model: lfm3-17b-uncensored-q4km
     role: chat
@@ -1014,9 +1014,6 @@ gateways:
     host: angel
     port: 18080
 aliases:
-  chat:
-    node: chat
-    gateway: local
   guardian:
     node: guardian
     gateway: local
@@ -1029,6 +1026,9 @@ aliases:
   vision:
     node: vision
     gateway: local
+  chat:
+    node: chat
+    gateway: local
   general:
     node: chat
     gateway: local
@@ -1040,7 +1040,7 @@ agents:
     kind: hermes-agent
     host: angel
     min_ctx: 64000
-    context_length: 128000
+    context_length: 65536
     aliases:
       main: coder
       auxiliary: coder
@@ -1056,7 +1056,7 @@ agents:
     kind: hermes-agent
     host: angel
     min_ctx: 64000
-    context_length: 128000
+    context_length: 65536
     aliases:
       main: coder
       auxiliary: coder

@@ -40,7 +40,7 @@ Two facts follow:
 1. Turning SM11 kernels on is still a **performance bug**, except `SSM_CONV`.
 2. On the scored unprofiled 768-token paired run `/tmp/lfm3-coding/20261223T224124`, SSM_CONV is **neither** a latency win nor a CPU-offload win vs CPU-only: **12.93** vs **15.58** tok/s, and **0.3309** vs **0.2757** CPU-s/tok (5/6 each). Longer answers expose the gap: `rle-encode` hit the 768 cap on both sides (**9.38** vs **15.36** tok/s). SM11 prompt tok/s sat ~**33–48** vs CPU ~**47–59**. Server logs had no `GGML_SM11_PROFILE` dumps.
 
-Fleet coder `:18200` is currently on the SSM_CONV workaround, but it still uses **128k ctx, tools, and DFlash2**. Those were not in the 12.69 coding run. Live fleet speed is unmeasured.
+The live angel coder on `:18200` is the CPU LFM3 plus DFlash2 server: `-ngl 0 -c 65536 -np 1 -t 4 -fa off`, draft on CPU. The angel relaunch graph now matches that resident. Chat, vision, and omni stay on-demand SM11 placements and were not started. Live fleet speed of the CPU resident is unmeasured.
 
 ### 2026-12-24 checkpoint before the next test pass
 
@@ -278,7 +278,7 @@ Arena size is a tuning lever. It is not the current 2× regression.
 
 ### 9. Qualify on fleet argv, not only the lean bench
 
-The 12.69 number is ctx 8192, no tools, no DFlash2. The live coder is ctx 128000, tools, DFlash2, `-t 2`. After each repair, rerun:
+The 12.69 number is ctx 8192, no tools, no DFlash2. The live coder is CPU LFM3 plus DFlash2 at ctx 65536, `-ngl 0 -np 1 -t 4 -fa off`. After each repair, rerun:
 
 - lean coding bench (compare tok/s and CPU-s/tok to CPU-only 14.05 and the current SSM_CONV pin)
 - one fleet-shaped coder request on `:18200`

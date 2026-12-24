@@ -69,7 +69,13 @@ sm11_llama_env() {
   # G84 ~255 MiB: small pager arena for mmap GET_ROWS; avoid default 192 MiB arena.
   export SM11_HVVVRAM=${SM11_HVVVRAM:-1}
   export SM11_HVVVRAM_MAP=${SM11_HVVVRAM_MAP:-hybrid}
-  export SM11_ARENA_MIB=${SM11_ARENA_MIB:-32}
+  # An explicit SM11_ARENA_MIB wins. SM11_ARENA_FROM_FREE=1 leaves the size
+  # unset so the pager can take the window from free VRAM.
+  if [ "${SM11_ARENA_FROM_FREE:-0}" = 1 ] && [ -z "${SM11_ARENA_MIB:-}" ]; then
+    :
+  else
+    export SM11_ARENA_MIB=${SM11_ARENA_MIB:-32}
+  fi
   # LFM3 memory module: GET_ROWS/SET_ROWS/FILL and cache CPY/CONT/DUP stay
   # SM11-supported under the SSM_CONV whitelist. CPU cannot run those ops on
   # SM11-buffered state. Do not force them off via SM11_CPU_OPS.

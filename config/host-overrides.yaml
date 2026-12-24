@@ -38,7 +38,7 @@ angel:
       ubatch: 64
       flash_attn: false
       override_reasons:
-        ctx: 'Fleet serving context 128000; model card native 262144'
+        ctx: 'Live angel coder is CPU LFM3+DFlash2 at context 65536; CUDA close still panics'
     freebsd-chat:
       # SM11_GPU_OPS=SSM_CONV default in gpu-legacy/scripts/nv-sglrun-env.sh (serve.sh sources it).
       batch: 128

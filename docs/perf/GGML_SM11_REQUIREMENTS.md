@@ -42,17 +42,18 @@ Companion docs:
 
 ## 4. Placement and ops
 
-Fleet and scored benches default to `SM11_GPU_OPS=SSM_CONV` via `nv-sglrun-env.sh`. `FAMILIA_SM11_GPU_OPS` overrides that default; a bare `SM11_GPU_OPS` in the login environment does not.
+Fleet and scored benches default to `SM11_GPU_OPS=SSM_CONV` via `nv-sglrun-env.sh`. `FAMILIA_SM11_GPU_OPS` overrides that default; a bare `SM11_GPU_OPS` in the login environment does not. `SM11_SSM_CONV_HOST` defaults on in that launcher, so the shortconv kernel itself runs on the CPU while the surrounding cache copies stay on SM11.
 
 | ID | Requirement |
 |----|-------------|
-| SM11-R030 | `GET_ROWS`, `SET_ROWS`, and `FILL` stay SM11-supported when their tensors live on SM11/HVVRAM buffers. Forcing them through `SM11_CPU_OPS` leaves the scheduler without a backend for those buffers. |
+| SM11-R030 | `GET_ROWS`, `SET_ROWS`, `FILL`, `CPY`, `CONT`, and `DUP` stay SM11-supported when their tensors live on SM11/HVVRAM buffers. Recurrent and KV state live on those buffers, and the CPU backend cannot run the copies. Forcing them through `SM11_CPU_OPS` leaves the scheduler without a backend for those buffers. |
 | SM11-R031 | Default GPU compute on the current G84 path is **SSM_CONV** plus the mandatory ops in SM11-R030. `SM11_GPU_OPS=1` is a measured performance regression until kernels pass SM11-R022 and beat CPU. |
 | SM11-R032 | **MUL_MAT stays on CPU** until `SM11_GPU_MULMAT=1` beats the i5-4570 on decode **and** prefill on the coding panel, host-backed Q4_K tiles stay inside the fleet arena, and DFlash2 acceptance matches the CPU draft path. |
 | SM11-R033 | Named `.conv.` **SSM_CONV** may stay on SM11 (`SM11_SHORTCONV_PLACE` default on). CONCAT/PAD/CONT on that island (`SM11_SHORTCONV_COPY`) default **off**. |
 | SM11-R034 | Layout ops (`NONE`, `RESHAPE`, `VIEW`, `PERMUTE`, `TRANSPOSE`) are buffer-only and always supported. |
 | SM11-R035 | When `SM11_GPU_MULMAT=1`, named `.conv.` **MUL_MAT** nodes may be pinned to SM11 with the SSM_CONV island. Fleet and scored defaults leave `SM11_GPU_MULMAT` unset, so those matmuls stay on CPU. |
 | SM11-R036 | LFM3-1.7B is a dense hybrid (shortconv and GQA attention, dense FFN). It is not an MoE. Selective offload means a named island or a layer slice, not one expert. |
+| SM11-R037 | Host-backed LFM3 shortconv runs the CPU `SSM_CONV` kernel. `SM11_SSM_CONV_HOST` defaults on, including the fleet launcher. `SM11_SSM_CONV_HOST=0` restores the GPU kernel for a bisect. The GPU bounce lost at every measured shortconv shape on this host. |
 
 ## 5. HVVRAM pager
 
@@ -63,9 +64,12 @@ Library pager defaults and fleet defaults differ on purpose.
 | `SM11_HVVVRAM` | `1` | `1` |
 | `SM11_HVVVRAM_MAP` | `hybrid` | `hybrid` |
 | `SM11_ARENA_MIB` | **192** | **32** (G84 ~255 MiB) |
+| `SM11_ARENA_FROM_FREE` | 0 | inherit |
 | `SM11_HVVVRAM_CACHE_MIB` | 64 | inherit |
 | `SM11_STREAM_AHEAD_MIB` | 16 | inherit |
 | `SM11_VRAM_RESERVE_MIB` | 16 | inherit |
+| `SM11_PREDICT_PIN` | 0 | inherit |
+| `SM11_PREDICT_SPANS` | 4 | inherit |
 | `SM11_PAGER_PREFETCH` | 1 | inherit |
 | `SM11_PAGER_TIMING_PAD` | 0 | inherit |
 
@@ -78,9 +82,22 @@ Library pager defaults and fleet defaults differ on purpose.
 | SM11-R044 | Host-backed storage leaves unused pages off the GPU. A write to a host-backed tensor drops overlapping resident spans. |
 | SM11-R045 | Device and shared buffers dual-align to 256 bytes (`sm11_buft_get_alignment`). Reported `get_alloc_size` stays logical `ggml_nbytes`. |
 | SM11-R046 | `/dev/nvso0` must be usable by the serve user (`root:video` `0660` is the required mode). `0600 root:root` makes tile pin a no-op and staging continues without pin. |
-| SM11-R047 | Pager stats print only when `SM11_PAGER_STATS` or `GGML_SM11_PAGER_STATS` is set. Scored benches leave those unset. Stats include `ahead_ops` and `ahead_hits` when stream-ahead is compiled in. |
-| SM11-R048 | HVVRAM on G84 is a performance path only if the next host weight moves before the op that needs it. On-demand tile copy is the correctness fallback. `SM11_PAGER_PREFETCH` only touches the next tile of the same op. Graph stream-ahead records the decode MUL_MAT weight order and stages the next whole weight into the ahead slot when that weight is not already resident. |
-| SM11-R049 | The ahead slot holds one predicted weight. LFM3 Q4_K_M 2D weights are at most about 10.31 MiB, so the 16 MiB default covers them. A weight already in the resident cache does not consume the ahead slot. MUL_MAT uses a resident hit first, then an ahead hit, then a resident insert if the cache still has room, then an on-demand ahead stage so the tile loop can read one GPU span. |
+| SM11-R047 | Pager stats print only when `SM11_PAGER_STATS` or `GGML_SM11_PAGER_STATS` is set. Scored benches leave those unset. Stats include `ahead_ops` and `ahead_hits` when stream-ahead is compiled in, and `predict_holds` plus `predict_reuses` when predict-pin is compiled in. |
+| SM11-R048 | HVVRAM on G84 is a performance path only if the next host weight moves before the op that needs it. On-demand tile copy is the correctness fallback. `SM11_PAGER_PREFETCH` only touches the next tile of the same op. Graph stream-ahead records the decode MUL_MAT weight order and stages the next whole weight into the ahead slot when that weight is not already resident. Until the multi-span predictor in SM11-R085 is the measured path, this one-weight slot remains the live contract. |
+| SM11-R049 | The ahead slot holds one predicted weight. LFM3 Q4_K_M 2D weights are at most about 10.31 MiB, so the 16 MiB default covers them. A weight already in the resident cache does not consume the ahead slot. MUL_MAT uses a resident hit first, then an ahead hit, then a resident insert if the cache still has room, then an on-demand ahead stage so the tile loop can read one GPU span. Stream-ahead stays idle while MUL_MAT remains on the CPU under SM11-R032. |
+
+## 5a. Predicted arenas and result-preserving reorder
+
+HVVRAM uses two arenas. The virtual arena is the predicted host working set. The GPU arena is the streaming window that holds the tiles kernels are about to consume. The current 32 MiB fleet arena is a tile scratch. It stays the fleet default until the free-VRAM window is measured.
+
+| ID | Requirement |
+|----|-------------|
+| SM11-R083 | The virtual arena may be larger than VRAM. mmap pages, the usage predictor, and nvso tile pins decide which host spans stay wired. ABI 2 pins and accounts those pages and does not move bytes to the GPU. A pin lasts until the CUDA copy of that span finishes. |
+| SM11-R084 | The GPU window is sized from free VRAM after the display allocation, the 8 MiB SM11 scratch, `SM11_VRAM_RESERVE_MIB`, the resident cache, the ahead slot, and other live buffers. A blind 192 MiB `cuMemAlloc` is rejected on G84 when that much is not free. `SM11_ARENA_MIB` remains an explicit override. `SM11_ARENA_FROM_FREE` defaults off until a paired measurement accepts the sizer. When it is on and `SM11_ARENA_MIB` is unset, the pager allocates the ahead slot and scratch first, then takes the remaining free window. |
+| SM11-R085 | The predictor names every upcoming host span the next consumer group will read, not only the next MUL_MAT weight. Prediction may page in and pin those spans before the consumer even while copies stay synchronous `cuMemcpyHtoD`. The SM11 binding has no async copy entry yet. `SM11_PREDICT_PIN` defaults off. When it is on, the pager WILLNEED-pins up to `SM11_PREDICT_SPANS` (default 4) upcoming host immutable weights, skips spans larger than 64 MiB, reuses a covering hold during `stage_block`, and releases holds that leave the window or the graph. |
+| SM11-R086 | A reorder is legal only when tensor values stay the same. The new order must repeat from token to token so the decode predictor can lock. The gate is SM11-R020 byte identity, Harness 5/6, and unchanged logits at the known `matrix-bullets` near-tie. The path ships with compile-out `GGML_SM11_RISKY_REORDER` and runtime switch `SM11_REORDER`. `SM11_REORDER` defaults off until that gate passes. |
+| SM11-R087 | Safe LFM3 locality groups, when SM11-R086 is on: FFN `up` and `gate` share `ffn_norm_out` and meet at the later multiply; attention `q`, `k`, and `v` share `cur_in`, and `wqkv_gate` reads only `cur_in`, so the gate may move up beside QKV and join at the later multiply; shortconv `c` stays unused until after the convolution, and the recurrent-state read is independent of `bx = b * x` until the concat; uses of the same mmap weight stay adjacent when no intervening consumer depends on the unrelated op. |
+| SM11-R088 | These stay in the original order: a norm before its consumer; Q and K norms before RoPE; a residual add after both inputs exist; recurrent and KV writes against later reads of the same state; a view with its source buffer; an in-place op after every earlier reader of that storage. |
 
 ## 6. Data-path batching
 
@@ -125,6 +142,7 @@ Risky paths default **on** in this tree so they can be measured. Each path is co
 | `GGML_SM11_RISKY_SET_ROWS_HOST_INPLACE` | `SM11_SET_ROWS_HOST_INPLACE` | Host-buffer `SET_ROWS` scatter (SM11-R052) |
 | `GGML_SM11_RISKY_GET_ROWS_BATCH` | `SM11_GET_ROWS_BATCH` | Packed / host `GET_ROWS` (SM11-R050, SM11-R051) |
 | `GGML_SM11_RISKY_STREAM_AHEAD` | `SM11_STREAM_AHEAD` | Predict and stage the next HVVRAM MUL_MAT weight (SM11-R048, SM11-R049) |
+| `GGML_SM11_RISKY_REORDER` | `SM11_REORDER` | Result-preserving left bubble of independent MUL_MAT and GET_ROWS (SM11-R086). Runtime default off. |
 
 | ID | Requirement |
 |----|-------------|

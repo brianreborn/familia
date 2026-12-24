@@ -77,8 +77,26 @@ DEBUG builds (`NDEBUG` unset) account guard pages and one guard row after each t
 2. **`nvso_client`** ensures domain + queue export + NVM map (`SM11_NVSO=1` default on FreeBSD).
 3. Each staged tile: **`NVSO_TILE_PIN`** wires the host pages, then **`NVGPU_DMA_POST`** records the H2D descriptor.
 4. **Soft kmod today:** pin keeps pages resident; DMA post sets `NVSO_POST_SOFT`; **physical copy** is CUDA H2D. Then **`NVSO_TILE_UNPIN`**.
-5. PTX runs on the resident span or the GPU arena (`SM11_ARENA_MIB`, default 192). Host-backed `MUL_MAT`, `GET_ROWS`, and the other DFlash2 ops stage only the bytes they touch.
-6. **Stream-ahead.** G84 cannot hold LFM3 weights in ~255 MiB. The resident cache keeps spans that fit and are reused. The next host MUL_MAT weight is predicted from graph order and the locked decode sequence, then copied into a one-weight ahead slot (`SM11_STREAM_AHEAD_MIB`, default 16) before that MUL_MAT runs. `SM11_PAGER_PREFETCH` only `__builtin_prefetch`es the next host tile of the same op. Copies remain synchronous `cuMemcpyHtoD`. Disable the predictor with `SM11_STREAM_AHEAD=0`.
+5. PTX runs on the resident span or the GPU arena (`SM11_ARENA_MIB`, default 192; fleet launcher sets 32). Host-backed `MUL_MAT`, `GET_ROWS`, and the other DFlash2 ops stage only the bytes they touch.
+6. **Stream-ahead.** G84 cannot hold LFM3 weights in ~255 MiB. The resident cache keeps spans that fit and are reused. The next host MUL_MAT weight is predicted from graph order and the locked decode sequence, then copied into a one-weight ahead slot (`SM11_STREAM_AHEAD_MIB`, default 16) before that MUL_MAT runs. `SM11_PAGER_PREFETCH` only `__builtin_prefetch`es the next host tile of the same op. Copies remain synchronous `cuMemcpyHtoD`. Disable the predictor with `SM11_STREAM_AHEAD=0`. Stream-ahead stays idle while MUL_MAT remains on the CPU.
+
+## Two arenas
+
+The virtual arena is the predicted host working set. It may be larger than the 255 MiB framebuffer. mmap, the predictor, and nvso `NVSO_TILE_PIN` decide which spans stay wired. The pin lasts until the CUDA copy finishes. ABI 2 does not DMA those bytes to the GPU.
+
+The GPU arena is the streaming window. Predicted tiles land there, kernels consume them, and the window is reused. The window has to hold the next predicted tiles. Size it from free VRAM after the display allocation, the 8 MiB SM11 scratch, the 16 MiB reserve, the resident cache, the ahead slot, and other live buffers. Do not allocate the 192 MiB library default when `cuMemGetInfo` shows that much is not free. An explicit `SM11_ARENA_MIB` still wins. `SM11_ARENA_FROM_FREE` stays off until a paired measurement accepts it. When it is on and `SM11_ARENA_MIB` is unset, `nv-sglrun-env.sh` leaves the arena size unset and the pager takes the window from free VRAM. Fleet `SM11_ARENA_MIB=32` remains the launcher default until then.
+
+The predictor names upcoming host immutable weights, up to `SM11_PREDICT_SPANS` (default 4). `SM11_PREDICT_PIN` defaults off. When it is on, those spans are WILLNEED-advised and nvso-pinned until the window moves past them. A covering hold is reused by `stage_block` instead of a second pin. Spans larger than 64 MiB are skipped. The live GPU predictor still stages one MUL_MAT weight into the ahead slot.
+
+## Result-preserving reorder
+
+`ggml_build_forward_expand` records nodes in build order. The backend scheduler and SM11 execute that order, and stream-ahead predicts from it. A reorder may change locality and the predicted stream only when tensor values stay the same and the new order repeats on every decode token. The gate is byte-identical greedy text, Harness 5/6, and unchanged `matrix-bullets` near-tie logits. `SM11_REORDER` stays off until that gate passes. When it is on, SM11 bubbles independent `MUL_MAT` and `GET_ROWS` nodes left and leaves norms, RoPE, residual adds, state writes, views, and in-place readers in place.
+
+Safe LFM3 groups: FFN `up` with `gate`; attention QKV with `wqkv_gate`, which reads only `cur_in`; shortconv `c` and the recurrent-state read, which join later; repeated uses of the same mmap weight when no intervening consumer depends on the unrelated op. Norms, RoPE inputs, residual adds, recurrent and KV state order, views, and in-place readers keep their current order.
+
+## nvso reload
+
+The loaded module is the Dec 24 domain-close build. It releases owned domains when the creating fd closes. New SM11 probes may use nvso. CUDA process exit remains unsafe until the NVIDIA 340 close path is fixed, so do not start a CUDA process that exits.
 
 Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 
@@ -92,6 +110,8 @@ Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 | `stall_ms` | Host/SSD wait before copy |
 | `ahead_ops` | Predicted weights copied into the ahead slot |
 | `ahead_hits` | MUL_MAT used the ahead slot because the resident cache missed |
+| `predict_holds` | Host spans pinned by the predict window |
+| `predict_reuses` | `stage_block` copies that reused a covering predict hold |
 
 Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`).
 
@@ -108,12 +128,16 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | `SM11_STREAM_AHEAD` | on | Predict and stage the next host MUL_MAT weight. `0` disables. |
 | `SM11_STREAM_AHEAD_MIB` | `16` | One-weight ahead slot. `0` leaves host `WILLNEED` only. Fleet arena is 32 MiB so this slot plus the 64 MiB cache still fit G84. |
 | `SM11_VRAM_RESERVE_MIB` | `16` | Free VRAM kept for compute when deciding a device mapping |
-| `SM11_ARENA_MIB` | `192` | GPU arena size. `nv-sglrun-env.sh` defaults fleet G84 to **32**. |
+| `SM11_ARENA_MIB` | `192` | GPU arena size. `nv-sglrun-env.sh` defaults fleet G84 to **32**. An explicit value wins over the free-VRAM sizer. |
+| `SM11_ARENA_FROM_FREE` | `0` | When `1` and `SM11_ARENA_MIB` is unset, size the GPU window from free VRAM. Stays off until measured. |
+| `SM11_PREDICT_PIN` | `0` | When `1`, WILLNEED and nvso-pin upcoming host immutable weights. |
+| `SM11_PREDICT_SPANS` | `4` | Maximum predicted host spans held at once. |
+| `SM11_REORDER` | `0` | Result-preserving left bubble of independent MUL_MAT and GET_ROWS. Stays off until the SM11-R086 gate. |
 | `SM11_PAGER_PREFETCH` | `1` | `__builtin_prefetch` on next host tile of the same op |
 | `SM11_PAGER_TIMING_PAD` | `0` | Research timing pad |
 | `SM11_PAGER_STATS` | `0` | Userspace pager stats at exit |
 
-**Operator:** `kldload gpu-legacy/nvso/nvso.ko` (FreeBSD 15.1+ build per `nvso/README.md`), then `nvsoctl` soft round-trip (no `-n`) before `ngl>0` serve.
+**Operator:** the Dec 24 domain-close module is loaded. `nvsoctl` soft round-trip (no `-n`) is available before `ngl>0` serve. Do not start a CUDA process that exits until the NVIDIA 340 close path is fixed.
 
 **FreeBSD launcher:** `nv-sglrun` + optional `LIBC6_SHIM` — see `scripts/serve.sh`.
 
