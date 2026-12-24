@@ -6,6 +6,7 @@ Honest staged R&D for named large model-on-angel (software) and G84+open-FW DMA 
 |-----|------|
 | [HVVRAM-ARCHITECTURE.md](./HVVRAM-ARCHITECTURE.md) | **Stage map** 0→4 (software → soft domains → FW → DMA → SO silicon) |
 | [LAYER.md](./LAYER.md) | Stage 0 ship-today mmap/swap/spill |
+| [PAGER.md](./PAGER.md) | ggml-sm11 HVVRAM pager, resident cache, and MUL_MAT stream-ahead |
 | [FIRMWARE-PLAN.md](./FIRMWARE-PLAN.md) | **Custom SSD FW** requirements (still required; not shipped) |
 | [DESCRIPTOR-FORMAT.md](./DESCRIPTOR-FORMAT.md) | `nvgpu_dma_desc` + CDC notes |
 | [G84-BRIDGE.md](./G84-BRIDGE.md) | Compile/bridge plan + sm11 |

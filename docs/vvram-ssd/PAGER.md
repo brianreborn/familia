@@ -78,6 +78,7 @@ DEBUG builds (`NDEBUG` unset) account guard pages and one guard row after each t
 3. Each staged tile: **`NVSO_TILE_PIN`** wires the host pages, then **`NVGPU_DMA_POST`** records the H2D descriptor.
 4. **Soft kmod today:** pin keeps pages resident; DMA post sets `NVSO_POST_SOFT`; **physical copy** is CUDA H2D. Then **`NVSO_TILE_UNPIN`**.
 5. PTX runs on the resident span or the GPU arena (`SM11_ARENA_MIB`, default 192). Host-backed `MUL_MAT`, `GET_ROWS`, and the other DFlash2 ops stage only the bytes they touch.
+6. **Stream-ahead.** G84 cannot hold LFM3 weights in ~255 MiB. The resident cache keeps spans that fit and are reused. The next host MUL_MAT weight is predicted from graph order and the locked decode sequence, then copied into a one-weight ahead slot (`SM11_STREAM_AHEAD_MIB`, default 16) before that MUL_MAT runs. `SM11_PAGER_PREFETCH` only `__builtin_prefetch`es the next host tile of the same op. Copies remain synchronous `cuMemcpyHtoD`. Disable the predictor with `SM11_STREAM_AHEAD=0`.
 
 Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 
@@ -89,6 +90,8 @@ Pager counters (stderr on `SM11_PAGER_STATS=1` or `GGML_SM11_PAGER_STATS=1`):
 | `resident_hits` | Touched spans already in the GPU cache |
 | `cache_used` | Bytes currently held for touched spans |
 | `stall_ms` | Host/SSD wait before copy |
+| `ahead_ops` | Predicted weights copied into the ahead slot |
+| `ahead_hits` | MUL_MAT used the ahead slot because the resident cache missed |
 
 Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`).
 
@@ -102,9 +105,11 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | `SM11_HVVVRAM` | `1` | Hybrid HVVRAM mapping and staged ops when a span is not device-resident |
 | `SM11_HVVVRAM_MAP` | `hybrid` | `hybrid`, `device`, or `host` |
 | `SM11_HVVVRAM_CACHE_MIB` | `64` | GPU cache of touched host spans |
+| `SM11_STREAM_AHEAD` | on | Predict and stage the next host MUL_MAT weight. `0` disables. |
+| `SM11_STREAM_AHEAD_MIB` | `16` | One-weight ahead slot. `0` leaves host `WILLNEED` only. Fleet arena is 32 MiB so this slot plus the 64 MiB cache still fit G84. |
 | `SM11_VRAM_RESERVE_MIB` | `16` | Free VRAM kept for compute when deciding a device mapping |
-| `SM11_ARENA_MIB` | `192` | GPU arena size |
-| `SM11_PAGER_PREFETCH` | `1` | `__builtin_prefetch` on next host tile |
+| `SM11_ARENA_MIB` | `192` | GPU arena size. `nv-sglrun-env.sh` defaults fleet G84 to **32**. |
+| `SM11_PAGER_PREFETCH` | `1` | `__builtin_prefetch` on next host tile of the same op |
 | `SM11_PAGER_TIMING_PAD` | `0` | Research timing pad |
 | `SM11_PAGER_STATS` | `0` | Userspace pager stats at exit |
 
@@ -121,6 +126,7 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | nvso performs real GPU↔SSD DMA | **No** — Stage 1 soft only; `NVSO_POST_SOFT` |
 | Stage 0 mmap works without nvso | **Yes** — LAYER / named large model |
 | Live angel `kldload` recorded in repo | **No** — build note `c3d9834`; host round-trip still operator-verified |
+| Graph stream-ahead of the next MUL_MAT weight | **In tree, not yet scored** — rebuilt 2026-12-24; greedy and unprofiled 768 benches are the next pass |
 
 ## Latency variation, emergent behavior, and timing side-channels
 
@@ -130,4 +136,6 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 
 - [HVVRAM-ARCHITECTURE.md](./HVVRAM-ARCHITECTURE.md) — stages 0–4
 - [G84-BRIDGE.md](./G84-BRIDGE.md) — nvso ↔ sm11_shim
+- [GGML_SM11_REQUIREMENTS.md](../perf/GGML_SM11_REQUIREMENTS.md) — official SM11/HVVRAM contract
+- [SM11-TUNING.md](../perf/SM11-TUNING.md) — measurements
 - `gpu-legacy/nvso/README.md` — build, smoke, evidence split
