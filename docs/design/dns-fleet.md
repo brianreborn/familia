@@ -25,6 +25,7 @@ Never point the **only** system nameserver at NSD without a recursive/stub path�
 | **`familia dns emit`** | Print zone file |
 | **`familia dns nsd`** / **`familia dns hub-local`** | Hub: NSD (+ resolved on same host) |
 | **`familia dns resolved`** | Linux: systemd-resolved drop-in only |
+| **`familia dns client`** | This host: local-unbound, resolved, or Termux client path |
 
 Lower level:
 
@@ -40,13 +41,16 @@ Global flags (`--graph`, …) may appear before or after the subcommand.
 | Script | Purpose |
 |--------|---------|
 | **`install/lib/dns-hub-root.sh`** | Hub: NSD on `dns.authoritative_addr` + **systemd-resolved** |
-| **`install/lib/dns-client-unbound.sh`** | Client: **FreeBSD local-unbound** forward-zone → hub |
+| **`install/lib/dns-client-local.sh`** | Client dispatcher: local-unbound, systemd-resolved, or Termux |
+| **`install/lib/dns-client-unbound.sh`** | Client: **local-unbound** forward-zone → hub; `domain-insecure` for the unsigned zone |
 | **`install/lib/dns-hub-firewall.sh`** | Hub: open LAN → hub `:53` (UFW/iptables) |
 | **`install/lib/dns-hub-local.sh`** | Hub: `nsd-familia.sh` + `resolved-familia.sh` (incremental) |
 | **`install/lib/dns-hub-local-apply-generated.sh`** | Apply pre-generated `generated/dns-install/*` |
 | **`install/lib/dns-client-firewall-check.sh`** | Client: PF/sysctl + drill checks to hub |
 
 Templates: `config/dns/*.template`. Emitter: `scripts/emit_dns_zone.py`.
+
+**Advisory LAN names:** `config/dns/advisory-hosts.yaml` supplies graph host keys and `dns.authoritative_addr` when `hosts.local.yaml` omits them. Overlay values always win. The unsigned zone needs Unbound `domain-insecure` or local validation SERVFAILs. Regenerate hub zone after edits: `familia dns emit` / `sudo sh install/lib/dns-hub-local-apply-generated.sh` on the NSD host. Client: `sudo sh install/lib/dns-client-local.sh`.
 
 ## Practical default
 

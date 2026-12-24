@@ -1,0 +1,24 @@
+# Advisory LAN inputs for NSD zone emission and client hub discovery.
+# Familia routing still uses hosts.local.yaml overlay literals (#104); this file
+# fills graph host keys when a machine overlay omits addrs or dns.authoritative_addr.
+# Overlay values always win. See docs/design/dns-fleet.md.
+dns:
+  zone: familia
+  authoritative_addr: 192.168.4.29
+  soa_host: miryam
+  ns_hosts: [miryam]
+  kdc_hosts: [miryam]
+  upstream_dns: 192.168.4.1
+hosts:
+  miryam:
+    addr: 192.168.4.29
+  angel:
+    addr: 192.168.4.25
+  box:
+    addr: 192.168.4.41
+  galaxy1:
+    addr: 192.168.4.40
+  galaxy2:
+    addr: 192.168.4.20
+  note9:
+    addr: 192.168.4.24

@@ -169,5 +169,6 @@ dns emit|dns.emit
 dns nsd|dns.nsd
 dns resolved|dns.resolved
 dns hub-local|dns.hub-local
+dns client|dns.client
 dns status|dns.status
-dns|raw|PY scripts/emit_dns_zone.py status|||fleet DNS (*.familia): familia dns status | dns apply | dns emit | sudo dns nsd — docs/design/dns-fleet.md
+dns|raw|PY scripts/emit_dns_zone.py status|||fleet DNS (*.familia): familia dns status | dns apply | dns emit | sudo dns client | sudo dns nsd — docs/design/dns-fleet.md

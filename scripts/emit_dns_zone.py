@@ -24,6 +24,7 @@ import hosts_overlay as ho  # noqa: E402
 DEFAULT_ZONE = "familia"
 DNS_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", re.I)
 CONFIG_DNS = ROOT / "config" / "dns"
+ADVISORY_HOSTS_PATH = CONFIG_DNS / "advisory-hosts.yaml"
 
 
 def normalize_zone(name: str | None) -> str:
@@ -437,6 +438,46 @@ def normalize_cli_argv(argv: list[str] | None) -> list[str]:
     return pre + moved + [sub] + rest
 
 
+def merge_advisory_dns_hosts(overlay: dict | None) -> dict:
+    """Fill overlay host addrs from config/dns/advisory-hosts.yaml when not set locally."""
+    out = dict(overlay or {})
+    if not ADVISORY_HOSTS_PATH.is_file():
+        return out
+    try:
+        import yaml
+    except ImportError:
+        return out
+    try:
+        data = yaml.safe_load(ADVISORY_HOSTS_PATH.read_text(encoding="utf-8")) or {}
+    except OSError:
+        return out
+    if not isinstance(data, dict):
+        return out
+    adv = data.get("hosts")
+    if not isinstance(adv, dict):
+        return out
+    out_hosts = dict(out.get("hosts") or {})
+    for name, spec in adv.items():
+        if not isinstance(spec, dict):
+            continue
+        cur = dict(out_hosts.get(name) or {})
+        if spec.get("addr") and not cur.get("addr"):
+            cur["addr"] = spec["addr"]
+        if spec.get("addrs") and not cur.get("addrs"):
+            cur["addrs"] = spec["addrs"]
+        if cur:
+            out_hosts[name] = cur
+    out["hosts"] = out_hosts
+    adv_dns = data.get("dns")
+    if isinstance(adv_dns, dict):
+        out_dns = dict(out.get("dns") or {})
+        for key, val in adv_dns.items():
+            if key not in out_dns and val is not None:
+                out_dns[key] = val
+        out["dns"] = out_dns
+    return out
+
+
 def user_dns_dir(environ=None) -> Path:
     env = environ if environ is not None else os.environ
     base = env.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
@@ -658,8 +699,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(normalize_cli_argv(raw_argv))
     cmd = args.cmd or "zone"
 
-    overlay = ho.load_overlay(graph_path=args.graph)
-    graph = ho.load_graph_with_overlay(args.graph, apply_overlay=True)
+    overlay = merge_advisory_dns_hosts(ho.load_overlay(graph_path=args.graph))
+    graph = ho.load_graph_with_overlay(args.graph, apply_overlay=False)
+    ho.merge_connection_overlay(graph, overlay=overlay, graph_path=args.graph)
 
     zone_kw = dict(
         graph=graph,

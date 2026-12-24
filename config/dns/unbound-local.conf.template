@@ -1,4 +1,4 @@
-# familia — local Unbound (stub internal zone → NSD hub, forward the rest)
+# familia — local Unbound (forward internal zone → NSD hub, forward the rest)
 # Install: copy to /etc/unbound/conf.d/familia.conf or include from unbound.conf
 # Regenerate: python3 scripts/emit_dns_zone.py unbound --graph graph.yaml
 #
@@ -13,10 +13,12 @@ server:
     hide-version: yes
     harden-glue: yes
     harden-dnssec-stripped: yes
+    private-domain: "@ZONE_DOT@"
+    domain-insecure: "@ZONE_DOT@"
 
-stub-zone:
+forward-zone:
     name: "@ZONE_DOT@"
-    stub-addr: @NSD_ADDR@
+    forward-addr: @NSD_ADDR@
 
 forward-zone:
     name: "."

@@ -86,6 +86,10 @@ mkdir -p "$GEN"
 "$PYTHON" "$CHECKOUT/scripts/emit_dns_zone.py" --graph "$GRAPH" nsd-conf \
   --listen "$HUB_IP" --zonefile "$ZONE_FILE" >"$GEN/familia-nsd.conf"
 "$PYTHON" "$CHECKOUT/scripts/emit_dns_zone.py" --graph "$GRAPH" resolved >"$GEN/familia-resolved.conf"
+grep -q 'ip-address:' "$GEN/familia-nsd.conf" || {
+  echo "nsd-conf missing ip-address; not installing" >&2
+  exit 1
+}
 
 echo "Generated (review):"
 echo "  $GEN/familia.zone"

@@ -79,12 +79,55 @@ def test_hosts_fragment(mini_graph):
     assert "10.0.0.9\tmiryam.familia miryam" in text
 
 
+def test_advisory_hosts_fill_zone_without_overlay_addr(tmp_path, monkeypatch):
+    graph_path = tmp_path / "graph.yaml"
+    graph_path.write_text(
+        textwrap.dedent("""\
+            version: 2
+            hosts:
+              galaxy1:
+                kind: phone
+                measured: false
+                gpus: null
+                addr: REPLACE_ME
+            meshes: {}
+        """),
+        encoding="utf-8",
+    )
+    adv = tmp_path / "advisory-hosts.yaml"
+    adv.write_text(
+        "hosts:\n  galaxy1:\n    addr: 192.168.4.40\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(edz, "ADVISORY_HOSTS_PATH", adv)
+    overlay = edz.merge_advisory_dns_hosts({"dns": {"zone": "familia", "authoritative_addr": "192.168.4.29"}})
+    graph = ho.load_graph_with_overlay(str(graph_path), apply_overlay=False)
+    ho.merge_connection_overlay(graph, overlay=overlay)
+    text = edz.emit_zone_text(graph, overlay, serial=2026122402)
+    assert "galaxy1\tIN\tA\t192.168.4.40" in text
+
+
+def test_advisory_dns_supplies_hub_without_overlay(tmp_path, monkeypatch):
+    adv = tmp_path / "advisory-hosts.yaml"
+    adv.write_text(
+        "dns:\n  authoritative_addr: 192.168.4.29\nhosts:\n  miryam:\n    addr: 192.168.4.29\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(edz, "ADVISORY_HOSTS_PATH", adv)
+    overlay = edz.merge_advisory_dns_hosts({})
+    cfg = edz.dns_config(overlay)
+    graph = {"hosts": {"miryam": {"addr": "REPLACE_ME"}}}
+    ho.merge_connection_overlay(graph, overlay=overlay)
+    assert edz.authoritative_hub_ip(cfg, graph, overlay) == "192.168.4.29"
+
+
 def test_unbound_template_substitution(mini_graph):
     graph, overlay = mini_graph
     text = edz.emit_unbound_local(graph, overlay)
-    assert "stub-addr: 10.0.0.53" in text
+    assert "forward-addr: 10.0.0.53" in text
     assert 'name: "familia."' in text
-    assert "forward-addr:" in text
+    assert "domain-insecure:" in text
+    assert "stub-addr" not in text
 
 
 def test_resolved_dropin(mini_graph):
@@ -100,6 +143,7 @@ def test_unbound_stub_forward_zone(mini_graph):
     assert 'name: "familia."' in text or "familia." in text
     assert "forward-addr: 10.0.0.53" in text
     assert "private-domain:" in text
+    assert "domain-insecure:" in text
     assert "stub-addr" not in text
 
 
