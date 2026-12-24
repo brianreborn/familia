@@ -63,10 +63,12 @@ else
   exit 1
 fi
 export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes
+export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
 sh install/termux/install.sh --yes --name $_host"
   if [ "$START" = 1 ]; then
     _body=$_body"
-DETACH_MODE=screen sh start.sh --host $_host --yes"
+export FAMILIA_SWAP_TIMEOUT=\${FAMILIA_SWAP_TIMEOUT:-600}
+DETACH_MODE=nohup sh start.sh --host $_host --yes --memory-usage-safety off"
   fi
   if [ "$DRY" = 1 ]; then
     say "[dry-run] ssh $_host <<'REMOTE'"; say "$_body"; say "REMOTE"

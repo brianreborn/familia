@@ -52,3 +52,18 @@ See [DECISION-MODEL.md](DECISION-MODEL.md) and [bench-decision/SUMMARY.md](bench
 ## nvso (FreeBSD research scaffold)
 
 See [nvso/README.md](nvso/README.md) and `docs/vvram-ssd/`. In-tree soft domain bookkeeping plus a userspace `nvsoctl -n` smoke. SandForce firmware and peer DMA are not in this path, and sm11 does not use it.
+
+## Angel (FreeBSD, ggml-sm11 + LFM3)
+
+Operator loop on **angel** (GeForce 8600 GT, `cuda-sm11-ptx` in `graph.yaml`):
+
+| Step | Command |
+|------|---------|
+| Env + `nv_sglrun` | `. gpu-legacy/scripts/nv-sglrun-env.sh && sm11_llama_env` |
+| Quick inventory | `sh gpu-legacy/scripts/sm11-status.sh` |
+| CUDA + LFM3 | `sh gpu-legacy/scripts/sm11-status.sh --probe --smoke` |
+| Rebuild backend | `JOBS=4 sh gpu-legacy/scripts/sm11-rebuild.sh ggml-sm11` |
+| Matrix bench | `CONFIGS=sm11_hvvram1_dflash2 sh gpu-legacy/scripts/lfm3-matrix-bench.sh` |
+| Full post-boot | `sh gpu-legacy/scripts/post-reboot-validate.sh` |
+
+Build tree: `code-bootstraps-llama.cpp/build-freebsd-amd64-sm11-b12977/`. Fork tracking: familia **#665**, llama.cpp `ggml-sm11` on `brianreborn/llama.cpp`.
