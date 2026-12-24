@@ -1,0 +1,3 @@
+# Installed by gpu-legacy/scripts/install-nvclock-gpu-ramp.sh (do not hand-edit paths).
+# Source template for visudo check; live file: /usr/local/etc/sudoers.d/nvclock-gpu-ramp
+green ALL=(root) NOPASSWD: /usr/local/sbin/nvclock-gpu-ramp

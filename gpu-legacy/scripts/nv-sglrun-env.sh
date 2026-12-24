@@ -75,28 +75,70 @@ sm11_llama_env() {
   # via SM11_CPU_OPS because that makes the scheduler unable to find a backend for
   # cache tensors on SM11 buffers.
   export SM11_CPU_OPS=${SM11_CPU_OPS:-}
+  # Per-op bisect (2026-12-24): partial -ngl default ~6 tok/s; SM11_GPU_OPS=1 ~same;
+  # only SSM_CONV ~12.5 tok/s on coding prompt vs ~14 CPU-only. Mandatory GET_ROWS/SET_ROWS/FILL stay on SM11.
+  # FAMILIA_SM11_GPU_OPS overrides fleet default; plain SM11_GPU_OPS in the shell is ignored
+  # so a stale SM11_GPU_OPS=1 in the login env does not defeat the bisect winner.
+  export SM11_GPU_OPS=${FAMILIA_SM11_GPU_OPS:-SSM_CONV}
+  # Keep named shortconv CONCAT/PAD/CONT/SSM_CONV on SM11 (set 0 to disable).
+  export SM11_SHORTCONV_PLACE=${SM11_SHORTCONV_PLACE:-1}
+  # CONCAT/PAD/CONT on the named shortconv island. Default off: COPY=1 after
+  # the resident PARAM fix recovered 5/6 but dropped coding median 16.53 → 13.46.
+  export SM11_SHORTCONV_COPY=${SM11_SHORTCONV_COPY:-0}
+}
+
+# Variable passthrough into the nv-sglrun executor.
+# NV_SGLRUN_ENV_GLOBS is a comma- or whitespace-separated list of shell globs.
+# Only currently set names that match a glob are re-exported with `env`.
+# Override example: NV_SGLRUN_ENV_GLOBS='SM11_* GGML_SM11_* MY_APP_*'
+: "${NV_SGLRUN_ENV_GLOBS:=SM11_* GGML_SM11_* GGML_BACKEND_PATH LD_LIBRARY_PATH FAMILIA_BACKEND NVSO_*}"
+
+nv_sglrun_squote() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+nv_sglrun_name_matches() {
+  _nv_name=$1
+  _nv_globs=$(printf '%s' "$NV_SGLRUN_ENV_GLOBS" | tr ',	' '  ')
+  _nv_noglob=0
+  case $- in
+    *f*) ;;
+    *) set -f; _nv_noglob=1 ;;
+  esac
+  for _nv_g in $_nv_globs; do
+    [ -n "$_nv_g" ] || continue
+    case $_nv_name in
+      $_nv_g)
+        [ "$_nv_noglob" = 1 ] && set +f
+        return 0
+        ;;
+    esac
+  done
+  [ "$_nv_noglob" = 1 ] && set +f
+  return 1
 }
 
 # Run a command under nv-sglrun. Do not LD_PRELOAD libc6-shim here: nv-sglrun already
 # execs c6-shim-env + LD_LIBMAP for glibc; a second preload breaks cuCtxCreate (driver OOM).
 nv_sglrun() {
-  _lc=${SM11_LIBCUDA:-/compat/linux/usr/lib64/libcuda.so.1}
-  "$NV_SGLRUN" env \
-    SM11_LIBCUDA="$_lc" \
-    SM11_PTX="${SM11_PTX:-}" \
-    SM11_CTX_FLAGS="${SM11_CTX_FLAGS:-4}" \
-    SM11_ARENA_MIB="${SM11_ARENA_MIB:-}" \
-    SM11_HVVVRAM="${SM11_HVVVRAM:-}" \
-    SM11_HVVVRAM_MAP="${SM11_HVVVRAM_MAP:-}" \
-    SM11_HVVVRAM_CACHE_MIB="${SM11_HVVVRAM_CACHE_MIB:-}" \
-    SM11_VRAM_RESERVE_MIB="${SM11_VRAM_RESERVE_MIB:-}" \
-    GGML_SM11_PROFILE="${GGML_SM11_PROFILE:-}" \
-    SM11_GPU_MULMAT="${SM11_GPU_MULMAT:-}" \
-    SM11_CPU_OPS="${SM11_CPU_OPS:-}" \
-    SM11_GPU_OPS="${SM11_GPU_OPS:-}" \
-    GGML_SM11_DEBUG_FALLBACK="${GGML_SM11_DEBUG_FALLBACK:-}" \
-    LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
-    GGML_BACKEND_PATH="${GGML_BACKEND_PATH:-}" \
-    FAMILIA_BACKEND="${FAMILIA_BACKEND:-}" \
-    "$@"
+  if [ -z "${SM11_LIBCUDA:-}" ]; then
+    export SM11_LIBCUDA=/compat/linux/usr/lib64/libcuda.so.1
+  fi
+  _nv_exports=
+  while IFS= read -r _nv_line; do
+    _nv_key=${_nv_line%%=*}
+    case $_nv_key in
+      ''|*[!A-Za-z0-9_]*) continue ;;
+    esac
+    nv_sglrun_name_matches "$_nv_key" || continue
+    eval "_nv_val=\${$_nv_key}"
+    _nv_exports="$_nv_exports $_nv_key=$(nv_sglrun_squote "$_nv_val")"
+  done <<EOF
+$(env)
+EOF
+  _nv_args=
+  for _nv_a in "$@"; do
+    _nv_args="$_nv_args $(nv_sglrun_squote "$_nv_a")"
+  done
+  eval "\"\$NV_SGLRUN\" env$_nv_exports$_nv_args"
 }
