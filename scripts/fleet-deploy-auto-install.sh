@@ -66,10 +66,12 @@ fi
 export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes
 export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
 export FAMILIA_ONESHOT_TIER=\${FAMILIA_ONESHOT_TIER:-phone}
-sh install/termux/install.sh --yes --name $_host"
+export FAMILIA_RESERVE_MIB=\${FAMILIA_RESERVE_MIB:-3072}
+sh install/termux/install.sh --yes --name $_host --force-host"
   if [ "$START" = 1 ]; then
     _body=$_body"
 export FAMILIA_SWAP_TIMEOUT=\${FAMILIA_SWAP_TIMEOUT:-600}
+python3 scripts/home_catalog.py models stop --apply 2>/dev/null || true
 DETACH_MODE=nohup sh start.sh --host $_host --yes --memory-usage-safety off"
   fi
   if [ "$DRY" = 1 ]; then
