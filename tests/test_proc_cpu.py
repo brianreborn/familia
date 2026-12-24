@@ -56,3 +56,20 @@ def test_latency_win_without_cpu_drop():
     assert score["latency_win"] is True
     assert score["cpu_win"] is False
     assert score["win"] == "latency"
+
+
+def test_host_nonidle_pct_from_stat_ticks():
+    s0 = (10000, 8000)
+    s1 = (11000, 8400)
+    assert proc_cpu.host_nonidle_pct(s0, s1) == 60.0
+
+
+def test_cpu_pct_idle_equiv_scales_with_outside_load():
+    assert proc_cpu.cpu_pct_idle_equiv(100.0, 50.0) == 200.0
+    assert proc_cpu.cpu_pct_idle_equiv(80.0, 0.0) == 80.0
+
+
+def test_host_contended_threshold():
+    assert proc_cpu.host_contended(load_1m=5.0, host_nonidle_pct=10.0, cpus=4)
+    assert not proc_cpu.host_contended(load_1m=1.0, host_nonidle_pct=10.0, cpus=4)
+    assert proc_cpu.host_contended(load_1m=1.0, host_nonidle_pct=55.0, cpus=4)

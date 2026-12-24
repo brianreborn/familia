@@ -1,0 +1,52 @@
+# Per-host graph tweaks (merged by scripts/generate_graph.py).
+# Tuned against inference-optimisation-skill: KV pool = parallel × ctx; one lever per change logged in
+# generated/inference-opt/<host>/PLAN.md
+
+galaxy1:
+  nodes:
+    handset-coder:
+      parallel: 2
+      ubatch: 64
+    handset-chat:
+      parallel: 2
+      ubatch: 64
+
+galaxy2:
+  nodes:
+    handset2-coder:
+      parallel: 2
+      ubatch: 64
+    handset2-chat:
+      parallel: 2
+      ubatch: 64
+
+miryam:
+  nodes:
+    coder:
+      parallel: 2
+      batch: 128
+      ubatch: 64
+    laptop-chat:
+      parallel: 2
+      batch: 128
+      ubatch: 64
+
+angel:
+  nodes:
+    freebsd-coder:
+      batch: 128
+      ubatch: 64
+      flash_attn: false
+      override_reasons:
+        ctx: 'Fleet serving context 128000; model card native 262144'
+    freebsd-chat:
+      # SM11_GPU_OPS=SSM_CONV default in gpu-legacy/scripts/nv-sglrun-env.sh (serve.sh sources it).
+      batch: 128
+      ubatch: 64
+      flash_attn: false
+      override_reasons:
+        ctx: 'Fleet serving context 128000; model card native 262144'
+    freebsd-vision:
+      ubatch: 64
+    freebsd-omni:
+      ubatch: 64

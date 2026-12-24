@@ -706,13 +706,13 @@ nodes:
     role: coder
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
-    parallel: 1
+    ctx: 65536
+    parallel: 2
     kv_type: f16
     flash_attn: true
     threads: 2
     batch: 256
-    ubatch: 128
+    ubatch: 64
     offload:
       backend: vulkan
       ngl: 99
@@ -736,7 +736,8 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+      ctx: 65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained
+        to 128000
     note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
       coding). DFlash2 sidecar attached.
   chat:
@@ -744,13 +745,13 @@ nodes:
     role: chat
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
-    parallel: 1
+    ctx: 65536
+    parallel: 2
     kv_type: f16
     flash_attn: true
     threads: 2
     batch: 256
-    ubatch: 128
+    ubatch: 64
     offload:
       backend: vulkan
       ngl: 99
@@ -772,7 +773,8 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+      ctx: 65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained
+        to 128000
       card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
         science, and other non-agentic turns
     note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
@@ -782,7 +784,7 @@ nodes:
     role: vision
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -816,7 +818,7 @@ nodes:
     role: omni
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -876,17 +878,17 @@ gateways:
     host: galaxy1
     port: 18080
 aliases:
+  coder:
+    node: coder
+    gateway: local
+  vision:
+    node: vision
+    gateway: local
   omni:
     node: omni
     gateway: local
   chat:
     node: chat
-    gateway: local
-  vision:
-    node: vision
-    gateway: local
-  coder:
-    node: coder
     gateway: local
   general:
     node: chat
@@ -899,7 +901,7 @@ agents:
     kind: hermes-agent
     host: galaxy1
     min_ctx: 64000
-    context_length: 128000
+    context_length: 32768
     aliases:
       main: coder
       auxiliary: coder
@@ -915,7 +917,7 @@ agents:
     kind: hermes-agent
     host: galaxy1
     min_ctx: 64000
-    context_length: 128000
+    context_length: 32768
     aliases:
       main: coder
       auxiliary: coder

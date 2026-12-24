@@ -373,6 +373,9 @@ def port_available(host, port):
 
 def check_phone_memory_headroom(graph, host, nodes, totals, mode):
     """Apply the optional live-memory margin before starting phone nodes."""
+    import phone_ctx
+    if phone_ctx.memory_marginal_ok() and mode == "on":
+        mode = "warn"
     host_info = graph["hosts"][host]
     if mode == "off" or not nodes or not (
         host_info.get("kind") == "phone" or str(host_info.get("os", "")).lower().startswith("android")

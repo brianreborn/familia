@@ -216,9 +216,15 @@ if [ "$_nvso_hybrid" = 1 ]; then
     case "${FAMILIA_BACKEND:-}" in sm11|cuda-sm11*|auto) _wrap_sm11=1 ;; esac
   fi
   if [ "$_wrap_sm11" = 1 ]; then
+    _sm11_env="$here/gpu-legacy/scripts/nv-sglrun-env.sh"
+    if [ -f "$_sm11_env" ]; then
+      # shellcheck source=/dev/null
+      . "$_sm11_env"
+      sm11_llama_env
+    fi
     if [ -z "${NV_SGLRUN:-}${FAMILIA_LLAMA_WRAPPER:-}" ] && command -v nv-sglrun >/dev/null 2>&1; then
       export FAMILIA_LLAMA_WRAPPER=nv-sglrun
-      say "hybrid SM11/CUDA: wrapping llama-server with nv-sglrun"
+      say "hybrid SM11/CUDA: wrapping llama-server with nv-sglrun (SM11_GPU_OPS=${SM11_GPU_OPS:-unset})"
     elif [ -n "${NV_SGLRUN:-}" ]; then
       export FAMILIA_LLAMA_WRAPPER="${NV_SGLRUN}"
     fi
@@ -398,8 +404,15 @@ _srv_pid=
 _aug_pid=
 [ "$rc" -eq 0 ] && exit 0
 # Retry on the CPU only for a Vulkan failure of a GPU launch that was not stopped by a signal.
+# miryam throughput trials: FAMILIA_MIRYAM_GPU_STRICT=1 refuses the silent CPU fallback.
+_miryam_strict=0
+case "${FAMILIA_MIRYAM_GPU_STRICT:-0}" in 1|yes|true|True) _miryam_strict=1 ;; esac
 if [ "${ngl:-0}" -gt 0 ] && [ "$rc" -lt 128 ] && \
    grep -q -i -E -e 'ggml_vulkan: *(error|fail)|vk::[A-Za-z]*error|VK_ERROR_|failed to (initiali[sz]e|create).*vulkan|vulkan.*unsupported device' "$log"; then
+  if [ "$_miryam_strict" = 1 ]; then
+    say "Vulkan launch failed (exit $rc, $log); FAMILIA_MIRYAM_GPU_STRICT=1 — not falling back to CPU"
+    exit "$rc"
+  fi
   say "Vulkan launch failed (exit $rc, $log); retrying on the CPU with -ngl 0 and Vulkan hidden"
   export GGML_VK_VISIBLE_DEVICES=
   case "$log" in /*) say "logs: $log.cpu" ;; *) say "logs: $PWD/$log.cpu" ;; esac

@@ -30,6 +30,7 @@ skills.list|Skills|List every skill with its license and status|PY scripts/skill
 skills.show|Skills|Show one skill: license, where it lives, what it adds|PY scripts/skills.py show {SKILL:skill id, e.g. green-probe}|||python scripts\skills.py show {SKILL:skill id, e.g. green-probe}
 skills.vendor|Skills|Bring a survey skill into green-zkillz|PY scripts/skills.py vendor {SKILL:skill id}|||python scripts\skills.py vendor {SKILL:skill id}
 skills.validate|Skills|Check the skills catalog and the skills in graph.yaml|PY scripts/skills.py validate|||python scripts\skills.py validate
+reach.install|Reach tools (Agent-Reach)|Download Agent-Reach pin only when not on PATH; wire MCP config|PY scripts/mcp_ondemand.py install agent-reach|||python scripts\mcp_ondemand.py install agent-reach
 reach.status|Reach tools (Agent-Reach)|Agent-Reach: pin checkout, CLI, which agents are opted in|PY scripts/agent_reach.py status|||python scripts\agent_reach.py status
 reach.enable|Reach tools (Agent-Reach)|Opt an agent into Agent-Reach (writes reaches: in graph.yaml)|PY scripts/agent_reach.py enable --agent {AGENT:agent name [hermes]}|lic||python scripts\agent_reach.py enable --agent {AGENT:agent name [hermes]}
 reach.disable|Reach tools (Agent-Reach)|Remove an agent from Agent-Reach|PY scripts/agent_reach.py disable --agent {AGENT:agent name [hermes]}|||python scripts\agent_reach.py disable --agent {AGENT:agent name [hermes]}

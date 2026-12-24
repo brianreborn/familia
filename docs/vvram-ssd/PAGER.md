@@ -126,7 +126,7 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | nvso performs real GPU↔SSD DMA | **No** — Stage 1 soft only; `NVSO_POST_SOFT` |
 | Stage 0 mmap works without nvso | **Yes** — LAYER / named large model |
 | Live angel `kldload` recorded in repo | **No** — build note `c3d9834`; host round-trip still operator-verified |
-| Graph stream-ahead of the next MUL_MAT weight | **In tree, not yet scored** — rebuilt 2026-12-24; greedy and unprofiled 768 benches are the next pass |
+| Graph stream-ahead of the next MUL_MAT weight | **Scored 2026-12-24 (`dfeb10d`)** — unprofiled 768 **13.98** vs CPU **15.07** tok/s (5/6); greedy text ≠ CPU (SM11-R020); `SM11_GPU_MULMAT=1` run **`ahead_ops=0`** — see SM11-TUNING.md |
 
 ## Latency variation, emergent behavior, and timing side-channels
 

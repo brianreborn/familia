@@ -190,7 +190,7 @@ hosts:
     cpu: Samsung Exynos s5e8865 (SM-A576U)
     threads: 3
     ram_mib: 7430
-    reserve_ram_mib: 5120
+    reserve_ram_mib: 3072
     gpus:
     - vendor: samsung
       model: Samsung Xclipse 550
@@ -203,8 +203,9 @@ hosts:
       notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
         profile.
     notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
-      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
-      phone7. Prefer galaxy1 in new docs/scope allowlists.'
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072
+      keeps ~4.3 GiB for one swapped primary + OS; companions are on-demand (router
+      swap). Legacy measured key: phone7. Prefer galaxy1 in new docs/scope allowlists.'
   galaxy2:
     host_id: galaxy2-bd0351ec
     kind: phone
@@ -213,7 +214,7 @@ hosts:
     cpu: Samsung Exynos s5e8865 (SM-A576U)
     threads: 3
     ram_mib: 7430
-    reserve_ram_mib: 5120
+    reserve_ram_mib: 3072
     gpus:
     - vendor: samsung
       model: Samsung Xclipse 550
@@ -226,8 +227,9 @@ hosts:
       notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
         profile.
     notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
-      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
-      phone8. Prefer galaxy2 in new docs/scope allowlists.'
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072
+      keeps ~4.3 GiB for one swapped primary + OS; companions are on-demand (router
+      swap). Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.'
   box:
     host_id: box-06f5df8d
     kind: desktop
@@ -705,12 +707,12 @@ nodes:
     host: miryam
     runtime: llama-b13450-linux-vulkan
     ctx: 128000
-    parallel: 1
+    parallel: 2
     kv_type: f16
     flash_attn: true
     threads: 2
-    batch: 256
-    ubatch: 128
+    batch: 128
+    ubatch: 64
     offload:
       backend: vulkan
       ngl: 99
@@ -730,8 +732,6 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
-    override_reasons:
-      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
     note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
       coding). DFlash2 sidecar attached.
   chat:
@@ -740,12 +740,12 @@ nodes:
     host: miryam
     runtime: llama-b13450-linux-vulkan
     ctx: 128000
-    parallel: 1
+    parallel: 2
     kv_type: f16
     flash_attn: true
     threads: 2
-    batch: 256
-    ubatch: 128
+    batch: 128
+    ubatch: 64
     offload:
       backend: vulkan
       ngl: 99
@@ -764,7 +764,6 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
       card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
         science, and other non-agentic turns
     note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
@@ -917,8 +916,8 @@ gateways:
     host: miryam
     port: 9931
 aliases:
-  vision:
-    node: vision
+  guardian:
+    node: guardian
     gateway: roomz
   coder:
     node: coder
@@ -929,8 +928,8 @@ aliases:
   omni:
     node: omni
     gateway: roomz
-  guardian:
-    node: guardian
+  vision:
+    node: vision
     gateway: roomz
   general:
     node: chat
@@ -943,7 +942,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000
-    context_length: 128000
+    context_length: 64000
     aliases:
       main: coder
       auxiliary: coder
@@ -959,7 +958,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000
-    context_length: 128000
+    context_length: 64000
     aliases:
       main: coder
       auxiliary: coder

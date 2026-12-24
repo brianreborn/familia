@@ -176,6 +176,7 @@ skills.list|tools|List every skill with its license and status|item:skills.list
 skills.show|tools|Show one skill: license, where it lives, what it adds|item:skills.show
 skills.vendor|tools|Bring a survey skill into green-zkillz|item:skills.vendor
 skills.validate|tools|Check the skills catalog and the skills in graph.yaml|item:skills.validate
+reach.install|mcp|Agent-Reach on demand (skip download if on PATH)|item:reach.install
 reach.status|tools|Agent-Reach: pin checkout, CLI, which agents are opted in|item:reach.status
 reach.enable|tools|Opt an agent into Agent-Reach (writes reaches: in graph.yaml)|item:reach.enable
 reach.disable|tools|Remove an agent from Agent-Reach|item:reach.disable

@@ -12,6 +12,7 @@ usage:
   scripts/agent_reach.py disable --agent NAME [--dry-run]
   scripts/agent_reach.py link --agent NAME [--home DIR] [--dry-run]
   scripts/agent_reach.py mcp-example
+  scripts/agent_reach.py install [--dry-run]   on-demand pin sync (skipped if checkout exists)
 """
 import argparse
 import json
@@ -65,6 +66,39 @@ def skill_dir(checkout=None):
 
 def cli_on_path():
     return shutil.which("agent-reach")
+
+
+def ensure_pin_checkout(dry=False):
+    """Sync the agent-reach pin only when nothing is on PATH and no checkout exists."""
+    if pin_checkout() or cli_on_path():
+        return pin_checkout() or ROOT
+    if dry:
+        say("[dry-run] would run: python3 scripts/sync_pins.py --pin agent-reach")
+        return None
+    import subprocess
+    r = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "sync_pins.py"), "--pin", PIN_NAME, "--root", ROOT],
+        cwd=ROOT,
+    )
+    if r.returncode:
+        die("pin sync failed (see above)")
+    c = pin_checkout()
+    if not c:
+        die("agent-reach pin missing after sync")
+    return c
+
+
+def cmd_install(dry):
+    if pin_checkout() or cli_on_path():
+        say("agent-reach already available; no download")
+        if pin_checkout():
+            say("checkout: %s" % pin_checkout())
+        if cli_on_path():
+            say("PATH: %s" % cli_on_path())
+        return 0
+    ensure_pin_checkout(dry=dry)
+    say("pin checkout: %s" % (pin_checkout() or "missing"))
+    return 0 if pin_checkout() else 1
 
 
 def reaches_for(g, agent=None):
@@ -365,6 +399,9 @@ def main(argv=None):
 
     sub.add_parser("mcp-example", help="print mcpServers JSON for llama UI / code-bootstraps")
 
+    p = sub.add_parser("install", help="fetch pin checkout when not already on PATH")
+    p.add_argument("--dry-run", action="store_true")
+
     a = ap.parse_args(argv)
     g = load_graph(a.graph) if a.cmd != "mcp-example" else {}
     if a.graph:
@@ -376,7 +413,11 @@ def main(argv=None):
     if a.cmd == "disable":
         return cmd_disable(g, a.agent, a.dry_run)
     if a.cmd == "link":
+        if not a.dry_run:
+            ensure_pin_checkout(dry=False)
         return cmd_link(g, a.agent, a.home, a.dry_run)
+    if a.cmd == "install":
+        return cmd_install(a.dry_run)
     if a.cmd == "mcp-example":
         return cmd_mcp_example()
     die(f"unknown command {a.cmd}", 2)

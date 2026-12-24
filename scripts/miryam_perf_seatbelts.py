@@ -10,7 +10,10 @@ Win empty-env / serve.ps1 is out of scope this cut.
 """
 from __future__ import annotations
 
+import glob
 import os
+import re
+import subprocess
 from typing import List, Optional, Tuple
 import argparse
 import json
@@ -84,6 +87,146 @@ def node_wants_cpu(graph, name: str) -> bool:
     if off.get("backend") == "cpu" and (ngl is None or ngl == 0):
         return True
     return False
+
+
+def node_wants_gpu(graph, name: str) -> bool:
+    """Vulkan/GPU path when host offload requests layers (typical miryam coder nodes)."""
+    if node_wants_cpu(graph, name):
+        return False
+    n = graph["nodes"][name]
+    off = n.get("offload") or {}
+    if int(off.get("ngl") or 0) > 0:
+        return True
+    return str(off.get("backend") or "").lower() == "vulkan"
+
+
+def _familia_roots(graph) -> List[str]:
+    root = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
+    if os.path.basename(root) == "generated":
+        root = os.path.dirname(root)
+    out: List[str] = []
+    for r in (
+        root,
+        os.path.expanduser("~/familia"),
+        os.path.expanduser("~/brianreborn/familia-0.6.0/src/familia"),
+    ):
+        if r and os.path.isdir(r) and r not in out:
+            out.append(r)
+    return out
+
+
+_BUILD_NUM_RE = re.compile(r"b(\d+)")
+
+
+def _vulkan_bin_score(path: str) -> int:
+    """Higher is better: native amd64 build, higher build id, Vulkan libs present."""
+    p = os.path.normpath(path).replace("\\", "/").lower()
+    score = 0
+    if "build-linux-x86_64-vulkan" in p or "build-linux-amd64-vulkan" in p:
+        score += 200
+    if "linux-x64-vulkan" in p:
+        score += 80
+    if os.path.isfile(path):
+        score += 40
+    m = _BUILD_NUM_RE.search(p)
+    if m:
+        score += min(int(m.group(1)) // 1000, 500)
+    bindir = os.path.dirname(path)
+    if os.path.isdir(bindir):
+        for name in os.listdir(bindir):
+            if name.startswith("libggml-vulkan"):
+                score += 100
+                break
+    return score
+
+
+def vulkan_backend_present(bin_path: str) -> bool:
+    if not bin_path or not os.path.isfile(bin_path):
+        return False
+    bindir = os.path.dirname(bin_path)
+    if os.path.isdir(bindir):
+        for name in os.listdir(bindir):
+            if name.startswith("libggml-vulkan"):
+                return True
+    try:
+        out = subprocess.run(
+            [bin_path, "--list-devices"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        txt = (out.stdout or "") + (out.stderr or "")
+        return bool(re.search(r"vulkan|intel.*graphics|hd\s*graphics", txt, re.I))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def discover_vulkan_bins(graph) -> List[str]:
+    found: List[str] = []
+    for root in _familia_roots(graph):
+        patterns = [
+            os.path.join(root, "code-bootstraps-llama.cpp/build-linux-x86_64-vulkan-*/bin/llama-server"),
+            os.path.join(root, "code-bootstraps-llama.cpp/build-linux-amd64-vulkan-*/bin/llama-server"),
+            os.path.join(root, "code-bootstraps-llama.cpp/bin/llama-b*-linux-x64-vulkan/llama-server"),
+        ]
+        for pat in patterns:
+            for p in glob.glob(pat):
+                if os.path.isfile(p) and p not in found:
+                    found.append(p)
+    return sorted(found, key=_vulkan_bin_score, reverse=True)
+
+
+def prefer_vulkan_runtime_bin(graph, name: str, bin_path: str) -> Tuple[str, List[str]]:
+    """On miryam GPU nodes, pick a Vulkan llama-server (native build over stale CPU packs)."""
+    notes: List[str] = []
+    n = graph["nodes"][name]
+    if n.get("host") != "miryam" or not node_wants_gpu(graph, name):
+        return bin_path, notes
+    if os.environ.get("FAMILIA_MIRYAM_GPU", "1").strip() in ("0", "false", "False", "no"):
+        notes.append(f"nodes.{name}: FAMILIA_MIRYAM_GPU=0; keeping runtime {bin_path!r}")
+        return bin_path, notes
+
+    candidates: List[str] = []
+    if bin_path and bin_is_vulkan_pack(bin_path) and os.path.isfile(bin_path):
+        candidates.append(bin_path)
+    for p in discover_vulkan_bins(graph):
+        if p not in candidates:
+            candidates.append(p)
+    working = [p for p in candidates if vulkan_backend_present(p)]
+    if not working:
+        working = [p for p in candidates if os.path.isfile(p)]
+    if not working:
+        notes.append(
+            f"nodes.{name}: miryam GPU node but no Vulkan llama-server on disk; "
+            "run GPU=vulkan BUILD=1 sh code-bootstraps-llama.cpp/scripts/build-linux.sh"
+        )
+        return bin_path, notes
+    best = max(working, key=_vulkan_bin_score)
+    if best != bin_path:
+        notes.append(f"nodes.{name}: miryam GPU auto-select {best} (was {bin_path})")
+    elif not bin_is_vulkan_pack(bin_path):
+        notes.append(f"nodes.{name}: miryam GPU auto-select {best} (replaced non-Vulkan pack)")
+    return best, notes
+
+
+def ensure_gpu_ngl_argv(argv: List[str], graph, name: str) -> List[str]:
+    """Force -ngl 99 when the graph wants GPU but argv still has 0 (stale manual graph)."""
+    if not node_wants_gpu(graph, name):
+        return list(argv)
+    flags = ("-ngl", "--n-gpu-layers", "--gpu-layers")
+    out = list(argv)
+    for i, tok in enumerate(out[:-1]):
+        if tok in flags:
+            try:
+                if int(out[i + 1]) == 0:
+                    out[i + 1] = "99"
+            except ValueError:
+                pass
+            return out
+    if len(out) > 1:
+        return [out[0], "-ngl", "99", *out[1:]]
+    return out
 
 
 def prefer_cpu_runtime_bin(graph, name: str) -> Tuple[str, Optional[str], List[str]]:
@@ -394,7 +537,26 @@ def main(argv: Optional[List[str]] = None) -> int:
     chk = sub.add_parser("check-skew", help="first refuse_soname_skew (exit 1 if refused)")
     chk.add_argument("--bin", required=True)
 
+    probe = sub.add_parser("probe", help="list Vulkan llama-server candidates (miryam GPU auto-select)")
+    probe.add_argument("--graph", default="graph.yaml")
+
     a = ap.parse_args(argv)
+    if a.cmd == "probe":
+        import validate_graph as vg
+
+        g = vg.load(a.graph)
+        g["_path"] = os.path.abspath(a.graph)
+        rows = []
+        for p in discover_vulkan_bins(g):
+            rows.append(
+                {
+                    "path": p,
+                    "score": _vulkan_bin_score(p),
+                    "vulkan_ok": vulkan_backend_present(p),
+                }
+            )
+        print(json.dumps(rows, indent=2, sort_keys=True))
+        return 0
     if a.cmd == "capture":
         fp = capture_spawn_fingerprint(a.bin)
         print(json.dumps(fp, sort_keys=True))

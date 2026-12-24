@@ -25,8 +25,9 @@ Usage:
     --channel bleeding|stable   release channel (default bleeding = unchanged; FAMILIA_CHANNEL)
     --stable-days N             stable: most stable release of the last N days, 1..365 (default 30)
                                 (docs/release-channels.md; resolver: scripts/channel.py)
-Preliminary stock (owned by this script): OS packages via install/deps.sh when anything
-base is missing, and Charm gum into ~/.local/bin via scripts/install-gum.sh (no sudo; soft-fail).
+Bare minimum before checkout: git on PATH (see install/bootstrap.sh). After clone,
+preliminary stock is installed via install/deps.sh (AUTO_DEPS=1 on desktop; Termux
+installs pkg packages automatically with --yes). Charm gum → ~/.local/bin (soft-fail).
 llama.cpp is prebuilt-first: an existing build is reused, else the sha256-checked b12977 release
 binary for this OS/arch; it builds from source only when none fits (FreeBSD, Termux) or BUILD=1.
 Example:
@@ -68,31 +69,19 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-# Preflight before anything changes: tools, locale, disk, memory (install/lib/preflight.sh).
-# The downloaded single-file installer has no install/lib beside it: then the same checks
-# run from the checkout right after it is cloned or updated.
+# Preflight after checkout: full tool list, locale, disk, memory (install/lib/preflight.sh).
 run_preflight() {
   # shellcheck disable=SC1091
   . "$1/preflight.sh"
   if ! preflight "$PREFIX"; then
-    [ "$DRY" = 1 ] && die "[dry-run] preflight failed (see above); a real run would stop here"
     die "preflight failed (see above); stopped before starting anything"
   fi
-  # A llama-server already on PATH must not be a known-bad build (1.0.0 hangs on the first request).
   if [ -f "$1/llama-runtime.sh" ]; then
     # shellcheck disable=SC1091
     . "$1/llama-runtime.sh"
     llama_runtime_check || die "the llama-server on PATH is refused (see above); stopped before starting anything"
   fi
-  PREFLIGHT_DONE=1
 }
-PREFLIGHT_DONE=0
-_pf_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
-if [ -f "$_pf_lib/preflight.sh" ]; then
-  run_preflight "$_pf_lib"
-elif [ "$DRY" = 1 ] && [ -f "$PREFIX/install/lib/preflight.sh" ]; then
-  run_preflight "$PREFIX/install/lib"
-fi
 
 # Release channel: strict allowlist and a plain 1..365 integer (scripts/channel.py re-validates).
 case "${FAMILIA_CHANNEL:-bleeding}" in bleeding|stable) ;; *) die "invalid --channel (use bleeding or stable)" ;; esac
@@ -120,7 +109,7 @@ if [ "$DRY" = 1 ]; then
   exit 0
 fi
 
-command -v git >/dev/null 2>&1 || die "git is required. Install it then re-run (Linux: sudo apt install git; Termux: pkg install git; after checkout: sh install/deps.sh --install). See docs/safe-mode-bootstrap.md."
+command -v git >/dev/null 2>&1 || die "git is required. Install git, then re-run, or use: sh install/bootstrap.sh (git-only). See docs/safe-mode-bootstrap.md."
 if [ -n "$BRANCH" ]; then
   git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || die "invalid branch name: $BRANCH"
 fi
@@ -183,42 +172,14 @@ else
   fi
 fi
 
-if [ "$PREFLIGHT_DONE" = 0 ] && [ -f "$PREFIX/install/lib/preflight.sh" ]; then
+if [ -f "$PREFIX/install/lib/preflight.sh" ]; then
   run_preflight "$PREFIX/install/lib"
 fi
 
-# Preliminary stock (owned here — small and trivial): OS packages + Charm gum.
-# install/deps.sh and scripts/install-gum.sh are the helpers; this script triggers them
-# whenever anything in the base stock is missing (not only python3/curl).
-# Home of the build-helper AI: pinned code-bootstraps-llama.cpp.
-if [ -f "$PREFIX/install/deps.sh" ]; then
-  if sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
-    echo "install.sh: preliminary OS packages look present" >&2
-  else
-    echo "install.sh: preliminary OS packages missing" >&2
-    if [ "${AUTO_DEPS:-0}" != 1 ]; then
-      # No root without an explicit --auto-deps: print the packages and the command only.
-      sh "$PREFIX/install/deps.sh" || true
-      if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-        echo "install.sh: trying PyYAML without root: python3 -m pip install --user pyyaml" >&2
-        python3 -m pip install --user --quiet pyyaml >/dev/null 2>&1 \
-          || python3 -m pip install --user --break-system-packages --quiet pyyaml >/dev/null 2>&1 || true
-      fi
-      if sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
-        echo "install.sh: preliminary packages satisfied without root" >&2
-      else
-        die "install the packages with the command above, or re-run with --auto-deps (or AUTO_DEPS=1) to install them (needs root)"
-      fi
-    else
-      echo "install.sh: WARNING: the next step installs OS packages AS ROOT (sudo / package manager)." >&2
-      if [ "${INSTALL_ACK:-}" = yes ]; then
-        sh "$PREFIX/install/deps.sh" --install --yes || die "deps install failed; see docs/safe-mode-bootstrap.md"
-      else
-        sh "$PREFIX/install/deps.sh" --install || die "deps install failed or declined; see: sh $PREFIX/install/deps.sh --help"
-      fi
-    fi
-  fi
-fi
+# Preliminary stock: install/deps.sh dispatches to the right OS package list.
+# shellcheck disable=SC1091
+. "$PREFIX/install/lib/preliminary-stock.sh"
+familia_preliminary_stock "$PREFIX" install.sh || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
 # Charm gum → ~/.local/bin (no sudo). Soft-fail: home falls back to ./familia --legacy-menu.
 if [ -f "$PREFIX/scripts/install-gum.sh" ]; then
   echo "install.sh: ensuring Charm gum in ~/.local/bin…" >&2

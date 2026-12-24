@@ -24,8 +24,16 @@ Harness² coding-v1, lean servers, angel G84:
 | Partial GPU + `SSM_CONV` + HVVRAM batch (same run, max_tokens=384) | **13.87** | 0.92 | **372.3** | **0.3036** |
 | CPU only (unprofiled, max_tokens=768, `/tmp/lfm3-coding/20261223T224124`) | **15.58** | 1.00 | **375.8** | **0.2757** |
 | Partial GPU + `SSM_CONV` + risky batch/fence paths (same run, unprofiled, 768) | **12.93** | 0.83 | **366.2** | **0.3309** |
+| CPU only (unprofiled 768, stream-ahead rebuild, `/tmp/lfm3-coding/20261223T230625`) | **15.07** | 1.00 | **372.9** | **0.2804** |
+| Partial GPU + `SSM_CONV` + stream-ahead (same run, `dfeb10d` binary) | **13.98** | 0.93 | **370.6** | **0.3003** |
+| CPU only (unprofiled 768, `SM11_STREAM_AHEAD=0` on hybrid only, `/tmp/lfm3-coding/20261224T0730-streamahead0`) | **13.19** | 1.00 | **331.1** | **0.3301** |
+| Partial GPU + stream-ahead **off** (same run) | **13.46** | 1.02 | **361.4** | **0.3176** |
+| CPU only (`SM11_FENCE_COALESCE=0` bisect, `/tmp/lfm3-coding/20261224T0735-fencecoalesce0`, **host contended**) | **3.53** | 1.00 | **203.2** | **0.6437** |
+| Partial GPU + `SM11_FENCE_COALESCE=0` (same run, hybrid **after** CPU arm) | **12.79** | 3.62† | **359.4** | **0.3254** |
 | Partial GPU + all SM11 kernels | **6.22** | 0.44 | — | — |
 | Partial GPU, almost all compute on CPU | **6.25** | 0.45 | — | — |
+
+† **20261224T0735-fencecoalesce0:** automated win label is **invalid** when the CPU-only arm is starved (median **3.53** tok/s vs ~15 on idle-ish paired runs).
 
 Two facts follow:
 
@@ -48,17 +56,37 @@ HVVRAM does not make GPU MUL_MAT viable by copying a weight only when the op ask
 - `SM11_STREAM_AHEAD=0` disables the predictor
 - copies are still synchronous `cuMemcpyHtoD`
 
-`ggml-sm11` and `llama-server` rebuilt successfully at **2026-12-24 07:01**. That binary has **not** had greedy equivalence or the unprofiled 768 paired bench yet. No new tok/s claim belongs in the table above until that pass finishes.
+`ggml-sm11` and `llama-server` rebuilt at **2026-12-24 07:01** (`code-bootstraps-llama.cpp` **`dfeb10d`**). Post-rebuild scoring below.
 
-Clock: Coolbits **5** is loaded on `:0`, `xdpyinfo` lists **NV-CONTROL**, and idle clocks are still **540 / 702 MHz** at **54°C**. `sudo -n /usr/local/sbin/nvclock-x -n 550` returned success from the shell and printed `Can't switch to the Coolbits backend because the NV-CONTROL extension wasn't found.` The clock did not change. A Linux `nvidia-settings` install is not the next lever while that NV-CONTROL write fails. Do not treat overclock as measured speedup.
+**Greedy equivalence (SM11-R020 vs human eval):** R020 is **byte identity** vs CPU for speed claims. Two answers can both be correct and still fail R020. Use `gpu-legacy/scripts/lfm3-greedy-equiv.sh` → `HUMAN_EVAL.md`.
 
-Next test passes, in order:
+**Retest 2026-12-24 (no warmup, `cache_n=0`, `/tmp/sm11-greedy-equiv-20261224T0720`, 64 tokens):** **2/3** panel prompts byte-identical (`iso-date`, `balanced-brackets-lead`). Only **`matrix-bullets`** diverges at char 4 (“Divide…” vs “How…”) — both explain binary search; see `HUMAN_EVAL.md` there. Earlier `/tmp/lfm3-greedy-streamahead-20261224T070500` mismatch on that prompt was **not** warmup KV pollution (`WARMUP_TOKENS=0` reproduces it in `/tmp/lfm3-greedy-nowarm-20261224`).
 
-1. Greedy short prompt, CPU vs rebuilt SM11 SSM_CONV
-2. Same greedy check with `SM11_GPU_MULMAT=1` and pager stats (`ahead_ops`, `ahead_hits`, `resident_hits`)
-3. Unprofiled paired coding bench, `MAX_TOKENS=768`, `SPAWN=cpu_ngl0,sm11_hvvram1_main`
-4. Risky-toggle bisect on that same protocol if the paired run is still behind CPU
-5. MUL_MAT stays off the scored default until it matches CPU text and beats CPU on decode and prefill
+**`matrix-bullets` at `max_tokens=256`** (`/tmp/sm11-greedy-equiv-matrix256-20261224T0747`): still **FAIL** R020 (same char-4 fork). CPU **72** tokens (three short bullets, sha `162a7776…`); SM11 **110** tokens (three bullets, sha `f28ef7ec…`). Both completions finish under the cap — divergence is **greedy path / hybrid logits**, not 64-token truncation. Human panel: SM11 answer is factually fine and on-prompt but **not** byte-identical; fleet may accept quality for chat copy, **not** as an R020 pass until logits match or R020 documents a prompt exception (`HUMAN_EVAL.md` in that run dir).
+
+**Logits (2026-12-24, `/tmp/sm11-logits-matrix-20261224/logits.json`):** first two generated tokens match (`- **`). Token 3 is a **near-tie**: CPU `Divide` logprob **−1.370** vs `How` **−1.656** (gap **0.286**); SM11 `How` **−1.646** vs `Divide` **−1.816** (gap **0.170**). Hybrid SSM_CONV numerics flip a close greedy choice; later tokens stay coherent. This is not a 64-token cap artifact.
+
+**Speed snapshot (same bullet prompt, no warmup, not scored — CPU was ~1 tok/s while equiv+M11 contended):** `/tmp/lfm3-greedy-nowarm-20261224` matrix row is timing-noise only.
+
+**`SM11_GPU_MULMAT=1` + pager stats** (`PROFILED=1`, one coding task, 64 tokens, `/tmp/lfm3-mulmat-pager-20261224T071200`): server completed; end-of-run summary line `ahead_ops=0 ahead_hits=0 prefetch_ops=0 resident_hits=172 blocks_staged=86`. Stream-ahead did not record MUL_MAT overlap on this path. Harness 0/1 is from the 64-token cap (truncated answer), not an HTTP 500. Keep MUL_MAT off the fleet default.
+
+**MUL_MAT whitelist probe** (`/tmp/sm11-mulmat-whitelist-20261224`, 16-token chat, `GGML_SM11_PROFILE=1`):
+- `SM11_GPU_OPS=SSM_CONV` + `SM11_GPU_MULMAT=1`: MUL_MAT stayed off SM11 (`has_mul_mat` false), **13.86** tok/s, `ahead_ops=0`. The flag alone does not beat the `SM11_GPU_OPS` whitelist. `nv-sglrun-env.sh` also overwrites shell `SM11_GPU_OPS` from `FAMILIA_SM11_GPU_OPS` (default `SSM_CONV`).
+- `FAMILIA_SM11_GPU_OPS=SSM_CONV,MUL_MAT` + `SM11_GPU_MULMAT=1`: MUL_MAT ran on SM11 (`n=1538`, **206003.5** ms). Request **timed out**. Pager `blocks_staged=1462 bytes_staged=10127680848 stall_ms=3739.88 resident_hits=196 cache_used=67107584 ahead_ops=0 ahead_hits=0`. Profile paths were only `tiled-resident` and `tiled-whost`; every MUL_MAT had host activations (`xH`) and a device dest (`dD`), so the fast device kernel never ran. Sample kernels: q4_K `k=2048 m=6144 n=2` **140 ms**; q5_K `k=2048 m=7680` **371 ms**.
+- Same whitelist with `SM11_GPU_MULMAT=0`: MUL_MAT stayed on CPU, **10.79** tok/s.
+- `ahead_ops=0` on that GPU MUL_MAT run is **not** a stream-ahead bug: the probe copied the agent shell, which still had `SM11_STREAM_AHEAD=0` from the earlier streamahead0 bisect.
+- Reprobe with `SM11_STREAM_AHEAD=1` (`/tmp/sm11-mulmat-ahead-reprobe-20261224`, 1-token chat): stream-ahead **did** fire. Pager `ahead_ops=2420 ahead_hits=759 blocks_staged=2469 bytes_staged=15049882224 stall_ms=4735.29 resident_hits=79 cache_used=772352`. MUL_MAT still lost: `n=769` **159186.3** ms. Prompt eval **17** tokens in **129309** ms (**0.13** tok/s). The mmprof label `tiled-resident` also covers ahead-slot hits, not only the 64 MiB resident cache. Host activations (`xH`) still keep every MUL_MAT on the tiled path. Keep MUL_MAT off the fleet default.
+
+**Unprofiled 768 paired bench** (`/tmp/lfm3-coding/20261223T230625`): **15.07** vs **13.98** median tok/s, **0.2804** vs **0.3003** CPU-s/tok, **5/6** pass each (`rle-encode` fails on both). **Neither** latency nor CPU-offload win vs CPU on this rebuild.
+
+Clock: Coolbits **5** is loaded on `:0`, `xdpyinfo` lists **NV-CONTROL**, and idle clocks are still **540 / 702 MHz** at **54°C**. `sudo -n /usr/local/sbin/nvclock-x -n 550` returned success from the shell and printed `Can't switch to the Coolbits backend because the NV-CONTROL extension wasn't found.` The clock did not change. Do not treat overclock as measured speedup.
+
+Next levers:
+
+1. **`matrix-bullets`:** cut-off ruled out at 256 tokens; chase **logits** on this prompt only (or write an R020 exception with both full outputs). Human eval accepts SM11 **qualitatively**; byte gate still **fail**.
+2. Risky-toggle bisect: **`SM11_STREAM_AHEAD=0`** unprofiled 768 → `/tmp/lfm3-coding/20261224T0730-streamahead0` (**13.46** vs **13.19** tok/s, **0.3176** vs **0.3301** CPU-s/tok, 5/6; **neither** scored win; CPU baseline depressed vs prior paired run). **`SM11_FENCE_COALESCE=0`** → `/tmp/lfm3-coding/20261224T0735-fencecoalesce0`: harness printed **both** wins but **CPU median 3.53 tok/s** (Grok/active-host contention on the first spawn); **do not treat as scored** — rerun with idle host or matched `median_host_nonidle_pct` before admitting fence-coalesce off. Next: other risky toggles on an idle or cordoned CPU set.
+3. `ahead_ops=0` closed: MUL_MAT was not on SM11 under the `SSM_CONV` whitelist, and the later whitelist probe inherited `SM11_STREAM_AHEAD=0`. With stream-ahead on, `ahead_ops=2420` / `ahead_hits=759`, and GPU MUL_MAT is still ~0.13 prompt tok/s. Keep MUL_MAT on CPU.
+4. MUL_MAT stays off the scored default until greedy matches CPU and decode+prefill beat CPU
 
 ### progress:
 
@@ -67,6 +95,8 @@ Next test passes, in order:
 Work one lever at a time. Gate every change on: greedy text vs CPU, Harness² coding median, llama-server CPU-seconds per generated token, and DFlash2 acceptance if speculation is on. Keep MUL_MAT on CPU until a fused Q4_K path beats the i5-4570 on both decode and prefill.
 
 CPU+GPU scoring has two win axes. A latency win is higher median gen tok/s. A CPU-offload win is lower llama-server CPU-seconds per generated token, with pass rate held and tok/s at least 95% of the CPU-only baseline. Either axis is a hybrid win. A tok/s collapse is not a CPU win, even if the CPU looks quieter.
+
+**X-factor — host not idle:** While Grok, Cursor agents, or other shell work runs on angel, scored runs are not on an idle box. Outside load stretches wall time for both CPU-only and hybrid arms, so median tok/s falls for the whole paired run. `scripts/perf/proc_cpu.py` now samples host non-idle CPU during each task; `SUMMARY.md` lists `median_host_nonidle_pct` and how many tasks were flagged contended. Raw tree `cpu_pct` understates demand under contention; use `cpu_pct_adj` for “how hard was llama trying” and keep **CPU-s/tok** for offload wins. Do not compare a run taken under heavy Grok use to an earlier idle snapshot without noting host busy %.
 
 ### progress:
 

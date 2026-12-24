@@ -59,6 +59,9 @@ export GEN_TOKENS WARMUP_TOKENS HEALTH_WAIT REQ_TIMEOUT CONFIGS FAMILIA
 PYTHONUNBUFFERED=1 "$PYTHON" <<'PY'
 import json, os, subprocess, sys, time, urllib.request
 
+sys.path.insert(0, os.path.join(os.environ["FAMILIA"], "scripts", "perf"))
+import proc_cpu
+
 bin_p = os.environ["BIN"]
 model = os.environ["MODEL"]
 draft = os.environ["DRAFT"]
@@ -161,7 +164,7 @@ SYS = "You are a helpful assistant."
 USER = "Explain binary search in three short bullet points."
 
 
-def chat(port, max_tokens):
+def chat(port, max_tokens, root_pid=None):
     body = {
         "messages": [{"role": "system", "content": SYS}, {"role": "user", "content": USER}],
         "max_tokens": max_tokens,
@@ -176,8 +179,9 @@ def chat(port, max_tokens):
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=req_timeout) as resp:
-        data = json.loads(resp.read().decode())
+    with proc_cpu.CpuSpan(root_pid) as span:
+        with urllib.request.urlopen(req, timeout=req_timeout) as resp:
+            data = json.loads(resp.read().decode())
     wall = time.time() - t0
     if "error" in data:
         raise RuntimeError(data["error"])
@@ -185,7 +189,7 @@ def chat(port, max_tokens):
     ch = (data.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
     text = (msg.get("content") or "") + (msg.get("reasoning_content") or "")
-    return {
+    row = {
         "wall_s": round(wall, 3),
         "chars": len(text),
         "text": text,
@@ -196,6 +200,7 @@ def chat(port, max_tokens):
         "draft_n": tm.get("draft_n"),
         "draft_accepted": tm.get("draft_n_accepted"),
     }
+    return proc_cpu.attach_cpu(row, span)
 
 
 def wait_health(port, proc, log_path, timeout):
@@ -234,14 +239,8 @@ def run_config(cfg_id, idx):
     argv_display = args[1:]
     with open(log_path, "w") as logf:
         if spec["use_nv"]:
-            exports = []
-            for k in ("SM11_LIBCUDA", "SM11_CTX_FLAGS", "GGML_BACKEND_PATH", "LD_LIBRARY_PATH",
-                      "GGML_SM11_PROFILE", "GGML_SM11_DEBUG_FALLBACK", "SM11_PTX", "SM11_GPU_MULMAT", "SM11_CPU_OPS", "SM11_GPU_OPS", "SM11_HVVVRAM_CACHE_MIB", "LLAMA_NODE_TRACE", "LLAMA_NODE_TRACE_FILE"):
-                if env.get(k):
-                    exports.append(f"{k}={env[k]}")
-            for k, v in spec["env"].items():
-                exports.append(f"{k}={v}")
-            cmd = [nv_sglrun, "env"] + exports + args
+            env_sh = os.path.join(os.environ["FAMILIA"], "gpu-legacy", "scripts", "nv-sglrun-env.sh")
+            cmd = ["sh", "-c", '. "$1" && shift && nv_sglrun "$@"', "sh", env_sh] + args
         else:
             cmd = args
         proc = subprocess.Popen(
@@ -260,11 +259,18 @@ def run_config(cfg_id, idx):
     }
     try:
         rec["health_wait_s"] = wait_health(port, proc, log_path, health_wait)
-        print(f"[{cfg_id}] health OK ({rec['health_wait_s']}s), warmup...", flush=True)
-        rec["warmup"] = chat(port, warmup_tokens)
-        print(f"[{cfg_id}] warmup gen_tps={rec['warmup'].get('gen_tps')}", flush=True)
-        rec["measured"] = chat(port, gen_tokens)
-        print(f"[{cfg_id}] measured gen_tps={rec['measured'].get('gen_tps')}", flush=True)
+        if warmup_tokens > 0:
+            print(f"[{cfg_id}] health OK ({rec['health_wait_s']}s), warmup...", flush=True)
+            rec["warmup"] = chat(port, warmup_tokens, root_pid=proc.pid)
+            print(f"[{cfg_id}] warmup gen_tps={rec['warmup'].get('gen_tps')}", flush=True)
+        else:
+            print(f"[{cfg_id}] health OK ({rec['health_wait_s']}s), no warmup", flush=True)
+        rec["measured"] = chat(port, gen_tokens, root_pid=proc.pid)
+        print(
+            f"[{cfg_id}] measured gen_tps={rec['measured'].get('gen_tps')} "
+            f"cpu_pct={rec['measured'].get('cpu_pct')} cpu_s/tok={rec['measured'].get('cpu_s_per_tok')}",
+            flush=True,
+        )
         g = rec["measured"].get("gen_tps") or 0
         if g > 0 and g < 0.5:
             rec["warning"] = "gen_tps<0.5 — check log for graph reallocs, SET_ROWS spam, or batch>ubatch"
@@ -297,12 +303,17 @@ lines = [
     "",
     f"Run dir: `{run_dir}`",
     "",
-    "| config | gen tok/s | prompt tok/s | gen_n | draft acc | wall s | note |",
-    "|--------|-----------|--------------|-------|-----------|--------|------|",
+    "| config | gen tok/s | prompt tok/s | gen_n | draft acc | wall s | CPU % | CPU-s/tok | win | note |",
+    "|--------|-----------|--------------|-------|-----------|--------|-------|-----------|-----|------|",
 ]
+cpu_base = None
+for row in rows:
+    if row.get("config") == "cpu_ngl0" and not row.get("error"):
+        cpu_base = row.get("measured") or {}
+        break
 for row in rows:
     if row.get("error"):
-        lines.append(f"| {row['config']} | — | — | — | — | — | **{row['error'][:60]}** |")
+        lines.append(f"| {row['config']} | — | — | — | — | — | — | — | — | **{row['error'][:60]}** |")
         continue
     m = row.get("measured") or {}
     tm = m.get("timings") or {}
@@ -311,8 +322,23 @@ for row in rows:
     dn, da = m.get("draft_n"), m.get("draft_accepted")
     acc = f"{100*da/dn:.1f}%" if dn else "—"
     note = row.get("warning", "")
+    win = "baseline" if row.get("config") == "cpu_ngl0" else "—"
+    if cpu_base and row.get("config") != "cpu_ngl0":
+        win = proc_cpu.score_hybrid(
+            {
+                "pass": 1,
+                "median_gen_tps": cpu_base.get("gen_tps"),
+                "median_cpu_s_per_tok": cpu_base.get("cpu_s_per_tok"),
+            },
+            {
+                "pass": 1,
+                "median_gen_tps": m.get("gen_tps"),
+                "median_cpu_s_per_tok": m.get("cpu_s_per_tok"),
+            },
+        )["win"]
     lines.append(
-        f"| {row['config']} | {g:.3f} | {pp:.1f} | {m.get('predicted_n')} | {acc} | {m.get('wall_s')} | {note} |"
+        f"| {row['config']} | {g:.3f} | {pp:.1f} | {m.get('predicted_n')} | {acc} | {m.get('wall_s')} | "
+        f"{m.get('cpu_pct')} | {m.get('cpu_s_per_tok')} | {win} | {note} |"
     )
 lines += ["", "## Config notes", ""]
 for row in rows:

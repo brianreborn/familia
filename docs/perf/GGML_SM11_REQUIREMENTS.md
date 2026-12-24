@@ -34,7 +34,7 @@ Companion docs:
 
 | ID | Requirement |
 |----|-------------|
-| SM11-R020 | Greedy text on a short prompt matches the CPU path before a speed claim. |
+| SM11-R020 | Greedy text on a short prompt is **byte-identical** to the CPU path (`-ngl 0`, same seed/temperature/top_k) before a hybrid **speed** claim. Two answers can both be qualitatively fine and still fail R020; record those in `HUMAN_EVAL.md` from `gpu-legacy/scripts/lfm3-greedy-equiv.sh`. |
 | SM11-R021 | Harness² coding-v1 evolve panel stays **5/6** (rle-encode is the known fail). A pass-rate drop is a regression even if tok/s rises. |
 | SM11-R022 | An op may join `SM11_GPU_OPS` only after isolated enablement matches CPU text **and** does not drop coding median vs the current SSM_CONV config. |
 | SM11-R023 | Multidimensional `GET_ROWS` keeps the slice-offset path. Indices outside `ne[1]` fail the op. |
@@ -109,7 +109,7 @@ CPU+GPU scoring has two win axes. Either axis is a hybrid win. A tok/s collapse 
 | SM11-R060 | Scored coding runs use `gpu-legacy/scripts/lfm3-coding-bench.sh` with `SPAWN=cpu_ngl0,sm11_hvvram1_main` unless a document says otherwise. |
 | SM11-R061 | Scored runs are **unprofiled**: `UNPROFILED=1` (default). Spawned servers must not inherit `GGML_SM11_PROFILE`, `GGML_SM11_PAGER_STATS`, `SM11_PAGER_STATS`, or `GGML_SM11_DEBUG_FALLBACK`. Profile dumps and DTrace captures are a separate pass (`PROFILED=1` or `--profiled`). |
 | SM11-R062 | Default decode cap is **768** tokens (`MAX_TOKENS` / `--max-tokens`). Shorter caps under-represent a typical coding answer. Record `max_tokens` and `unprofiled` in `SUMMARY.md`. |
-| SM11-R063 | Paired runs record median gen tok/s, median CPU %, CPU-s/tok, pass rate, prompt tok/s when available, and the run directory. |
+| SM11-R063 | Paired runs record median gen tok/s, median CPU %, CPU-s/tok, pass rate, prompt tok/s when available, and the run directory. Per-task rows also record `host_nonidle_pct`, load averages, `cpu_pct_adj` (idle-equivalent tree CPU%), and `host_contended` when outside load (Grok, agents, SSH) steals wall time. Treat unequal host-busy medians as an X-factor: tok/s drops for both arms; CPU-s/tok stays comparable but latency wins need similar `median_host_nonidle_pct`. |
 | SM11-R064 | DTrace attaches to the live `llama-server` PID (the binary, not the wrapper). Full `dtrace -l -P pid…` is avoided (ENOMEM on this binary). Use module-scoped pid probes in `scripts/perf/sm11_dtrace_hotpath.{d,sh}`. |
 | SM11-R065 | Unprivileged DTrace requires the `dtrace` device nodes usable by the operator (`root:green` `0660` is the documented mode). |
 | SM11-R066 | Do not enable DFlash2, 128k context, or fleet tools as a scored substitute for the lean coding panel. Those stay a separate qualify step after the lean hybrid path wins. |

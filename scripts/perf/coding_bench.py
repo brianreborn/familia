@@ -256,9 +256,15 @@ def run_profile(
             r["pass"] = ok
             r["check"] = why
             rows.append(r)
+            host_note = ""
+            if r.get("host_contended"):
+                host_note = (
+                    f" host_busy={r.get('host_nonidle_pct')}%"
+                    f" load1={r.get('load_1m')} cpu%_adj={r.get('cpu_pct_adj')}"
+                )
             print(
                 f"  {label} {tid}: {r['gen_tps']} tok/s wall={r['wall_s']}s "
-                f"cpu={r.get('cpu_pct')}% cpu_s/tok={r.get('cpu_s_per_tok')} pass={ok}",
+                f"cpu={r.get('cpu_pct')}% cpu_s/tok={r.get('cpu_s_per_tok')} pass={ok}{host_note}",
                 flush=True,
             )
         except Exception as e:
@@ -267,8 +273,11 @@ def run_profile(
     gen = [r["gen_tps"] for r in rows if r.get("gen_tps")]
     walls = [r["wall_s"] for r in rows if r.get("wall_s")]
     cpu_pct = [r["cpu_pct"] for r in rows if r.get("cpu_pct") is not None]
+    cpu_pct_adj = [r["cpu_pct_adj"] for r in rows if r.get("cpu_pct_adj") is not None]
     cpu_tok = [r["cpu_s_per_tok"] for r in rows if r.get("cpu_s_per_tok") is not None]
     cpu_s = [r["cpu_s"] for r in rows if r.get("cpu_s") is not None]
+    host_busy = [r["host_nonidle_pct"] for r in rows if r.get("host_nonidle_pct") is not None]
+    contended = sum(1 for r in rows if r.get("host_contended"))
     passed = sum(1 for r in rows if r.get("pass"))
     out = {
         "profile": label,
@@ -280,7 +289,10 @@ def run_profile(
         "mean_gen_tps": round(statistics.mean(gen), 2) if gen else None,
         "total_wall_s": round(sum(walls), 2) if walls else None,
         "median_cpu_pct": round(statistics.median(cpu_pct), 1) if cpu_pct else None,
+        "median_cpu_pct_adj": round(statistics.median(cpu_pct_adj), 1) if cpu_pct_adj else None,
         "median_cpu_s_per_tok": round(statistics.median(cpu_tok), 4) if cpu_tok else None,
+        "median_host_nonidle_pct": round(statistics.median(host_busy), 1) if host_busy else None,
+        "host_contended_tasks": contended,
         "total_cpu_s": round(sum(cpu_s), 2) if cpu_s else None,
         "rows": rows,
     }
@@ -377,8 +389,11 @@ def main(argv=None):
         "",
         "CPU+GPU scoring: latency win = median tok/s; CPU-offload win = lower CPU-seconds per generated token with tok/s held.",
         "",
-        "| profile | pass | median gen tok/s | vs baseline | median CPU % | CPU-s/tok | vs CPU-s/tok | win | total wall s |",
-        "|---------|------|------------------|-------------|--------------|-----------|--------------|-----|--------------|",
+        "Host load: each task records `host_nonidle_pct`, load averages, and `cpu_pct_adj` (tree CPU% scaled up for outside load such as Grok/agents). "
+        "Compare paired profiles only when `median_host_nonidle_pct` is similar; a contended host depresses tok/s for **both** arms.",
+        "",
+        "| profile | pass | median gen tok/s | vs baseline | median CPU % | CPU-s/tok | vs CPU-s/tok | win | total wall s | host busy % | contended tasks |",
+        "|---------|------|------------------|-------------|--------------|-----------|--------------|-----|--------------|-------------|-----------------|",
     ]
     for i, r in enumerate(results):
         med = r.get("median_gen_tps")
@@ -391,7 +406,8 @@ def main(argv=None):
             win = proc_cpu.score_hybrid(results[0], r)["win"]
         lines.append(
             f"| {r['profile']} | {r.get('pass')}/{r.get('tasks')} | {med} | {vs} | "
-            f"{r.get('median_cpu_pct')} | {cpu_tok} | {vs_cpu} | {win} | {r.get('total_wall_s')} |"
+            f"{r.get('median_cpu_pct')} | {cpu_tok} | {vs_cpu} | {win} | {r.get('total_wall_s')} | "
+            f"{r.get('median_host_nonidle_pct', '—')} | {r.get('host_contended_tasks', 0)} |"
         )
         if i > 0:
             r["score"] = proc_cpu.score_hybrid(results[0], r)

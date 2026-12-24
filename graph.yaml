@@ -340,9 +340,9 @@ runtimes:
     commit: d715e10a4e92cf3c7fbec4902691272ae64372c1
     bin: code-bootstraps-llama.cpp/build-linux-x86_64-vulkan-b12977/bin/llama-server
     hosts: [miryam]
-    supported_archs: [llama, lfm3, dflash, qwen2, qwen35, gpt-oss, gemma-embedding2, lfm2]
+    supported_archs: [llama, lfm3, dflash, qwen2, qwen35, qwen35moe, gpt-oss, gemma-embedding2, lfm2]
     backends: [cpu, vulkan]
-    spec_types: [draft-simple, draft-dflash2, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
+    spec_types: [draft-simple, draft-dflash2, draft-mtp, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
   llama-b13450-freebsd:
     kind: llama-server
@@ -578,8 +578,6 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
-    override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   laptop-chat:
@@ -608,7 +606,6 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -692,8 +689,6 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
-    override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   freebsd-chat:
@@ -722,7 +717,6 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -807,7 +801,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   unmeasured-chat:
@@ -836,7 +830,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -921,7 +915,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   dogfood-chat:
@@ -950,7 +944,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1035,7 +1029,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   bigram-chat:
@@ -1064,7 +1058,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1126,7 +1120,7 @@ nodes:
     role: coder
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1152,7 +1146,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   handset-chat:
@@ -1160,7 +1154,7 @@ nodes:
     role: chat
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1184,7 +1178,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1193,7 +1187,7 @@ nodes:
     role: vision
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1224,7 +1218,7 @@ nodes:
     role: omni
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1252,7 +1246,7 @@ nodes:
     role: coder
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1278,7 +1272,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   handset2-chat:
@@ -1286,7 +1280,7 @@ nodes:
     role: chat
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1310,7 +1304,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1319,7 +1313,7 @@ nodes:
     role: vision
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1350,7 +1344,7 @@ nodes:
     role: omni
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
