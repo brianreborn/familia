@@ -46,10 +46,26 @@ Register the URL + bearer token in your MCP client (HTTP/SSE per client docs). *
 
 See `config/mcp-adb.example.json`. Copy keys into `.cursor/mcp.json` or Grok Build MCP settings.
 
+## Installers (code-bootstraps)
+
+From a **`brianreborn/code-bootstraps-llama.cpp`** checkout:
+
+```sh
+sh scripts/adbmcp-installer.sh --check && sh scripts/adbmcp-installer.sh
+sh scripts/zword-installer.sh --check && sh scripts/zword-installer.sh
+```
+
+`adbmcp-installer.sh` writes `~/.local/share/code-bootstraps/mcp/adbmcp-mcp.json` and `~/.local/bin/adbmcp-mcp`.
+`zword-installer.sh` builds `zword-mcp` and installs `zword-mcp-listen` (env: `ZWORD_REPO`, `ZWORD_STORE`, `ZWORD_IMPORT_ROOT`).
+
+Starter pack entries: `config/mcp-servers.starter.json` → `addons.extra_mcps.adbmcp` / `zword-mcp`.
+
 ## Smoke
 
 ```sh
 sh scripts/local_dev_smoke.sh
+# or from code-bootstraps after install:
+sh scripts/adbmcp-installer.sh --check && sh scripts/zword-installer.sh --check
 ```
 
 Checks: zword binary optional, adb optional, npm pin for adbmcp, optional listener on `ZWORD_MCP_PORT`.
