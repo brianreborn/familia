@@ -55,7 +55,8 @@ deploy_termux() {
   _body=$_body"
 git fetch -q origin $REF || exit 1
 if git show-ref --verify --quiet refs/remotes/origin/$REF; then
-  git merge -q --ff-only origin/$REF || git checkout -q $REF
+  git checkout -q $REF 2>/dev/null || git checkout -q -B $REF
+  git reset --hard origin/$REF
 elif git show-ref --verify --quiet refs/heads/$REF; then
   git checkout -q $REF
 else
@@ -64,6 +65,7 @@ else
 fi
 export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes
 export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
+export FAMILIA_ONESHOT_TIER=\${FAMILIA_ONESHOT_TIER:-phone}
 sh install/termux/install.sh --yes --name $_host"
   if [ "$START" = 1 ]; then
     _body=$_body"
@@ -82,8 +84,17 @@ deploy_linux_miryam() {
   _body=$(_remote_repo_setup)
   _body=$_body"
 git fetch -q origin $REF || exit 1
-git merge -q --ff-only origin/$REF || git checkout -q $REF
+if git show-ref --verify --quiet refs/remotes/origin/$REF; then
+  git checkout -q $REF 2>/dev/null || git checkout -q -B $REF
+  git reset --hard origin/$REF
+elif git show-ref --verify --quiet refs/heads/$REF; then
+  git checkout -q $REF
+else
+  echo fleet-deploy-remote: missing origin/$REF >&2
+  exit 1
+fi
 export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes INSTALL_ACK=yes
+export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
 sh install/linux/install.sh --yes --name miryam"
   if [ "$START" = 1 ]; then
     _body=$_body"
