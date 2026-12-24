@@ -23,6 +23,3 @@ agents:
 - Literal `env:` / `headers:` are rejected by the validator.
 - Proof test: `tests/test_hermes_mcp.py::test_hermes_agent_loads_rendered_mcp` (runs against
   installed hermes-agent, or `FAMILIA_HERMES_TEST_PY` + `FAMILIA_HERMES_SRC`).
-
-Android device access (USB/Wi‑Fi adb) for local builds: **`hermes-lab`** + `agents.hermes-lab.mcp.adb`
-(`docs/android-adb-mcp.md`, pin in `mcp-servers/catalog.json`).
