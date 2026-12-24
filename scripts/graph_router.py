@@ -1031,7 +1031,7 @@ class _Residency:
             state["active"] = graph_node
             state["pids"] = [p.pid for p in self.procs.values() if p.poll() is None]
             self._save(state)
-            deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "180"))
+            deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "600"))
             while time.time() < deadline:
                 if self._alive(target["port"]):
                     return

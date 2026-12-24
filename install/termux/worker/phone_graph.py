@@ -140,7 +140,7 @@ def main(argv):
             "role": role,
             "kv_type": f["kv"] or "f16", "flash_attn": False,
             "offload": {"backend": "vulkan" if a.ngl else "cpu", "ngl": a.ngl, "split": "none", "main_gpu": 0},
-            "bind": "127.0.0.1", "port": a.port, "cache_ram_mib": 1536, "status": "active",
+            "bind": "127.0.0.1", "port": a.port, "cache_ram_mib": 128, "status": "active",
             "load_mode": "mmap", "slot_save": True,
             "spill_path": os.path.expanduser("~/.cache/familia/spill/%s" % a.role),
             "swap_budget_mib": 4096,

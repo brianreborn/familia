@@ -47,7 +47,7 @@ OBSOLETE_HOST_KINDS = {
 DEFAULT_SHAPES: Dict[str, Dict[str, Any]] = {
     "phone": {
         "roles": ["coder", "chat", "vision", "omni"],
-        "reserve_ram_mib": 5120,
+        "reserve_ram_mib": 3072,
         "transports": ["ssh"],
         "offload_prefer": "vulkan",
         "ctx_bias": "short",
