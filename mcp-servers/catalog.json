@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "about": "Optional MCP servers wired through agents.<name>.mcp in graph.yaml. Secrets only via env_from. See docs/android-adb-mcp.md.",
+  "servers": [
+    {
+      "id": "adbmcp",
+      "name": "adbmcp (Android Debug Bridge)",
+      "description": "Thin MCP wrapper around the official adb binary: devices, shell, install, logcat, push/pull, port forward, wireless pair/connect.",
+      "license": "MIT",
+      "upstream": "https://github.com/yhuangsh/adbmcp",
+      "npm": "@yhuangsh/adbmcp",
+      "version": "0.8.0",
+      "npm_integrity": "sha512-B+shbuTRVput/E5ltNEyyEEdHazO1yRkXArjBPRM/fAI5HC2rVHIdwdWwpqnZ6PfmFoh/v6KEhRkk60RGDf54w==",
+      "graph_entry": "agents.hermes-lab.mcp.adb",
+      "env_from": ["ADB_PATH", "ADBMCP_ALLOWED_DEVICES"],
+      "launcher": "scripts/adbmcp-mcp.sh",
+      "status": "bundled"
+    }
+  ]
+}

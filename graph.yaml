@@ -920,6 +920,12 @@ agents:
     aliases:
       main: coder
       auxiliary: coder
+    mcp:
+      adb:
+        command: scripts/adbmcp-mcp.sh
+        args: []
+        env_from: [ADB_PATH, ADBMCP_ALLOWED_DEVICES]
+        notes: Android local dev via official adb (adbmcp); see docs/android-adb-mcp.md
 
   pentest-ops:
     kind: hermes-agent
