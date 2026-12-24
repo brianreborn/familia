@@ -962,17 +962,17 @@ gateways:
     host: note9
     port: 18080
 aliases:
-  omni:
-    node: omni
+  coder:
+    node: coder
     gateway: local
   chat:
     node: chat
     gateway: local
+  omni:
+    node: omni
+    gateway: local
   vision:
     node: vision
-    gateway: local
-  coder:
-    node: coder
     gateway: local
   general:
     node: chat

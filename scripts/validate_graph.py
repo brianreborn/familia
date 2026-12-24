@@ -1280,7 +1280,11 @@ def server_args(graph, name):
     vram = _host_sm11_vram_mib(graph, n.get("host"))
     sm11_fa_off = (not n["flash_attn"] and str(n["offload"].get("backend", "")).startswith("cuda-sm11")
                    and vram is not None and vram <= 384)
-    if sm11_fa_off:
+    # Live angel CPU coder keeps flash attention off. Other hosts omit -fa when
+    # flash_attn is false and the KV cache is not quantized.
+    angel_cpu_fa_off = (not n["flash_attn"] and n.get("host") == "angel"
+                        and int(n["offload"].get("ngl") or 0) == 0)
+    if sm11_fa_off or angel_cpu_fa_off:
         a += ["-fa", "off"]
     elif n["flash_attn"] or quantized_v_needs_fa(n):
         a += ["-fa", "on"]
@@ -1346,7 +1350,10 @@ def server_args(graph, name):
                   "--spec-draft-p-min", str(sp["p_min"]), "-ngld", str(sp.get("draft_ngl", 0))]
             tgt = graph["nodes"].get(name) or {}
             off = tgt.get("offload") or {}
-            if str(off.get("backend", "")).startswith("cuda-sm11") and int(sp.get("draft_ngl") or 0) == 0:
+            angel_cpu_draft = (tgt.get("host") == "angel"
+                               and int(off.get("ngl") or 0) == 0)
+            if ((str(off.get("backend", "")).startswith("cuda-sm11") or angel_cpu_draft)
+                    and int(sp.get("draft_ngl") or 0) == 0):
                 a += ["--spec-draft-device", "none"]
             if "draft_kv_type" in sp: a += ["-ctkd", sp["draft_kv_type"], "-ctvd", sp["draft_kv_type"]]
         elif sp["mode"] == "mtp":

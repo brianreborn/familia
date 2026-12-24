@@ -789,7 +789,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: true
-    threads: 2
+    threads: 4
     batch: 256
     ubatch: 64
     offload:
@@ -963,17 +963,17 @@ gateways:
     host: galaxy2
     port: 18080
 aliases:
-  coder:
-    node: coder
-    gateway: local
-  chat:
-    node: chat
-    gateway: local
   vision:
     node: vision
     gateway: local
+  coder:
+    node: coder
+    gateway: local
   omni:
     node: omni
+    gateway: local
+  chat:
+    node: chat
     gateway: local
   general:
     node: chat

@@ -785,8 +785,8 @@ nodes:
     role: coder
     host: miryam
     runtime: llama-b13450-linux-vulkan
-    ctx: 128000
-    parallel: 2
+    ctx: 65536
+    parallel: 1
     kv_type: f16
     flash_attn: true
     threads: 2
@@ -811,6 +811,9 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
+    override_reasons:
+      ctx: Live miryam coder stays at context 65536 and one slot; model card native
+        262144
     note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
       coding). DFlash2 sidecar attached.
   chat:
@@ -819,7 +822,7 @@ nodes:
     host: miryam
     runtime: llama-b13450-linux-vulkan
     ctx: 128000
-    parallel: 2
+    parallel: 1
     kv_type: f16
     flash_attn: true
     threads: 2
@@ -843,6 +846,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
+      ctx: Fleet serving context 128000; model card native 262144
       card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
         science, and other non-agentic turns
     note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
@@ -997,20 +1001,20 @@ gateways:
     host: miryam
     port: 9931
 aliases:
-  coder:
-    node: coder
-    gateway: roomz
   guardian:
     node: guardian
     gateway: roomz
-  omni:
-    node: omni
+  chat:
+    node: chat
+    gateway: roomz
+  coder:
+    node: coder
     gateway: roomz
   vision:
     node: vision
     gateway: roomz
-  chat:
-    node: chat
+  omni:
+    node: omni
     gateway: roomz
   general:
     node: chat
@@ -1023,7 +1027,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000
-    context_length: 64000
+    context_length: 65536
     aliases:
       main: coder
       auxiliary: coder
@@ -1039,7 +1043,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000
-    context_length: 64000
+    context_length: 65536
     aliases:
       main: coder
       auxiliary: coder

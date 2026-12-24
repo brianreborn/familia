@@ -619,7 +619,7 @@ nodes:
     role: coder
     host: miryam
     runtime: llama-b13450-linux-vulkan
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -641,6 +641,8 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
+    override_reasons:
+      ctx: 'Live miryam coder stays at context 65536 and one slot; model card native 262144'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   laptop-chat:
@@ -669,6 +671,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
+      ctx: 'Fleet serving context 128000; model card native 262144'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -752,6 +755,8 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
+    override_reasons:
+      ctx: 'Live angel coder is CPU LFM3+DFlash2 at context 65536; CUDA close still panics'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   freebsd-chat:
@@ -780,6 +785,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
+      ctx: 'Fleet serving context 128000; model card native 262144'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1187,7 +1193,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: true
-    threads: 2
+    threads: 4
     batch: 256
     ubatch: 128
     offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
@@ -1317,7 +1323,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: true
-    threads: 2
+    threads: 4
     batch: 256
     ubatch: 128
     offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
@@ -2051,7 +2057,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000               # hermes-agent MINIMUM_CONTEXT_LENGTH
-    context_length: 128000       # must equal main alias per-slot ctx
+    context_length: 65536        # must equal main alias per-slot ctx (miryam coder 65536)
     aliases:
       main: coder
       auxiliary: coder           # compaction model; explicit, not inferred
@@ -2060,7 +2066,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000
-    context_length: 128000
+    context_length: 65536
     aliases:
       main: coder
       auxiliary: coder

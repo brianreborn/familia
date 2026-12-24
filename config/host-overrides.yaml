@@ -23,11 +23,11 @@ galaxy2:
 miryam:
   nodes:
     coder:
-      parallel: 2
+      parallel: 1
       batch: 128
       ubatch: 64
     laptop-chat:
-      parallel: 2
+      parallel: 1
       batch: 128
       ubatch: 64
 

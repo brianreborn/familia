@@ -78,7 +78,9 @@ DEBUG builds (`NDEBUG` unset) account guard pages and one guard row after each t
 3. Each staged tile: **`NVSO_TILE_PIN`** wires the host pages, then **`NVGPU_DMA_POST`** records the H2D descriptor.
 4. **Soft kmod today:** pin keeps pages resident; DMA post sets `NVSO_POST_SOFT`; **physical copy** is CUDA H2D. Then **`NVSO_TILE_UNPIN`**.
 5. PTX runs on the resident span or the GPU arena (`SM11_ARENA_MIB`, default 192; fleet launcher sets 32). Host-backed `MUL_MAT`, `GET_ROWS`, and the other DFlash2 ops stage only the bytes they touch.
-6. **Stream-ahead.** G84 cannot hold LFM3 weights in ~255 MiB. The resident cache keeps spans that fit and are reused. The next host MUL_MAT weight is predicted from graph order and the locked decode sequence, then copied into a one-weight ahead slot (`SM11_STREAM_AHEAD_MIB`, default 16) before that MUL_MAT runs. `SM11_PAGER_PREFETCH` only `__builtin_prefetch`es the next host tile of the same op. Copies remain synchronous `cuMemcpyHtoD`. Disable the predictor with `SM11_STREAM_AHEAD=0`. Stream-ahead stays idle while MUL_MAT remains on the CPU.
+6. **Stream-ahead.** G84 cannot hold LFM3 weights in ~255 MiB. The resident cache keeps spans that fit and are reused. The next host MUL_MAT weight is predicted from graph order and the locked decode sequence, then copied into a one-weight ahead slot (`SM11_STREAM_AHEAD_MIB`, default 16) before that MUL_MAT runs. `SM11_PAGER_PREFETCH` only `__builtin_prefetch`es the next host tile of the same op. Copies remain synchronous `cuMemcpyHtoD`. Disable the predictor with `SM11_STREAM_AHEAD=0`. Stream-ahead stays idle while MUL_MAT remains on the CPU. The installed `libcuda.so.340.108` exports `cuMemcpyHtoDAsync_v2`, and SM11 does not bind it. Driver `cuMemcpyHtoDAsync` needs page-locked host memory. Earlier G84 probes returned CUDA 999 from `cuMemAllocHost` and `cuMemHostRegister`, so an async copy is not a live path until pinned staging works.
+
+Read-only decompile of that driver, with no CUDA process started: `cuMemAllocHost_v2`, `cuMemHostRegister_v2`, and `cuMemcpyHtoDAsync_v2` initialize the result to 999. The host-alloc gate returns 3, 4, `0x320`, or `0xc9`, not 999. The allocation worker returns 1 on a bad descriptor and 2 when its `malloc` fails. One mapping branch builds `/cuda.shm.%x.%llx` with `shm_open`, `ftruncate`, and `mmap`; a failure there is returned as `0xcd`. That branch runs when bit 0 of the driver global at `+0x7a0` is set, and that bit was not read from a live process. The async fallback looks up both pointers in the driver allocation table and returns 1 when a lookup fails. These returns do not explain the earlier 999 probes.
 
 ## Two arenas
 
@@ -90,7 +92,7 @@ The predictor names upcoming host immutable weights, up to `SM11_PREDICT_SPANS` 
 
 ## Result-preserving reorder
 
-`ggml_build_forward_expand` records nodes in build order. The backend scheduler and SM11 execute that order, and stream-ahead predicts from it. A reorder may change locality and the predicted stream only when tensor values stay the same and the new order repeats on every decode token. The gate is byte-identical greedy text, Harness 5/6, and unchanged `matrix-bullets` near-tie logits. `SM11_REORDER` stays off until that gate passes. When it is on, SM11 bubbles independent `MUL_MAT` and `GET_ROWS` nodes left and leaves norms, RoPE, residual adds, state writes, views, and in-place readers in place.
+`ggml_build_forward_expand` records nodes in build order. The backend scheduler and SM11 execute that order, and stream-ahead predicts from it. A reorder may change locality and the predicted stream only when tensor values stay the same and the new order repeats on every decode token. The gate is byte-identical greedy text, Harness 5/6, and unchanged `matrix-bullets` near-tie logits. `SM11_REORDER` stays off until that gate passes. When it is on, SM11 bubbles independent `MUL_MAT` and `GET_ROWS` nodes left and leaves norms, RoPE, residual adds, state writes, views, and in-place readers in place. After compute, including a failed graph, SM11 restores the caller node order and writes only the saved node count.
 
 Safe LFM3 groups: FFN `up` with `gate`; attention QKV with `wqkv_gate`, which reads only `cur_in`; shortconv `c` and the recurrent-state read, which join later; repeated uses of the same mmap weight when no intervening consumer depends on the unrelated op. Norms, RoPE inputs, residual adds, recurrent and KV state order, views, and in-place readers keep their current order.
 
@@ -129,8 +131,8 @@ Kernel soft summaries: `nvso` softc `dma_sum` after each post (see `nvso_gpu.c`)
 | `SM11_STREAM_AHEAD_MIB` | `16` | One-weight ahead slot. `0` leaves host `WILLNEED` only. Fleet arena is 32 MiB so this slot plus the 64 MiB cache still fit G84. |
 | `SM11_VRAM_RESERVE_MIB` | `16` | Free VRAM kept for compute when deciding a device mapping |
 | `SM11_ARENA_MIB` | `192` | GPU arena size. `nv-sglrun-env.sh` defaults fleet G84 to **32**. An explicit value wins over the free-VRAM sizer. |
-| `SM11_ARENA_FROM_FREE` | `0` | When `1` and `SM11_ARENA_MIB` is unset, size the GPU window from free VRAM. Stays off until measured. |
-| `SM11_PREDICT_PIN` | `0` | When `1`, WILLNEED and nvso-pin upcoming host immutable weights. |
+| `SM11_ARENA_FROM_FREE` | `0` | When `1` and `SM11_ARENA_MIB` is unset, size the GPU window from free VRAM. `0`, `false`, `no`, and `off` keep it off. Stays off until measured. |
+| `SM11_PREDICT_PIN` | `0` | When `1`, WILLNEED and nvso-pin upcoming host immutable weights. `off` keeps it off. |
 | `SM11_PREDICT_SPANS` | `4` | Maximum predicted host spans held at once. |
 | `SM11_REORDER` | `0` | Result-preserving left bubble of independent MUL_MAT and GET_ROWS. Stays off until the SM11-R086 gate. |
 | `SM11_PAGER_PREFETCH` | `1` | `__builtin_prefetch` on next host tile of the same op |
