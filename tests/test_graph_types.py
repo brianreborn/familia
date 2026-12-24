@@ -300,6 +300,13 @@ def test_prompt_cache_is_sized_for_host_not_fixed_256():
     assert validate_graph.prompt_cache_mib(x, "freebsd-coder") == 4096
 
 
+def test_prompt_cache_honors_small_phone_config():
+    x = g()
+    x["hosts"]["galaxy1"]["kind"] = "phone"
+    x["nodes"]["handset-coder"]["cache_ram_mib"] = 128
+    assert validate_graph.prompt_cache_mib(x, "handset-coder") == 128
+
+
 @pytest.mark.parametrize("binary, expected", [
     ("llama-server", "llama-server"),
     ("./llama-server", "/tmp/familia/./llama-server"),

@@ -4,7 +4,7 @@
 # Source of truth: graph.yaml (regenerate after edits).
 # platform kind: phone
 # default shape roles: coder, chat, vision, omni
-# reserve_ram_mib hint: 5120
+# reserve_ram_mib hint: 3072
 # transports: ssh
 # offload_prefer: vulkan  ctx_bias: short  parallel_bias: 1
 # shape notes: On-device assistant: compact chat/general; vision models accept image input and return text, while image generation requires a separate runtime. Tight RAM floor; Vulkan when verified. Jump-host SSH typical (angel→galaxy*).
@@ -190,7 +190,7 @@ hosts:
     cpu: Samsung Exynos s5e8865 (SM-A576U)
     threads: 3
     ram_mib: 7430
-    reserve_ram_mib: 5120
+    reserve_ram_mib: 3072
     gpus:
     - vendor: samsung
       model: Samsung Xclipse 550
@@ -203,8 +203,9 @@ hosts:
       notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
         profile.
     notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
-      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
-      phone7. Prefer galaxy1 in new docs/scope allowlists.'
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072
+      keeps ~4.3 GiB for one swapped primary + OS; companions are on-demand (router
+      swap). Legacy measured key: phone7. Prefer galaxy1 in new docs/scope allowlists.'
   galaxy2:
     host_id: galaxy2-bd0351ec
     kind: phone
@@ -213,7 +214,7 @@ hosts:
     cpu: Samsung Exynos s5e8865 (SM-A576U)
     threads: 3
     ram_mib: 7430
-    reserve_ram_mib: 5120
+    reserve_ram_mib: 3072
     gpus:
     - vendor: samsung
       model: Samsung Xclipse 550
@@ -226,8 +227,9 @@ hosts:
       notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
         profile.
     notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
-      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
-      phone8. Prefer galaxy2 in new docs/scope allowlists.'
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072
+      keeps ~4.3 GiB for one swapped primary + OS; companions are on-demand (router
+      swap). Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.'
   box:
     host_id: box-06f5df8d
     kind: desktop
@@ -718,7 +720,7 @@ nodes:
       main_gpu: 0
     bind: 127.0.0.1
     port: 18114
-    cache_ram_mib: 1536
+    cache_ram_mib: 128
     load_mode: mmap
     slot_save: true
     spill_path: ~/.cache/familia/spill/handset2-coder
@@ -756,7 +758,7 @@ nodes:
       main_gpu: 0
     bind: 127.0.0.1
     port: 18115
-    cache_ram_mib: 1536
+    cache_ram_mib: 128
     load_mode: mmap
     slot_save: true
     spill_path: ~/.cache/familia/spill/handset2-chat
@@ -794,7 +796,7 @@ nodes:
       main_gpu: 0
     bind: 127.0.0.1
     port: 18112
-    cache_ram_mib: 1536
+    cache_ram_mib: 128
     load_mode: mmap
     slot_save: true
     spill_path: ~/.cache/familia/spill/lfm3-vision-chat-2
@@ -828,7 +830,7 @@ nodes:
       main_gpu: 0
     bind: 127.0.0.1
     port: 18118
-    cache_ram_mib: 1536
+    cache_ram_mib: 128
     load_mode: mmap
     slot_save: true
     spill_path: ~/.cache/familia/spill/handset2-omni
@@ -877,14 +879,14 @@ aliases:
   coder:
     node: coder
     gateway: local
+  vision:
+    node: vision
+    gateway: local
   omni:
     node: omni
     gateway: local
   chat:
     node: chat
-    gateway: local
-  vision:
-    node: vision
     gateway: local
   general:
     node: chat

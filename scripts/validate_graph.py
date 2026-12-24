@@ -356,11 +356,20 @@ def validate(graph, check_files=True, host=None):
                 f"nodes.{name}: cache_ram_mib {cache_mib} < estimated per-slot prompt state "
                 f"{state:.0f} MiB (prompt cache would always be skipped)"
             )
-            # Phones stay strict (no big swap). Swap-rich desktops/laptops/servers: advisory only.
+            # Phones stay strict unless mmap spill is configured: then a small cache_ram_mib
+            # matches install/lib/oneshot.py (resident KV window) and router swap.
             hk = (hosts.get(n["host"]) or {}).get("kind")
             hos = str((hosts.get(n["host"]) or {}).get("os") or "").lower()
             androidish = hk == "phone" or hos.startswith("android")
-            if androidish:
+            spill_node = (
+                n.get("load_mode") == "mmap"
+                and (n.get("spill_path") or n.get("slot_save"))
+                and n.get("swap_budget_mib") is not None
+            )
+            small_phone_cache = isinstance(n.get("cache_ram_mib"), int) and n["cache_ram_mib"] <= 512
+            if androidish and spill_node and small_phone_cache:
+                WARNINGS.append(msg + " (phone spill: small prompt cache is intentional)")
+            elif androidish:
                 errs.append(msg)
             else:
                 WARNINGS.append(msg + " (non-Android: advisory; raise cache_ram_mib when you want prompt cache)")
@@ -1145,6 +1154,10 @@ def prompt_cache_mib(graph, name):
     n = (graph.get("nodes") or {}).get(name) or {}
     configured = n.get("cache_ram_mib")
     host = (graph.get("hosts") or {}).get(n.get("host")) or {}
+    hos = str(host.get("os") or "").lower()
+    if host.get("kind") == "phone" or hos.startswith("android"):
+        if isinstance(configured, int) and configured > 0:
+            return configured
     ram = host.get("ram_mib")
     reserve = int(host.get("reserve_ram_mib") or 0)
     if isinstance(ram, int) and ram > 0:
