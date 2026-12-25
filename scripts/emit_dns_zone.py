@@ -438,36 +438,44 @@ def normalize_cli_argv(argv: list[str] | None) -> list[str]:
     return pre + moved + [sub] + rest
 
 
+def _load_advisory_mapping(path: Path) -> dict:
+    """Load advisory-hosts.yaml with PyYAML, else the stdlib familia_yaml reader."""
+    try:
+        import familia_yaml
+
+        data = familia_yaml.load(path) or {}
+    except Exception:
+        try:
+            import yaml
+
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except Exception:
+            return {}
+    return data if isinstance(data, dict) else {}
+
+
 def merge_advisory_dns_hosts(overlay: dict | None) -> dict:
     """Fill overlay host addrs from config/dns/advisory-hosts.yaml when not set locally."""
     out = dict(overlay or {})
     if not ADVISORY_HOSTS_PATH.is_file():
         return out
-    try:
-        import yaml
-    except ImportError:
-        return out
-    try:
-        data = yaml.safe_load(ADVISORY_HOSTS_PATH.read_text(encoding="utf-8")) or {}
-    except OSError:
-        return out
-    if not isinstance(data, dict):
+    data = _load_advisory_mapping(ADVISORY_HOSTS_PATH)
+    if not data:
         return out
     adv = data.get("hosts")
-    if not isinstance(adv, dict):
-        return out
-    out_hosts = dict(out.get("hosts") or {})
-    for name, spec in adv.items():
-        if not isinstance(spec, dict):
-            continue
-        cur = dict(out_hosts.get(name) or {})
-        if spec.get("addr") and not cur.get("addr"):
-            cur["addr"] = spec["addr"]
-        if spec.get("addrs") and not cur.get("addrs"):
-            cur["addrs"] = spec["addrs"]
-        if cur:
-            out_hosts[name] = cur
-    out["hosts"] = out_hosts
+    if isinstance(adv, dict):
+        out_hosts = dict(out.get("hosts") or {})
+        for name, spec in adv.items():
+            if not isinstance(spec, dict):
+                continue
+            cur = dict(out_hosts.get(name) or {})
+            if spec.get("addr") and not cur.get("addr"):
+                cur["addr"] = spec["addr"]
+            if spec.get("addrs") and not cur.get("addrs"):
+                cur["addrs"] = spec["addrs"]
+            if cur:
+                out_hosts[name] = cur
+        out["hosts"] = out_hosts
     adv_dns = data.get("dns")
     if isinstance(adv_dns, dict):
         out_dns = dict(out.get("dns") or {})

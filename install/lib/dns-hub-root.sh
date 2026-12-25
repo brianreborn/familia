@@ -14,7 +14,9 @@ CHECKOUT=$ROOT
 HUB_IP=
 ZONE=familia
 DRY=0
-PYTHON=${PYTHON:-python3}
+PYTHON=${PYTHON:-}
+# shellcheck disable=SC1091
+. "$ROOT/install/lib/dns-install-env.sh"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -39,16 +41,7 @@ if [ ! -f "$CHECKOUT/scripts/emit_dns_zone.py" ]; then
   exit 1
 fi
 
-_install_home() {
-  if [ -n "${SUDO_USER:-}" ]; then
-    getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || echo "$HOME"
-  else
-    echo "$HOME"
-  fi
-}
-
-OVERLAY=${FAMILIA_HOSTS_OVERLAY:-$(_install_home)/.config/familia/hosts.local.yaml}
-export FAMILIA_HOSTS_OVERLAY="$OVERLAY"
+familia_dns_export_overlay
 GRAPH="$CHECKOUT/graph.yaml"
 
 GEN="$CHECKOUT/generated/dns-install"
@@ -56,27 +49,25 @@ ZONE_FILE=/etc/nsd/familia.zone
 NSD_FRAG=/etc/nsd/nsd.conf.d/familia.conf
 RESOLVED_FRAG=/etc/systemd/resolved.conf.d/familia.conf
 
-command -v "$PYTHON" >/dev/null 2>&1 || { echo "python3 required" >&2; exit 1; }
+familia_dns_pick_python || { echo "python3 required" >&2; exit 1; }
 
+familia_dns_lookup_hub "$CHECKOUT" "$GRAPH"
 if [ -z "$HUB_IP" ]; then
-  HUB_IP=$("$PYTHON" "$CHECKOUT/scripts/emit_dns_zone.py" --graph "$GRAPH" status --json 2>/dev/null \
-    | "$PYTHON" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("hub_addr") or "")' 2>/dev/null || true)
-fi
-if [ -z "$HUB_IP" ]; then
-  echo "set dns.authoritative_addr in hosts.local.yaml or pass --listen ADDR" >&2
+  echo "set dns.authoritative_addr in hosts.local.yaml or config/dns/advisory-hosts.yaml, or pass --listen ADDR" >&2
   exit 1
 fi
 
 echo "=== familia hub DNS ==="
 echo "  checkout:  $CHECKOUT"
-echo "  overlay:   $OVERLAY"
+  echo "  overlay:   ${OVERLAY:-(none; using config/dns/advisory-hosts.yaml)}"
+  echo "  python:    $PYTHON"
 echo "  NSD bind:  ${HUB_IP}:53"
 echo "  zone:      $ZONE"
 echo "  dry-run:   $DRY"
 echo ""
 
-if [ ! -f "$OVERLAY" ]; then
-  echo "warning: overlay missing ($OVERLAY); hub IP may fall back to graph only" >&2
+if [ -z "${OVERLAY:-}" ] || [ ! -f "$OVERLAY" ]; then
+  echo "warning: overlay missing; hub IP falls back to config/dns/advisory-hosts.yaml" >&2
 fi
 
 command -v nsd >/dev/null 2>&1 || { echo "install nsd first: apt install nsd" >&2; exit 1; }

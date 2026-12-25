@@ -121,6 +121,60 @@ def test_advisory_dns_supplies_hub_without_overlay(tmp_path, monkeypatch):
     assert edz.authoritative_hub_ip(cfg, graph, overlay) == "192.168.4.29"
 
 
+def test_advisory_dns_loads_without_pyyaml(tmp_path, monkeypatch):
+    import familia_yaml
+
+    adv = tmp_path / "advisory-hosts.yaml"
+    adv.write_text(
+        "dns:\n  authoritative_addr: 192.168.4.29\nhosts:\n  miryam:\n    addr: 192.168.4.29\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(edz, "ADVISORY_HOSTS_PATH", adv)
+    real_load = familia_yaml.load
+
+    def stdlib_load(path, force_stdlib=False):
+        return real_load(path, force_stdlib=True)
+
+    monkeypatch.setattr(familia_yaml, "load", stdlib_load)
+    overlay = edz.merge_advisory_dns_hosts({})
+    cfg = edz.dns_config(overlay)
+    graph = {"hosts": {"miryam": {"addr": "REPLACE_ME"}}}
+    ho.merge_connection_overlay(graph, overlay=overlay)
+    assert edz.authoritative_hub_ip(cfg, graph, overlay) == "192.168.4.29"
+
+
+def test_cli_status_hub_when_home_overlay_unreadable(tmp_path):
+    if os.geteuid() == 0:
+        pytest.skip("root can still read mode 000 directories")
+    blocked = tmp_path / "blocked"
+    blocked.mkdir()
+    blocked.chmod(0)
+    import json
+    import subprocess
+
+    try:
+        env = {k: v for k, v in os.environ.items() if k != "FAMILIA_HOSTS_OVERLAY"}
+        env["HOME"] = str(blocked)
+        r = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "scripts", "emit_dns_zone.py"),
+                "--graph",
+                os.path.join(ROOT, "graph.yaml"),
+                "status",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+    finally:
+        blocked.chmod(0o755)
+    assert r.returncode == 0, r.stderr
+    payload = json.loads(r.stdout)
+    assert payload.get("hub_addr")
+
+
 def test_unbound_template_substitution(mini_graph):
     graph, overlay = mini_graph
     text = edz.emit_unbound_local(graph, overlay)

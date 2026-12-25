@@ -74,41 +74,59 @@ def default_overlay_path(environ=None) -> Path:
     return config_dir(environ) / "hosts.local.yaml"
 
 
+def _is_readable_file(path: Path) -> bool:
+    """True when path is a readable file. Unreadable parents are treated as missing."""
+    try:
+        return path.is_file() and os.access(path, os.R_OK)
+    except OSError:
+        return False
+
+
 def resolve_overlay_path(graph_path=None, environ=None) -> Path | None:
     """Return the overlay file to load, or None when none exists."""
     env = os.environ if environ is None else environ
     explicit = (env.get("FAMILIA_HOSTS_OVERLAY") or "").strip()
     if explicit:
         p = Path(os.path.expanduser(explicit))
-        return p if p.is_file() else None
+        return p if _is_readable_file(p) else None
     cfg = default_overlay_path(env)
-    if cfg.is_file():
+    if _is_readable_file(cfg):
         return cfg
     if graph_path:
         root = Path(graph_path).resolve().parent
         repo = root / "hosts.local.yaml"
-        if repo.is_file():
+        if _is_readable_file(repo):
             return repo
     return None
 
 
 def _load_yaml(path: Path):
-    try:
-        import yaml
-    except ImportError:  # pragma: no cover
+    if not _is_readable_file(path):
         return {}
     try:
-        with open(path, encoding="utf-8") as f:
-            return yaml.safe_load(f) or {}
+        import familia_yaml
+        data = familia_yaml.load(path) or {}
+        return data if isinstance(data, dict) else {}
     except OSError:
         return {}
+    except Exception:
+        try:
+            import yaml
+        except ImportError:  # pragma: no cover
+            return {}
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            return data if isinstance(data, dict) else {}
+        except OSError:
+            return {}
 
 
 def load_overlay(graph_path=None, environ=None, path=None) -> dict:
     """Load overlay mapping (may be empty). Keys: hosts, meshes."""
     if path is not None:
         p = Path(path)
-        return _load_yaml(p) if p.is_file() else {}
+        return _load_yaml(p) if _is_readable_file(p) else {}
     p = resolve_overlay_path(graph_path=graph_path, environ=environ)
     return _load_yaml(p) if p else {}
 

@@ -12,8 +12,11 @@ set -eu
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 CHECKOUT=$ROOT
 HUB_IP=
+ZONE=
 DRY=0
 PYTHON=${PYTHON:-}
+# shellcheck disable=SC1091
+. "$ROOT/install/lib/dns-install-env.sh"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -31,48 +34,27 @@ if [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 
-_install_home() {
-  if [ -n "${SUDO_USER:-}" ]; then
-    getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || echo "$HOME"
-  else
-    echo "$HOME"
-  fi
-}
-
-OVERLAY=${FAMILIA_HOSTS_OVERLAY:-$(_install_home)/.config/familia/hosts.local.yaml}
-export FAMILIA_HOSTS_OVERLAY="$OVERLAY"
+familia_dns_export_overlay
 GRAPH="$CHECKOUT/graph.yaml"
 DEST=/var/unbound/conf.d/familia.conf
 GEN="$CHECKOUT/generated/dns-install"
 
 [ -f "$GRAPH" ] || { echo "missing $GRAPH" >&2; exit 1; }
-if [ -z "$PYTHON" ] || ! "$PYTHON" -c 'import sys' >/dev/null 2>&1; then
-  PYTHON=
-  for _c in python3.11 python3 /usr/local/bin/python3; do
-    if command -v "$_c" >/dev/null 2>&1 && "$_c" -c 'import sys' >/dev/null 2>&1; then
-      PYTHON=$_c
-      break
-    fi
-  done
-fi
-[ -n "$PYTHON" ] || { echo "python3 required" >&2; exit 1; }
+familia_dns_pick_python || { echo "python3 required" >&2; exit 1; }
 
-if [ -z "$HUB_IP" ]; then
-  HUB_IP=$("$PYTHON" "$CHECKOUT/scripts/emit_dns_zone.py" --graph "$GRAPH" status --json 2>/dev/null \
-    | "$PYTHON" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("hub_addr") or "")' 2>/dev/null || true)
-fi
+familia_dns_lookup_hub "$CHECKOUT" "$GRAPH"
 if [ -z "$HUB_IP" ]; then
   echo "set dns.authoritative_addr in hosts.local.yaml or config/dns/advisory-hosts.yaml, or pass --listen ADDR" >&2
   exit 1
 fi
 
-ZONE=$("$PYTHON" "$CHECKOUT/scripts/emit_dns_zone.py" --graph "$GRAPH" status --json 2>/dev/null \
-  | "$PYTHON" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("zone") or "familia")' 2>/dev/null || echo familia)
+[ -n "$ZONE" ] || ZONE=familia
 PROBE="miryam.${ZONE}"
 
 echo "=== familia split DNS (local-unbound) ==="
 echo "  checkout: $CHECKOUT"
-echo "  overlay:  $OVERLAY"
+echo "  overlay:  ${OVERLAY:-(none; using config/dns/advisory-hosts.yaml)}"
+echo "  python:   $PYTHON"
 echo "  NSD hub:  $HUB_IP"
 echo "  dest:     $DEST"
 echo ""
