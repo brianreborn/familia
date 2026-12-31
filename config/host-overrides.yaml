@@ -32,6 +32,12 @@ miryam:
       ubatch: 64
 
 angel:
+  gateways:
+    roomz:
+      # Angel's Green RoomZ UI is reached from the LAN workstation.
+      host: angel
+      port: 18080
+      bind: 192.168.4.25
   nodes:
     freebsd-coder:
       batch: 128

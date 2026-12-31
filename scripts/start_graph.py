@@ -911,7 +911,7 @@ def run(args=None):
         priv = _local if _local.is_file() else _tracked
         if (
             not options.fleet
-            and graph_path == fleet_default
+            and (graph_path == fleet_default or graph_path == _tracked)
             and priv.is_file()
             and priv != graph_path
         ):

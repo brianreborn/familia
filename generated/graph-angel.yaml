@@ -1011,32 +1011,33 @@ pentests:
     notes: 'Guardian on the FreeBSD host (host id angel). Same seatbelts as pentests.fleet.
       Launch-test: sh with-fleet.sh --role freebsd-guardian --launch-test'
 gateways:
-  local:
+  roomz:
     kind: green-roomz
     host: angel
     port: 18080
+    bind: 127.0.0.1
 aliases:
-  chat:
-    node: chat
-    gateway: local
-  coder:
-    node: coder
-    gateway: local
-  vision:
-    node: vision
-    gateway: local
-  guardian:
-    node: guardian
-    gateway: local
   omni:
     node: omni
-    gateway: local
+    gateway: roomz
+  chat:
+    node: chat
+    gateway: roomz
+  guardian:
+    node: guardian
+    gateway: roomz
+  vision:
+    node: vision
+    gateway: roomz
+  coder:
+    node: coder
+    gateway: roomz
   general:
     node: chat
-    gateway: local
+    gateway: roomz
   vl:
     node: vision
-    gateway: local
+    gateway: roomz
 agents:
   hermes:
     kind: hermes-agent
