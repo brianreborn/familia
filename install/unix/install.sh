@@ -553,8 +553,8 @@ except Exception:
   fi
 fi
 
-# Auto-install Hermes Agent (skip if offline/test repo without remote network or --no-start / --no-runtime)
-if [ "$HERMES" = 1 ] && [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ] && [ -z "${FAMILIA_TEST_OFFLINE:-}" ]; then
+# Auto-install Hermes Agent (skip if offline/test repo without remote network or --no-runtime)
+if [ "$HERMES" = 1 ] && [ "$RUNTIME" = 1 ] && [ -z "${FAMILIA_TEST_OFFLINE:-}" ]; then
   if [ "$PLATFORM" = "termux" ]; then
     say "resolving Hermes Agent (Termux development branch)..."
     if [ ! -d "$HERMES_DIR/.git" ]; then
@@ -903,9 +903,11 @@ EOS
     ;;
   termux)
     mkdir -p "$TERMUX_BOOT_DIR"
+    _termux_wl=""
+    [ "$WAKELOCK" = 1 ] && _termux_wl="termux-wake-lock"
     cat > "$TERMUX_BOOT_SCRIPT" <<EOS
 #!/data/data/com.termux/files/usr/bin/sh
-${WAKELOCK:+termux-wake-lock}
+${_termux_wl}
 exec "$LAUNCHER" >/dev/null 2>&1 &
 EOS
     chmod +x "$TERMUX_BOOT_SCRIPT"
@@ -935,7 +937,7 @@ fi
 
 say "installation completed successfully."
 say "prefix root: $PREFIX"
-say "active symlink: $SYMLINK_PREFIX"
+[ "$PREFIX" = "$DEFAULT_PREFIX" ] && say "active symlink: $SYMLINK_PREFIX"
 if [ "$NO_START" = 1 ]; then
   say "stopped after setup (--no-start). Start with: $LAUNCHER (reads the host graph; FAMILIA_MODEL=model.gguf is an optional one-off override)"
 elif [ -f "$PREFIX/start.sh" ]; then
@@ -945,4 +947,10 @@ elif [ "${FAMILIA_START_GRAPH:-}" = yes ] && [ -f "$REPO_DIR/start.sh" ]; then
   say "starting requested graph for host $NAME..."
   exec env FAMILIA_HOST="$NAME" FAMILIA_ACCEPT_LICENSES=yes FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes \
     DETACH_MODE="${DETACH_MODE:-screen}" sh "$REPO_DIR/start.sh" --host "$NAME" --yes
+elif [ -x "$LAUNCHER" ]; then
+  say "starting FAMILIA via $LAUNCHER..."
+  exec "$LAUNCHER"
+elif [ -f "$REPO_DIR/start.sh" ]; then
+  say "starting FAMILIA..."
+  exec sh "$REPO_DIR/start.sh"
 fi
