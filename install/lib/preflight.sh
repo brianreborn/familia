@@ -3,6 +3,7 @@
 # POSIX sh. Sourced by install.sh (call preflight PREFIX) or run directly:
 #   sh install/lib/preflight.sh [PREFIX]
 # Checks, all reported together, each with a plain fix:
+#   - bootstrap (install.sh before clone): git only, plus disk/memory
 #   - tools: git, curl (or wget), python3 >= 3.8, tar, a sha256 tool
 #   - locale: a C/POSIX/empty locale is switched to UTF-8 for this run
 #   - disk: FAMILIA_MIN_DISK_MB free where PREFIX will live (default 3072)
@@ -126,6 +127,19 @@ preflight_space() {
     _pf_say "could not read total memory; continuing"
   fi
   return $_pf_rc
+}
+
+preflight_bootstrap() {
+  # Before a checkout exists: only git is required on PATH (curl is optional — git clone is enough).
+  _pf_all=0
+  preflight_locale
+  if ! command -v git >/dev/null 2>&1; then
+    _pf_say "missing tools: git"
+    _pf_say "fix: $(_pf_pkg_hint git)"
+    _pf_all=1
+  fi
+  preflight_space "${1:-$HOME/familia}" || _pf_all=1
+  return $_pf_all
 }
 
 preflight() {

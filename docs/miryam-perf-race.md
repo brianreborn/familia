@@ -36,12 +36,38 @@ The earlier 2.2× gain was full-file echo edits only.
 - When enabling, prefer **`spec_type: ngram-mod`** (graph default) over `ngram-simple`.
 - `server_args` only emits `--spec-type …` when status ≠ `planned` (unchanged rule).
 
+## GPU auto-selection (Vulkan throughput)
+
+Graph nodes on **miryam** with `offload.ngl > 0` and `backend: vulkan` must launch a **Vulkan**
+`llama-server`, not an x64 CPU prebuilt with accidental op-offload.
+
+| Step | Behaviour |
+|------|-----------|
+| `server_args` | `prefer_vulkan_runtime_bin` scans native `build-linux-x86_64-vulkan-*` and prebuilt `*vulkan*` packs, keeps the highest-scoring binary that passes `vulkan_backend_present` (`libggml-vulkan` or `--list-devices`) |
+| `ensure_gpu_ngl_argv` | Rewrites `-ngl 0` → `99` when the graph still requests GPU layers |
+| `serve.sh` | Same Vulkan bin / `-ngl 99` fixups when `FAMILIA_MIRYAM_GPU` ≠ 0 |
+| Strict mode | `FAMILIA_MIRYAM_GPU_STRICT=1` disables the Vulkan-failure → CPU retry (no silent `-ngl 0` fallback) |
+
+Probe on miryam:
+
+```sh
+sh gpu-legacy/scripts/miryam-gpu-probe.sh
+python3 scripts/validate_graph.py --host miryam --args coder 2>&1 | head -1
+```
+
+Build when probe lists nothing:
+
+```sh
+GPU=vulkan BUILD=1 sh code-bootstraps-llama.cpp/scripts/build-linux.sh
+```
+
 ## Hooks
 
 | Hook | Where |
 |------|--------|
 | `server_env` empty VK devices | `scripts/validate_graph.py` |
 | CPU prefer + `--no-op-offload` | `scripts/miryam_perf_seatbelts.py` → `server_args` |
+| Vulkan prefer + `-ngl` fixup | `prefer_vulkan_runtime_bin`, `ensure_gpu_ngl_argv` → `server_args` |
 | `check_soname_skew` | Soft→hard Race refuse: Platform `refuse_soname_skew` `{ok:false}` hard-refuses; ImportError soft-skips. `start_graph` / `serve.sh` / `harness2` |
 | `capture_spawn_fingerprint` + `assert_fingerprint_stable` | Race TOCTOU: capture after first refuse; re-stat `fingerprint(bin)` late before Popen/exec; compare `bin` + `libs[]` `ino`/`mtime_ns`/`size`/`dev` directly (no `fingerprints_equal`); refuse `soname_fingerprint_drift`. Platform SHA compose target: `e49bce1` |
 | Thread budget | Keep `with-host-lock` / fleet admission; soft note if CPU node `-t` > 4 beside same-host active Vulkan peer (resident 4 / sprint 6) |

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Push merged auto-install to enrolled fleet hosts over SSH from this machine (usually angel).
-# Phones: git fast-forward + install/termux/install.sh --yes --name HOST
-# miryam:  git fast-forward + install/linux/install.sh --yes --name miryam
+# Phones: git fast-forward + install/unix/install.sh --yes --name HOST
+# miryam:  git fast-forward + install/unix/install.sh --yes --name miryam
 #
 # Usage:
 #   sh scripts/fleet-deploy-auto-install.sh [--dry-run] [--ref REF] [--start] HOST...
@@ -67,10 +67,11 @@ export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes
 export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
 export FAMILIA_ONESHOT_TIER=\${FAMILIA_ONESHOT_TIER:-phone}
 export FAMILIA_RESERVE_MIB=\${FAMILIA_RESERVE_MIB:-3072}
-sh install/termux/install.sh --yes --name $_host --force-host"
+sh install/unix/install.sh --yes --name $_host --force-host"
   if [ "$START" = 1 ]; then
     _body=$_body"
 export FAMILIA_SWAP_TIMEOUT=\${FAMILIA_SWAP_TIMEOUT:-600}
+export FAMILIA_MEMORY_MARGINAL_OK=\${FAMILIA_MEMORY_MARGINAL_OK:-1}
 python3 scripts/home_catalog.py models stop --apply 2>/dev/null || true
 DETACH_MODE=nohup sh start.sh --host $_host --yes --memory-usage-safety off"
   fi
@@ -97,7 +98,7 @@ else
 fi
 export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes INSTALL_ACK=yes
 export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
-sh install/linux/install.sh --yes --name miryam"
+sh install/unix/install.sh --yes --name miryam"
   if [ "$START" = 1 ]; then
     _body=$_body"
 DETACH_MODE=screen sh start.sh --host miryam --yes"

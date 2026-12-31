@@ -9,7 +9,9 @@ Usage:
     --host NAME  select a declared graph host (default: exact local hostname match)
     --dry-run    print the local graph plan; start nothing
     --yes        accept the license review without a prompt (summary still printed)
-    --memory-usage-safety off|warn|on  phone memory headroom (default: warn)
+    --memory-usage-safety off|warn|on  phone MemAvailable headroom (default: warn)
+  FAMILIA_MEMORY_MARGINAL_OK=1         graph RAM estimates warn-only on phones (default unset)
+  FAMILIA_PHONE_CTX=N                  override phone serving context up to 128000 (default 65536)
   sh start.sh --bootstrap [backend args...]
     Explicitly start the legacy standalone code-bootstraps-llama.cpp UI/router.
     DETACH_MODE=screen-attached|screen|tmux|nohup|foreground picks how it runs.

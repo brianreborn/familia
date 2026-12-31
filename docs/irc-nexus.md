@@ -1,11 +1,27 @@
 # Nexus chat: IRC (issue #958)
 
 familia can run a small IRC network across your hosts with ircd-hybrid. This first
-pass covers IRC only; mail (OpenSMTPD) comes later.
+pass covers IRC; **sendmail crew mail** is owned by the external fleet repo (loose coupling: SSH, IRC, or mail — [fleet-external-integration.md](design/fleet-external-integration.md)). OpenSMTPD in familia itself is not planned; use the fleet MTA there.
 
 Everything runs as your normal user: a per-user install, ports above 1024, no sudo,
 no setuid, and no system service. Configuration lives in files, never in environment
 variables.
+
+## Who runs what
+
+No fleet host **needs** a dedicated IRC userland client (WeeChat, Irssi, a GUI client,
+and similar). Participation is optional everywhere: the graph, pair mode, and coding
+loop do not require IRC.
+
+Hosts that **run ircd-hybrid** are the nexus nodes you put in the topology (typically
+one or two **hubs**). That is `./familia irc install` and `./familia irc start` on
+those machines only, not on every graph host.
+
+Any host that can open **TCP** (and TLS when required) may **use** the nexus when
+something on that host speaks IRC to a hub's client port: a small bot, router hook,
+agent, or a model with enough reliability for chat-style tool use. Phones and other
+Termux nodes are in that bucket (no ircd there); capability is a model/runtime
+question, not an extra package role in `graph.yaml`.
 
 ## Common path (menu: Tools > Nexus chat (IRC))
 
@@ -96,7 +112,9 @@ usage: sh install/lib/ircd-hybrid.sh [--prefix DIR] [--dry-run] [--uninstall] [-
 ```
 
 Platforms: Linux tested; FreeBSD and Termux partial tested (same script; Termux
-needs `pkg install clang make openssl`). Windows is a client only.
+needs `pkg install clang make openssl`). Windows does not run ircd in this pass;
+Windows hosts may still connect as IRC participants over TCP/TLS like any other
+machine.
 
 ## Pair programming hook
 

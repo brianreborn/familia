@@ -28,6 +28,8 @@ from loopback import is_loopback  # noqa: E402,F401
 
 KV_BYTES = {"f16": 2.0, "bf16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625, "f32": 4.0}
 
+import phone_ctx  # noqa: E402
+
 
 def runtime_version_error(runtime, returncode, output):
     """Check a runtime's declared minimum; llama.cpp commit is provenance, not an upper pin."""
@@ -60,6 +62,17 @@ def runtime_feature_error(runtime, returncode, output):
         if returncode or "--api-key-file" not in output:
             return "does not provide required --api-key-file support"
     return None
+
+
+def runtime_names_for_host(graph, host=None):
+    """Runtime IDs referenced by non-planned nodes in the selected host topology."""
+    return {
+        node.get("runtime")
+        for node in (graph.get("nodes") or {}).values()
+        if node.get("status") != "planned"
+        and (host is None or node.get("host") == host)
+        and node.get("runtime")
+    }
 
 
 _GGUF_META_CACHE = {}
@@ -235,17 +248,27 @@ def validate(graph, check_files=True, host=None):
         totals[host_name] = totals.get(host_name, 0.0) + mib
         if model_class(graph, node_name) == "sidecar":
             sidecar_totals[host_name] = sidecar_totals.get(host_name, 0.0) + mib
-    base = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
+    # Runtime bins are repo-relative by contract. Generated/private graph files
+    # live below generated/, but keep resolving their bins from the Familia root.
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    selected_runtimes = runtime_names_for_host(graph, host)
     for rn, r in graph["runtimes"].items():
-        if "bin" in r and "--check-runtimes" in sys.argv and (host is None or host in r.get("hosts", [])):
+        if "bin" in r and "--check-runtimes" in sys.argv and rn in selected_runtimes:
             b = os.path.join(base, os.path.expanduser(r["bin"]))
             if not os.access(b, os.X_OK): errs.append(f"runtimes.{rn}: binary not executable: {b}"); continue
             import subprocess
-            v = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30)
+            try:
+                v = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30)
+            except subprocess.TimeoutExpired:
+                errs.append(f"runtimes.{rn}: {b} --version timed out after 30 seconds")
+                continue
             problem = runtime_version_error(r, v.returncode, v.stdout + v.stderr)
             if not problem and r.get("kind") == "llama-server":
-                h = subprocess.run([b, "--help"], capture_output=True, text=True, timeout=30)
-                problem = runtime_feature_error(r, h.returncode, h.stdout + h.stderr)
+                try:
+                    h = subprocess.run([b, "--help"], capture_output=True, text=True, timeout=30)
+                    problem = runtime_feature_error(r, h.returncode, h.stdout + h.stderr)
+                except subprocess.TimeoutExpired:
+                    problem = f"{b} --help timed out after 30 seconds"
             if problem:
                 errs.append(f"runtimes.{rn}: {b} {problem}")
     metas = {}
@@ -456,11 +479,14 @@ def validate(graph, check_files=True, host=None):
         soft = _swap_rich_host(h)
         if total > ram:
             msg = f"hosts.{h}: estimated RAM {total:.0f} MiB exceeds physical ram_mib {ram} MiB (overcommit)"
+            phone_marginal = phone_ctx.is_phone_host(hh) and phone_ctx.memory_marginal_ok()
             if soft:
                 WARNINGS.append(msg + " (swap-rich non-Android: advisory; see docs/vvram-ssd/LAYER.md)")
+            elif phone_marginal:
+                WARNINGS.append(msg + " (FAMILIA_MEMORY_MARGINAL_OK: advisory on phone)")
             else:
                 errs.append(msg)
-            if not soft:
+            if not soft and not phone_marginal:
                 continue
         if total + reserve > ram:
             WARNINGS.append(
@@ -490,7 +516,13 @@ def validate(graph, check_files=True, host=None):
                 if not (nr in FAIL_CLOSED_TYPES and mr in FAIL_CLOSED_TYPES):
                     errs.append(f"nodes.{nn}: role {nd['role']!r} overrides fail-closed model role {mr!r} (TR-4)")
 
-    errs += check_vvram_policy(graph, metas=metas)
+    for msg in check_vvram_policy(graph, metas=metas):
+        m = re.search(r"host '([^']+)'", msg)
+        hi = (graph.get("hosts") or {}).get(m.group(1)) if m else None
+        if phone_ctx.is_phone_host(hi) and phone_ctx.memory_marginal_ok():
+            WARNINGS.append(msg + " (FAMILIA_MEMORY_MARGINAL_OK: advisory)")
+        else:
+            errs.append(msg)
     return errs, totals
 
 # Vulkan llama.cpp builds allocate ~1.83 GB of Vulkan host buffers in shmem even with -ngl 0
@@ -1220,11 +1252,27 @@ def server_args(graph, name):
         raise SystemExit(f"graph: ERROR: runtime kind {kind!r} is not a llama-server; it has no server args (LittleBit has no serving runtime yet)")
     m = graph["models"][n["model"]]
     _NODE_TAGS[name] = list(m.get("tags") or [])
+    host_info = (graph.get("hosts") or {}).get(n.get("host")) or {}
+    serve_ctx = n["ctx"]
+    serve_parallel = n["parallel"]
+    if phone_ctx.is_phone_host(host_info):
+        serve_host = n.get("host") or os.environ.get("FAMILIA_HOST")
+        serve_ctx = phone_ctx.phone_serve_ctx(serve_host)
+        if serve_ctx != n.get("ctx"):
+            WARNINGS.append(
+                f"nodes.{name}: serving ctx {serve_ctx} for host {serve_host} (graph nodes.{name}.ctx is {n.get('ctx')})"
+            )
+        clamped = phone_ctx.phone_serve_parallel(serve_parallel)
+        if clamped != serve_parallel:
+            WARNINGS.append(
+                f"nodes.{name}: serving parallel {clamped} (graph nodes.{name}.parallel is {serve_parallel})"
+            )
+            serve_parallel = clamped
     a = ["-m", os.path.expanduser(m["gguf"]), "--host", n["bind"], "--port", str(n["port"]),
-         "-c", str(n["ctx"]), "-np", str(n["parallel"]), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
+         "-c", str(serve_ctx), "-np", str(serve_parallel), "-ctk", n["kv_type"], "-ctv", n["kv_type"],
          "-ngl", str(n["offload"]["ngl"]), "--jinja"]
-    if n["parallel"] > 1:
-        per_slot = n["ctx"] // n["parallel"]
+    if serve_parallel > 1:
+        per_slot = serve_ctx // serve_parallel
         a += ["--kv-unified", "--kv-unified-per-slot", str(per_slot)]
     if n.get("batch"):
         a += ["-b", str(n["batch"])]
@@ -1253,7 +1301,11 @@ def server_args(graph, name):
     vram = _host_sm11_vram_mib(graph, n.get("host"))
     sm11_fa_off = (not n["flash_attn"] and str(n["offload"].get("backend", "")).startswith("cuda-sm11")
                    and vram is not None and vram <= 384)
-    if sm11_fa_off:
+    # Live angel CPU coder keeps flash attention off. Other hosts omit -fa when
+    # flash_attn is false and the KV cache is not quantized.
+    angel_cpu_fa_off = (not n["flash_attn"] and n.get("host") == "angel"
+                        and int(n["offload"].get("ngl") or 0) == 0)
+    if sm11_fa_off or angel_cpu_fa_off:
         a += ["-fa", "off"]
     elif n["flash_attn"] or quantized_v_needs_fa(n):
         a += ["-fa", "on"]
@@ -1306,7 +1358,7 @@ def server_args(graph, name):
            if it["class"] == mp.REC and model_db._ovr(reasons, it["flag"])}
     for k in model_db.launch_sampling(e, n) if (e.get("required_params") or {}).get("kind") == "chat" else {}:
         ovr[model_db.SAMPLING_FLAGS[k].lstrip("-")] = True       # node.sampling (checked by check_graph)
-    miss = mp.missing_required(e["required_params"], a, n.get("ctx"), n.get("parallel") or 1, build, ovr)
+    miss = mp.missing_required(e["required_params"], a, serve_ctx, serve_parallel or 1, build, ovr)
     if miss:
         raise SystemExit("\n".join(f"graph: ERROR: nodes.{name}: {x}" for x in miss))
     # Speculative flags verified against b11374/b11539 --help; --draft-max/--draft-min were removed upstream.
@@ -1319,7 +1371,10 @@ def server_args(graph, name):
                   "--spec-draft-p-min", str(sp["p_min"]), "-ngld", str(sp.get("draft_ngl", 0))]
             tgt = graph["nodes"].get(name) or {}
             off = tgt.get("offload") or {}
-            if str(off.get("backend", "")).startswith("cuda-sm11") and int(sp.get("draft_ngl") or 0) == 0:
+            angel_cpu_draft = (tgt.get("host") == "angel"
+                               and int(off.get("ngl") or 0) == 0)
+            if ((str(off.get("backend", "")).startswith("cuda-sm11") or angel_cpu_draft)
+                    and int(sp.get("draft_ngl") or 0) == 0):
                 a += ["--spec-draft-device", "none"]
             if "draft_kv_type" in sp: a += ["-ctkd", sp["draft_kv_type"], "-ctvd", sp["draft_kv_type"]]
         elif sp["mode"] == "mtp":
@@ -1345,6 +1400,12 @@ def server_args(graph, name):
             if not os.path.isabs(b):
                 b = os.path.join(os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml"))), r["bin"])
             bin_path = b
+    vk_notes: list = []
+    if bin_path and mps.node_wants_gpu(graph, name):
+        bin_path, vk_notes = mps.prefer_vulkan_runtime_bin(graph, name, bin_path)
+        for note in vk_notes:
+            WARNINGS.append(note)
+        a = mps.ensure_gpu_ngl_argv(a, graph, name)
     if bin_path:
         if mps.needs_no_op_offload(graph, name, bin_path) and "--no-op-offload" not in a:
             a = ["--no-op-offload"] + a

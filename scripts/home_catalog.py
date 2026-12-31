@@ -1783,17 +1783,34 @@ def mcp_status(_apply, _extra):
     return code
 
 
-def mcp_install(apply, _extra):
-    if apply:
+def mcp_install(apply, extra):
+    import mcp_ondemand
+
+    names = [x for x in (extra or []) if x in mcp_ondemand.BUNDLES]
+    if not names:
         header("mcp", "install")
-        say("Refusing to install a listener.")
+        say("choices: %s" % ", ".join(sorted(mcp_ondemand.BUNDLES)))
+        say("example: python3 scripts/home_catalog.py mcp install --apply zword agent-reach")
+        say("If the MCP binary is already on PATH, only config is written (no download).")
         listener_notice()
-        say("Declare agents.<name>.mcp in graph.yaml (env_from names only). See docs/hermes-mcp.md.")
+        if not apply:
+            return not_applied(
+                "mcp", "install",
+                "Pass a bundle name (zword, agent-reach). Skips download when the tool is on PATH.",
+            )
         return 0
-    return not_applied(
-        "mcp", "install",
-        "Does not download or bind. Declare servers in graph.yaml; secrets stay env refs.",
-    )
+    if not apply:
+        return not_applied(
+            "mcp", "install",
+            "Would run: python3 scripts/mcp_ondemand.py install %s" % " ".join(names),
+        )
+    header("mcp", "install")
+    listener_notice()
+    rc = 0
+    for name in names:
+        if mcp_ondemand.install_one(name, dry=False) != 0:
+            rc = 1
+    return rc
 
 
 def mcp_start(apply, _extra):

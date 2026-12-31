@@ -188,6 +188,14 @@ def main(argv=None):
         except ValueError as e:
             sys.exit(f"generate_graph: {e}")
 
+    # Angel's measured LFM3 main-only throughput exceeds DFlash2. Keep
+    # the draft available for explicit experiments on the generated graph.
+    if args.host == "angel" and os.getenv("FAMILIA_DFLASH2") == "1":
+        for key in ("freebsd-coder-dflash2", "freebsd-chat-dflash2"):
+            spec = base.get("speculative", {}).get(key)
+            if spec and spec.get("spec_type") == "draft-dflash2":
+                spec["status"] = "experimental"
+
     if args.set_args:
         try:
             cli_overrides = parse_set_args(args.set_args, base)

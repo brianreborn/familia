@@ -190,7 +190,7 @@ hosts:
     cpu: Samsung Exynos s5e8865 (SM-A576U)
     threads: 3
     ram_mib: 7430
-    reserve_ram_mib: 5120
+    reserve_ram_mib: 3072
     gpus:
     - vendor: samsung
       model: Samsung Xclipse 550
@@ -203,8 +203,9 @@ hosts:
       notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
         profile.
     notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
-      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
-      phone7. Prefer galaxy1 in new docs/scope allowlists.'
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072
+      keeps ~4.3 GiB for one swapped primary + OS; companions are on-demand (router
+      swap). Legacy measured key: phone7. Prefer galaxy1 in new docs/scope allowlists.'
   galaxy2:
     host_id: galaxy2-bd0351ec
     kind: phone
@@ -213,7 +214,7 @@ hosts:
     cpu: Samsung Exynos s5e8865 (SM-A576U)
     threads: 3
     ram_mib: 7430
-    reserve_ram_mib: 5120
+    reserve_ram_mib: 3072
     gpus:
     - vendor: samsung
       model: Samsung Xclipse 550
@@ -226,8 +227,53 @@ hosts:
       notes: Shared-memory GPU; Vulkan offload was verified on the same SM-A576U hardware
         profile.
     notes: 'Samsung Galaxy A57 SM-A576U, Android 17 / Termux 1.6.2. MemTotal 7609636
-      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. Legacy measured key:
-      phone8. Prefer galaxy2 in new docs/scope allowlists.'
+      kB; Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072
+      keeps ~4.3 GiB for one swapped primary + OS; companions are on-demand (router
+      swap). Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.'
+  s26:
+    kind: phone
+    measured: true
+    os: android-17
+    cpu: Qualcomm SM8850 (SM-S947U)
+    threads: 8
+    ram_mib: 11085
+    reserve_ram_mib: 3072
+    gpus:
+    - vendor: qualcomm
+      model: Adreno (TM) 840
+      vram_mib: 0
+      backend: vulkan
+      backend_status: verified
+      compute_capability: null
+      driver: Qualcomm Adreno
+      measured: true
+      notes: llama-server --list-devices reported Vulkan0 Adreno 840 with 15195 MiB
+        shared memory; live LFM3 serve uses -ngl 99.
+    notes: Samsung Galaxy S26+ SM-S947U, Android SDK 37 / Termux. MemTotal 11351048
+      kB. Live LFM3 Vulkan serve is context 32768, parallel 1. Graph ctx stays 65536.
+  note9:
+    host_id: note9-7140b66c
+    kind: phone
+    measured: true
+    os: android-10
+    cpu: Qualcomm SDM845 (SM-N960U)
+    threads: 6
+    ram_mib: 5576
+    reserve_ram_mib: 2048
+    gpus:
+    - vendor: qualcomm
+      model: unlisted
+      vram_mib: null
+      backend: none
+      backend_status: unsupported
+      compute_capability: null
+      driver: null
+      measured: false
+      notes: llama-server --list-devices on the API 29 b13574 runtime reported no
+        devices; live LFM3 serve is CPU.
+    notes: Samsung Galaxy Note9 SM-N960U, Android 10 API 29 / Termux. MemTotal 5710492
+      kB. Live LFM3 CPU serve is context 65536 with DFlash2. b13574 needs the libfamilia_unwind
+      shim.
   box:
     host_id: box-06f5df8d
     kind: desktop
@@ -410,6 +456,7 @@ runtimes:
     - dflash
     - qwen2
     - qwen35
+    - qwen35moe
     - gpt-oss
     - gemma-embedding2
     - lfm2
@@ -419,6 +466,7 @@ runtimes:
     spec_types:
     - draft-simple
     - draft-dflash2
+    - draft-mtp
     - ngram-simple
     - ngram-map-k
     - ngram-map-k4v
@@ -493,6 +541,39 @@ runtimes:
     backends:
     - cpu
     - vulkan
+    spec_types:
+    - draft-dflash2
+  s26-llama-b13574:
+    kind: llama-server
+    build: b13574 Termux aarch64 Vulkan prebuilt
+    commit: d715e10
+    bin: ~/familia/llama-b13574/llama-server
+    hosts:
+    - s26
+    supported_archs:
+    - llama
+    - qwen2
+    - lfm3
+    - dflash
+    backends:
+    - cpu
+    - vulkan
+    spec_types:
+    - draft-dflash2
+  note9-llama-b13574:
+    kind: llama-server
+    build: b13574 Termux aarch64 with API 29 unwind shim
+    commit: d715e10
+    bin: ~/familia/llama-b13574-api29/llama-server
+    hosts:
+    - note9
+    supported_archs:
+    - llama
+    - qwen2
+    - lfm3
+    - dflash
+    backends:
+    - cpu
     spec_types:
     - draft-dflash2
   llama-b11541-linux-vulkan:
@@ -731,7 +812,8 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+      ctx: 65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained
+        to 128000
     note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
       coding). DFlash2 sidecar attached.
   chat:
@@ -764,7 +846,8 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: 128000 is the LFM3 serving maximum; DFlash2 is trained to 128000
+      ctx: 65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained
+        to 128000
       card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
         science, and other non-agentic turns
     note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
@@ -865,14 +948,14 @@ aliases:
   vision:
     node: vision
     gateway: local
+  coder:
+    node: coder
+    gateway: local
   chat:
     node: chat
     gateway: local
   omni:
     node: omni
-    gateway: local
-  coder:
-    node: coder
     gateway: local
   general:
     node: chat

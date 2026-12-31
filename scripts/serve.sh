@@ -208,6 +208,10 @@ case "$(uname -s 2>/dev/null)" in
     ;;
 esac
 if [ "$_nvso_hybrid" = 1 ]; then
+  # The installer nests the Familia checkout under <prefix>/src/familia;
+  # nv-sglrun-env.sh needs the sibling runtime path from this checkout root.
+  CBL=${CBL:-"$here/code-bootstraps-llama.cpp"}
+  export CBL
   _ngl_sm11="$(argv_tool ngl)"
   case "${_ngl_sm11:-0}" in ''|*[!0-9]*) _ngl_sm11=0 ;; esac
   _wrap_sm11=0
@@ -216,9 +220,15 @@ if [ "$_nvso_hybrid" = 1 ]; then
     case "${FAMILIA_BACKEND:-}" in sm11|cuda-sm11*|auto) _wrap_sm11=1 ;; esac
   fi
   if [ "$_wrap_sm11" = 1 ]; then
+    _sm11_env="$here/gpu-legacy/scripts/nv-sglrun-env.sh"
+    if [ -f "$_sm11_env" ]; then
+      # shellcheck source=/dev/null
+      . "$_sm11_env"
+      sm11_llama_env
+    fi
     if [ -z "${NV_SGLRUN:-}${FAMILIA_LLAMA_WRAPPER:-}" ] && command -v nv-sglrun >/dev/null 2>&1; then
       export FAMILIA_LLAMA_WRAPPER=nv-sglrun
-      say "hybrid SM11/CUDA: wrapping llama-server with nv-sglrun"
+      say "hybrid SM11/CUDA: wrapping llama-server with nv-sglrun (SM11_GPU_OPS=${SM11_GPU_OPS:-unset})"
     elif [ -n "${NV_SGLRUN:-}" ]; then
       export FAMILIA_LLAMA_WRAPPER="${NV_SGLRUN}"
     fi
@@ -350,6 +360,48 @@ if [ -n "${TERMUX_VERSION:-}" ] && [ "${FAMILIA_ANDROID_VULKAN:-1}" != 0 ]; then
   fi
   unset _ngl _vk_lib _vk_dir _vk_name
 fi
+# Termux b13574 runtimes discover backends from their own directory and need that
+# directory plus the Android Vulkan shim on LD_LIBRARY_PATH. Note9's API 29
+# runtime also needs the unwind shim, and only that runtime.
+if [ -n "${TERMUX_VERSION:-}" ]; then
+  _rt_bin=$bin
+  case "$_rt_bin" in
+    /*) ;;
+    *) _rt_bin=$(command -v "$_rt_bin" 2>/dev/null || true) ;;
+  esac
+  _rt_dir=
+  case "$_rt_bin" in
+    */*) _rt_dir=${_rt_bin%/*} ;;
+  esac
+  if [ -n "$_rt_dir" ] && [ -d "$_rt_dir" ]; then
+    LD_LIBRARY_PATH="$_rt_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+  fi
+  if [ -d "$HOME/familia/vulkan" ]; then
+    LD_LIBRARY_PATH="$HOME/familia/vulkan${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+  fi
+  case "$_rt_bin" in
+    *llama-b13574*)
+      if [ -n "$_rt_dir" ] && [ -d "$_rt_dir" ]; then
+        cd "$_rt_dir" || { say "cannot enter runtime directory $_rt_dir; not starting $node"; exit 1; }
+      fi
+      ;;
+  esac
+  case "$_rt_bin" in
+    *llama-b13574-api29*)
+      _unwind="$HOME/familia/lib-compat/libfamilia_unwind.so"
+      if [ -f "$_unwind" ]; then
+        LD_PRELOAD="$_unwind${LD_PRELOAD:+:$LD_PRELOAD}"
+        export LD_PRELOAD
+      else
+        say "Note9 unwind shim $_unwind is missing; not starting $node"
+        exit 1
+      fi
+      ;;
+  esac
+  unset _rt_bin _rt_dir _unwind
+fi
 # Vulkan builds allocate ~1.83 GB of host buffers in shmem even with -ngl 0, counted
 # against the memcap scope (LESSONS-LEARNED L-vkshm). With no GPU layers, hide Vulkan unless set.
 ngl="$(argv_tool ngl)"
@@ -398,8 +450,15 @@ _srv_pid=
 _aug_pid=
 [ "$rc" -eq 0 ] && exit 0
 # Retry on the CPU only for a Vulkan failure of a GPU launch that was not stopped by a signal.
+# miryam throughput trials: FAMILIA_MIRYAM_GPU_STRICT=1 refuses the silent CPU fallback.
+_miryam_strict=0
+case "${FAMILIA_MIRYAM_GPU_STRICT:-0}" in 1|yes|true|True) _miryam_strict=1 ;; esac
 if [ "${ngl:-0}" -gt 0 ] && [ "$rc" -lt 128 ] && \
    grep -q -i -E -e 'ggml_vulkan: *(error|fail)|vk::[A-Za-z]*error|VK_ERROR_|failed to (initiali[sz]e|create).*vulkan|vulkan.*unsupported device' "$log"; then
+  if [ "$_miryam_strict" = 1 ]; then
+    say "Vulkan launch failed (exit $rc, $log); FAMILIA_MIRYAM_GPU_STRICT=1 — not falling back to CPU"
+    exit "$rc"
+  fi
   say "Vulkan launch failed (exit $rc, $log); retrying on the CPU with -ngl 0 and Vulkan hidden"
   export GGML_VK_VISIBLE_DEVICES=
   case "$log" in /*) say "logs: $log.cpu" ;; *) say "logs: $PWD/$log.cpu" ;; esac

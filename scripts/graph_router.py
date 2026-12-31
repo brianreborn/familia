@@ -431,7 +431,10 @@ def load(path, here=None):
     with open(path, encoding="utf-8") as f:
         doc = yaml.safe_load(f) or {}
     apply_timeout_config(doc)
-    return compile_config(doc, os.path.dirname(os.path.abspath(path)), here=here)
+    cfg = compile_config(doc, os.path.dirname(os.path.abspath(path)), here=here)
+    if "gateway" in doc:
+        cfg["gateway_manifest"] = doc
+    return cfg
 
 
 # --------------------------------------------------------------- runtime ----
@@ -960,7 +963,8 @@ def auto_route_name(cfg, name, body):
         text = _last_user(body) or ""
     except Exception:
         text = ""
-    if request_is_agentic(body) and not _STEM_RE.search(text):
+    if (body.get("tools") or body.get("functions")
+            or (request_is_agentic(body) and not _STEM_RE.search(text))):
         return _role_route(cfg, "coder") or name
     if _STEM_RE.search(text):
         return _role_route(cfg, "chat") or name
@@ -1018,12 +1022,16 @@ class _Residency:
                 return
             state = self._state()
             evicted = set(state.get("evicted") or [])
+            previous = None
             for other, spec in members.items():
                 if other == graph_node:
                     continue
                 if not self._alive(spec["port"]) and other not in self.procs:
                     continue
+                previous = other
                 self._stop(other, spec)
+                if self._alive(spec["port"]):
+                    raise RouteError(503, f"node {other} did not stop for swap", node=other)
                 evicted.add(other)
             evicted.discard(graph_node)
             self._start(graph_node)
@@ -1032,51 +1040,133 @@ class _Residency:
             state["pids"] = [p.pid for p in self.procs.values() if p.poll() is None]
             self._save(state)
             deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "600"))
+            failure = None
             while time.time() < deadline:
                 if self._alive(target["port"]):
                     return
                 proc = self.procs.get(graph_node)
                 if proc is not None and proc.poll() is not None:
-                    raise RouteError(503, f"node {graph_node} exited while swapping in", node=graph_node)
+                    failure = f"node {graph_node} exited while swapping in"
+                    break
                 time.sleep(0.5)
-            raise RouteError(503, f"node {graph_node} did not become ready after swap", node=graph_node)
+            else:
+                failure = f"node {graph_node} did not become ready after swap"
+            if previous and previous in members:
+                self._start(previous)
+                restore_deadline = time.time() + float(os.environ.get("FAMILIA_SWAP_TIMEOUT", "600"))
+                while time.time() < restore_deadline and not self._alive(members[previous]["port"]):
+                    proc = self.procs.get(previous)
+                    if proc is not None and proc.poll() is not None:
+                        break
+                    time.sleep(0.5)
+            raise RouteError(503, failure or f"node {graph_node} swap failed", node=graph_node)
+
+    def _listen_pids(self, port):
+        """PIDs listening on a loopback port. Port lookup avoids pgrep -f, which matches the stop shell."""
+        import subprocess
+        port = int(port)
+        found = []
+        sockstat = "/usr/bin/sockstat" if os.path.exists("/usr/bin/sockstat") else None
+        if sockstat:
+            try:
+                out = subprocess.run([sockstat, "-l", "-p", str(port)], capture_output=True, text=True, timeout=5).stdout
+            except Exception:
+                out = ""
+            for line in out.splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 3 and parts[2].isdigit() and any(tok.endswith(":%d" % port) for tok in parts):
+                    found.append(int(parts[2]))
+        if found:
+            return sorted(set(found))
+        inodes = set()
+        for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+            try:
+                rows = open(table, encoding="utf-8").read().splitlines()[1:]
+            except OSError:
+                continue
+            for row in rows:
+                cols = row.split()
+                if len(cols) < 10 or cols[3] != "0A":
+                    continue
+                try:
+                    local_port = int(cols[1].rsplit(":", 1)[1], 16)
+                except (IndexError, ValueError):
+                    continue
+                if local_port == port:
+                    inodes.add(cols[9])
+        if inodes:
+            try:
+                pids = [name for name in os.listdir("/proc") if name.isdigit()]
+            except OSError:
+                pids = []
+            for pid in pids:
+                fd_dir = "/proc/%s/fd" % pid
+                try:
+                    fds = os.listdir(fd_dir)
+                except OSError:
+                    continue
+                for fd in fds:
+                    try:
+                        target = os.readlink(os.path.join(fd_dir, fd))
+                    except OSError:
+                        continue
+                    if target.startswith("socket:[") and target[8:-1] in inodes:
+                        found.append(int(pid))
+                        break
+        if found:
+            return sorted(set(found))
+        # Termux hides /proc/net/tcp. Match this user's llama-server by the port flag.
+        needle = ("--port %d" % port).encode()
+        try:
+            pids = [name for name in os.listdir("/proc") if name.isdigit()]
+        except OSError:
+            return []
+        for pid in pids:
+            try:
+                cmd = open("/proc/%s/cmdline" % pid, "rb").read().replace(b"\0", b" ")
+            except OSError:
+                continue
+            if b"llama-server" in cmd and needle in cmd:
+                found.append(int(pid))
+        return sorted(set(found))
 
     def _stop(self, name, spec):
         import signal
+        port = int(spec["port"])
         proc = self.procs.pop(name, None)
+        pids = self._listen_pids(port)
         if proc is not None and proc.poll() is None:
+            pids.append(proc.pid)
+        me = {os.getpid(), os.getppid()}
+        for pid in sorted(set(pids)):
+            if pid in me:
+                continue
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                os.kill(pid, signal.SIGTERM)
             except Exception:
-                proc.terminate()
+                pass
+        if proc is not None and proc.poll() is None:
             try:
                 proc.wait(timeout=10)
             except Exception:
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
+                    os.kill(proc.pid, signal.SIGKILL)
                 except Exception:
-                    proc.kill()
-            return
-        # The resident node was started by familia start. Stop whoever holds the port.
-        port = int(spec["port"])
-        try:
-            out = subprocess_out(["sh", "-c",
-                "for p in $(pgrep -f 'llama-server' || true); do "
-                "tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q -- '--port %d' && echo $p; done" % port])
-        except Exception:
-            out = ""
-        for pid in out.split():
-            try:
-                pid = int(pid)
-                try:
-                    os.killpg(os.getpgid(pid), signal.SIGTERM)
-                except Exception:
-                    os.kill(pid, signal.SIGTERM)
-            except Exception:
-                pass
-        deadline = time.time() + 15
+                    pass
+        deadline = time.time() + 30
         while time.time() < deadline and self._alive(port):
             time.sleep(0.2)
+        if self._alive(port):
+            for pid in self._listen_pids(port):
+                if pid in me:
+                    continue
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except Exception:
+                    pass
+            deadline = time.time() + 5
+            while time.time() < deadline and self._alive(port):
+                time.sleep(0.2)
 
     def _start(self, name):
         import subprocess
@@ -1084,10 +1174,19 @@ class _Residency:
         env = dict(os.environ)
         env["FAMILIA_GRAPH"] = self.plan.get("graph") or os.path.join(root, "graph.yaml")
         env["FAMILIA_HOST"] = self.plan.get("host") or env.get("FAMILIA_HOST", "")
+        # start_graph already accepted this selection. A swap has no terminal for the license prompt.
+        env["FAMILIA_ACCEPT_LICENSES"] = "yes"
+        # serve.sh only applies the Termux Vulkan loader and runtime directory when this is set.
+        if not env.get("TERMUX_VERSION") and os.path.isdir("/data/data/com.termux/files/usr"):
+            env["TERMUX_VERSION"] = "ssh"
+        log_dir = os.path.expanduser("~/.cache/familia/logs")
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, "swap-%s.log" % name)
+        log = open(log_path, "ab")
         proc = subprocess.Popen(
             ["sh", os.path.join(root, "scripts", "serve.sh"), name],
             cwd=root, env=env, start_new_session=True,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=log, stderr=subprocess.STDOUT,
         )
         self.procs[name] = proc
 
@@ -1114,11 +1213,22 @@ class Router:
         members = (self.cfg.get("residency") or {}).get("members") or {}
         if ref in members:
             return ref
-        if ref.endswith("--node") and ref[:-6] in members:
-            return ref[:-6]
-        for name, spec in members.items():
-            if spec.get("port") == n.get("port"):
-                return name
+        base = ref[:-6] if isinstance(ref, str) and ref.endswith("--node") else ref
+        if base in members:
+            return base
+        alias = {"vl": "vision", "general": "chat"}.get(base)
+        if alias in members:
+            return alias
+        port = n.get("port")
+        if port is None:
+            try:
+                port = urllib.parse.urlparse(n.get("url") or "").port
+            except Exception:
+                port = None
+        if port is not None:
+            for name, spec in members.items():
+                if spec.get("port") == port:
+                    return name
         return None
 
     def run(self, ref, path, body, trail, stream_to=None, agentic=True):
@@ -1344,7 +1454,7 @@ def server_class(host):
     return Server6
 
 
-def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
+def make_server(cfg, host="127.0.0.1", port=9940, api_key=None, private=False):
     """api_key: required on every endpoint except /health (H4 pattern); None = no caller auth (tests)."""
     if not _is_loopback(host) and api_key is None:
         raise ConfigError("non-loopback graph router requires caller API-key auth")
@@ -1428,9 +1538,10 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
 
         def do_GET(self):
             p = urllib.parse.urlparse(self.path).path
+            if private and not self._authed(): return
             if p in ("/health", "/v1/health"):
                 return self._json(200, {"status": "ok", "routes": len(cfg["routes"])})
-            if p in ("/", "/console"):
+            if not private and p in ("/", "/console"):
                 body = console()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -1440,8 +1551,8 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                     self.send_header(k, v)
                 self.end_headers(); self.wfile.write(body)
                 return
-            if not self._authed(): return
-            if p == "/v1/models":
+            if not private and not self._authed(): return
+            if p == "/v1/models" or p.startswith("/v1/models/"):
                 data = [
                     {"id": r, "object": "model", "owned_by": "familia",
                      "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready",
@@ -1453,7 +1564,17 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                      "familia": {"status": "unavailable", "reason": why}}
                     for r, why in cfg["refused_routes"].items()
                 )
+                if (cfg.get("auto_route") and "auto" not in cfg["routes"] and "auto" not in cfg["refused_routes"]
+                        and (_role_route(cfg, "chat") or _role_route(cfg, "coder"))):
+                    data.append({"id": "auto", "object": "model", "owned_by": "familia",
+                                 "familia": {"type": "auto", "kind": "chat", "status": "ready"}})
                 data.sort(key=lambda m: m["id"])
+                if p != "/v1/models":
+                    name = urllib.parse.unquote(p[len("/v1/models/"):])
+                    for model in data:
+                        if model["id"] == name:
+                            return self._json(200, model)
+                    return self._err(404, "unknown model")
                 return self._json(200, {"object": "list", "data": data})
             self._err(404, f"unknown path {p}")
 
@@ -1477,10 +1598,13 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                 self.close_connection = True
                 return self._err(400, "request body must be a JSON object")
             name = str(body.get("model") or "").strip()
-            if cfg.get("auto_route") and (name in cfg["routes"] or name in ("auto", "default", "")):
+            locked = body.pop("lock_alias", False) is True and name in cfg["routes"]
+            if (kind == "chat" and cfg.get("auto_route") and not locked and name not in cfg["refused_routes"]
+                    and (name in cfg["routes"] or name in ("auto", "default", ""))):
                 chosen = auto_route_name(cfg, name, body)
                 if chosen and chosen in cfg["routes"]:
                     name = chosen
+                    body["model"] = name
             if name in cfg["refused_routes"]:
                 return self._err(409, cfg["refused_routes"][name], route=name)
             if name not in cfg["routes"]:
@@ -1538,6 +1662,41 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
     return server_class(host)((_bind_host(host), port), H)
 
 
+def serve_graph_gateway(cfg, key, key_path):
+    """Delegate the public port to Green RoomZ. Neither secret enters argv, env, or disk."""
+    import signal
+    import subprocess
+
+    token = secrets.token_urlsafe(32)
+    with make_server(cfg, port=0, api_key=token, private=True) as adapter:
+        packet = {
+            "config": cfg["gateway_manifest"],
+            "adapterPort": adapter.server_port, "adapterKey": token, "key": key,
+            "keyFile": os.path.abspath(key_path), "bodyLimit": BODY_LIMIT,
+        }
+        cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph_gateway.mjs")]
+        thread = threading.Thread(target=adapter.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with subprocess.Popen(cmd, stdin=subprocess.PIPE) as public:
+                def stop(*_):
+                    public.terminate()
+                signal.signal(signal.SIGTERM, stop)
+                try:
+                    public.stdin.write(json.dumps(packet).encode() + b"\n")
+                    public.stdin.flush()  # keep pipe open: EOF tells Green RoomZ its supervisor died
+                    return public.wait()
+                finally:
+                    if public.poll() is None:
+                        public.terminate()
+                        try:
+                            public.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            public.kill()
+        finally:
+            adapter.shutdown()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("config", help="routes.yaml")
@@ -1566,6 +1725,13 @@ def main(argv=None):
     for r, rt in sorted(cfg["routes"].items()):
         print(f"graph-router: route {r} [{rt['type']}/{rt['kind']}] -> {', '.join(_refs(rt))}", file=sys.stderr)
     if a.check: return 0
+    if "gateway_manifest" in cfg:
+        gateway = cfg["gateway_manifest"]["gateway"]
+        if (a.no_auth or not isinstance(gateway, dict)
+                or (a.host, a.port) != (gateway.get("host"), gateway.get("port"))):
+            print("graph-router: graph gateway requires authentication and its declared bind and port",
+                  file=sys.stderr)
+            return 2
     key = None
     if not a.no_auth:
         import familia_auth
@@ -1589,6 +1755,8 @@ def main(argv=None):
                 return 2
         print(f"graph-router: caller auth on ({path}, {familia_auth.fingerprint(key)})", file=sys.stderr)
     try:
+        if "gateway_manifest" in cfg:
+            return serve_graph_gateway(cfg, key, path)
         srv = make_server(cfg, a.host, a.port, api_key=key)
     except ConfigError as e:
         print(f"graph-router: ERROR: {e}", file=sys.stderr); return 2

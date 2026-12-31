@@ -51,6 +51,14 @@ def test_unknown_section_and_field():
     x = g(); x["nodez"] = {}; has(x, "nodez: unknown section")
     x = g(); x["nodes"]["coder"]["ctx_size"] = 1; has(x, "unknown field 'ctx_size'")
 
+def test_network_reachability_section_is_registered():
+    x = g()
+    x["networks"] = {"home": {
+        "stability": "permanent", "members": ["miryam"], "meshes": [],
+        "ouis": ["00:11:22"], "prefix": "10.0.0.0/24", "dn": {"dc": ["home"]},
+    }}
+    assert not errs(x)
+
 @pytest.mark.parametrize("sec,name,key", [("nodes", "coder", "cache_ram_mib"), ("models", "qwen35-2b-q4km", "role"),
                                           ("runtimes", "llama-b11374", "supported_archs"), ("agents", "hermes", "min_ctx")])
 def test_no_defaults(sec, name, key):
@@ -118,6 +126,12 @@ def test_llama_runtime_commit_is_provenance_and_newer_builds_meet_minimum():
         runtime, 0, "version: 1.1.2 (build 13001, commit newer123)") is None
     assert validate_graph.runtime_version_error(
         runtime, 0, "version: 1.1.1 (build 12977, commit f1ede44)") is None
+
+
+def test_runtime_binary_check_only_selects_runtimes_used_by_host_nodes():
+    selected = validate_graph.runtime_names_for_host(g(), "angel")
+    assert "llama-b13450-freebsd" in selected
+    assert "llama-b12977-freebsd" not in selected
 
 def test_llama_runtime_build_label_supplies_legacy_minimum():
     runtime = {"kind": "llama-server", "build": "b11944 legacy", "commit": "1" * 40}

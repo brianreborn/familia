@@ -91,6 +91,25 @@ def test_resolve_overlay_env_and_xdg(tmp_path, monkeypatch):
     assert ho.resolve_overlay_path(environ=env) == fam / "hosts.local.yaml"
 
 
+def test_resolve_overlay_unreadable_home_is_missing(tmp_path):
+    if os.geteuid() == 0:
+        pytest.skip("root can still read mode 000 directories")
+    blocked = tmp_path / "blocked"
+    overlay = blocked / ".config" / "familia" / "hosts.local.yaml"
+    overlay.parent.mkdir(parents=True)
+    overlay.write_text("hosts: {}\n", encoding="utf-8")
+    blocked.chmod(0)
+    try:
+        env = {
+            "HOME": str(blocked),
+            "FAMILIA_HOSTS_OVERLAY": str(overlay),
+        }
+        assert ho.resolve_overlay_path(environ=env) is None
+        assert ho.load_overlay(environ=env) == {}
+    finally:
+        blocked.chmod(0o755)
+
+
 def test_android_target_uses_overlay(tmp_path, monkeypatch):
     import subprocess
     graph = tmp_path / "graph.yaml"

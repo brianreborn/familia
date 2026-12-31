@@ -308,7 +308,7 @@ call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh
 # shellcheck disable=SC1091
 [ -f "$_tlib/auto-install.sh" ] && . "$_tlib/auto-install.sh"
 if [ "$DRY" != 1 ] && [ -f "$_tlib/auto-install.sh" ]; then
-  familia_generate_host_graph "$REPO" "$NAME" say || true
+  familia_generate_host_graph_checked "$REPO" "$NAME" say || die "private host graph generation failed"
 fi
 
 LAUNCH="${PREFIX:-/data/data/com.termux/files/usr}/bin/familia-start"

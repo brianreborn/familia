@@ -28,7 +28,7 @@ reaches:
 ## Enable / status
 
 ```sh
-python3 scripts/sync_pins.py                  # checkout the pin under ./agent-reach
+python3 scripts/mcp_ondemand.py install agent-reach   # sync pin only if not on PATH yet
 python3 scripts/agent_reach.py status  # shim → familia_agent_reach.py
 python3 scripts/agent_reach.py enable --agent hermes
 python3 scripts/agent_reach.py link --agent hermes --dry-run

@@ -1,0 +1,6 @@
+# Optional PF lines for tether/mobile hubs (after "pass out all"):
+# Ensures stub/unbound can query the NSD hub when broader rules are tightened.
+# Replace em0 and addresses with this host's LAN interface and IP.
+#
+# pass out quick on em0 inet proto udp from 192.168.4.25 to HUB_IP port 53 keep state
+# pass in quick on em0 inet proto udp from HUB_IP to 192.168.4.25 port 49152:65535 keep state

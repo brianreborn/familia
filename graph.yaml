@@ -234,6 +234,49 @@ hosts:
       Termux llama-cpp 1.1.1 and Vulkan backend installed. reserve_ram_mib 3072 keeps
       ~4.3 GiB for one swapped primary + OS; companions are on-demand (router swap).
       Legacy measured key: phone8. Prefer galaxy2 in new docs/scope allowlists.
+  s26:
+    kind: phone
+    measured: true
+    os: android-17
+    cpu: Qualcomm SM8850 (SM-S947U)
+    threads: 8
+    ram_mib: 11085
+    reserve_ram_mib: 3072
+    gpus:
+      - vendor: qualcomm
+        model: Adreno (TM) 840
+        vram_mib: 0
+        backend: vulkan
+        backend_status: verified
+        compute_capability: null
+        driver: Qualcomm Adreno
+        measured: true
+        notes: llama-server --list-devices reported Vulkan0 Adreno 840 with 15195 MiB shared memory; live LFM3 serve uses -ngl 99.
+    notes: >-
+      Samsung Galaxy S26+ SM-S947U, Android SDK 37 / Termux. MemTotal 11351048 kB.
+      Live LFM3 Vulkan serve is context 32768, parallel 1. Graph ctx stays 65536.
+  note9:
+    host_id: note9-7140b66c
+    kind: phone
+    measured: true
+    os: android-10
+    cpu: Qualcomm SDM845 (SM-N960U)
+    threads: 6
+    ram_mib: 5576
+    reserve_ram_mib: 2048
+    gpus:
+      - vendor: qualcomm
+        model: unlisted
+        vram_mib: null
+        backend: none
+        backend_status: unsupported
+        compute_capability: null
+        driver: null
+        measured: false
+        notes: llama-server --list-devices on the API 29 b13574 runtime reported no devices; live LFM3 serve is CPU.
+    notes: >-
+      Samsung Galaxy Note9 SM-N960U, Android 10 API 29 / Termux. MemTotal 5710492 kB.
+      Live LFM3 CPU serve is context 65536 with DFlash2. b13574 needs the libfamilia_unwind shim.
   box:
     host_id: box-06f5df8d           # canonical fleet key (registry/fleet-hosts.yaml); key above is a label
     kind: desktop
@@ -340,9 +383,9 @@ runtimes:
     commit: d715e10a4e92cf3c7fbec4902691272ae64372c1
     bin: code-bootstraps-llama.cpp/build-linux-x86_64-vulkan-b12977/bin/llama-server
     hosts: [miryam]
-    supported_archs: [llama, lfm3, dflash, qwen2, qwen35, gpt-oss, gemma-embedding2, lfm2]
+    supported_archs: [llama, lfm3, dflash, qwen2, qwen35, qwen35moe, gpt-oss, gemma-embedding2, lfm2]
     backends: [cpu, vulkan]
-    spec_types: [draft-simple, draft-dflash2, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
+    spec_types: [draft-simple, draft-dflash2, draft-mtp, ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod, ngram-cache]
 
   llama-b13450-freebsd:
     kind: llama-server
@@ -376,6 +419,26 @@ runtimes:
     hosts: [phone7, phone8, galaxy1, galaxy2]
     supported_archs: [llama, qwen2, lfm3, dflash]
     backends: [cpu, vulkan]
+    spec_types: [draft-dflash2]
+
+  s26-llama-b13574:
+    kind: llama-server
+    build: b13574 Termux aarch64 Vulkan prebuilt
+    commit: d715e10
+    bin: ~/familia/llama-b13574/llama-server
+    hosts: [s26]
+    supported_archs: [llama, qwen2, lfm3, dflash]
+    backends: [cpu, vulkan]
+    spec_types: [draft-dflash2]
+
+  note9-llama-b13574:
+    kind: llama-server
+    build: b13574 Termux aarch64 with API 29 unwind shim
+    commit: d715e10
+    bin: ~/familia/llama-b13574-api29/llama-server
+    hosts: [note9]
+    supported_archs: [llama, qwen2, lfm3, dflash]
+    backends: [cpu]
     spec_types: [draft-dflash2]
 
   llama-b11541-linux-vulkan:
@@ -556,7 +619,7 @@ nodes:
     role: coder
     host: miryam
     runtime: llama-b13450-linux-vulkan
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -579,7 +642,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: 'Live miryam coder stays at context 65536 and one slot; model card native 262144'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   laptop-chat:
@@ -608,7 +671,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: 'Fleet serving context 128000; model card native 262144'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -670,14 +733,14 @@ nodes:
     role: coder
     host: angel
     runtime: llama-b13450-freebsd
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 2
+    threads: 3
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18200
     cache_ram_mib: 128
@@ -686,6 +749,7 @@ nodes:
     residency: resident
     card_set: "General (chat, tool use, agents, coding"
     server_tools: all
+    agent_loop: {allow: [get_info]}
     sampling:
       temp: 0.1
       top-p: 1.0
@@ -693,8 +757,8 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
-    note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
+      ctx: 'Angel uses 65536 tokens for local LFM3 coding sessions'
+    note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 optional via FAMILIA_DFLASH2=1 at graph generation.'
 
   freebsd-chat:
     model: lfm3-17b-uncensored-q4km
@@ -705,10 +769,10 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 2
+    threads: 3
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18210
     cache_ram_mib: 128
@@ -722,9 +786,9 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: 'Fleet serving context 128000; model card native 262144. Angel chat stays on CPU until a CUDA process can exit without panicking the host'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
-    note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
+    note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 optional via FAMILIA_DFLASH2=1 at graph generation. CPU until CUDA close is safe.'
 
   freebsd-vision:
     model: lfm3-vl-2b-q4km
@@ -738,7 +802,7 @@ nodes:
     threads: 2
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18211
     cache_ram_mib: 128
@@ -752,7 +816,7 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
-    note: 'LFM3-VL for image requests. The router sends image inputs here.'
+    note: 'LFM3-VL for image requests. The router sends image inputs here. Angel serves VL on CPU until a CUDA process can exit without panicking the host.'
 
   freebsd-omni:
     model: lfm3-omni-2b-q4km
@@ -766,7 +830,7 @@ nodes:
     threads: 2
     batch: 256
     ubatch: 128
-    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1, vram_reserve_mib: 48}
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
     bind: 127.0.0.1
     port: 18212
     cache_ram_mib: 128
@@ -777,7 +841,7 @@ nodes:
     sampling:
       temp: 0
       repeat-penalty: 1.2
-    note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here.'
+    note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here. Angel serves Omni on CPU until a CUDA process can exit without panicking the host.'
 
   unmeasured-coder:
     model: lfm3-17b-uncensored-q4km
@@ -807,7 +871,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   unmeasured-chat:
@@ -836,7 +900,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -921,7 +985,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   dogfood-chat:
@@ -950,7 +1014,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1035,7 +1099,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   bigram-chat:
@@ -1064,7 +1128,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1126,11 +1190,11 @@ nodes:
     role: coder
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
-    threads: 2
+    threads: 4
     batch: 256
     ubatch: 128
     offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
@@ -1152,7 +1216,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   handset-chat:
@@ -1160,7 +1224,7 @@ nodes:
     role: chat
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1184,7 +1248,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1193,7 +1257,7 @@ nodes:
     role: vision
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1217,6 +1281,8 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); VL trained context 128000'
     note: 'LFM3-VL for image requests. The router sends image inputs here.'
 
   handset-omni:
@@ -1224,7 +1290,7 @@ nodes:
     role: omni
     host: galaxy1
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1245,6 +1311,8 @@ nodes:
     sampling:
       temp: 0
       repeat-penalty: 1.2
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); Omni trained context 128000'
     note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here.'
 
   handset2-coder:
@@ -1252,11 +1320,11 @@ nodes:
     role: coder
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
-    threads: 2
+    threads: 4
     batch: 256
     ubatch: 128
     offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
@@ -1278,7 +1346,7 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
     note: 'LFM3 coder for agentic coding. Card set General (chat, tool use, agents, coding). DFlash2 sidecar attached.'
 
   handset2-chat:
@@ -1286,7 +1354,7 @@ nodes:
     role: chat
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1310,7 +1378,7 @@ nodes:
       top-k: 20
       min-p: 0.0
     override_reasons:
-      ctx: '128000 is the LFM3 serving maximum; DFlash2 is trained to 128000'
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
       card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
     note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
 
@@ -1319,7 +1387,7 @@ nodes:
     role: vision
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1343,6 +1411,8 @@ nodes:
       top-k: 50
       min-p: 0.0
       repeat-penalty: 1.1
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); VL trained context 128000'
     note: 'LFM3-VL for image requests. The router sends image inputs here.'
 
   handset2-omni:
@@ -1350,7 +1420,7 @@ nodes:
     role: omni
     host: galaxy2
     runtime: termux-llama-cpp-1.1.1
-    ctx: 128000
+    ctx: 65536
     parallel: 1
     kv_type: f16
     flash_attn: true
@@ -1371,6 +1441,268 @@ nodes:
     sampling:
       temp: 0
       repeat-penalty: 1.2
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); Omni trained context 128000'
+    note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here.'
+
+  s26-coder:
+    model: lfm3-17b-uncensored-q4km
+    role: coder
+    host: s26
+    runtime: s26-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/s26-coder
+    swap_budget_mib: 4096
+    status: active
+    residency: resident
+    card_set: "General (chat, tool use, agents, coding"
+    server_tools: all
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
+    note: 'LFM3 coder for agentic coding. Live S26 serve stays at context 32768 until 65536 is measured safe. DFlash2 sidecar attached.'
+
+  s26-chat:
+    model: lfm3-17b-uncensored-q4km
+    role: chat
+    host: s26
+    runtime: s26-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18115
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/s26-chat
+    swap_budget_mib: 4096
+    status: active
+    residency: on-demand
+    card_set: "Math & STEM (math, science"
+    sampling:
+      temp: 1.0
+      top-p: 0.95
+      top-k: 20
+      min-p: 0.0
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
+      card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
+    note: 'LFM3 chat/general for math, science, and other non-agentic turns. DFlash2 sidecar attached.'
+
+  s26-vision:
+    model: lfm3-vl-2b-q4km
+    role: vision
+    host: s26
+    runtime: s26-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18110
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/s26-vision
+    swap_budget_mib: 4096
+    status: active
+    residency: on-demand
+    card_set: "Sampling parameters"
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); VL trained context 128000'
+    note: 'LFM3-VL for image requests. The router sends image inputs here.'
+
+  s26-omni:
+    model: lfm3-omni-2b-q4km
+    role: omni
+    host: s26
+    runtime: s26-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: vulkan, ngl: 99, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18116
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/s26-omni
+    swap_budget_mib: 4096
+    status: active
+    residency: on-demand
+    card_set: "Recommended sampling: greedy decoding"
+    sampling:
+      temp: 0
+      repeat-penalty: 1.2
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); Omni trained context 128000'
+    note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here.'
+
+  note9-coder:
+    model: lfm3-17b-uncensored-q4km
+    role: coder
+    host: note9
+    runtime: note9-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18114
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/note9-coder
+    swap_budget_mib: 2048
+    status: active
+    residency: resident
+    card_set: "General (chat, tool use, agents, coding"
+    server_tools: all
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
+    note: 'LFM3 coder on Note9 CPU. DFlash2 sidecar attached. Launch needs LD_PRELOAD of ~/familia/lib-compat/libfamilia_unwind.so.'
+
+  note9-chat:
+    model: lfm3-17b-uncensored-q4km
+    role: chat
+    host: note9
+    runtime: note9-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18115
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/note9-chat
+    swap_budget_mib: 2048
+    status: active
+    residency: on-demand
+    card_set: "Math & STEM (math, science"
+    sampling:
+      temp: 1.0
+      top-p: 0.95
+      top-k: 20
+      min-p: 0.0
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); DFlash2 trained to 128000'
+      card_set: 'chat/general LFM3 node uses the card Math & STEM sampling for math, science, and other non-agentic turns'
+    note: 'LFM3 chat/general on Note9 CPU. DFlash2 sidecar attached.'
+
+  note9-vision:
+    model: lfm3-vl-2b-q4km
+    role: vision
+    host: note9
+    runtime: note9-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18110
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/note9-vision
+    swap_budget_mib: 2048
+    status: active
+    residency: on-demand
+    card_set: "Sampling parameters"
+    sampling:
+      temp: 0.1
+      top-p: 1.0
+      top-k: 50
+      min-p: 0.0
+      repeat-penalty: 1.1
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); VL trained context 128000'
+    note: 'LFM3-VL for image requests. The router sends image inputs here.'
+
+  note9-omni:
+    model: lfm3-omni-2b-q4km
+    role: omni
+    host: note9
+    runtime: note9-llama-b13574
+    ctx: 65536
+    parallel: 1
+    kv_type: f16
+    flash_attn: true
+    threads: 4
+    batch: 256
+    ubatch: 128
+    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    bind: 127.0.0.1
+    port: 18116
+    cache_ram_mib: 128
+    load_mode: mmap
+    slot_save: true
+    spill_path: ~/.cache/familia/spill/note9-omni
+    swap_budget_mib: 2048
+    status: active
+    residency: on-demand
+    card_set: "Recommended sampling: greedy decoding"
+    sampling:
+      temp: 0
+      repeat-penalty: 1.2
+    override_reasons:
+      ctx: '65536 default on phones (128000 via FAMILIA_PHONE_CTX); Omni trained context 128000'
     note: 'LFM3-Omni for audio and mixed image+audio requests. The router sends those inputs here.'
 
   fleet-guardian:
@@ -1472,7 +1804,7 @@ speculative:
     notes: DFlash2 sidecar for laptop-chat; draft stays on CPU (draft_ngl 0).
   freebsd-coder-dflash2:
     experimental: true
-    status: experimental
+    status: planned
     mode: draft
     target: freebsd-coder
     spec_type: draft-dflash2
@@ -1484,7 +1816,7 @@ speculative:
     notes: DFlash2 sidecar for freebsd-coder; draft stays on CPU (draft_ngl 0).
   freebsd-chat-dflash2:
     experimental: true
-    status: experimental
+    status: planned
     mode: draft
     target: freebsd-chat
     spec_type: draft-dflash2
@@ -1614,6 +1946,54 @@ speculative:
     p_min: 0.0
     draft_ngl: 0
     notes: DFlash2 sidecar for handset2-chat; draft stays on CPU (draft_ngl 0).
+  s26-coder-dflash2:
+    experimental: true
+    status: experimental
+    mode: draft
+    target: s26-coder
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for s26-coder; draft stays on CPU (draft_ngl 0).
+  s26-chat-dflash2:
+    experimental: true
+    status: experimental
+    mode: draft
+    target: s26-chat
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for s26-chat; draft stays on CPU (draft_ngl 0).
+  note9-coder-dflash2:
+    experimental: true
+    status: experimental
+    mode: draft
+    target: note9-coder
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for note9-coder; draft stays on CPU (draft_ngl 0).
+  note9-chat-dflash2:
+    experimental: true
+    status: experimental
+    mode: draft
+    target: note9-chat
+    spec_type: draft-dflash2
+    draft: lfm3-dflash2-q4km
+    draft_max: 15
+    draft_min: 0
+    p_min: 0.0
+    draft_ngl: 0
+    notes: DFlash2 sidecar for note9-chat; draft stays on CPU (draft_ngl 0).
 
 pentests:
   fleet:
@@ -1622,7 +2002,7 @@ pentests:
     agent: pentest-ops
     scope:
       # Owned-fleet allowlist only (default-deny home appliances). Prefer angel/galaxy* names.
-      allow: [miryam, angel, galaxy1, galaxy2, godslove, phone7, phone8, box, centos10-bigram]
+      allow: [miryam, angel, galaxy1, galaxy2, s26, note9, godslove, phone7, phone8, box, centos10-bigram]
       deny: []
     tools:
       allow: []                 # seatbelt: dual-disable with launch_test_only; widen only by operator edit
@@ -1640,7 +2020,7 @@ pentests:
     node: freebsd-guardian
     agent: pentest-ops
     scope:
-      allow: [angel, galaxy1, galaxy2, miryam, phone7, phone8, box, centos10-bigram, godslove]
+      allow: [angel, galaxy1, galaxy2, s26, note9, miryam, phone7, phone8, box, centos10-bigram, godslove]
       deny: []
     tools:
       allow: []
@@ -1678,7 +2058,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000               # hermes-agent MINIMUM_CONTEXT_LENGTH
-    context_length: 128000       # must equal main alias per-slot ctx
+    context_length: 65536        # must equal main alias per-slot ctx (miryam coder 65536)
     aliases:
       main: coder
       auxiliary: coder           # compaction model; explicit, not inferred
@@ -1687,7 +2067,7 @@ agents:
     kind: hermes-agent
     host: miryam
     min_ctx: 64000
-    context_length: 128000
+    context_length: 65536
     aliases:
       main: coder
       auxiliary: coder

@@ -23,7 +23,7 @@ Recipe keys (see skills/protograph/SKILL.md for the full reference):
   nodes: [{role, model, ctx, port, [name, parallel, kv_type, flash_attn, threads, cache_ram_mib,
           status, offload, load_mode, slot_save, spill_path, swap_budget_mib,
           override_reasons, server_tools, allow_unauthenticated_tools]}]
-  gateway: {port, [bind, router]} optional (default 8080); green-roomz gateway + one alias per node
+  gateway: {port, [bind, root_ui]} optional (default 8080); green-roomz gateway + one alias per node
   speculative: {NAME: {target, mode, spec_type, status, ...}} optional
   agent: {kind, main, [auxiliary], min_ctx}   optional (default: hermes-agent on the first node)
 
@@ -963,8 +963,8 @@ def build(recipe, recipe_dir=".", ref_graph=None):
         raise RecipeError(f"gateway port {gw['port']} conflicts with node port")
     if True:
         g["gateways"] = {"gw": {"kind": "green-roomz", "host": name, "port": gw["port"]}}
-        if "router" in gw:
-            g["gateways"]["gw"]["router"] = bool(gw["router"])
+        if "root_ui" in gw:
+            g["gateways"]["gw"]["root_ui"] = gw["root_ui"]
         if "bind" in gw:
             import graph_types
             why = graph_types.gateway_bind_error(gw["bind"])

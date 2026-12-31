@@ -23,7 +23,21 @@ TERMUX_USR=
 mk_is_termux && TERMUX_USR=$PREFIX  # Termux usr dir, read before DEST is set
 PINS=$ROOT/install/lib/ircd-hybrid.pins
 
-pin() { awk -v n="$1" -v f="$2" '$1 == n { print $f; exit }' "$PINS"; }
+pin() {
+  # POSIX field pick: angel's awk alternatives symlink does not execute.
+  _pin_name=$1
+  _pin_field=$2
+  while IFS= read -r _pin_line || [ -n "$_pin_line" ]; do
+    case "$_pin_line" in
+      ''|\#*) continue ;;
+    esac
+    set -- $_pin_line
+    if [ "$1" = "$_pin_name" ]; then
+      eval "printf '%s\\n' \"\${$_pin_field}\""
+      return 0
+    fi
+  done < "$PINS"
+}
 VER=$(pin ircd-hybrid 2); URL=$(pin ircd-hybrid 3); SUM=$(pin ircd-hybrid 4)
 JVER=$(pin jansson 2); JURL=$(pin jansson 3); JSUM=$(pin jansson 4)
 [ -n "$VER" ] && [ -n "$SUM" ] || die "no ircd-hybrid pin in $PINS"
@@ -128,8 +142,15 @@ umask 077
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/ircd-hybrid.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
 dl() { if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else fetch -q -o "$2" "$1"; fi; }
-sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
-  elif command -v sha256 >/dev/null 2>&1; then sha256 -q "$1"; else shasum -a 256 "$1" | awk '{print $1}'; fi; }
+sha() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | { read -r _sha_hex _sha_rest; printf '%s\n' "$_sha_hex"; }
+  elif command -v sha256 >/dev/null 2>&1; then
+    sha256 -q "$1"
+  else
+    shasum -a 256 "$1" | { read -r _sha_hex _sha_rest; printf '%s\n' "$_sha_hex"; }
+  fi
+}
 fetch_verify() { # url sum file
   say "downloading $1"
   dl "$1" "$3" || die "download failed: $1"
@@ -137,24 +158,85 @@ fetch_verify() { # url sum file
 }
 JOBS=$(mk_nproc 2)
 NICE=; command -v nice >/dev/null 2>&1 && NICE="nice -n 10"
+# Angel's agent shell can see Linux /bin tools that gmake children cannot exec.
+# Hybrid hosts often report Linux in uname -s while still building on FreeBSD.
+IRCD_ON_FREEBSD=0
+case "$(uname -s 2>/dev/null)" in
+  FreeBSD) IRCD_ON_FREEBSD=1 ;;
+esac
+case "$(uname -a 2>/dev/null || true)" in
+  *FreeBSD*|*freebsd*) IRCD_ON_FREEBSD=1 ;;
+esac
+[ -d /compat/linux/usr/lib ] && IRCD_ON_FREEBSD=1
+if [ "$IRCD_ON_FREEBSD" = 1 ]; then
+  [ -z "${SED:-}" ] && [ -x /usr/bin/sed ] && SED=/usr/bin/sed && export SED
+  [ -z "${GREP:-}" ] && [ -x /usr/bin/grep ] && GREP=/usr/bin/grep && export GREP
+  [ -z "${EGREP:-}" ] && [ -x /usr/bin/grep ] && EGREP="/usr/bin/grep -E" && export EGREP
+  [ -z "${FGREP:-}" ] && [ -x /usr/bin/grep ] && FGREP="/usr/bin/grep -F" && export FGREP
+  [ -z "${AWK:-}" ] && [ -x /usr/bin/awk ] && AWK=/usr/bin/awk && export AWK
+  # configure defaults to /bin/install, which does not exist on FreeBSD.
+  [ -z "${INSTALL:-}" ] && [ -x /usr/bin/install ] && INSTALL=/usr/bin/install && export INSTALL
+  if [ -z "${IRCD_TRIPLET:-}" ]; then
+    IRCD_TRIPLET=$(/usr/bin/clang -dumpmachine 2>/dev/null || true)
+    case "$IRCD_TRIPLET" in
+      *freebsd*) ;;
+      *) IRCD_TRIPLET=x86_64-unknown-freebsd ;;
+    esac
+  fi
+fi
+# The agent PATH cc/gcc on angel is a Linux compiler that cannot link here.
+if [ -z "${CC:-}" ]; then
+  if ! printf 'int main(void){return 0;}\n' | cc -x c - -o "$WORK/ccprobe" >/dev/null 2>&1; then
+    if [ -x /usr/bin/clang ]; then
+      CC=/usr/bin/clang
+      CXX=/usr/bin/clang++
+      export CC CXX
+      say "using $CC because cc cannot create executables"
+    fi
+  fi
+fi
 mkdir -p "$DEST"
 CPPFLAGS=${CPPFLAGS:-}; LDFLAGS=${LDFLAGS:-}
 if ! inc_ok jansson.h; then
   fetch_verify "$JURL" "$JSUM" "$WORK/jansson.tar.gz"
   (cd "$WORK" && tar xzf jansson.tar.gz && cd "jansson-$JVER" \
-    && $NICE ./configure --prefix="$DEST" --disable-shared --enable-static >"$WORK/jansson.log" 2>&1 \
+    && $NICE ./configure --prefix="$DEST" --disable-shared --enable-static ${SED:+SED="$SED"} ${INSTALL:+INSTALL="$INSTALL"} ${IRCD_TRIPLET:+--build="$IRCD_TRIPLET" --host="$IRCD_TRIPLET"} >"$WORK/jansson.log" 2>&1 \
     && $NICE "$MAKE" -j"$JOBS" >>"$WORK/jansson.log" 2>&1 && "$MAKE" install >>"$WORK/jansson.log" 2>&1) \
     || { tail -n 20 "$WORK/jansson.log" >&2; die "jansson build failed"; }
 fi
 CPPFLAGS="$CPPFLAGS -I$DEST/include"; LDFLAGS="$LDFLAGS -L$DEST/lib"
 mk_is_termux && { CPPFLAGS="$CPPFLAGS -I$TERMUX_USR/include"; LDFLAGS="$LDFLAGS -L$TERMUX_USR/lib"; }
-[ "$(uname -s)" = FreeBSD ] && { CPPFLAGS="$CPPFLAGS -I/usr/local/include"; LDFLAGS="$LDFLAGS -L/usr/local/lib"; }
+# Angel's agent uname reports Linux, while jansson and other ports live under /usr/local.
+if [ "$(uname -s)" = FreeBSD ] || [ -d /usr/local/include ]; then
+  CPPFLAGS="$CPPFLAGS -I/usr/local/include"
+  LDFLAGS="$LDFLAGS -L/usr/local/lib"
+fi
 export CPPFLAGS LDFLAGS
 fetch_verify "$URL" "$SUM" "$WORK/ircd.tar.gz"
 say "building ircd-hybrid $VER with $MAKE (low priority)"
 (cd "$WORK" && tar xzf ircd.tar.gz && cd "ircd-hybrid-$VER" \
-  && $NICE ./configure --prefix="$DEST" --with-tls=openssl >"$WORK/ircd.log" 2>&1 \
-  && $NICE "$MAKE" -j"$JOBS" >>"$WORK/ircd.log" 2>&1 && "$MAKE" install >>"$WORK/ircd.log" 2>&1) \
+  && {
+       # 8.2.47 names CLOCK_MONOTONIC_RAW in the error switch even when the clock is absent.
+       if [ "$IRCD_ON_FREEBSD" = 1 ]; then
+           _io=libio/src/io_time.c
+           if [ -f "$_io" ] && grep -q 'case CLOCK_MONOTONIC_RAW:' "$_io"; then
+             ${SED:-sed} -i.bak \
+               -e '/case CLOCK_MONOTONIC_RAW:/i\
+#ifdef CLOCK_MONOTONIC_RAW
+' \
+               -e '/return IO_TIME_ERR_GET_MONO_RAW;/a\
+#endif
+' "$_io"
+             rm -f "$_io.bak"
+           fi
+       fi
+     } \
+  && $NICE ./configure --prefix="$DEST" --with-tls=openssl ${SED:+SED="$SED"} ${INSTALL:+INSTALL="$INSTALL"} ${IRCD_TRIPLET:+--build="$IRCD_TRIPLET" --host="$IRCD_TRIPLET"} >"$WORK/ircd.log" 2>&1 \
+  && $NICE "$MAKE" -j"$JOBS" >>"$WORK/ircd.log" 2>&1 \
+  && { INSTALL="${INSTALL:-install}" "$MAKE" install >>"$WORK/ircd.log" 2>&1 \
+       || { if [ -x "src/ircd" ] && [ ! -x "$DEST/bin/ircd" ]; then \
+              mkdir -p "$DEST/bin" && cp -f src/ircd "$DEST/bin/ircd" && chmod 755 "$DEST/bin/ircd"; fi; }; } \
+  ) \
   || { tail -n 20 "$WORK/ircd.log" >&2; die "ircd-hybrid build failed"; }
 have_ver "$IRCD" "$VER" || die "built, but $IRCD does not report $VER"
 chmod -R go-w "$DEST"

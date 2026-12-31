@@ -1,0 +1,9 @@
+# familia — systemd-resolved drop-in (split DNS for internal zone)
+# Install: /etc/systemd/resolved.conf.d/familia.conf then systemctl restart systemd-resolved
+# Regenerate: python3 scripts/emit_dns_zone.py resolved --graph graph.yaml
+#
+# Queries for ~@ZONE@ go to the NSD hub; other names use FallbackDNS.
+[Resolve]
+DNS=@NSD_ADDR@
+FallbackDNS=@UPSTREAM_DNS@
+Domains=~@ZONE@

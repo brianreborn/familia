@@ -25,6 +25,23 @@ def test_bin_pack_detection():
     assert not mps.bin_is_vulkan_pack("code-bootstraps-llama.cpp/bin/llama-b11669-linux-x64-cpu/llama-server")
 
 
+def test_miryam_gpu_auto_select_prefers_vulkan_pack(tmp_path):
+    x = g()
+    x["_path"] = os.path.join(ROOT, "graph.yaml")
+    vk = "code-bootstraps-llama.cpp/build-linux-x86_64-vulkan-b12977/bin/llama-server"
+    vk_full = os.path.join(ROOT, vk)
+    if not os.path.isfile(vk_full):
+        pytest.skip(f"missing {vk_full}")
+    x["nodes"]["coder"]["runtime"] = "llama-b13450-linux"
+    x["nodes"]["coder"]["offload"] = {"backend": "vulkan", "ngl": 99, "split": "none", "main_gpu": 0}
+    cpu_bin = x["runtimes"]["llama-b13450-linux"]["bin"]
+    chosen, notes = mps.prefer_vulkan_runtime_bin(x, "coder", cpu_bin)
+    assert mps.bin_is_vulkan_pack(chosen), (chosen, notes)
+    a = validate_graph.server_args(x, "coder")
+    assert mps.bin_is_vulkan_pack(a[0])
+    assert a[a.index("-ngl") + 1] == "99"
+
+
 def test_coder_default_is_vulkan_pack_with_dflash2():
     """miryam coder uses the native Vulkan build; the small LFM3 install attaches DFlash2."""
     a = validate_graph.server_args(g(), "coder")

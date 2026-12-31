@@ -2,18 +2,19 @@
 # open_ui.sh: discover running llama-server web UIs or graph gateways and open them in the browser
 set -eu
 
-# Scan ports: coder (9941), phone-coder (18112), decision (18110), router gateway (9931), green-roomz (8080)
-CANDIDATES="9941 18112 18110 9931 8080"
+if [ "${1:-}" = --hermes ]; then
+  shift
+  exec sh "$(dirname "$0")/open_hermes.sh" "$@"
+fi
+CUSTOM_PORT=${FAMILIA_PORT:-}
+case "$CUSTOM_PORT" in *[!0-9]*) printf '%s\n' 'FAMILIA_PORT must be numeric' >&2; exit 2;; esac
+CANDIDATES="$CUSTOM_PORT 18080 9931 8080 9941 18112 18110"
 FOUND=''
 
 for port in $CANDIDATES; do
-  if curl -s -m 1 "http://127.0.0.1:$port/props" >/dev/null 2>&1; then
+  if curl -fs --compressed -H 'Accept: text/html' -m 2 "http://127.0.0.1:$port/" >/dev/null 2>&1; then
     FOUND="http://127.0.0.1:$port/"
-    printf 'familia-ui: active llama-ui found at %s\n' "$FOUND"
-    break
-  elif curl -s -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1; then
-    FOUND="http://127.0.0.1:$port/"
-    printf 'familia-ui: active gateway found at %s\n' "$FOUND"
+    printf 'familia-ui: active UI found at %s\n' "$FOUND"
     break
   fi
 done

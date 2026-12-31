@@ -1,5 +1,6 @@
 """Entry points stay callable, and one installer invocation includes the one-shot step."""
 import os
+import platform
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -71,6 +72,40 @@ def test_legacy_flags_still_parsed():
     assert "refuses argv overrides" in bat
 
 
+def test_unix_no_start_still_prepares_runtime_and_fails_closed_on_freebsd():
+    unix = _text("install/unix/install.sh")
+    assert 'if [ "$RUNTIME" = 1 ]; then' in unix
+    assert 'if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then' not in unix
+    assert "FreeBSD llama.cpp source build failed" in unix
+    assert "FreeBSD llama.cpp build did not produce an executable llama-server" in unix
+    assert 'die "code-bootstraps-llama.cpp/scripts/build-linux.sh is missing' in unix
+    assert "familia_generate_host_graph_checked" in unix
+    assert "FAMILIA_START_GRAPH" in unix
+    assert "would start the resolved host graph after install" in unix
+    top = _text("install.sh")
+    assert '"$(uname -s 2>/dev/null || echo unknown)" = FreeBSD' in top
+    assert 'sh "$PREFIX/install/unix/install.sh" --yes --no-start --no-path' in top
+
+
+def test_explicit_graph_generation_failures_are_shared_across_installers():
+    shared = _text("install/lib/auto-install.sh")
+    assert "familia_generate_host_graph_checked()" in shared
+    assert 'if [ -n "${FAMILIA_HOST:-}" ]; then' in shared
+    for rel in ("install/unix/install.sh", "install/linux/install.sh", "install/termux/install.sh"):
+        assert "familia_generate_host_graph_checked" in _text(rel), rel
+
+
+def test_angel_reinstall_script_uses_unix_installer_and_checks_real_graph():
+    script = _text("scripts/reinstall-angel-lfm3-dflash2.sh")
+    assert "install/unix/install.sh" in script
+    assert "FAMILIA_HOST=angel FAMILIA_BACKEND=auto" in script
+    assert "FAMILIA_START_GRAPH=yes" in script
+    assert "--yes --no-path" in script
+    assert "generated/graph-angel.yaml" in script
+    assert "http://127.0.0.1:18080/health" in script
+    assert "authenticated graph inference failed" in script
+
+
 def test_installers_call_the_one_shot_step():
     for rel in ("install.sh", "install/unix/install.sh", "install/linux/install.sh",
                 "install/termux/install.sh", "install/freebsd/install-familia.sh",
@@ -84,6 +119,9 @@ def test_installers_call_the_one_shot_step():
 
 
 def test_linux_dry_run_is_one_pass(tmp_path):
+    if platform.system() != "Linux":
+        import pytest
+        pytest.skip("the legacy Linux installer intentionally refuses non-Linux hosts")
     env_prefix = str(tmp_path / "prefix")
     r = _run(["sh", "install/linux/install.sh", "--dry-run", "--no-runtime", "--name", "testhost",
               "--branch", "feat/llama.cpp-0.7.0"],
@@ -100,10 +138,12 @@ def test_root_and_unix_dry_run_mention_the_one_shot(tmp_path):
              FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="cpu")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "one-shot graph" in r.stderr
-    r = _run(["sh", "install/unix/install.sh", "--dry-run"], HOME=str(tmp_path),
+    r = _run(["sh", "install/unix/install.sh", "--dry-run", "--no-start", "--name", "angel"], HOME=str(tmp_path),
              FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="cpu")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "[dry-run] one-shot graph:" in r.stderr
+    if platform.system() == "FreeBSD":
+        assert "[dry-run] FreeBSD runtime source build uses FAMILIA_BACKEND=cpu even with --no-start" in r.stderr
 
 
 def test_menu_is_a_front_end():
