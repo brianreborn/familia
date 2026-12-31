@@ -1599,6 +1599,42 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None, private=False):
                 return self._err(400, "request body must be a JSON object")
             name = str(body.get("model") or "").strip()
             locked = body.pop("lock_alias", False) is True and name in cfg["routes"]
+            if kind == "chat":
+                _slash_map = {"code": "coder", "text": "chat"}
+                _msgs = body.get("messages")
+                if isinstance(_msgs, list) and _msgs:
+                    for _idx in range(len(_msgs) - 1, -1, -1):
+                        _m = _msgs[_idx]
+                        if isinstance(_m, dict) and _m.get("role") == "user":
+                            _c = _m.get("content")
+                            if isinstance(_c, str):
+                                _sm = re.match(r"^/([a-z0-9_-]+)\s+", _c)
+                                if _sm:
+                                    _cmd = _slash_map.get(_sm.group(1), _sm.group(1))
+                                    if _cmd in cfg["routes"] or _cmd in cfg["refused_routes"] or _cmd == "auto":
+                                        _new_msgs = list(_msgs)
+                                        _new_msgs[_idx] = dict(_m, content=_c[_sm.end():])
+                                        body = dict(body, messages=_new_msgs)
+                                        name = _cmd
+                                        body["model"] = _cmd
+                                        locked = _cmd != "auto"
+                            elif isinstance(_c, list):
+                                for _bi, _blk in enumerate(_c):
+                                    if isinstance(_blk, dict) and _blk.get("type") == "text" and isinstance(_blk.get("text"), str):
+                                        _sm = re.match(r"^/([a-z0-9_-]+)\s+", _blk["text"])
+                                        if _sm:
+                                            _cmd = _slash_map.get(_sm.group(1), _sm.group(1))
+                                            if _cmd in cfg["routes"] or _cmd in cfg["refused_routes"] or _cmd == "auto":
+                                                _new_c = list(_c)
+                                                _new_c[_bi] = dict(_blk, text=_blk["text"][_sm.end():])
+                                                _new_msgs = list(_msgs)
+                                                _new_msgs[_idx] = dict(_m, content=_new_c)
+                                                body = dict(body, messages=_new_msgs)
+                                                name = _cmd
+                                                body["model"] = _cmd
+                                                locked = _cmd != "auto"
+                                        break
+                            break
             if (kind == "chat" and cfg.get("auto_route") and not locked and name not in cfg["refused_routes"]
                     and (name in cfg["routes"] or name in ("auto", "default", ""))):
                 chosen = auto_route_name(cfg, name, body)
