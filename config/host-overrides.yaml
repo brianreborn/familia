@@ -34,10 +34,10 @@ miryam:
 angel:
   gateways:
     roomz:
-      # Angel's Green RoomZ UI is reached from the LAN workstation.
+      # Firefox and the graph run on Angel itself.
       host: angel
       port: 18080
-      bind: 192.168.4.25
+      bind: 127.0.0.1
   nodes:
     freebsd-coder:
       batch: 128
@@ -54,5 +54,7 @@ angel:
         ctx: 'Fleet serving context 128000; model card native 262144'
     freebsd-vision:
       ubatch: 64
+      threads: 3
     freebsd-omni:
       ubatch: 64
+      threads: 3

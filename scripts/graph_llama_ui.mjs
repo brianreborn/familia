@@ -110,19 +110,28 @@ function bindGraph() {
       // No direct model management, file tools, replay or arbitrary proxy.
       return new Response(null, { status: 404 });
     }
+    const body = req.body ? await req.arrayBuffer() : undefined;
+    const headers = new Headers(init?.headers ?? req.headers);
     if ((path === '/v1/models' || path === '/v1/chat/completions') &&
-        !req.headers.has('authorization')) {
-      if (!gatewayKey) gatewayKey = window.prompt('Gateway API key')?.trim() || '';
-      if (!gatewayKey) return new Response(JSON.stringify({ error: { message: 'Gateway API key required' } }),
-        { status: 401, headers: { 'Content-Type': 'application/json' } });
-      const headers = new Headers(req.headers);
+        !headers.has('authorization') && gatewayKey) {
       headers.set('Authorization', 'Bearer ' + gatewayKey);
-      init = { ...init, headers };
     }
-    const response = await nativeFetch(target, {
-      method: req.method, signal: req.signal, headers: req.headers, redirect: 'error',
-      body: req.body ? await req.arrayBuffer() : undefined
+    let response = await nativeFetch(target, {
+      method: req.method, signal: req.signal, headers, credentials: 'same-origin', redirect: 'error',
+      body
     });
+    if (response.status === 401 && !req.headers.has('authorization') &&
+        (path === '/v1/models' || path === '/v1/chat/completions' || path === '/props' || path === '/tokenize')) {
+      const entered = window.prompt('Gateway API key')?.trim() || '';
+      if (entered) {
+        gatewayKey = entered;
+        headers.set('Authorization', 'Bearer ' + gatewayKey);
+        response = await nativeFetch(target, {
+          method: req.method, signal: req.signal, headers, credentials: 'same-origin', redirect: 'error',
+          body
+        });
+      }
+    }
     if (path !== '/v1/models' || !response.ok) return response;
     const { data } = await response.json();
     // Adapt the graph's availability to the native router picker. An alias
@@ -176,6 +185,27 @@ export async function startLlamaUI({ config, rootUI }) {
       if (/\.(?:m?js|css)$/.test(name)) throw new Error('Unable to cache Llama Chat asset ' + name);
     }
   }
+  // Svelte route modules are imported after startup and are absent from the
+  // document's preload list. Cache the module dependency closure while the
+  // selected llama-server is still running.
+  const pending = [...assetCache.entries()].filter(([name]) => name.endsWith('.js'));
+  const visited = new Set();
+  while (pending.length) {
+    const [parent, asset] = pending.pop();
+    if (visited.has(parent)) continue;
+    visited.add(parent);
+    const source = asset.body.toString('utf8');
+    for (const match of source.matchAll(/(?:import\s*(?:\(|[^;]*?from\s*)|export\s+[^;]*?from\s*)["'](\.\.?\/[^"']+\.js)["']/g)) {
+      const child = new URL(match[1], 'http://localhost/' + parent).pathname.slice(1);
+      if (!assetName.test(child)) throw new Error('Unexpected Llama Chat module ' + child);
+      if (!assetCache.has(child)) {
+        const fetched = await fromNode(node, '/' + child);
+        if (!/javascript/.test(fetched.type)) throw new Error('Invalid Llama Chat module ' + child);
+        assetCache.set(child, fetched);
+      }
+      if (!visited.has(child)) pending.push([child, assetCache.get(child)]);
+    }
+  }
   async function handle(req, res) {
     // Compare the same raw path as the gateway's auth check. In particular,
     // never resolve dot segments from the anonymous asset mount into /v1.
@@ -227,7 +257,22 @@ export async function startLlamaUI({ config, rootUI }) {
         const { modalities, chat_template, chat_template_caps, default_generation_settings } = props;
         return json(200, { role: 'model', model_alias: alias, modalities,
           chat_template, chat_template_caps, default_generation_settings });
-      } catch { return error(503, 'The model engine is unavailable'); }
+      } catch {
+        if (op === 'props') {
+          return json(200, {
+            role: 'model',
+            model_alias: alias,
+            modalities: {
+              vision: /vision|vl|omni/i.test(alias),
+              audio: /omni|audio/i.test(alias),
+            },
+            default_generation_settings: {
+              n_ctx: backend.context_tokens || 32768,
+            },
+          });
+        }
+        return error(503, 'The model engine is unavailable');
+      }
     }
     if (!read) return error(405, 'Method not allowed');
     if ((rootUI === 'llama-ui' && path === '/') || path === mount || path === mount + '/') {
