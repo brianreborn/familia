@@ -1,42 +1,252 @@
 #!/bin/sh
 # Install the pinned Hermes browser renderer and select its server interpreter.
+# Private runtimes live under FAMILIA_HERMES_PREFIX/runtime; system runtimes are unchanged.
 set -eu
 umask 077
+self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "${1:?usage: install_graph_hermes.sh HERMES_SOURCE_DIR}"
 test -f gateway/webapp_listener.py
 test -f apps/desktop/scripts/build-webapp.mjs
 mkdir -p .build
 
+prefix=${FAMILIA_HERMES_PREFIX:-${INSTALL_PREFIX:-${FAMILIA_PREFIX:-}}}
+if [ -z "$prefix" ]; then
+    case "$(pwd)" in
+        */src/hermes-agent) prefix=$(CDPATH='' cd ../.. && pwd) ;;
+        *)
+            repo_dir=$(CDPATH='' cd -- "$self_dir/.." && pwd)
+            case "$repo_dir" in
+                */src/familia) prefix=$(CDPATH='' cd -- "$repo_dir/../.." && pwd) ;;
+                *) prefix=$repo_dir ;;
+            esac ;;
+    esac
+fi
+case "$prefix" in /*) ;; *) prefix=$(CDPATH='' cd -- "$prefix" && pwd) ;; esac
+
+say() { printf 'hermes-webapp: %s\n' "$*" >&2; }
+work=
+cleanup() { [ -z "$work" ] || rm -rf -- "$work"; }
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+work=$(mktemp -d "${TMPDIR:-/tmp}/familia-hermes.XXXXXX")
+
 # Hermes source releases only declare core dependencies to pip on Python
 # 3.14. On FreeBSD the port supplies these, including native SQLite and
 # pydantic modules, for a specific Python that may differ from python3.
 probe='import sqlite3, fastapi, uvicorn, websockets, openai, httpx, ruamel.yaml, yaml, croniter, psutil, dotenv, multipart'
+usable() {
+    [ -n "$1" ] && command -v "$1" >/dev/null 2>&1 && "$1" -c "$probe" >/dev/null 2>&1
+}
+
+private_py="$(pwd)/.build/familia-venv/bin/python"
 runtime=
-for py in "${FAMILIA_HERMES_WEBAPP_PYTHON:-}" .build/familia-venv/bin/python venv/bin/python python3.14 python3.15 python3; do
+recorded=
+if [ -s .build/familia-python ]; then IFS= read -r recorded < .build/familia-python || true; fi
+for py in "${FAMILIA_HERMES_WEBAPP_PYTHON:-}" "$private_py" "$recorded" venv/bin/python; do
     [ -n "$py" ] || continue
-    if command -v "$py" >/dev/null 2>&1 && "$py" -c "$probe" 2>/dev/null; then
-        runtime=$py
-        break
-    fi
+    if usable "$py"; then runtime=$py; break; fi
 done
-if [ -z "$runtime" ]; then
-    if ! command -v python3.14 >/dev/null 2>&1; then
-        printf '%s\n' 'Hermes Webapp requires Python 3.14 or a prepared Hermes Python (FAMILIA_HERMES_WEBAPP_PYTHON).' >&2
-        exit 1
+# FreeBSD uses packages supplied by its ports; keep accepting a prepared system Python there.
+if [ -z "$runtime" ] && { [ "$(uname -s)" = FreeBSD ] || [ ! -f uv.lock ]; }; then
+    for py in python3.14 python3.15 python3; do
+        if usable "$py"; then runtime=$py; break; fi
+    done
+fi
+
+find_uv() {
+    if [ -x "$prefix/runtime/hermes-uv/bin/uv" ]; then
+        uv_bin="$prefix/runtime/hermes-uv/bin/uv"
+    elif command -v uv >/dev/null 2>&1; then
+        uv_bin=$(command -v uv)
+    elif command -v python3 >/dev/null 2>&1; then
+        say "installing private uv into $prefix/runtime/hermes-uv"
+        mkdir -p "$prefix/runtime" || return 1
+        python3 -m venv "$prefix/runtime/hermes-uv" >&2 || return 1
+        "$prefix/runtime/hermes-uv/bin/python" -m pip install --disable-pip-version-check uv >&2 || return 1
+        uv_bin="$prefix/runtime/hermes-uv/bin/uv"
+    else
+        return 1
     fi
-    python3.14 -m venv .build/familia-venv
-    runtime=.build/familia-venv/bin/python
-    "$runtime" -m pip install --disable-pip-version-check . PyYAML
+}
+
+# Fallback for hosts where uv cannot be installed but Python 3.14 is present.
+export_lock() {
+    "$private_py" - "$work/requirements.txt" <<'PY'
+import sys, tomllib
+
+with open("uv.lock", "rb") as f:
+    lock = tomllib.load(f)
+packages = {}
+for p in lock["package"]:
+    packages.setdefault(p["name"], []).append(p)
+root = next((p for p in lock["package"] if p["name"] == "hermes-agent"), None)
+if root is None:
+    raise SystemExit("uv.lock does not contain hermes-agent")
+
+def combine(a, b):
+    if not a: return b
+    if not b or a == b: return a
+    return f"({a}) and ({b})"
+
+queue = [(d, "") for d in root.get("dependencies", [])]
+seen = set()
+lines = set()
+while queue:
+    dep, parent = queue.pop()
+    marker = combine(parent, dep.get("marker", ""))
+    matches = packages.get(dep["name"], [])
+    if dep.get("version"):
+        matches = [p for p in matches if p.get("version") == dep["version"]]
+    if dep.get("source"):
+        matches = [p for p in matches if p.get("source") == dep["source"]]
+    for p in matches:
+        name, version = p["name"], p.get("version", "")
+        source = p.get("source", {})
+        if "registry" in source:
+            req = f"{name}=={version}"
+        elif "git" in source:
+            req = f"{name} @ git+{source['git']}"
+        else:
+            continue
+        lines.add(req + (f" ; {marker}" if marker else ""))
+        key = (name, version, marker, "")
+        if key not in seen:
+            seen.add(key)
+            queue.extend((d, marker) for d in p.get("dependencies", []))
+        for extra in dep.get("extra", []):
+            ek = (name, version, marker, extra)
+            if ek not in seen:
+                seen.add(ek)
+                queue.extend((d, marker) for d in p.get("optional-dependencies", {}).get(extra, []))
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    for line in sorted(lines):
+        f.write(line + "\n")
+PY
+}
+
+if [ -z "$runtime" ]; then
+    uv_bin=
+    find_uv || uv_bin=
+    extras='fastapi uvicorn websockets openai httpx ruamel.yaml PyYAML croniter psutil python-dotenv python-multipart'
+    if [ -n "$uv_bin" ]; then
+        if [ ! -x "$private_py" ]; then
+            say "creating private Python 3.14 environment"
+            UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$prefix/runtime/hermes-python}" \
+                "$uv_bin" venv --python 3.14 .build/familia-venv >&2
+        fi
+        UV_LINK_MODE=copy
+        export UV_LINK_MODE
+        if [ -f uv.lock ]; then
+            say "installing locked Hermes dependencies"
+            "$uv_bin" export --frozen --no-dev --no-emit-project --no-hashes --no-header --no-annotate -o "$work/requirements.txt" >/dev/null
+            "$uv_bin" pip install --python "$private_py" -r "$work/requirements.txt" >&2
+        else
+            "$uv_bin" pip install --python "$private_py" --editable . PyYAML >&2
+        fi
+        if ! usable "$private_py"; then
+            # shellcheck disable=SC2086
+            "$uv_bin" pip install --python "$private_py" $extras >&2
+        fi
+    else
+        if ! command -v python3.14 >/dev/null 2>&1; then
+            say "Hermes Webapp requires Python 3.14, uv, or a prepared Hermes Python (FAMILIA_HERMES_WEBAPP_PYTHON)"
+            exit 1
+        fi
+        [ -x "$private_py" ] || python3.14 -m venv .build/familia-venv
+        if [ -f uv.lock ]; then
+            export_lock
+            "$private_py" -m pip install --disable-pip-version-check -r "$work/requirements.txt" >&2
+        else
+            "$private_py" -m pip install --disable-pip-version-check --editable . PyYAML >&2
+        fi
+        if ! usable "$private_py"; then
+            # shellcheck disable=SC2086
+            "$private_py" -m pip install --disable-pip-version-check $extras >&2
+        fi
+    fi
+    runtime=$private_py
     "$runtime" -c "$probe"
 fi
+
+node_ok() {
+    command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 &&
+        node -e '
+const fs = require("fs");
+let range = "";
+try { range = JSON.parse(fs.readFileSync("package.json", "utf8")).engines?.node || ""; } catch {}
+const m = /^>=\s*(\d+)(\.\d+)?(\.\d+)?$/.exec(range.trim());
+const min = m ? Number(m[1]) : 26;
+const current = Number(process.versions.node.split(".")[0]);
+process.exit(!range || current >= min ? 0 : 1);
+' >/dev/null 2>&1
+}
+
+private_node="$prefix/runtime/node26"
+if ! node_ok; then
+    if [ -x "$private_node/bin/node" ] && [ -x "$private_node/bin/npm" ]; then
+        PATH="$private_node/bin:$PATH"
+        export PATH
+    fi
+fi
+
 # The upstream builder uses npm ci in its own private workspace, skipping
 # Electron and node-pty install scripts. Its output is dist-webapp, not web/dist.
-if ! node --input-type=module -e '
-    import { productCurrent } from "./scripts/build/freshness.mjs"
-    process.exitCode = productCurrent({source: process.cwd(), product: "webapp",
-        out: "apps/desktop/dist-webapp"}) ? 0 : 1
-'; then
-    node apps/desktop/scripts/build-webapp.mjs
+current=0
+if command -v node >/dev/null 2>&1 && [ -s apps/desktop/dist-webapp/index.html ]; then
+    if node --input-type=module -e '
+        import { productCurrent } from "./scripts/build/freshness.mjs"
+        process.exitCode = productCurrent({source: process.cwd(), product: "webapp",
+            out: "apps/desktop/dist-webapp"}) ? 0 : 1
+    '; then current=1; fi
+fi
+
+if [ "$current" != 1 ]; then
+    if ! node_ok; then
+        case "$(uname -s)" in
+            Linux) nos=linux ;;
+            Darwin) nos=darwin ;;
+            *) say "Node.js 26 or newer is required to build Hermes Webapp"; exit 1 ;;
+        esac
+        case "$(uname -m)" in
+            x86_64|amd64) narch=x64 ;;
+            aarch64|arm64) narch=arm64 ;;
+            *) say "no Node.js download for $(uname -m)"; exit 1 ;;
+        esac
+        base=${FAMILIA_NODE_DIST_URL:-https://nodejs.org/dist/latest-v26.x}
+        say "installing private Node.js 26 into $private_node"
+        curl -fsSL --retry 3 "$base/SHASUMS256.txt" -o "$work/SHASUMS256.txt"
+        suffix="-$nos-$narch.tar.gz"
+        file=$(awk -v s="$suffix" '$2 ~ /^node-v26\./ && substr($2, length($2)-length(s)+1) == s { print $2; exit }' "$work/SHASUMS256.txt")
+        [ -n "$file" ] || { say "Node.js archive not found for $nos-$narch"; exit 1; }
+        curl -fsSL --retry 3 "$base/$file" -o "$work/$file"
+        "$runtime" - "$work/SHASUMS256.txt" "$work/$file" <<'PY'
+import hashlib, os, sys
+expected = ""
+with open(sys.argv[1], encoding="utf-8") as f:
+    for line in f:
+        parts = line.split()
+        if len(parts) == 2 and parts[1] == os.path.basename(sys.argv[2]):
+            expected = parts[0]
+h = hashlib.sha256()
+with open(sys.argv[2], "rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        h.update(chunk)
+if not expected or h.hexdigest() != expected:
+    raise SystemExit("Node.js archive checksum mismatch")
+PY
+        mkdir -p "$prefix/runtime" "$work/node"
+        tar -xzf "$work/$file" -C "$work/node" --strip-components=1
+        test -x "$work/node/bin/node"
+        rm -rf -- "$private_node"
+        if ! mv "$work/node" "$private_node" 2>/dev/null; then
+            # TMPDIR may be on another filesystem; mv normally copies across devices itself.
+            [ -x "$private_node/bin/node" ] || { mkdir -p "$private_node"; cp -R "$work/node/." "$private_node/"; }
+        fi
+        PATH="$private_node/bin:$PATH"
+        export PATH
+        node_ok || { say "private Node.js is not usable"; exit 1; }
+    fi
+    node apps/desktop/scripts/build-webapp.mjs >&2
 fi
 test -s apps/desktop/dist-webapp/index.html
 "$runtime" -c 'import sys; print(sys.executable)' > .build/familia-python.tmp.$$
