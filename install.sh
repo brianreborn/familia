@@ -177,9 +177,39 @@ if [ -f "$PREFIX/install/lib/preflight.sh" ]; then
 fi
 
 # Preliminary stock: install/deps.sh dispatches to the right OS package list.
-# shellcheck disable=SC1091
-. "$PREFIX/install/lib/preliminary-stock.sh"
-familia_preliminary_stock "$PREFIX" install.sh || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
+_ps_lib=""
+_ps_self=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || true)
+if [ -f "$PREFIX/install/lib/preliminary-stock.sh" ]; then
+  _ps_lib="$PREFIX/install/lib/preliminary-stock.sh"
+elif [ -n "$_ps_self" ] && [ -f "$_ps_self/install/lib/preliminary-stock.sh" ]; then
+  _ps_lib="$_ps_self/install/lib/preliminary-stock.sh"
+fi
+if [ -n "$_ps_lib" ]; then
+  # shellcheck disable=SC1090
+  . "$_ps_lib"
+  familia_preliminary_stock "$PREFIX" install.sh || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
+elif [ -f "$PREFIX/install/deps.sh" ]; then
+  if ! sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
+    echo "install.sh: preliminary OS packages missing" >&2
+    if [ "${AUTO_DEPS:-0}" != 1 ]; then
+      sh "$PREFIX/install/deps.sh" || true
+      if command -v python3 >/dev/null 2>&1 && ! python3 -c 'import yaml' >/dev/null 2>&1; then
+        python3 -m pip install --user --quiet pyyaml >/dev/null 2>&1 \
+          || python3 -m pip install --user --break-system-packages --quiet pyyaml >/dev/null 2>&1 || true
+      fi
+      if ! sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
+        die "install the packages with the command above, or re-run with --auto-deps (or AUTO_DEPS=1) to install them (needs root)"
+      fi
+    else
+      echo "install.sh: WARNING: the next step installs OS packages AS ROOT (sudo / package manager)." >&2
+      if [ "${INSTALL_ACK:-}" = yes ] || [ "${FAMILIA_ACCEPT_LICENSES:-}" = yes ]; then
+        sh "$PREFIX/install/deps.sh" --install --yes || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
+      else
+        sh "$PREFIX/install/deps.sh" --install || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
+      fi
+    fi
+  fi
+fi
 # Charm gum → ~/.local/bin (no sudo). Soft-fail: home falls back to ./familia --legacy-menu.
 if [ -f "$PREFIX/scripts/install-gum.sh" ]; then
   echo "install.sh: ensuring Charm gum in ~/.local/bin…" >&2
