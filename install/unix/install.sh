@@ -619,6 +619,29 @@ except Exception:
   elif [ -f "$HERMES_DIR/hermes" ]; then
     ln -sfn "$HERMES_DIR/hermes" "$BIN_DIR/hermes"
   fi
+
+  # Build the browser UI served by Green RoomZ at /hermes. Failure leaves the
+  # rest of Familia installed and can be retried with the same command.
+  if [ "$PLATFORM" != termux ] && [ "${FAMILIA_HERMES_WEBAPP:-1}" != 0 ]; then
+    _hermes_webapp="$REPO_DIR/scripts/install_graph_hermes.sh"
+    if [ -f "$_hermes_webapp" ] && [ -f "$HERMES_DIR/gateway/webapp_listener.py" ]; then
+      if [ "$DRY" = 1 ]; then
+        say "[dry-run] install Hermes Webapp: sh $_hermes_webapp $HERMES_DIR"
+      else
+        say "installing Hermes Webapp (private runtimes are used when needed)..."
+        mkdir -p "$PREFIX/runtime" 2>/dev/null || true
+        _hermes_log="$PREFIX/runtime/hermes-webapp-install.log"
+        if FAMILIA_HERMES_PREFIX="$(CDPATH='' cd -- "$PREFIX" && pwd)" sh "$_hermes_webapp" "$HERMES_DIR" >"$_hermes_log" 2>&1; then
+          say "Hermes Webapp installed."
+        else
+          say "warning: Hermes Webapp installation failed; continuing without it. See $_hermes_log"
+          say "retry with: FAMILIA_HERMES_PREFIX=$PREFIX sh $_hermes_webapp $HERMES_DIR"
+        fi
+      fi
+    elif [ "$DRY" != 1 ]; then
+      say "warning: Hermes Webapp installer or Hermes source missing; continuing without Hermes Webapp"
+    fi
+  fi
 fi
 
 # Generate API key at $KEY_FILE (0600)
@@ -705,6 +728,8 @@ if [ -z "\${FAMILIA_MODEL:-}" ]; then
   [ "\$#" -eq 0 ] && [ -z "\${FAMILIA_EXTRA:-}" ] || { echo "familia-start: graph mode takes no extra arguments; set them on the graph node (or set FAMILIA_MODEL for a one-off server)" >&2; exit 2; }
   _R="$REPO_DIR"; _O="\${XDG_CONFIG_HOME:-\$HOME/.config}/familia/generated"
   [ -f "\$_R/scripts/start_graph.py" ] || { echo "familia-start: \$_R/scripts/start_graph.py missing; re-run the installer" >&2; exit 2; }
+  # host-graph.py selects generated/graph-<host>.local.yaml, then generated/graph-local.local.yaml,
+  # when an untracked local override exists. Resolve it at every start, including after reinstall.
   _s=\$(python3 "\$_R/install/lib/host-graph.py" --repo "\$_R" --bin "\$B" --out "\$_O") || { echo "familia-start: could not write the host graph (needs python3 with PyYAML); re-run the installer" >&2; exit 2; }
   FAMILIA_GENERATED_DIR="\$_O"; export FAMILIA_GENERATED_DIR
   exec python3 "\$_R/scripts/start_graph.py" --graph "\$_O/graph-\$_s.yaml" --host "\$_s"

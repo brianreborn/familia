@@ -51,7 +51,7 @@ def link(home, port):
     ticket = parse_qs(urlsplit(url).fragment).get("ticket", [""])[0]
     if not ticket or not all(c.isalnum() or c in "-_" for c in ticket):
         raise SystemExit("Hermes Webapp has no one-use link available yet")
-    print(f"http://127.0.0.1:{port}/hermes#ticket={ticket}")
+    print(f"http://127.0.0.1:{port}/hermes/webapp/launch#ticket={ticket}")
 
 
 def main():

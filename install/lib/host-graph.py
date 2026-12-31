@@ -28,6 +28,11 @@ def pick(repo, host):
     for name in ("graph-%s.local.yaml" % host, "graph-%s.yaml" % host):
         if host and os.path.isfile(os.path.join(gen, name)):
             return os.path.join(gen, name), host
+    # A host without its own graph falls back to the small sample graph, whose
+    # host is "local". Its persistent override must win over that sample.
+    local = os.path.join(gen, "graph-local.local.yaml")
+    if os.path.isfile(local):
+        return local, "local"
     small = os.path.join(gen, "graph-small.yaml")
     if os.path.isfile(small):
         return small, "local"

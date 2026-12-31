@@ -131,6 +131,16 @@ export async function startHermes({ port, rootUI, aliases, contexts, keyFile, si
     throw err;
   }
 
+  // The public Host changes to Hermes' private address below. Translate only
+  // requests whose Origin matches the public gateway; never make a foreign or
+  // absent Origin valid, because Hermes uses it to authorize ticket exchange
+  // and WebSocket connections.
+  function samePublicOrigin(req) {
+    const origin = req.headers.origin;
+    const host = req.headers.host;
+    return Boolean(origin && host && (origin === 'http://' + host || origin === 'https://' + host));
+  }
+
   function handle(req, res) {
     const { upstreamPath, prefix } = rewritePath(req.url || '/', rootUI);
     const headers = { ...req.headers };
@@ -138,6 +148,8 @@ export async function startHermes({ port, rootUI, aliases, contexts, keyFile, si
     delete headers['keep-alive'];
     delete headers['proxy-connection'];
     headers['host'] = '127.0.0.1:' + privatePort;
+    if (samePublicOrigin(req)) headers['origin'] = 'http://127.0.0.1:' + privatePort;
+    delete headers['x-forwarded-prefix'];
     if (prefix) headers['x-forwarded-prefix'] = prefix;
     if (req.headers.host) headers['x-forwarded-host'] = req.headers.host;
     headers['x-forwarded-proto'] = 'http';
@@ -193,6 +205,8 @@ export async function startHermes({ port, rootUI, aliases, contexts, keyFile, si
         if (lk === 'host') {
           lines.push('Host: 127.0.0.1:' + privatePort);
           sawHost = true;
+        } else if (lk === 'origin' && samePublicOrigin(req)) {
+          lines.push('Origin: http://127.0.0.1:' + privatePort);
         } else if (lk === 'x-forwarded-prefix' || lk === 'x-forwarded-host' || lk === 'x-forwarded-proto') {
           continue;
         } else {
