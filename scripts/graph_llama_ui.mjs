@@ -149,6 +149,23 @@ async function findBundle(config) {
 export async function startLlamaUI({ config, rootUI }) {
   checkLlamaUI({ config });
   const { node, html } = await findBundle(config);
+  // Residency can stop the node that supplied the bundle after startup. Cache
+  // the executable and stylesheet assets so a later swap cannot leave a blank
+  // page with an otherwise healthy gateway.
+  const assetCache = new Map();
+  const referenced = new Set();
+  for (const match of html.matchAll(/(?:src|href)="(?:\.\/)?([^"?#]+)"/g)) {
+    const name = match[1].replace(/^\//, '');
+    if (assetName.test(name)) referenced.add(name);
+  }
+  for (const name of referenced) {
+    try {
+      const result = await fromNode(node, '/' + name);
+      if (!result.type.startsWith('text/html')) assetCache.set(name, result);
+    } catch {
+      if (/\.(?:m?js|css)$/.test(name)) throw new Error('Unable to cache Llama Chat asset ' + name);
+    }
+  }
   async function handle(req, res) {
     // Compare the same raw path as the gateway's auth check. In particular,
     // never resolve dot segments from the anonymous asset mount into /v1.
@@ -218,6 +235,10 @@ export async function startLlamaUI({ config, rootUI }) {
     }
     const name = path.slice(mount.length + 1);
     if (!path.startsWith(mount + '/') || !assetName.test(name)) return error(404, 'Unknown UI asset');
+    if (assetCache.has(name)) {
+      const cached = assetCache.get(name);
+      return reply(200, cached.type, cached.body);
+    }
     try {
       const { body, type } = await fromNode(node, '/' + name);
       if (type.startsWith('text/html')) return error(404, 'Unknown UI asset');
