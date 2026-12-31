@@ -76,6 +76,20 @@ def main():
     if action != "--serve":
         raise SystemExit("Expected --serve or --link")
     configure(home, port, json.load(sys.stdin))
+    # The public proxy handles browser update requests. Refuse updates initiated
+    # inside this managed gateway as well, before they can replace its modules.
+    from hermes_cli import update_contract
+    update_command = str(Path(__file__).resolve().parents[1] / "familia") + " update"
+
+    def managed_update(_project_root):
+        return update_contract.UpdateRefusal(
+            code="familia-managed",
+            message="Familia manages this Hermes installation. Update Familia, rebuild the Hermes webapp, "
+                    "and restart Familia: " + update_command,
+            update_command=update_command,
+        )
+
+    update_contract.evaluate_update_admission = managed_update
     os.chdir(home)
     # Run the gateway lifecycle in the supervised process. The interactive
     # 'webapp' command instead starts a detached gateway and opens a browser.
