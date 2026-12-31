@@ -1,9 +1,9 @@
 #!/bin/sh
 # familia unified installer: Linux, FreeBSD, macOS (Darwin), Android (Termux).
-# Standard Base Prefix Layout: ~/brianreborn/familia-0.3.0 (symlink ~/brianreborn/familia)
+# Standard Base Prefix Layout: ~/brianreborn/familia-0.6.0 (symlink ~/brianreborn/familia)
 # Usage: sh install/unix/install.sh [flags]
 # Flags:
-#   --prefix DIR       install root (default: ~/brianreborn/familia-0.3.0, or $INSTALL_PREFIX)
+#   --prefix DIR       install root (default: ~/brianreborn/familia-0.6.0, or $INSTALL_PREFIX)
 #   --dry-run, -n      print every action, change nothing
 #   --yes, -y          accept license review without prompt; attests root; acknowledges contribution
 #   --accept-unknown   also accept components whose license could not be found
@@ -23,6 +23,7 @@
 #   --no-wakelock      skip termux-wake-lock (Termux)
 #   --sshd             install+start openssh key-auth (Termux)
 #   --channel CH       release channel: bleeding|stable (default bleeding)
+# Env: FAMILIA_START_GRAPH=yes starts the resolved graph after install (unless --no-start).
 #   --stable-days N    stable channel soak days, 1..365 (default 30)
 #   --force-host       replace existing host entry in graph.yaml
 #
@@ -113,9 +114,20 @@ if [ "$DRY" = 1 ]; then
   say "[dry-run] would ensure Charm gum in ~/.local/bin: sh scripts/install-gum.sh --dry-run"
   say "[dry-run] would show license review (scripts/licenses.py gate)"
   say "[dry-run] would download/build inference runtime (llama.cpp) if enabled"
+  if [ "$(uname -s 2>/dev/null || echo unknown)" = FreeBSD ] && [ "$RUNTIME" = 1 ]; then
+    _fb=${FAMILIA_BACKEND:-${GPU:-auto}}
+    [ "$_fb" = off ] && _fb=cpu
+    say "[dry-run] FreeBSD runtime source build uses FAMILIA_BACKEND=$_fb even with --no-start"
+  fi
   say "[dry-run] would setup Hermes agent and measure host into graph.yaml"
   [ "$NOPATH" = 1 ] || say "[dry-run] would put familia on PATH: sh scripts/install-cli.sh"
-  [ "$NO_START" = 1 ] || say "[dry-run] would start: $PREFIX/bin/familia-start"
+  if [ "$NO_START" != 1 ]; then
+    if [ "${FAMILIA_START_GRAPH:-}" = yes ]; then
+      say "[dry-run] would start the resolved host graph after install"
+    else
+      say "[dry-run] would start: $PREFIX/bin/familia-start"
+    fi
+  fi
   _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
   # shellcheck disable=SC1091
   [ -f "$_unix_lib/call-oneshot.sh" ] || _unix_lib="$PREFIX/src/familia/install/lib"  # standalone download
@@ -426,7 +438,7 @@ _familia_build_miryam_vulkan() { # SRC
 }
 
 # Install Engine (llama.cpp)
-if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then
+if [ "$RUNTIME" = 1 ]; then
   if [ "$PLATFORM" = "linux" ] && _familia_miryam_vulkan && [ -f "$SRC_DIR/code-bootstraps-llama.cpp/scripts/build-linux.sh" ]; then
     _familia_build_miryam_vulkan "$SRC_DIR/code-bootstraps-llama.cpp"
   elif [ "$PLATFORM" = "linux" ] && _familia_miryam_vulkan && [ -f "$REPO_DIR/code-bootstraps-llama.cpp/scripts/build-linux.sh" ]; then
@@ -445,20 +457,25 @@ if [ "$RUNTIME" = 1 ] && [ "$NO_START" != 1 ]; then
         cd "$LLAMA_SRC"
         fb=${FAMILIA_BACKEND:-${GPU:-auto}}
         [ "$fb" = off ] && fb=cpu
-        BUILD=1 FAMILIA_BACKEND="$fb" GPU="$fb" INSTALL_ACK=${INSTALL_ACK:-yes} \
-          sh scripts/build-linux.sh
-        bbin=""
-        if type familia_freebsd_llama_server_path >/dev/null 2>&1; then
-          bbin=$(familia_freebsd_llama_server_path "$LLAMA_SRC" 2>/dev/null || true)
+        if [ "$DRY" = 1 ]; then
+          say "[dry-run] FAMILIA_BACKEND=$fb BUILD=1 sh scripts/build-linux.sh"
+        else
+          BUILD=1 FAMILIA_BACKEND="$fb" GPU="$fb" INSTALL_ACK=${INSTALL_ACK:-yes} \
+            sh scripts/build-linux.sh || die "FreeBSD llama.cpp source build failed; check cmake/compiler and SM11_LIBCUDA for sm11"
+          bbin=""
+          if type familia_freebsd_llama_server_path >/dev/null 2>&1; then
+            bbin=$(familia_freebsd_llama_server_path "$LLAMA_SRC" 2>/dev/null || true)
+          fi
+          if [ ! -x "$bbin" ]; then
+            # shellcheck disable=SC2012
+            bbin=$(ls -t "$LLAMA_SRC"/build-freebsd-"$(uname -m)"-*/bin/llama-server 2>/dev/null | head -n 1 || true)
+          fi
+          [ -n "$bbin" ] && [ -x "$bbin" ] || die "FreeBSD llama.cpp build did not produce an executable llama-server"
+          cp "$bbin" "$BIN_DIR/llama-server" || die "could not install FreeBSD llama-server into $BIN_DIR"
         fi
-        if [ ! -x "$bbin" ]; then
-          # shellcheck disable=SC2012
-          bbin=$(ls -t "$LLAMA_SRC"/build-freebsd-"$(uname -m)"-*/bin/llama-server 2>/dev/null | head -n 1 || true)
-        fi
-        [ -n "$bbin" ] && [ -x "$bbin" ] && cp "$bbin" "$BIN_DIR/llama-server" 2>/dev/null || true
-      ) || say "warning: FreeBSD llama.cpp source build failed; check cmake/compiler and SM11_LIBCUDA for sm11"
+      ) || die "FreeBSD llama.cpp source build failed; check cmake/compiler and SM11_LIBCUDA for sm11"
     else
-      say "warning: code-bootstraps-llama.cpp not present under $SRC_DIR; skipping llama build"
+      die "code-bootstraps-llama.cpp/scripts/build-linux.sh is missing; cannot install FreeBSD runtime"
     fi
   else
     ASSET_RE=""
@@ -633,7 +650,7 @@ _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || tr
 call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
 # shellcheck disable=SC1091
 [ -f "$_unix_lib/auto-install.sh" ] && . "$_unix_lib/auto-install.sh"
-familia_generate_host_graph "$REPO_DIR" "$NAME" say || true
+familia_generate_host_graph_checked "$REPO_DIR" "$NAME" say || die "private host graph generation failed"
 
 # Generate Launcher: $BIN_DIR/familia-start
 cat > "$LAUNCHER" <<EOS
@@ -924,4 +941,8 @@ if [ "$NO_START" = 1 ]; then
 elif [ -f "$PREFIX/start.sh" ]; then
   say "starting FAMILIA..."
   exec sh "$PREFIX/start.sh"
+elif [ "${FAMILIA_START_GRAPH:-}" = yes ] && [ -f "$REPO_DIR/start.sh" ]; then
+  say "starting requested graph for host $NAME..."
+  exec env FAMILIA_HOST="$NAME" FAMILIA_ACCEPT_LICENSES=yes FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes \
+    DETACH_MODE="${DETACH_MODE:-screen}" sh "$REPO_DIR/start.sh" --host "$NAME" --yes
 fi

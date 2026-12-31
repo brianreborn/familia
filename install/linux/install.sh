@@ -373,7 +373,7 @@ call_oneshot "$DRY" "$_node_lib/oneshot.sh" "$REPO/install/lib/oneshot.sh" || di
 # shellcheck disable=SC1091
 [ -f "$_node_lib/auto-install.sh" ] && . "$_node_lib/auto-install.sh"
 if [ "$DRY" != 1 ] && type familia_generate_host_graph >/dev/null 2>&1; then
-  familia_generate_host_graph "$REPO" "$NAME" say || true
+  familia_generate_host_graph_checked "$REPO" "$NAME" say || die "private host graph generation failed"
 fi
 
 # 4. launcher + optional systemd --user unit (not enabled until a model is set)

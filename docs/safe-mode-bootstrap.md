@@ -14,9 +14,9 @@ A **safe-mode** path that works on every platform familia cares about:
 
 | Platform | Deps helper | Build home |
 |---|---|---|
-| Linux / macOS | `install/linux/deps.sh` (via `install/deps.sh`) | `code-bootstraps-llama.cpp` → `scripts/build-linux.sh` / `start.sh` |
-| Android Termux | `install/termux/deps.sh` (and Termux `install.sh` PKGS) | `scripts/build-termux.sh` / Android release asset |
-| FreeBSD (angel) | `install/freebsd/deps.sh` (opt-in `pkg install`) | `BUILD_DIR=build-freebsd GPU=off scripts/build-linux.sh` |
+| Linux / macOS | `install/linux/deps.sh` (via `install/deps.sh`) | unified `install/unix/install.sh` → pinned `scripts/build-linux.sh` / `start.sh` |
+| Android Termux | `install/termux/deps.sh` (via `install/deps.sh`) | unified `install/unix/install.sh` → `scripts/build-termux.sh` / Android package |
+| FreeBSD (angel) | `install/freebsd/deps.sh` (opt-in `pkg install`) | unified `install/unix/install.sh` → pinned source `scripts/build-linux.sh` |
 | Windows | `install/windows/deps.ps1` (winget/choco hints) | `scripts\build-windows.ps1` / `start.bat` |
 
 Unified entry:

@@ -737,7 +737,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 4
+    threads: 3
     batch: 256
     ubatch: 128
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
@@ -768,7 +768,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 2
+    threads: 3
     batch: 256
     ubatch: 128
     offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}

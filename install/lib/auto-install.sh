@@ -57,6 +57,23 @@ familia_generate_host_graph() {
   fi
 }
 
+# Explicit host requests are contracts: fail if their private graph cannot be generated.
+# Implicit device names remain advisory so generic installs still work off-graph.
+familia_generate_host_graph_checked() {
+  _repo=$1
+  _host=$2
+  _say=${3:-echo}
+  if familia_generate_host_graph "$_repo" "$_host" "$_say"; then
+    return 0
+  fi
+  if [ -n "${FAMILIA_HOST:-}" ]; then
+    $_say "error: could not generate requested graph for ${FAMILIA_HOST}"
+    return 1
+  fi
+  $_say "warning: could not generate a private graph for detected host $_host"
+  return 0
+}
+
 # familia_termux_path_profile: persist ~/.local/bin ahead of pkg bins in new shells.
 familia_termux_path_profile() {
   _pfx=${PREFIX:-/data/data/com.termux/files/usr}

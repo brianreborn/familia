@@ -64,6 +64,17 @@ def runtime_feature_error(runtime, returncode, output):
     return None
 
 
+def runtime_names_for_host(graph, host=None):
+    """Runtime IDs referenced by non-planned nodes in the selected host topology."""
+    return {
+        node.get("runtime")
+        for node in (graph.get("nodes") or {}).values()
+        if node.get("status") != "planned"
+        and (host is None or node.get("host") == host)
+        and node.get("runtime")
+    }
+
+
 _GGUF_META_CACHE = {}
 
 def gguf_meta(path):
@@ -237,17 +248,27 @@ def validate(graph, check_files=True, host=None):
         totals[host_name] = totals.get(host_name, 0.0) + mib
         if model_class(graph, node_name) == "sidecar":
             sidecar_totals[host_name] = sidecar_totals.get(host_name, 0.0) + mib
-    base = os.path.dirname(os.path.abspath(graph.get("_path", "graph.yaml")))
+    # Runtime bins are repo-relative by contract. Generated/private graph files
+    # live below generated/, but keep resolving their bins from the Familia root.
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    selected_runtimes = runtime_names_for_host(graph, host)
     for rn, r in graph["runtimes"].items():
-        if "bin" in r and "--check-runtimes" in sys.argv and (host is None or host in r.get("hosts", [])):
+        if "bin" in r and "--check-runtimes" in sys.argv and rn in selected_runtimes:
             b = os.path.join(base, os.path.expanduser(r["bin"]))
             if not os.access(b, os.X_OK): errs.append(f"runtimes.{rn}: binary not executable: {b}"); continue
             import subprocess
-            v = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30)
+            try:
+                v = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30)
+            except subprocess.TimeoutExpired:
+                errs.append(f"runtimes.{rn}: {b} --version timed out after 30 seconds")
+                continue
             problem = runtime_version_error(r, v.returncode, v.stdout + v.stderr)
             if not problem and r.get("kind") == "llama-server":
-                h = subprocess.run([b, "--help"], capture_output=True, text=True, timeout=30)
-                problem = runtime_feature_error(r, h.returncode, h.stdout + h.stderr)
+                try:
+                    h = subprocess.run([b, "--help"], capture_output=True, text=True, timeout=30)
+                    problem = runtime_feature_error(r, h.returncode, h.stdout + h.stderr)
+                except subprocess.TimeoutExpired:
+                    problem = f"{b} --help timed out after 30 seconds"
             if problem:
                 errs.append(f"runtimes.{rn}: {b} {problem}")
     metas = {}

@@ -789,7 +789,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 4
+    threads: 3
     batch: 128
     ubatch: 64
     offload:
@@ -825,7 +825,7 @@ nodes:
     parallel: 1
     kv_type: f16
     flash_attn: false
-    threads: 2
+    threads: 3
     batch: 128
     ubatch: 64
     offload:
@@ -1013,20 +1013,20 @@ gateways:
     host: angel
     port: 18080
 aliases:
-  chat:
-    node: chat
-    gateway: local
-  guardian:
-    node: guardian
-    gateway: local
   omni:
     node: omni
+    gateway: local
+  vision:
+    node: vision
     gateway: local
   coder:
     node: coder
     gateway: local
-  vision:
-    node: vision
+  guardian:
+    node: guardian
+    gateway: local
+  chat:
+    node: chat
     gateway: local
   general:
     node: chat

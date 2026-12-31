@@ -214,6 +214,16 @@ if ! sh "$PREFIX/scripts/configure.sh"; then
   echo "install.sh: pins are NOT git submodules (see pins.txt). Do not run git submodule update." >&2
   die "configure.sh failed"
 fi
+
+# FreeBSD has no compatible prebuilt llama.cpp release asset. Reuse the unified
+# Unix installer to build and validate the pinned native runtime even when the
+# top-level caller requested --no-start; startup remains controlled below.
+if [ "$(uname -s 2>/dev/null || echo unknown)" = FreeBSD ]; then
+  echo "install.sh: preparing the FreeBSD runtime and host graph through install/unix/install.sh..." >&2
+  INSTALL_PREFIX="$PREFIX" FAMILIA_BACKEND="${FAMILIA_BACKEND:-auto}" \
+    sh "$PREFIX/install/unix/install.sh" --yes --no-start --no-path ||
+    die "unified FreeBSD runtime/graph preparation failed"
+fi
 if [ "${INSTALL_NO_PATH:-0}" != 1 ] && [ -f "$PREFIX/scripts/install-cli.sh" ]; then
   sh "$PREFIX/scripts/install-cli.sh" >&2 || echo "install.sh: warning: could not put familia on PATH" >&2
 fi

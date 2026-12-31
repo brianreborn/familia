@@ -204,6 +204,33 @@ def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(
     assert weights.read_bytes() == b"preserve model"
 
 
+def test_missing_lfm3_and_dflash2_are_auto_fetched_for_active_graph_node(tmp_path, monkeypatch):
+    fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+    fetcher.parent.mkdir(parents=True)
+    fetcher.touch()
+    main = tmp_path / "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf"
+    draft = tmp_path / "LFM3-1.7B-DFlash2-Q4_K_M.gguf"
+    g = graph()
+    g["models"]["lfm3-17b-uncensored-q4km"].update(gguf=str(main), fetch_pick="default")
+    g["models"]["lfm3-dflash2-q4km"]["gguf"] = str(draft)
+    calls = []
+
+    def fake_run(argv, *, cwd, env):
+        pick = argv[-1]
+        calls.append(pick)
+        if pick == "default":
+            main.write_bytes(b"LFM3")
+        elif pick == "lfm3-dflash2":
+            draft.write_bytes(b"DFlash2")
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(start_graph.subprocess, "run", fake_run)
+    start_graph.ensure_local_models(tmp_path, g, ["freebsd-coder"], {})
+    assert calls == ["default", "lfm3-dflash2"]
+    assert main.read_bytes() == b"LFM3"
+    assert draft.read_bytes() == b"DFlash2"
+
+
 def test_graph_proxy_manifest_preserves_graph_routes_without_remote_aliases():
     g = graph()
     _, _, gateways, _, _ = start_graph.local_topology(g, "miryam")
