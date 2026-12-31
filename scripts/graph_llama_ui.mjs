@@ -59,6 +59,17 @@ async function fromNode(node, path, { api = false, data } = {}) {
   return { body, type: response.headers['content-type'] || '' };
 }
 
+// Browser assets are identical across the local llama-servers of one build, so any
+// running local node can supply them. Residency swaps stop nodes, and the node that
+// served the bundle at gateway startup may be down later.
+async function assetFromAnyNode(nodes, path) {
+  let lastError;
+  for (const node of nodes) {
+    try { return await fromNode(node, path); } catch (error) { lastError = error; }
+  }
+  throw lastError || new Error('No local llama-server is reachable');
+}
+
 // Inserted before the native bundle. Preserve Llama Chat's own login, model
 // picker, streaming reader and abort signals. No server secrets or catalog
 // data are embedded in the document.
@@ -165,12 +176,24 @@ async function findBundle(config) {
   throw new Error('No local llama-server serves the embedded Llama Chat Svelte bundle and its entry scripts');
 }
 
+function localChatNodes(config) {
+  const seen = new Set();
+  const nodes = [];
+  for (const node of Object.values(config.nodes)) {
+    if (!localChat(node) || seen.has(node.url)) continue;
+    seen.add(node.url);
+    nodes.push(node);
+  }
+  return nodes;
+}
+
 export async function startLlamaUI({ config, rootUI }) {
   checkLlamaUI({ config });
   const { node, html } = await findBundle(config);
   // Residency can stop the node that supplied the bundle after startup. Cache
   // the executable and stylesheet assets so a later swap cannot leave a blank
   // page with an otherwise healthy gateway.
+  const sources = [node, ...localChatNodes(config).filter(n => n.url !== node.url)];
   const assetCache = new Map();
   const referenced = new Set();
   for (const match of html.matchAll(/(?:src|href)="(?:\.\/)?([^"?#]+)"/g)) {
@@ -179,7 +202,7 @@ export async function startLlamaUI({ config, rootUI }) {
   }
   for (const name of referenced) {
     try {
-      const result = await fromNode(node, '/' + name);
+      const result = await assetFromAnyNode(sources, '/' + name);
       if (!result.type.startsWith('text/html')) assetCache.set(name, result);
     } catch {
       if (/\.(?:m?js|css)$/.test(name)) throw new Error('Unable to cache Llama Chat asset ' + name);
@@ -195,12 +218,20 @@ export async function startLlamaUI({ config, rootUI }) {
     if (visited.has(parent)) continue;
     visited.add(parent);
     const source = asset.body.toString('utf8');
-    for (const match of source.matchAll(/(?:import\s*(?:\(|[^;]*?from\s*)|export\s+[^;]*?from\s*)["'](\.\.?\/[^"']+\.js)["']/g)) {
-      const child = new URL(match[1], 'http://localhost/' + parent).pathname.slice(1);
-      if (!assetName.test(child)) throw new Error('Unexpected Llama Chat module ' + child);
+    // Vite loads lazy route chunks and their dependencies through
+    // __vite__mapDeps lists of quoted relative paths, and dynamic import()
+    // specifiers use backticks; neither is a static import statement.
+    const deps = [...source.matchAll(/(?:import\s*(?:\(|[^;]*?from\s*)|export\s+[^;]*?from\s*)["'`'](\.\.?\/[^"'`']+\.js)["'`']/g)].map(m => m[1]);
+    for (const list of source.matchAll(/\bm\.f\s*\|\|\s*\(m\.f\s*=\s*\[([^\]]*)\]/g)) {
+      for (const item of list[1].matchAll(/["'`](\.\.?\/[^"'`]+\.(?:m?js|css))["'`]/g)) deps.push(item[1]);
+    }
+    for (const dep of deps) {
+      const child = new URL(dep, 'http://localhost/' + parent).pathname.slice(1);
+      // Map-dep lists also name non-module files; only cache allowed asset names.
+      if (!assetName.test(child)) continue;
       if (!assetCache.has(child)) {
-        const fetched = await fromNode(node, '/' + child);
-        if (!/javascript/.test(fetched.type)) throw new Error('Invalid Llama Chat module ' + child);
+        const fetched = await assetFromAnyNode(sources, '/' + child);
+        if (!(child.endsWith('.css') ? /css/.test(fetched.type) : /javascript/.test(fetched.type))) throw new Error('Invalid Llama Chat module ' + child);
         assetCache.set(child, fetched);
       }
       if (!visited.has(child)) pending.push([child, assetCache.get(child)]);
@@ -295,7 +326,7 @@ export async function startLlamaUI({ config, rootUI }) {
       return reply(200, cached.type, cached.body);
     }
     try {
-      const { body, type } = await fromNode(node, '/' + name);
+      const { body, type } = await assetFromAnyNode(sources, '/' + name);
       if (type.startsWith('text/html')) return error(404, 'Unknown UI asset');
       return reply(200, type, body);
     } catch { return error(404, 'UI asset unavailable'); }
