@@ -42,10 +42,24 @@ private_py="$(pwd)/.build/familia-venv/bin/python"
 runtime=
 recorded=
 if [ -s .build/familia-python ]; then IFS= read -r recorded < .build/familia-python || true; fi
-for py in "${FAMILIA_HERMES_WEBAPP_PYTHON:-}" "$private_py" "$recorded" venv/bin/python; do
-    [ -n "$py" ] || continue
-    if usable "$py"; then runtime=$py; break; fi
-done
+head_commit=
+if [ -d .git ] || [ -f .git ]; then
+    head_commit=$(git rev-parse HEAD 2>/dev/null || true)
+fi
+recorded_commit=
+if [ -s .build/familia-hermes-commit ]; then IFS= read -r recorded_commit < .build/familia-hermes-commit || true; fi
+# A venv built for another Hermes commit can still import the old modules.
+# Rebuild the Familia-managed environment when the checkout moved.
+stale_env=0
+if [ -n "$head_commit" ] && [ "$recorded_commit" != "$head_commit" ]; then
+    stale_env=1
+fi
+if [ "$stale_env" = 0 ]; then
+    for py in "${FAMILIA_HERMES_WEBAPP_PYTHON:-}" "$private_py" "$recorded" venv/bin/python; do
+        [ -n "$py" ] || continue
+        if usable "$py"; then runtime=$py; break; fi
+    done
+fi
 # FreeBSD uses packages supplied by its ports; keep accepting a prepared system Python there.
 if [ -z "$runtime" ] && { [ "$(uname -s)" = FreeBSD ] || [ ! -f uv.lock ]; }; then
     for py in python3.14 python3.15 python3; do
@@ -167,6 +181,9 @@ if [ -z "$runtime" ]; then
     runtime=$private_py
     "$runtime" -c "$probe"
 fi
+if [ -n "$head_commit" ]; then
+    printf '%s\n' "$head_commit" > .build/familia-hermes-commit
+fi
 
 node_ok() {
     command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 &&
@@ -188,6 +205,75 @@ if ! node_ok; then
         export PATH
     fi
 fi
+
+pnpm_version_of() {
+    "$1" --version 2>/dev/null | tr -d '\r' | awk 'NF { print; exit }'
+}
+
+ensure_pnpm() {
+    [ -f pnpm-lock.yaml ] || return 0
+    pinned=
+    if [ -f pm/lock.json ]; then
+        pinned=$("$runtime" -c 'import json; print(json.load(open("pm/lock.json")).get("packages", {}).get("pnpm", {}).get("version", ""))' 2>/dev/null || true)
+    fi
+    if command -v pnpm >/dev/null 2>&1; then
+        have=$(pnpm_version_of pnpm || true)
+        if [ -z "$pinned" ] || [ "$have" = "$pinned" ]; then
+            return 0
+        fi
+    fi
+    [ -n "$pinned" ] || { say "pnpm is required to build Hermes Webapp"; exit 1; }
+    case "$(uname -s)" in
+        Linux) pos=linux ;;
+        Darwin) pos=darwin ;;
+        *) say "no pnpm download for $(uname -s)"; exit 1 ;;
+    esac
+    case "$(uname -m)" in
+        x86_64|amd64) parch=x64 ;;
+        aarch64|arm64) parch=arm64 ;;
+        *) say "no pnpm download for $(uname -m)"; exit 1 ;;
+    esac
+    pnpm_dir="$prefix/runtime/hermes-pnpm"
+    if [ -x "$pnpm_dir/pnpm" ] && [ "$(pnpm_version_of "$pnpm_dir/pnpm" || true)" = "$pinned" ]; then
+        PATH="$pnpm_dir:$PATH"
+        export PATH
+        return 0
+    fi
+    expected=$("$runtime" - "$pos-$parch" <<'PY'
+import json, sys
+data = json.load(open("pm/lock.json"))
+arts = data.get("packages", {}).get("pnpm", {}).get("artifacts", {}).get(sys.argv[1], [])
+for art in arts:
+    url = art.get("url", "")
+    if "/@pnpm/exe." in url and art.get("sha256"):
+        print(art["sha256"])
+        break
+PY
+)
+    [ -n "$expected" ] || { say "pm/lock.json has no pnpm checksum for $pos-$parch"; exit 1; }
+    url="https://registry.npmjs.org/@pnpm/exe.$pos-$parch/-/exe.$pos-$parch-$pinned.tgz"
+    say "installing private pnpm $pinned into $pnpm_dir"
+    curl -fsSL --retry 3 "$url" -o "$work/pnpm.tgz"
+    "$runtime" - "$work/pnpm.tgz" "$expected" <<'PY'
+import hashlib, sys
+h = hashlib.sha256()
+with open(sys.argv[1], "rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        h.update(chunk)
+if h.hexdigest() != sys.argv[2]:
+    raise SystemExit("pnpm archive checksum mismatch")
+PY
+    rm -rf -- "$work/pnpm" "$pnpm_dir"
+    mkdir -p "$work/pnpm" "$pnpm_dir"
+    tar -xzf "$work/pnpm.tgz" -C "$work/pnpm"
+    bin=$(find "$work/pnpm" -type f -name pnpm | head -n 1)
+    [ -n "$bin" ] || { say "pnpm archive did not contain pnpm"; exit 1; }
+    cp "$bin" "$pnpm_dir/pnpm"
+    chmod 755 "$pnpm_dir/pnpm"
+    PATH="$pnpm_dir:$PATH"
+    export PATH
+    [ "$(pnpm_version_of pnpm || true)" = "$pinned" ] || { say "private pnpm is not $pinned"; exit 1; }
+}
 
 # The upstream builder uses npm ci in its own private workspace, skipping
 # Electron and node-pty install scripts. Its output is dist-webapp, not web/dist.
@@ -246,6 +332,7 @@ PY
         export PATH
         node_ok || { say "private Node.js is not usable"; exit 1; }
     fi
+    ensure_pnpm
     node apps/desktop/scripts/build-webapp.mjs >&2
 fi
 test -s apps/desktop/dist-webapp/index.html

@@ -55,10 +55,10 @@ def test_invalid_channel_is_an_error_not_a_default():
 
 
 def test_channel_py_is_asked_for_hermes_agent_source():
-    m = fake_channel(ref="v0.22.6")
+    m = fake_channel(ref="v1.1.2")
     r = hp.resolve_ref("stable", 14, environ={}, chmod=m)
     assert m.calls == [("hermes-agent", "stable", 14)]
-    assert r["source"] == "channel.py" and r["ref"] == "v0.22.6"
+    assert r["source"] == "channel.py" and r["ref"] == "v1.1.2"
     assert r["commit"] == hp.load_pins()["channels"]["bleeding"]["commit"]  # known ref -> commit attached
 
 
@@ -85,10 +85,10 @@ def test_invalid_ref_from_channel_py_rejected():
 
 
 def test_installed_version_parses_full_cli_banner():
-    out = "Hermes Agent v0.22.6 (2026.9.24) · stable · local f0d94882e89a\nInstall method: git\n"
+    out = "Hermes Agent v1.1.2 (2026.12.28) · stable · local d8778557d325\nInstall method: git\n"
     run = lambda *a, **k: types.SimpleNamespace(stdout=out, stderr="", returncode=0)
     ver, commit = hp.installed_version("/x/hermes", run=run)
-    assert (ver, commit) == ("v0.22.6", "f0d94882e89a")
+    assert (ver, commit) == ("v1.1.2", "d8778557d325")
     want = hp.load_pins()["channels"]["bleeding"]
     assert hp.matches(want, ver, commit)
     assert not hp.matches(hp.load_pins()["channels"]["stable"], ver, commit)
