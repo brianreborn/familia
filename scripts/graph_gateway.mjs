@@ -36,6 +36,17 @@ function browserRoute(path, rootUI) {
   if (path === '/hermes' || path.startsWith('/hermes/') || path.startsWith('/v1/hermes/')) return 'hermes';
 }
 
+// Map /llama-ui/<api> onto the graph API path it stands for, or undefined.
+function llamaUIApiPath(path) {
+  if (!path.startsWith('/llama-ui/')) return undefined;
+  const sub = path.slice('/llama-ui'.length);
+  if (sub === '/props' || sub === '/slots' || sub === '/tokenize') return sub;
+  if (sub === '/v1/models' || /^\/v1\/models\/[A-Za-z0-9._-]+$/.test(sub)) return sub;
+  if (sub === '/v1/chat/completions') return sub;
+  if (sub.startsWith('/v1/engines/llama/')) return sub;
+  return undefined;
+}
+
 function forbiddenOrigin(req) {
   const origin = req.headers.origin;
   return origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host;
@@ -110,10 +121,13 @@ class GraphGateway extends Gateway {
     const { rootUI, host, port } = this.options;
     for (const name of [rootUI, ...uiNames.filter(n => n !== rootUI)]) {
       if (name === 'hermes' && rootUI !== name) {
-        loadUI(name, this.options, false).then(client => {
+        // Hermes loads in the background and can take longer than the listener
+        // startup, so repeat the available-UI list once it is registered.
+        this.hermesLoading = loadUI(name, this.options, false).then(client => {
           if (this.stopController.signal.aborted) return client.close?.();
           this.ui.set(name, client);
           console.error('Green RoomZ: /hermes ready');
+          if (this.listening) console.error('Green RoomZ: available=' + uiNames.filter(n => this.ui.has(n)).join(','));
         }).catch(error => console.warn('Green RoomZ: /hermes unavailable: ' + error.message));
         continue;
       }
@@ -125,6 +139,7 @@ class GraphGateway extends Gateway {
       }
     }
     const server = this.server = await this.listen(host, port);
+    this.listening = true;
     server.on('upgrade', (req, socket, head) => {
       const hermes = this.ui.get('hermes');
       const path = req.url.split('?')[0];
@@ -152,6 +167,32 @@ class GraphGateway extends Gateway {
       return text(res, 400, 'GET and HEAD requests cannot include a body.');
     }
     if (forbiddenOrigin(req)) return text(res, 403, 'Cross-origin requests are disabled.');
+    if (path === '/hermes' && read) {
+      res.writeHead(308, { Location: '/hermes/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') });
+      return res.end();
+    }
+    // Llama Chat API calls made relative to <base href="/llama-ui/"> (or by
+    // clients that do not run the injected fetch shim) arrive under the mount.
+    // Serve them as the matching graph API route instead of as static assets.
+    const llamaApi = llamaUIApiPath(path);
+    if (llamaApi) {
+      if (!this.authorized(req)) {
+        res.setHeader('WWW-Authenticate', 'Bearer');
+        return jsonResponse(res, 401, { error: { message: 'Unauthorized', type: 'auth_error' } });
+      }
+      if (llamaApi === '/slots') {
+        // The graph has no single llama-server slot list. An empty list means
+        // "all slots idle" to Llama Chat, which is all it uses this call for.
+        return jsonResponse(res, 200, []);
+      }
+      const apiPath = llamaApi === '/props' ? '/v1/engines/llama/props' : llamaApi;
+      req.url = apiPath + req.url.slice(path.length);
+      return this.handleApi(req, res, apiPath);
+    }
+    if (path === '/props' && read) {
+      req.url = '/v1/engines/llama/props' + req.url.slice(path.length);
+      return this.handleApi(req, res, '/v1/engines/llama/props');
+    }
     const ui = browserRoute(path, this.options.rootUI);
     if (ui) {
       if (!read && (path === '/' || ui !== 'hermes')) {
@@ -172,6 +213,11 @@ class GraphGateway extends Gateway {
       return client.handle(req, res);
     }
 
+    return this.handleApi(req, res, path);
+  }
+
+  async handleApi(req, res, path) {
+    const read = req.method === 'GET' || req.method === 'HEAD';
     const health = path === '/health' || path === '/v1/health';
     const catalog = path === '/v1/models' || /^\/v1\/models\/[A-Za-z0-9._-]+$/.test(path);
     const infer = path === '/v1/chat/completions' || path === '/v1/embeddings';

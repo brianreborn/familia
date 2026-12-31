@@ -13,7 +13,7 @@ export function unicornPage() {
     html = updated;
   }
   edit(/  <span class="hint">.*?<\/span>/, `  <nav class="row" aria-label="Browser clients">
-    <a href="/llama-ui">Llama Chat</a><a href="/hermes">Hermes Webapp</a>
+    <a href="/unicorn">Unicorn</a><a href="/llama-ui">Llama Chat</a><a href="/hermes">Hermes Webapp</a>
   </nav>
   <div class="row">
     <label>Gateway key <input id="caller-key" type="password" autocomplete="off" spellcheck="false"></label>

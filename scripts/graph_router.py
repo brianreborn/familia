@@ -1026,6 +1026,10 @@ class _Residency:
             for other, spec in members.items():
                 if other == graph_node:
                     continue
+                # A resident member (the coder) stays loaded; only on-demand
+                # siblings are stopped to make room for the selected node.
+                if spec.get("residency") == "resident":
+                    continue
                 if not self._alive(spec["port"]) and other not in self.procs:
                     continue
                 previous = other
