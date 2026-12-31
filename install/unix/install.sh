@@ -650,7 +650,7 @@ _unix_lib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || tr
 call_oneshot 0 "$_unix_lib/oneshot.sh" "$REPO_DIR/install/lib/oneshot.sh" || die "one-shot graph step failed"
 # shellcheck disable=SC1091
 [ -f "$_unix_lib/auto-install.sh" ] && . "$_unix_lib/auto-install.sh"
-familia_generate_host_graph_checked "$REPO_DIR" "$NAME" say || die "private host graph generation failed"
+familia_generate_host_graph_checked "$REPO_DIR" "$NAME" say "$GRAPH_FILE" || die "private host graph generation failed"
 
 # Generate Launcher: $BIN_DIR/familia-start
 cat > "$LAUNCHER" <<EOS

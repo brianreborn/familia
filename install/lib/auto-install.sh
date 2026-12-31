@@ -41,20 +41,43 @@ familia_write_hostname_pin() {
   python3 "$_repo/scripts/hostname_pin.py" set "$_name" || return 1
 }
 
-# familia_generate_host_graph REPO HOST [say_fn]
+# familia_generate_host_graph REPO HOST [say_fn] [graph_file]
 familia_generate_host_graph() {
   _repo=$1
   _host=$2
   _say=${3:-echo}
+  _gfile=${4:-}
   [ -n "$_host" ] || return 0
   [ -f "$_repo/scripts/generate_graph.py" ] || return 0
-  [ -f "$_repo/graph.yaml" ] || return 0
-  if python3 "$_repo/scripts/generate_graph.py" "$_host"; then
-    $_say "private graph: generated/graph-$_host.yaml"
-  else
-    $_say "warning: generate_graph $_host skipped (host not in graph.yaml or deps missing)"
-    return 1
+  # The installed ETC graph is a snapshot taken at first install. Hosts declared
+  # in the current checkout keep using its graph; use the snapshot only for a
+  # locally measured host that the checkout does not declare.
+  if [ -n "$_gfile" ] && [ -f "$_gfile" ] && [ -f "$_repo/graph.yaml" ]; then
+    if python3 - "$_repo/graph.yaml" "$_host" <<'PY'
+import sys, yaml
+with open(sys.argv[1], encoding="utf-8") as f:
+    hosts = (yaml.safe_load(f) or {}).get("hosts") or {}
+sys.exit(0 if sys.argv[2] in hosts else 1)
+PY
+    then
+      _gfile=""
+    fi
   fi
+  if [ -n "$_gfile" ] && [ -f "$_gfile" ]; then
+    if python3 "$_repo/scripts/generate_graph.py" --graph "$_gfile" "$_host"; then
+      $_say "private graph: generated/graph-$_host.yaml"
+      return 0
+    fi
+  elif [ -f "$_repo/graph.yaml" ]; then
+    if python3 "$_repo/scripts/generate_graph.py" "$_host"; then
+      $_say "private graph: generated/graph-$_host.yaml"
+      return 0
+    fi
+  else
+    return 0
+  fi
+  $_say "warning: generate_graph $_host skipped (host not in graph.yaml or deps missing)"
+  return 1
 }
 
 # Explicit host requests are contracts: fail if their private graph cannot be generated.
@@ -63,7 +86,8 @@ familia_generate_host_graph_checked() {
   _repo=$1
   _host=$2
   _say=${3:-echo}
-  if familia_generate_host_graph "$_repo" "$_host" "$_say"; then
+  _checked_gfile=${4:-}
+  if familia_generate_host_graph "$_repo" "$_host" "$_say" "$_checked_gfile"; then
     return 0
   fi
   if [ -n "${FAMILIA_HOST:-}" ]; then
