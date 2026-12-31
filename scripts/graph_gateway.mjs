@@ -2,6 +2,7 @@
 // node placement and routing. Its ephemeral adapter is reachable on loopback
 // only, authenticated with a process-local token, and has no public UI.
 import { request } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { pipeline } from 'node:stream/promises';
 import { Gateway } from '../green-roomz/src/gateway.mjs';
@@ -81,6 +82,7 @@ class GraphGateway extends Gateway {
     super({ manifest: { gateway: config.gateway }, sessions: new SessionLedger() });
     if (!key || !adapterKey || !adapterPort) throw new Error('Missing graph credentials or private adapter');
     this.apiKey = key;
+    this.uiToken = randomBytes(24).toString('base64url');
     this.adapter = { port: adapterPort, key: adapterKey };
     this.bodyLimit = bodyLimit;
     this.stopController = new AbortController();
@@ -98,7 +100,10 @@ class GraphGateway extends Gateway {
   authorized(req) {
     const auth = req.headers.authorization;
     const token = auth ? /^Bearer (.+)$/i.exec(auth)?.[1] : req.headers['x-api-key'];
-    return Boolean(token && secureEquals(token, this.apiKey));
+    if (token && secureEquals(token, this.apiKey)) return true;
+    const cookies = req.headers.cookie || '';
+    const ui = /(?:^|;\s*)familia_ui=([^;]+)/.exec(cookies)?.[1];
+    return Boolean(ui && secureEquals(ui, this.uiToken));
   }
 
   async start() {
@@ -160,6 +165,9 @@ class GraphGateway extends Gateway {
       if (!client) return text(res, 503, ui + ' is unavailable on this gateway.');
       if (ui === 'unicorn') {
         return this.serveHtml(res, { 'content-security-policy': client.csp }, req.method, client.html);
+      }
+      if (ui === 'llama-ui') {
+        res.setHeader('Set-Cookie', `familia_ui=${this.uiToken}; Path=/; HttpOnly; SameSite=Strict`);
       }
       return client.handle(req, res);
     }
