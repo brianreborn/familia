@@ -388,7 +388,6 @@ _fi_update_familia() {
       FAMILIA_UNIX_INSTALLER_REEXEC=1
       export FAMILIA_UNIX_INSTALLER_REEXEC
       exec sh "$_fi_self" "$@"
-      die "could not restart the updated installer"
     fi
   fi
 }
