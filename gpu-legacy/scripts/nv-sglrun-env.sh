@@ -40,13 +40,51 @@ export SM11_LIBCUDA=${SM11_LIBCUDA:-/compat/linux/usr/lib64/libcuda.so.1}
 # Legacy 340.x / G84: cuCtxCreate often needs SCHED_BLOCKING_SYNC (4), not flags=0.
 export SM11_CTX_FLAGS=${SM11_CTX_FLAGS:-4}
 
+# Familia root when this file is sourced. $0 is the caller, not this file.
+_nv_familia() {
+  _nv_has_sm11() {
+    [ -d "$1/code-bootstraps-llama.cpp/llama.cpp/ggml/src/ggml-sm11" ]
+  }
+  if [ -n "${FAMILIA:-}" ] && _nv_has_sm11 "$FAMILIA"; then
+    printf '%s\n' "$FAMILIA"
+    return 0
+  fi
+  _self=$0
+  if [ -n "${BASH_VERSION:-}" ]; then
+    _self=${BASH_SOURCE:-$0}
+  elif [ -n "${KSH_VERSION:-}" ]; then
+    _ksh_file=$(eval 'echo "${.sh.file-}"' 2>/dev/null || true)
+    if [ -n "$_ksh_file" ]; then
+      _self=$_ksh_file
+    fi
+  fi
+  _d=$(CDPATH= cd -- "$(dirname -- "$_self")" 2>/dev/null && pwd) || _d=
+  while [ -n "$_d" ] && [ "$_d" != / ]; do
+    if _nv_has_sm11 "$_d"; then
+      printf '%s\n' "$_d"
+      return 0
+    fi
+    _d=$(dirname -- "$_d")
+  done
+  _d=$(pwd)
+  while [ -n "$_d" ] && [ "$_d" != / ]; do
+    if _nv_has_sm11 "$_d"; then
+      printf '%s\n' "$_d"
+      return 0
+    fi
+    _d=$(dirname -- "$_d")
+  done
+  echo "nv-sglrun-env: cannot find the familia checkout (set FAMILIA)" >&2
+  return 1
+}
+
 # ggml-sm11 load_ptx() expects SM11_PTX to be kernels_sm11.ptx and appends extra/fattn/kquant
 # from the same directory — do not point SM11_PTX at a pre-concatenated bundle.
 sm11_prepare_ptx() {
   if [ -n "${SM11_PTX:-}" ] && [ -r "${SM11_PTX}" ]; then
     return 0
   fi
-  _familia=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+  _familia=$(_nv_familia) || return 1
   _cbl=${CBL:-$_familia/code-bootstraps-llama.cpp}
   _dir="$_cbl/llama.cpp/ggml/src/ggml-sm11"
   for _f in kernels_sm11.ptx kernels_sm11_extra.ptx kernels_sm11_fattn.ptx kernels_sm11_kquant.ptx; do
@@ -60,7 +98,7 @@ sm11_prepare_ptx() {
 
 sm11_llama_env() {
   sm11_prepare_ptx
-  _familia=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+  _familia=$(_nv_familia) || return 1
   _cbl=${CBL:-$_familia/code-bootstraps-llama.cpp}
   _bin="$_cbl/build-freebsd-amd64-sm11-b12977/bin"
   export LD_LIBRARY_PATH="$_bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

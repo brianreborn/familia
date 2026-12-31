@@ -431,7 +431,10 @@ def load(path, here=None):
     with open(path, encoding="utf-8") as f:
         doc = yaml.safe_load(f) or {}
     apply_timeout_config(doc)
-    return compile_config(doc, os.path.dirname(os.path.abspath(path)), here=here)
+    cfg = compile_config(doc, os.path.dirname(os.path.abspath(path)), here=here)
+    if "gateway" in doc:
+        cfg["gateway_manifest"] = doc
+    return cfg
 
 
 # --------------------------------------------------------------- runtime ----
@@ -960,7 +963,8 @@ def auto_route_name(cfg, name, body):
         text = _last_user(body) or ""
     except Exception:
         text = ""
-    if request_is_agentic(body) and not _STEM_RE.search(text):
+    if (body.get("tools") or body.get("functions")
+            or (request_is_agentic(body) and not _STEM_RE.search(text))):
         return _role_route(cfg, "coder") or name
     if _STEM_RE.search(text):
         return _role_route(cfg, "chat") or name
@@ -1450,7 +1454,7 @@ def server_class(host):
     return Server6
 
 
-def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
+def make_server(cfg, host="127.0.0.1", port=9940, api_key=None, private=False):
     """api_key: required on every endpoint except /health (H4 pattern); None = no caller auth (tests)."""
     if not _is_loopback(host) and api_key is None:
         raise ConfigError("non-loopback graph router requires caller API-key auth")
@@ -1534,9 +1538,10 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
 
         def do_GET(self):
             p = urllib.parse.urlparse(self.path).path
+            if private and not self._authed(): return
             if p in ("/health", "/v1/health"):
                 return self._json(200, {"status": "ok", "routes": len(cfg["routes"])})
-            if p in ("/", "/console"):
+            if not private and p in ("/", "/console"):
                 body = console()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -1546,8 +1551,8 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                     self.send_header(k, v)
                 self.end_headers(); self.wfile.write(body)
                 return
-            if not self._authed(): return
-            if p == "/v1/models":
+            if not private and not self._authed(): return
+            if p == "/v1/models" or p.startswith("/v1/models/"):
                 data = [
                     {"id": r, "object": "model", "owned_by": "familia",
                      "familia": {"type": rt["type"], "kind": rt["kind"], "status": "ready",
@@ -1559,7 +1564,17 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                      "familia": {"status": "unavailable", "reason": why}}
                     for r, why in cfg["refused_routes"].items()
                 )
+                if (cfg.get("auto_route") and "auto" not in cfg["routes"] and "auto" not in cfg["refused_routes"]
+                        and (_role_route(cfg, "chat") or _role_route(cfg, "coder"))):
+                    data.append({"id": "auto", "object": "model", "owned_by": "familia",
+                                 "familia": {"type": "auto", "kind": "chat", "status": "ready"}})
                 data.sort(key=lambda m: m["id"])
+                if p != "/v1/models":
+                    name = urllib.parse.unquote(p[len("/v1/models/"):])
+                    for model in data:
+                        if model["id"] == name:
+                            return self._json(200, model)
+                    return self._err(404, "unknown model")
                 return self._json(200, {"object": "list", "data": data})
             self._err(404, f"unknown path {p}")
 
@@ -1583,10 +1598,13 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
                 self.close_connection = True
                 return self._err(400, "request body must be a JSON object")
             name = str(body.get("model") or "").strip()
-            if cfg.get("auto_route") and (name in cfg["routes"] or name in ("auto", "default", "")):
+            locked = body.pop("lock_alias", False) is True and name in cfg["routes"]
+            if (kind == "chat" and cfg.get("auto_route") and not locked and name not in cfg["refused_routes"]
+                    and (name in cfg["routes"] or name in ("auto", "default", ""))):
                 chosen = auto_route_name(cfg, name, body)
                 if chosen and chosen in cfg["routes"]:
                     name = chosen
+                    body["model"] = name
             if name in cfg["refused_routes"]:
                 return self._err(409, cfg["refused_routes"][name], route=name)
             if name not in cfg["routes"]:
@@ -1644,6 +1662,41 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None):
     return server_class(host)((_bind_host(host), port), H)
 
 
+def serve_graph_gateway(cfg, key, key_path):
+    """Delegate the public port to Green RoomZ. Neither secret enters argv, env, or disk."""
+    import signal
+    import subprocess
+
+    token = secrets.token_urlsafe(32)
+    with make_server(cfg, port=0, api_key=token, private=True) as adapter:
+        packet = {
+            "config": cfg["gateway_manifest"],
+            "adapterPort": adapter.server_port, "adapterKey": token, "key": key,
+            "keyFile": os.path.abspath(key_path), "bodyLimit": BODY_LIMIT,
+        }
+        cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph_gateway.mjs")]
+        thread = threading.Thread(target=adapter.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with subprocess.Popen(cmd, stdin=subprocess.PIPE) as public:
+                def stop(*_):
+                    public.terminate()
+                signal.signal(signal.SIGTERM, stop)
+                try:
+                    public.stdin.write(json.dumps(packet).encode() + b"\n")
+                    public.stdin.flush()  # keep pipe open: EOF tells Green RoomZ its supervisor died
+                    return public.wait()
+                finally:
+                    if public.poll() is None:
+                        public.terminate()
+                        try:
+                            public.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            public.kill()
+        finally:
+            adapter.shutdown()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("config", help="routes.yaml")
@@ -1672,6 +1725,13 @@ def main(argv=None):
     for r, rt in sorted(cfg["routes"].items()):
         print(f"graph-router: route {r} [{rt['type']}/{rt['kind']}] -> {', '.join(_refs(rt))}", file=sys.stderr)
     if a.check: return 0
+    if "gateway_manifest" in cfg:
+        gateway = cfg["gateway_manifest"]["gateway"]
+        if (a.no_auth or not isinstance(gateway, dict)
+                or (a.host, a.port) != (gateway.get("host"), gateway.get("port"))):
+            print("graph-router: graph gateway requires authentication and its declared bind and port",
+                  file=sys.stderr)
+            return 2
     key = None
     if not a.no_auth:
         import familia_auth
@@ -1695,6 +1755,8 @@ def main(argv=None):
                 return 2
         print(f"graph-router: caller auth on ({path}, {familia_auth.fingerprint(key)})", file=sys.stderr)
     try:
+        if "gateway_manifest" in cfg:
+            return serve_graph_gateway(cfg, key, path)
         srv = make_server(cfg, a.host, a.port, api_key=key)
     except ConfigError as e:
         print(f"graph-router: ERROR: {e}", file=sys.stderr); return 2

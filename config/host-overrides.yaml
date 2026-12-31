@@ -38,7 +38,7 @@ angel:
       ubatch: 64
       flash_attn: false
       override_reasons:
-        ctx: 'Live angel coder is CPU LFM3+DFlash2 at context 65536; CUDA close still panics'
+        ctx: 'Angel uses 65536 tokens for local LFM3 coding sessions'
     freebsd-chat:
       # SM11_GPU_OPS=SSM_CONV default in gpu-legacy/scripts/nv-sglrun-env.sh (serve.sh sources it).
       batch: 128

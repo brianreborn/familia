@@ -805,6 +805,9 @@ nodes:
     residency: resident
     card_set: General (chat, tool use, agents, coding
     server_tools: all
+    agent_loop:
+      allow:
+      - get_info
     sampling:
       temp: 0.1
       top-p: 1.0
@@ -812,10 +815,9 @@ nodes:
       min-p: 0.0
       repeat-penalty: 1.1
     override_reasons:
-      ctx: Live angel coder is CPU LFM3+DFlash2 at context 65536; CUDA close still
-        panics
+      ctx: Angel uses 65536 tokens for local LFM3 coding sessions
     note: LFM3 coder for agentic coding. Card set General (chat, tool use, agents,
-      coding). DFlash2 sidecar attached.
+      coding). DFlash2 optional via FAMILIA_DFLASH2=1 at graph generation.
   chat:
     model: lfm3-17b-uncensored-q4km
     role: chat
@@ -850,7 +852,8 @@ nodes:
       card_set: chat/general LFM3 node uses the card Math & STEM sampling for math,
         science, and other non-agentic turns
     note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
-      sidecar attached. CPU until CUDA close is safe.
+      optional via FAMILIA_DFLASH2=1 at graph generation. CPU until CUDA close is
+      safe.
   vision:
     model: lfm3-vl-2b-q4km
     role: vision
@@ -958,7 +961,7 @@ augmentations:
 speculative:
   freebsd-coder-dflash2:
     experimental: true
-    status: experimental
+    status: planned
     mode: draft
     target: coder
     spec_type: draft-dflash2
@@ -970,7 +973,7 @@ speculative:
     notes: DFlash2 sidecar for freebsd-coder; draft stays on CPU (draft_ngl 0).
   freebsd-chat-dflash2:
     experimental: true
-    status: experimental
+    status: planned
     mode: draft
     target: chat
     spec_type: draft-dflash2
@@ -1013,20 +1016,20 @@ gateways:
     host: angel
     port: 18080
 aliases:
-  omni:
-    node: omni
-    gateway: local
-  vision:
-    node: vision
+  chat:
+    node: chat
     gateway: local
   coder:
     node: coder
     gateway: local
+  vision:
+    node: vision
+    gateway: local
   guardian:
     node: guardian
     gateway: local
-  chat:
-    node: chat
+  omni:
+    node: omni
     gateway: local
   general:
     node: chat

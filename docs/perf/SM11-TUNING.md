@@ -4,6 +4,12 @@ Official requirements: [GGML_SM11_REQUIREMENTS.md](./GGML_SM11_REQUIREMENTS.md).
 
 The remaining SM11 slowdowns are placement and data-movement bugs first, kernel bugs second. `SM11_GPU_OPS=SSM_CONV` is a workaround that recovered most of decode; it is not a finished GPU path.
 
+## 2026-12-30 Angel deployment check
+
+Isolated lean LFM3 Q4_K_M requests on Angel, 32 generated tokens after an eight-token warmup, showed SM11 with host shortconv at 10.20 tokens/s. Running the shortconv PTX kernel instead fell to 3.75 tokens/s and changed greedy text. Disabling named shortconv placement reached 7.60 tokens/s. The host shortconv path remains the best measured SM11 configuration in this small sample. The SM11 profile reported about 157 ms inside 1,584 graph calls and 8,529 ms outside them, so scheduling and CPU work still dominate this request.
+
+The same lean prompt with DFlash2 `draft_max=15` reached 1.93 tokens/s on CPU and 2.36 tokens/s with SM11, with only about 8% draft acceptance. A separate CPU run at `draft_max=8` reached 1.36 tokens/s with 12% acceptance. The eight-token main-only CPU check reached 13.74 tokens/s. These short runs support keeping DFlash2 opt-in on Angel while longer coding and tool-use workloads are measured. Captures are in `/tmp/fam-bench.XJhLxt8j/matrix`, `/tmp/fam-profile.5dqI3Dbo/matrix`, `/tmp/fam-gpuconv.5FVMAz86/matrix`, `/tmp/fam-noisland.gJsGLuQb/matrix`, `/tmp/fam-specpair.Nhydwuy5/matrix`, and `/tmp/fam-draft8.JGlkUQJL/matrix`.
+
 ### progress:
 
 ## What the measurements already say
@@ -192,6 +198,7 @@ Success: SSM_CONV config decode ≥ 13.5 tok/s, prefill within ~5% of CPU, and C
 - **2026-12-24 RoPE host:** `sm11_host_fallback` now implements `NORMAL`/`NEOX` RoPE with the same cache and pair rotation as `ggml_compute_forward_rope_flt`. `SM11_ROPE_HOST=1` skips the PTX kernel so `SM11_GPU_OPS=ROPE` bisects can chase `matrix-bullets` logits without loading RoPE on the card. PTX RoPE is still unmeasured on G84 while CUDA exit is unsafe.
 - **2026-12-24 packed dest + host bisect flags:** `SCALE`, `CLAMP`, and `UNARY` PTX kernels write packed rows, so a strided destination now falls back to the host. Host fallback covers SILU, GELU, RELU, SIGMOID, TANH, and CLAMP. `SM11_RMS_HOST`, `SM11_NORM_HOST`, and `SM11_SOFTMAX_HOST` skip those PTX kernels the same way `SM11_ROPE_HOST` does. Host check vs CPU: NEOX/NORMAL RoPE `1.2e-7`, RMS_NORM `0`, softmax sinks `1.5e-8`, SILU `1.2e-7`, CLAMP `0`. Fleet `SM11_GPU_OPS` stays `SSM_CONV`. PTX was not loaded on the GPU. Angel `:18200` stayed on PID 65469.
 - **2026-12-25 host check and GET_ROWS dest:** Extended host check vs CPU also passed YaRN NEOX RoPE `1.2e-7`, freq-factor NORMAL RoPE `1.2e-7`, NORM `0`, masked softmax `1.5e-8`, multidimensional F32 GET_ROWS `0`, and Q4_K GET_ROWS `0`. GET_ROWS writes packed rows, so a strided destination now falls back to the host. Masked softmax reciprocal refinement no longer overwrites `max_bias`. PTX was assembled with `ptxas -arch=sm_11` and was not loaded on the GPU. Fleet `SM11_GPU_OPS` stays `SSM_CONV`. Angel `:18200` stayed on PID 65469.
+- **2026-12-25 REPEAT, TOP_K, cast, CONCAT, PAD:** Host fallback now matches CPU `REPEAT` byte strides, including a strided source view, and `TOP_K` row strides plus the `k > 1` swap of the first two indices. Contiguous and strided host checks matched CPU with 0 mismatches. `CONCAT` dims 0/1/2, zero pad, and circular pad also matched. Type-changing `CPY` (`I32`→`F32` on a strided view, `F32`→`I32`, `F32`→`F16`, `F16`→`F32`) and strided `TANH` matched. `CONCAT` and `PAD` PTX still write packed rows, so a strided destination falls back to the host. `libggml-sm11.so` rebuilt. Resident servers were not restarted. PTX was not loaded on the GPU. Fleet `SM11_GPU_OPS` stays `SSM_CONV`.
 
 ### 3. Fix placement locality, not just individual kernels
 
@@ -225,6 +232,8 @@ These already changed LFM3 greedy tokens when enabled alone:
 Rule: an op may join `SM11_GPU_OPS` only if isolated enablement matches CPU text **and** does not drop coding median. Speed without that gate is not a win. After that gate, a CPU-offload win counts even when tok/s is flat.
 
 #### progress:
+
+- **2026-12-25:** Host checks now cover `REPEAT`, `TOP_K`, `CONCAT`, `PAD`, type-changing `CPY`, and strided `TANH` against the CPU path. Those host paths match CPU, including the DFlash2 `TOP_K` index swap. Isolated GPU enablement is still blocked while a CUDA process exit can panic the host. Fleet `SM11_GPU_OPS` stays `SSM_CONV`.
 
 ### 5. Repair kernels only after they are correct, and only if they beat CPU
 

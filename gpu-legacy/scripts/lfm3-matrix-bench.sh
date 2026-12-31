@@ -15,6 +15,7 @@ CTX=${CTX:-2048}
 BATCH=${BATCH:-512}
 UBATCH=${UBATCH:-32}
 GEN_TOKENS=${GEN_TOKENS:-24}
+SPEC_DRAFT_N_MAX=${SPEC_DRAFT_N_MAX:-15}
 WARMUP_TOKENS=${WARMUP_TOKENS:-8}
 HEALTH_WAIT=${HEALTH_WAIT:-600}
 REQ_TIMEOUT=${REQ_TIMEOUT:-1800}
@@ -54,7 +55,7 @@ print(familia_auth._read(sys.argv[2]))
 
 sm11_llama_env
 export BIN MODEL DRAFT KEY PYTHON RUN_DIR RESULTS SUMMARY PORT_BASE CTX BATCH UBATCH
-export GEN_TOKENS WARMUP_TOKENS HEALTH_WAIT REQ_TIMEOUT CONFIGS FAMILIA
+export GEN_TOKENS WARMUP_TOKENS HEALTH_WAIT REQ_TIMEOUT CONFIGS FAMILIA SPEC_DRAFT_N_MAX
 
 PYTHONUNBUFFERED=1 "$PYTHON" <<'PY'
 import json, os, subprocess, sys, time, urllib.request
@@ -108,7 +109,7 @@ SM11_EXTRA = [
 SPEC_EXTRA = [
     "-md", draft,
     "--spec-type", "draft-dflash2",
-    "--spec-draft-n-max", "15",
+    "--spec-draft-n-max", os.environ["SPEC_DRAFT_N_MAX"],
     "--spec-draft-n-min", "0",
     "--spec-draft-p-min", "0.0",
     "-ngld", "0",

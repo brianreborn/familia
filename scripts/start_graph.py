@@ -249,14 +249,6 @@ def _cascade_routes(graph, gateway_name, aliases, alias_members):
     return out
 
 
-def needs_router(aliases, gateway=None):
-    """True unless `gateways.<g>.router: false` and every alias is one local node (then green-roomz
-    graph-proxy). graph_router bounds a down node to a 3 s connect instead of graph-proxy's 180 s retry."""
-    if any("members" in a or "chain" in a for a in aliases.values()):
-        return True  # lists/remote members only graph_router can serve
-    return (gateway or {}).get("router", True) is not False  # default: graph_router; router: false = graph-proxy
-
-
 def router_routes(aliases, omitted_aliases=None):
     """graph_router config (version 1) for a gateway's aliases.
 
@@ -603,13 +595,7 @@ def _check_port_available(host, port, label):
 
 
 def gateway_bind(gateway, aliases=None):
-    """The interface the gateway process actually listens on.
-
-    graph_router honors gateways.<g>.bind (default loopback). The green-roomz graph-proxy
-    (router: false, single local nodes only) has no bind option and always listens on
-    127.0.0.1, so a configured bind must not be reported or probed for it."""
-    if not needs_router(aliases or {}, gateway):
-        return "127.0.0.1"
+    """Green RoomZ owns the public listener for every graph topology."""
     return gateway.get("bind") or "127.0.0.1"
 
 
@@ -704,40 +690,59 @@ def residency_plan(graph, host, graph_path=None):
     }
 
 
-def gateway_command(host, gateway_name, gateway, aliases, green_roomz, omitted_aliases=None,
-                    upstream_timeout_s=None, residency=None):
-    """argv for one local gateway: green-roomz graph-proxy for plain one-node aliases, else
-    scripts/graph_router.py (fallback lists, remote members) on the same port."""
-    if needs_router(aliases, gateway):
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path = CACHE / f"graph-router-{host}-{gateway_name}.json"
-        tmp = path.with_suffix(".json.tmp")
-        routes_doc = router_routes(aliases, omitted_aliases)
-        if residency:
-            routes_doc["residency"] = residency
-            routes_doc["auto_route"] = True
-        if upstream_timeout_s is not None:
-            routes_doc["upstream_timeout_s"] = upstream_timeout_s
-        tmp.write_text(json.dumps(routes_doc, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
-        cmd = [sys.executable, str(SCRIPTS / "graph_router.py"), str(path), "--port", str(gateway["port"])]
-        if gateway.get("bind"):
-            cmd += ["--host", gateway["bind"]]
-        return cmd
-    manifest_path = _write_proxy_manifest(host, gateway_name, gateway, aliases)
-    return ["node", str(green_roomz), "graph-proxy", "--manifest", str(manifest_path)]
+def gateway_manifest(host, gateway, aliases, graph_path, omitted_aliases=None, graph=None):
+    """One runtime document for the public Green RoomZ gateway and private adapter."""
+    doc = router_routes(aliases, omitted_aliases)
+    local_nodes = {n["port"]: n for n in (graph or {}).get("nodes", {}).values()
+                   if n.get("host") == host and n.get("port") and n.get("status") == "active"}
+    for node in doc["nodes"].values():
+        if node["remote"]:
+            continue
+        declared = local_nodes.get(urllib.parse.urlsplit(node["url"]).port, {})
+        if declared.get("ctx"):
+            node["context_tokens"] = declared["ctx"] // (declared.get("parallel") or 1)
+        if declared.get("agent_loop"):
+            node["agent_loop"] = declared["agent_loop"]
+    if "chat" in aliases and "coder" in aliases:
+        doc["auto_route"] = True
+    doc["gateway"] = {
+        "host": gateway_bind(gateway), "port": gateway["port"],
+        "root_ui": gateway.get("root_ui", "unicorn"), "graph_host": host,
+        "graph": str(Path(graph_path or ROOT / "graph.yaml").resolve()),
+    }
+    return doc
 
 
-def _write_proxy_manifest(host, gateway_name, gateway, aliases):
+def check_gateway_ui(host, gateway_name, gateway, aliases, graph_path, graph):
+    if not shutil.which("node"):
+        raise StartupError("Node.js 22 or newer is required for the Green RoomZ gateway")
+    if not (ROOT / "green-roomz" / "src" / "gateway.mjs").is_file():
+        raise StartupError("pinned Green RoomZ checkout missing; run python3 scripts/sync_pins.py")
+    doc = gateway_manifest(host, gateway, aliases, graph_path, graph=graph)
+    result = subprocess.run(["node", str(SCRIPTS / "graph_gateway.mjs"), "--check"],
+                            input=json.dumps(doc), text=True, stderr=subprocess.PIPE, cwd=ROOT)
+    if result.returncode:
+        raise StartupError(f"gateway {gateway_name} root_ui={doc['gateway']['root_ui']}: "
+                           f"{result.stderr.strip() or 'Green RoomZ UI check failed'}")
+
+
+def gateway_command(host, gateway_name, gateway, aliases, green_roomz=None, omitted_aliases=None,
+                    upstream_timeout_s=None, residency=None, graph_path=None, graph=None):
+    """Launch the adapter supervisor, which delegates the declared port to Green RoomZ."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    path = CACHE / f"graph-proxy-{host}-{gateway_name}.json"
-    temp = path.with_suffix(".json.tmp")
-    temp.write_text(
-        json.dumps(graph_proxy_manifest(host, gateway, aliases), indent=2) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(temp, path)
-    return path
+    path = CACHE / f"graph-router-{host}-{gateway_name}.json"
+    tmp = path.with_suffix(".json.tmp")
+    routes_doc = gateway_manifest(host, gateway, aliases, graph_path, omitted_aliases, graph)
+    if residency:
+        routes_doc["residency"] = residency
+        routes_doc["auto_route"] = True
+    if upstream_timeout_s is not None:
+        routes_doc["upstream_timeout_s"] = upstream_timeout_s
+    tmp.write_text(json.dumps(routes_doc, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    cmd = [sys.executable, str(SCRIPTS / "graph_router.py"), str(path), "--host", gateway_bind(gateway),
+           "--port", str(gateway["port"])]
+    return cmd
 
 
 def _wait_ready(child, url, label, timeout):
@@ -941,14 +946,13 @@ def run(args=None):
             for name, argv, _ in plans:
                 print(f"familia-graph: node {name}: {shlex.join(argv)}")
             for gateway_name, gateway, aliases in gateways:
-                via = (f"graph_router (caller auth: {__import__('familia_auth').instance_key_file(port=gateway['port'])}; /health public)"
-                       if needs_router(aliases, gateway) else "graph-proxy (router: false; down node retried up to 180 s)")
-                ignored = ""
-                if gateway.get("bind") and not needs_router(aliases, gateway):
-                    ignored = " (configured bind ignored: graph-proxy listens on loopback only)"
+                check_gateway_ui(host, gateway_name, gateway, aliases, graph_path, graph)
+                via = (f"Green RoomZ (root_ui={gateway.get('root_ui', 'unicorn')}, "
+                       f"caller auth: {__import__('familia_auth').instance_key_file(port=gateway['port'])}, "
+                       "private graph adapter)")
                 print(
                     f"familia-graph: gateway {gateway_name} on "
-                    f"{gateway_bind(gateway, aliases)}:{gateway['port']} via {via}{ignored}; "
+                    f"{gateway_bind(gateway, aliases)}:{gateway['port']} via {via}; "
                     f"aliases: {', '.join(aliases)}"
                 )
             if not nodes and not gateways:
@@ -994,12 +998,7 @@ def run(args=None):
                 raise StartupError(f"node {name} port {node['port']} is already occupied; nothing was started")
         for gateway_name, gateway, g_aliases in gateways:
             _check_port_available(gateway_bind(gateway, g_aliases), gateway["port"], f"gateway {gateway_name}")
-        proxied = [g for g in gateways if not needs_router(g[2], g[1])]
-        if proxied and not shutil.which("node"):
-            raise StartupError("Node.js is required to start Green-Roomz graph-proxy")
-        green_roomz = ROOT / "green-roomz" / "bin" / "green-roomz.mjs"
-        if proxied and not green_roomz.is_file():
-            raise StartupError("pinned Green-Roomz checkout is missing; synchronize pins before starting")
+            check_gateway_ui(host, gateway_name, gateway, g_aliases, graph_path, graph)
 
         children = []
         residency = None
@@ -1046,7 +1045,7 @@ def run(args=None):
 
             for gateway_name, gateway, aliases in gateways:
                 child = subprocess.Popen(
-                    gateway_command(host, gateway_name, gateway, aliases, green_roomz,
+                    gateway_command(host, gateway_name, gateway, aliases, graph_path=graph_path, graph=graph,
                                     omitted_aliases=omitted_aliases,
                                     upstream_timeout_s=router_upstream_timeout(graph),
                                     residency=residency),

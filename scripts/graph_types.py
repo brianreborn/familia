@@ -398,6 +398,21 @@ def check_node(g, name, n, errs):
             elif tn.get("tool_route"):
                 errs.append(f"{w}: target {tr!r} is itself routed (one hop only)")
 
+    if n.get("agent_loop") is not None:
+        import tool_loop
+        import validate_graph
+        where = f"nodes.{name}.agent_loop"
+        try:
+            loop = tool_loop.parse_config(where, n["agent_loop"])
+        except ValueError as exc:
+            errs.append(str(exc))
+        else:
+            if loop:
+                if not validate_graph._loopback(n.get("bind", "")) or n.get("embeddings"):
+                    errs.append(f"{where}: requires a loopback chat node")
+                grant = validate_graph.tool_policy(g, name)
+                if grant != "all" and not set(loop["allow"]).issubset(grant):
+                    errs.append(f"{where}: allow exceeds the node's server_tools grant")
     st = n.get("server_tools")
     if st is not None:
         w = f"nodes.{name}.server_tools"
@@ -885,7 +900,7 @@ TYPES = {
                 # contradicts the card (ctx, sampling keys, a non-default card_set) needs override_reasons.<key>
                 "card_set": opt("str"), "sampling": opt("map"), "override_reasons": opt("map"),
                 # llama-server --tools (llama-ui Server Tools / agentic); "all" or list of SERVER_TOOL_NAMES
-                "server_tools": opt("any"), "allow_unauthenticated_tools": opt("bool"),
+                "server_tools": opt("any"), "agent_loop": opt("map"), "allow_unauthenticated_tools": opt("bool"),
                 # capability-based tools default (CFG-SPEC-TOOLS-007..010, docs/config/routing-spec.md)
                 "tool_capable": opt("bool"), "tool_route": opt("ref", ref="nodes"),
                 # type/role the node provides (coder|chat|embed|…). Design law: type implies
@@ -912,9 +927,10 @@ TYPES = {
                        check_augmentation, experimental=True,
                        doc="process in front of a node; kind selects scripts/augmentations/<kind>"),
     "gateways": T({"kind": req("enum", choices={"green-roomz"}), "host": req("ref", ref="hosts"),
-                   "port": req("int", min=1), "router": opt("bool"), "bind": opt("str")}, check_gateway,
-                  doc="router exposing aliases; served by scripts/graph_router.py (default; caller auth, 3 s connect "
-                      "bound); router: false uses green-roomz graph-proxy (retries a down node for 180 s)"),
+                   "port": req("int", min=1), "router": opt("bool"), "bind": opt("str"),
+                   "root_ui": opt("enum", choices={"unicorn", "llama-ui", "hermes"})}, check_gateway,
+                  doc="Green RoomZ public listener with a private graph adapter. root_ui defaults to unicorn. "
+                      "The legacy router flag no longer selects a different public listener."),
     "aliases": T({"node": req("noderefs", ref="nodes"), "gateway": req("ref", ref="gateways"), "remote": opt("bool")}, check_alias,
                  doc="route name -> exactly one node"),
     "agents": T({"kind": req("enum", choices={"hermes-agent"}), "host": req("ref", ref="hosts"),
