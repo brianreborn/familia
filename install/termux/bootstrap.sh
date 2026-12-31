@@ -92,12 +92,25 @@ if [ -f "$ROOT/install/termux/install.sh" ]; then
     export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES FAMILIA_BRANCH
   fi
   say "running full Termux install from checkout"
-  trap - EXIT
-  rm -rf "$TMP"
-  if [ "$_auto" = 1 ]; then
-    exec sh "$ROOT/install/termux/install.sh" --yes --branch "${FAMILIA_BRANCH:-main}" "$@"
-  fi
-  exec sh "$ROOT/install/termux/install.sh" "$@"
+  case "$ROOT" in
+    "$TMP"/*|"$TMP")
+      # $ROOT lives inside $TMP (fresh archive download): run in foreground so the EXIT trap cleans $TMP after install finishes.
+      if [ "$_auto" = 1 ]; then
+        sh "$ROOT/install/termux/install.sh" --yes --branch "${FAMILIA_BRANCH:-main}" "$@"
+      else
+        sh "$ROOT/install/termux/install.sh" "$@"
+      fi
+      exit $?
+      ;;
+    *)
+      trap - EXIT
+      rm -rf "$TMP"
+      if [ "$_auto" = 1 ]; then
+        exec sh "$ROOT/install/termux/install.sh" --yes --branch "${FAMILIA_BRANCH:-main}" "$@"
+      fi
+      exec sh "$ROOT/install/termux/install.sh" "$@"
+      ;;
+  esac
 fi
 
 say "installing worker into $DEST/familia-worker (lib from install/lib)"

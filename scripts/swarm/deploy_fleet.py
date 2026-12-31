@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -71,20 +72,54 @@ def record(entry: dict) -> None:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
 
 
+def _shell_cd(root: str) -> str:
+    """Format `cd <root>` preserving leading `~/` expansion while quoting other paths."""
+    if root == "~" or root.startswith("~/"):
+        return f"cd {root}"
+    return f"cd {shlex.quote(root)}"
+
+
+def _deploy_script(root: str, host: str, ref: str, port: int, detach_mode: str | None = None) -> str:
+    qhost = shlex.quote(host)
+    qref = shlex.quote(ref)
+    if detach_mode:
+        dm = f"DETACH_MODE={shlex.quote(detach_mode)}"
+    else:
+        dm = 'DETACH_MODE=$(command -v screen >/dev/null 2>&1 && echo screen || echo nohup)'
+    health = (
+        f"{{ i=0; while [ \"$i\" -lt 20 ]; do "
+        f"curl -fsS http://127.0.0.1:{int(port)}/health && break; "
+        f"i=$((i + 1)); sleep 1; done; "
+        f"curl -fsS http://127.0.0.1:{int(port)}/health; }}"
+    )
+    return (
+        f"{_shell_cd(root)} && "
+        f"git fetch origin {qref} && "
+        f"git checkout --detach FETCH_HEAD && "
+        f"git diff --quiet && "
+        f"python3 scripts/generate_graph.py {qhost} && "
+        f"python3 scripts/validate_graph.py --graph generated/graph-{qhost}.yaml --host {qhost} && "
+        f"{dm} sh ./start.sh --host {qhost} --yes && "
+        f"{health}"
+    )
+
+
 def deploy(host: str, ref: str, *, apply: bool, timeout: int, entry: dict | None = None) -> dict:
     """Deploy one host. `entry` is its enroll-file settings (target/root/health_port)."""
     entry = entry or {}
     target = entry.get("target") or host
     if not apply:
         return {"host": host, "ref": ref, "status": "dry-run", "target": target, "ts": now()}
+    detach_mode = entry.get("detach_mode") or os.environ.get("FAMILIA_DETACH_MODE") or None
     if target == "local":
+        root = entry.get("root") or str(ROOT)
         port = entry.get("health_port") or DEFAULT_LOCAL_HEALTH_PORT
-        command = ["sh", "-c", f"cd {ROOT!s} && git fetch origin {ref} && git checkout --detach {ref} && git diff --quiet && python3 scripts/generate_graph.py {host} && python3 scripts/validate_graph.py --graph generated/graph-{host}.yaml --host {host} && DETACH_MODE=screen sh ./start.sh --host {host} --yes && sleep 2 && curl -fsS http://127.0.0.1:{port}/health"]
+        command = ["sh", "-c", _deploy_script(root, host, ref, int(port), detach_mode=detach_mode)]
     else:
         root = entry.get("root") or DEFAULT_REMOTE_ROOT
         port = entry.get("health_port") or DEFAULT_REMOTE_HEALTH_PORT
         command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", target,
-                   f"cd {root} && git fetch origin {ref} && git checkout --detach {ref} && git diff --quiet && python3 scripts/generate_graph.py {host} && python3 scripts/validate_graph.py --graph generated/graph-{host}.yaml --host {host} && DETACH_MODE=screen sh ./start.sh --host {host} --yes && sleep 2 && curl -fsS http://127.0.0.1:{port}/health"]
+                   _deploy_script(root, host, ref, int(port), detach_mode=detach_mode)]
     rc, output = run(command, timeout)
     return {"host": host, "ref": ref, "status": "healthy" if rc == 0 else "failed",
             "rc": rc, "output": output, "ts": now()}
@@ -119,8 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True))
             if result["status"] in ("healthy", "dry-run"):
                 break
-            failures += 1
             if not args.retry:
+                failures += 1
                 break
             time.sleep(min(900, 30 * (2 ** min(attempt - 1, 5))))
     return 1 if failures else 0

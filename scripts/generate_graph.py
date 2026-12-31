@@ -157,16 +157,22 @@ def main(argv=None):
         action="store_true",
         help="Disable private topology (same as --fleet-merge)",
     )
+    parser.add_argument(
+        "--graph",
+        default=None,
+        help="Path to base graph.yaml (default: repo root graph.yaml)",
+    )
     args = parser.parse_args(argv)
     private = not (args.fleet_merge or args.no_private)
+    base_graph = pathlib.Path(args.graph) if args.graph else BASE_GRAPH
 
-    hosts = (load_yaml(BASE_GRAPH).get("hosts") or {}) if BASE_GRAPH.is_file() else {}
+    hosts = (load_yaml(base_graph).get("hosts") or {}) if base_graph.is_file() else {}
     if hosts and args.host not in hosts:
-        sys.exit(f"generate_graph: no host {args.host!r} in graph.yaml. Hosts: {', '.join(sorted(hosts))}")
-    if not BASE_GRAPH.is_file():
-        sys.exit(f"Base graph not found at {BASE_GRAPH}")
+        sys.exit(f"generate_graph: no host {args.host!r} in {base_graph.name}. Hosts: {', '.join(sorted(hosts))}")
+    if not base_graph.is_file():
+        sys.exit(f"Base graph not found at {base_graph}")
 
-    base = load_yaml(BASE_GRAPH)
+    base = load_yaml(base_graph)
     if OVERrides_FILE.is_file():
         all_overrides = load_yaml(OVERrides_FILE)
         host_overrides = all_overrides.get(args.host, {})

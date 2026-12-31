@@ -41,7 +41,7 @@ _remote_repo_setup() {
   cat <<'EOS'
 set -eu
 REPO=""
-for d in "$HOME/familia" "$HOME/familia/repo" "$HOME/brianreborn/familia"; do
+for d in "$HOME/familia" "$HOME/familia/repo" "$HOME/brianreborn/familia/src/familia" "$HOME/brianreborn/familia"; do
   [ -d "$d/.git" ] && REPO=$d && break
 done
 [ -n "$REPO" ] || { echo "fleet-deploy-remote: no familia git checkout under ~/familia or ~/brianreborn/familia" >&2; exit 1; }
@@ -67,7 +67,7 @@ export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes
 export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
 export FAMILIA_ONESHOT_TIER=\${FAMILIA_ONESHOT_TIER:-phone}
 export FAMILIA_RESERVE_MIB=\${FAMILIA_RESERVE_MIB:-3072}
-sh install/unix/install.sh --yes --name $_host --force-host"
+sh install/unix/install.sh --yes --no-start --name $_host --force-host"
   if [ "$START" = 1 ]; then
     _body=$_body"
 export FAMILIA_SWAP_TIMEOUT=\${FAMILIA_SWAP_TIMEOUT:-600}
@@ -98,10 +98,10 @@ else
 fi
 export FAMILIA_ONESHOT_YES=1 FAMILIA_ACCEPT_LICENSES=yes INSTALL_ACK=yes
 export FAMILIA_ONESHOT_DOWNLOAD=\${FAMILIA_ONESHOT_DOWNLOAD:-0}
-sh install/unix/install.sh --yes --name miryam"
+sh install/unix/install.sh --yes --no-start --name miryam"
   if [ "$START" = 1 ]; then
     _body=$_body"
-DETACH_MODE=screen sh start.sh --host miryam --yes"
+DETACH_MODE=\$(command -v screen >/dev/null 2>&1 && echo screen || echo nohup) sh start.sh --host miryam --yes"
   fi
   if [ "$DRY" = 1 ]; then
     say "[dry-run] ssh miryam <<'REMOTE'"; say "$_body"; say "REMOTE"
