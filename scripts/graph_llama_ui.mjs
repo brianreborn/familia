@@ -79,6 +79,7 @@ function bindGraph() {
   };
 
   const nativeFetch = window.fetch.bind(window);
+  let gatewayKey = '';
   window.fetch = async (input, init) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
@@ -108,6 +109,15 @@ function bindGraph() {
     } else {
       // No direct model management, file tools, replay or arbitrary proxy.
       return new Response(null, { status: 404 });
+    }
+    if ((path === '/v1/models' || path === '/v1/chat/completions') &&
+        !req.headers.has('authorization')) {
+      if (!gatewayKey) gatewayKey = window.prompt('Gateway API key')?.trim() || '';
+      if (!gatewayKey) return new Response(JSON.stringify({ error: { message: 'Gateway API key required' } }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } });
+      const headers = new Headers(req.headers);
+      headers.set('Authorization', 'Bearer ' + gatewayKey);
+      init = { ...init, headers };
     }
     const response = await nativeFetch(target, {
       method: req.method, signal: req.signal, headers: req.headers, redirect: 'error',
