@@ -553,6 +553,40 @@ except Exception:
   fi
 fi
 
+# x86 CPU acceleration: on Linux x86_64 hosts with AMX or AVX-512 and no GPU runtime chosen
+# above, build the pinned llama.cpp tuned for this CPU (install/lib/cpu-accel.sh) and point
+# bin/llama-server at it. Any failure keeps the prebuilt runtime installed above.
+# FAMILIA_CPU_ACCEL=0 skips this.
+if [ "$RUNTIME" = 1 ] && [ "$PLATFORM" = "linux" ] && [ "$(uname -m)" = "x86_64" ] && ! _familia_miryam_vulkan; then
+  _ca_lib="$(dirname "$0")/../lib/cpu-accel.sh"
+  [ -f "$_ca_lib" ] || _ca_lib="$REPO_DIR/install/lib/cpu-accel.sh"
+  if [ -f "$_ca_lib" ]; then
+    # shellcheck disable=SC1090
+    . "$_ca_lib"
+    if cpu_accel_wanted; then
+      _ca_rt="$PREFIX/runtime/cpu-accel-native"
+      _ca_ok=0
+      if [ "$DRY" = 1 ]; then
+        say "[dry-run] CPU $(cpu_accel_detect): build tuned llama.cpp ($(cpu_accel_flags)) into $_ca_rt"
+      elif [ -x "$_ca_rt/llama-server" ] && [ "${FAMILIA_CPU_ACCEL_REBUILD:-0}" != 1 ]; then
+        say "CPU $(cpu_accel_detect): tuned llama.cpp already built at $_ca_rt"
+        _ca_ok=1
+      elif cpu_accel_build "$_ca_rt" >/dev/null; then
+        _ca_ok=1
+      else
+        say "CPU-tuned llama.cpp build did not succeed; keeping the prebuilt runtime"
+      fi
+      if [ "$_ca_ok" = 1 ]; then
+        mkdir -p "$BIN_DIR"
+        rm -f -- "$BIN_DIR/llama-server"
+        printf '#!/bin/sh\nLD_LIBRARY_PATH="%s${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "%s/llama-server" "$@"\n' "$_ca_rt" "$_ca_rt" > "$BIN_DIR/llama-server"
+        chmod 755 "$BIN_DIR/llama-server"
+        say "CPU $(cpu_accel_detect): bin/llama-server -> $_ca_rt/llama-server ($(cpu_accel_threads) CPU threads on this host)"
+      fi
+    fi
+  fi
+fi
+
 # Auto-install Hermes Agent (skip if offline/test repo without remote network or --no-runtime)
 if [ "$HERMES" = 1 ] && [ "$RUNTIME" = 1 ] && [ -z "${FAMILIA_TEST_OFFLINE:-}" ]; then
   if [ "$PLATFORM" = "termux" ]; then

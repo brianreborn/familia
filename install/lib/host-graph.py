@@ -34,6 +34,67 @@ def pick(repo, host):
     return os.path.join(gen, "graph-minimal.yaml"), "local"
 
 
+
+def apply_cpu_threads(graph, stem):
+    """CPU thread default for x86 hosts with AMX or AVX-512.
+
+    The sample graphs carry threads: 2 on every node (copied from the phone and
+    laptop profiles). On an 8-core Xeon with AMX + AVX-512, llama-bench on
+    LFM3-1.7B Q4_K_M gave tg 9.1 t/s at 2 threads, 17.4 at 4, 25.2 at 6 and
+    29.3 at 8, so CPU nodes get every CPU the host has. Only nodes that run on
+    the CPU (offload ngl 0) and whose threads are below that count change; GPU
+    nodes, phones and hosts without AMX/AVX-512 keep the graph's value.
+    FAMILIA_CPU_THREADS overrides the count; FAMILIA_CPU_THREADS=graph keeps the graph.
+    """
+    import platform
+    override = os.environ.get("FAMILIA_CPU_THREADS", "").strip()
+    if override == "graph":
+        return
+    if platform.machine().lower() not in ("x86_64", "amd64", "i386", "i686"):
+        return
+    if not override and not _x86_cpu_accel():
+        return
+    try:
+        want = int(override) if override else (os.cpu_count() or 0)
+    except ValueError:
+        return
+    if want < 1:
+        return
+    hosts = graph.get("hosts") or {}
+    for node in (graph.get("nodes") or {}).values():
+        if not isinstance(node, dict):
+            continue
+        # Only the placeholder host "local" of the sample graphs describes the machine
+        # running this script. Named fleet hosts (angel, box, ...) may be other machines,
+        # so their graphs keep their own thread values.
+        if node.get("host") != "local" or stem != "local":
+            continue
+        host = hosts.get(node.get("host")) or {}
+        kind = str(host.get("kind", ""))
+        osname = str(host.get("os", ""))
+        if kind in ("phone", "tablet", "watch") or osname.startswith("android"):
+            continue
+        offload = node.get("offload") or {}
+        if str(offload.get("backend", "cpu")) != "cpu" or int(offload.get("ngl") or 0) != 0:
+            continue
+        current = node.get("threads")
+        if current is None or int(current) < want:
+            node["threads"] = want
+
+
+def _x86_cpu_accel():
+    path = os.environ.get("FAMILIA_CPUINFO", "/proc/cpuinfo")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith("flags") or line.startswith("Features"):
+                    flags = set(line.split(":", 1)[1].split())
+                    return "amx_tile" in flags or "avx512f" in flags
+    except OSError:
+        return False
+    return False
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo", required=True)
@@ -55,6 +116,7 @@ def main(argv):
             rt = (graph.get("runtimes") or {}).get(node.get("runtime"))
             if rt and rt.get("kind") == "llama-server" and node.get("status", "active") == "active":
                 rt["bin"] = a.bin
+    apply_cpu_threads(graph, stem)
     out = a.out or os.path.join(os.path.expanduser("~"), ".config", "familia", "generated")
     os.makedirs(out, exist_ok=True)
     dest = os.path.join(out, "graph-%s.yaml" % stem)
