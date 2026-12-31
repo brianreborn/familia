@@ -596,7 +596,7 @@ if [ "$HERMES" = 1 ] && [ "$RUNTIME" = 1 ] && [ -z "${FAMILIA_TEST_OFFLINE:-}" ]
     fi
   else
     say "resolving Hermes Agent (pinned release)..."
-    HERMES_COMMIT="f0d94882e89ab8d4098b5bb2f166adfb9ee0a0ab"
+    HERMES_COMMIT="d8778557d325ba4ad5c7da02ec9717c7e7b72e66"
     if [ -f "$REPO_DIR/config/hermes-agent.pins.json" ]; then
       _hc=$(python3 -c '
 import json
@@ -610,7 +610,22 @@ except Exception:
     fi
     if [ ! -d "$HERMES_DIR/.git" ]; then
       git clone -q https://github.com/NousResearch/hermes-agent.git "$HERMES_DIR" 2>/dev/null || true
-      git -C "$HERMES_DIR" checkout -q "$HERMES_COMMIT" 2>/dev/null || true
+    fi
+    # Move an existing clean checkout to the pin. A dirty tree is left alone.
+    if [ -d "$HERMES_DIR/.git" ]; then
+      _hh=$(git -C "$HERMES_DIR" rev-parse HEAD 2>/dev/null || true)
+      if [ "$_hh" != "$HERMES_COMMIT" ]; then
+        if [ -n "$(git -C "$HERMES_DIR" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+          say "warning: Hermes checkout has local changes; leaving it at ${_hh:-unknown}"
+        else
+          git -C "$HERMES_DIR" fetch -q origin "$HERMES_COMMIT" 2>/dev/null || git -C "$HERMES_DIR" fetch -q origin 2>/dev/null || true
+          if git -C "$HERMES_DIR" checkout -q --detach "$HERMES_COMMIT" 2>/dev/null; then
+            say "Hermes Agent checked out at pinned $HERMES_COMMIT"
+          else
+            say "warning: could not check out pinned Hermes $HERMES_COMMIT"
+          fi
+        fi
+      fi
     fi
   fi
 

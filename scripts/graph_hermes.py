@@ -61,6 +61,7 @@ def main():
     source = Path(source).resolve()
     os.umask(0o077)
     harness.ensure_private_dir(home)
+    harness.ensure_private_dir(home / "install-state")
     # Isolate host rendezvous as well as config. Never attach to, replace, or
     # publish profiles from the user's normal Hermes gateway.
     os.environ.update({
@@ -68,6 +69,9 @@ def main():
         "HERMES_GATEWAY_LOCK_DIR": str(home / "locks"),
         "HERMES_GATEWAY_EXTERNAL_SUPERVISOR": "1",
         "HERMES_WEBAPP_DIST": str(source / "apps/desktop/dist-webapp"),
+        # v1.1.2 otherwise selects the dependency environment recorded by its
+        # own updater. A named state directory keeps the interpreter Familia chose.
+        "HERMES_INSTALL_STATE_DIR": str(home / "install-state"),
     })
     sys.path.insert(0, str(source))
     import hermes_bootstrap  # noqa: F401 - upstream entrypoint bootstrap
