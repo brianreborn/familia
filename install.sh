@@ -47,6 +47,21 @@ REPO_URL=${FAMILIA_REPO_URL:-${FEELD_REPO_URL:-https://github.com/brianreborn/fa
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 
+# Save the original arguments before parsing consumes them.
+_fi_reexecuted=0
+if [ "${FAMILIA_INSTALLER_REEXEC:-}" = 1 ]; then
+  _fi_reexecuted=1
+fi
+unset FAMILIA_INSTALLER_REEXEC
+# Saved installer arguments: begin
+_fi_saved_args=
+for _fi_arg do
+  _fi_encoded=$(printf '%sX' "$_fi_arg" | od -An -v -t o1 | tr -d ' \n')
+  _fi_saved_args="$_fi_saved_args$_fi_encoded:"
+done
+
+# Saved installer arguments: end
+
 DRY=0
 BRANCH=${FAMILIA_BRANCH:-}
 while [ $# -gt 0 ]; do
@@ -117,6 +132,8 @@ fi
 # The second click. Paying is not required. The notice is not optional.
 # INSTALL_ACK=yes is the non-interactive answer.
 ack_notice() {
+  # Preserve the acknowledgement from the first invocation without changing its environment.
+  [ "$_fi_reexecuted" = 1 ] && return 0
   case "${INSTALL_ACK:-}" in
     yes) return 0 ;;
     no) die "not acknowledged" ;;
@@ -135,42 +152,88 @@ ack_notice() {
 }
 ack_notice
 
-# Interrupted-run recovery: a clone killed half way leaves a .git with no commit.
-# Move it aside (never delete) and clone again. A non-empty folder that is not a
-# checkout is someone's data: stop and say so.
-if [ -d "$PREFIX/.git" ] && ! git -C "$PREFIX" rev-parse --verify -q HEAD >/dev/null 2>&1; then
-  _aside="$PREFIX.partial-$(date +%Y%m%d%H%M%S)"
-  echo "install.sh: $PREFIX holds an unfinished checkout (an earlier run was interrupted); moving it to $_aside and cloning again" >&2
-  mv -- "$PREFIX" "$_aside" || die "could not move the unfinished checkout aside; remove $PREFIX and re-run"
-fi
-if [ ! -d "$PREFIX/.git" ] && [ -d "$PREFIX" ] && [ -n "$(ls -A -- "$PREFIX" 2>/dev/null)" ]; then
-  die "$PREFIX exists, is not empty and is not a familia checkout. Move it away or pick another place: INSTALL_PREFIX=/other/path sh install.sh"
-fi
-if [ ! -d "$PREFIX/.git" ]; then
-  echo "install.sh: checking out FAMILIA into $PREFIX..." >&2
-  mkdir -p -- "$(dirname -- "$PREFIX")" || die "cannot create $(dirname -- "$PREFIX")"
-  if [ -n "$BRANCH" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."
-  else git clone "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."; fi
-else
-  echo "install.sh: updating FAMILIA at $PREFIX..." >&2
-  if [ -n "$BRANCH" ]; then
-    git -C "$PREFIX" fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" ||
-      die "could not fetch origin/$BRANCH"
-    if git -C "$PREFIX" show-ref --verify --quiet "refs/heads/$BRANCH"; then
-      git -C "$PREFIX" switch "$BRANCH" || die "could not switch to $BRANCH; check for local changes"
-    else
-      git -C "$PREFIX" switch --track -c "$BRANCH" "origin/$BRANCH" ||
-        die "could not switch to $BRANCH; check for local changes"
+# Installer reexecution: begin
+# Parse the whole update block before Git can replace this file.
+_fi_update_familia() {
+  _fi_self=
+  _fi_before=
+  if [ -d "$PREFIX/.git" ] && [ -f "$0" ]; then
+    _fi_self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P || true)
+    _fi_target_dir=$(CDPATH='' cd -- "$PREFIX" 2>/dev/null && pwd -P || true)
+    if [ -n "$_fi_self_dir" ] && [ -n "$_fi_target_dir" ] &&
+       [ "$_fi_self_dir" = "$_fi_target_dir" ] && [ "${0##*/}" = install.sh ]; then
+      case "$0" in
+        /*) _fi_self=$0 ;;
+        *) _fi_self="$(pwd)/$0" ;;
+      esac
+      _fi_before=$(git -C "$PREFIX" rev-parse -q --verify HEAD 2>/dev/null || true)
     fi
-    git -C "$PREFIX" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" ||
-      die "could not set $BRANCH to track origin/$BRANCH"
-    git -C "$PREFIX" merge --ff-only --autostash "origin/$BRANCH" ||
-      die "could not fast-forward $BRANCH; local changes were preserved"
-  else
-    git -C "$PREFIX" pull --ff-only --autostash ||
-      die "could not fast-forward the current branch from its configured upstream; local changes were preserved"
   fi
-fi
+
+  if [ "$_fi_reexecuted" = 1 ]; then
+    : # The first invocation already updated the checkout.
+  else
+    # Interrupted-run recovery: a clone killed half way leaves a .git with no commit.
+    # Move it aside (never delete) and clone again. A non-empty folder that is not a
+    # checkout is someone's data: stop and say so.
+    if [ -d "$PREFIX/.git" ] && ! git -C "$PREFIX" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+      _aside="$PREFIX.partial-$(date +%Y%m%d%H%M%S)"
+      echo "install.sh: $PREFIX holds an unfinished checkout (an earlier run was interrupted); moving it to $_aside and cloning again" >&2
+      mv -- "$PREFIX" "$_aside" || die "could not move the unfinished checkout aside; remove $PREFIX and re-run"
+    fi
+    if [ ! -d "$PREFIX/.git" ] && [ -d "$PREFIX" ] && [ -n "$(ls -A -- "$PREFIX" 2>/dev/null)" ]; then
+      die "$PREFIX exists, is not empty and is not a familia checkout. Move it away or pick another place: INSTALL_PREFIX=/other/path sh install.sh"
+    fi
+    if [ ! -d "$PREFIX/.git" ]; then
+      echo "install.sh: checking out FAMILIA into $PREFIX..." >&2
+      mkdir -p -- "$(dirname -- "$PREFIX")" || die "cannot create $(dirname -- "$PREFIX")"
+      if [ -n "$BRANCH" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."
+      else git clone "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."; fi
+    else
+      echo "install.sh: updating FAMILIA at $PREFIX..." >&2
+      if [ -n "$BRANCH" ]; then
+        git -C "$PREFIX" fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" ||
+          die "could not fetch origin/$BRANCH"
+        if git -C "$PREFIX" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+          git -C "$PREFIX" switch "$BRANCH" || die "could not switch to $BRANCH; check for local changes"
+        else
+          git -C "$PREFIX" switch --track -c "$BRANCH" "origin/$BRANCH" ||
+            die "could not switch to $BRANCH; check for local changes"
+        fi
+        git -C "$PREFIX" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" ||
+          die "could not set $BRANCH to track origin/$BRANCH"
+        git -C "$PREFIX" merge --ff-only --autostash "origin/$BRANCH" ||
+          die "could not fast-forward $BRANCH; local changes were preserved"
+      else
+        git -C "$PREFIX" pull --ff-only --autostash ||
+          die "could not fast-forward the current branch from its configured upstream; local changes were preserved"
+      fi
+    fi
+  fi
+  # Git replaces the running script during an update. Start the new installer
+  # from the beginning of its file so it uses the updated code and pins.
+  if [ -n "$_fi_self" ] && [ "$_fi_reexecuted" != 1 ]; then
+    _fi_after=$(git -C "$PREFIX" rev-parse -q --verify HEAD 2>/dev/null || true)
+    if [ -n "$_fi_after" ] && [ "$_fi_before" != "$_fi_after" ] && [ -f "$_fi_self" ]; then
+      echo "install.sh: FAMILIA checkout updated; restarting with the new installer" >&2
+      set --
+      _fi_remaining=$_fi_saved_args
+      while [ -n "$_fi_remaining" ]; do
+        _fi_encoded=${_fi_remaining%%:*}
+        _fi_remaining=${_fi_remaining#*:}
+        _fi_escapes=$(printf '%s\n' "$_fi_encoded" | sed 's/\(...\)/\\0\1/g')
+        _fi_arg=$(printf "%b" "$_fi_escapes"; printf X)
+        _fi_arg=${_fi_arg%XX}
+        set -- "$@" "$_fi_arg"
+      done
+      FAMILIA_INSTALLER_REEXEC=1
+      export FAMILIA_INSTALLER_REEXEC
+      exec sh "$_fi_self" "$@"
+    fi
+  fi
+}
+_fi_update_familia
+# Installer reexecution: end
 
 if [ -f "$PREFIX/install/lib/preflight.sh" ]; then
   run_preflight "$PREFIX/install/lib"

@@ -66,6 +66,21 @@ say() { printf 'familia-unix: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
 run() { if [ "$DRY" = 1 ]; then say "[dry-run] $*"; else "$@"; fi; }
 
+# Save the original arguments before parsing consumes them.
+_fi_reexecuted=0
+if [ "${FAMILIA_UNIX_INSTALLER_REEXEC:-}" = 1 ]; then
+  _fi_reexecuted=1
+fi
+unset FAMILIA_UNIX_INSTALLER_REEXEC
+# Saved installer arguments: begin
+_fi_saved_args=
+for _fi_arg do
+  _fi_encoded=$(printf '%sX' "$_fi_arg" | od -An -v -t o1 | tr -d ' \n')
+  _fi_saved_args="$_fi_saved_args$_fi_encoded:"
+done
+
+# Saved installer arguments: end
+
 # Parse arguments
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -166,7 +181,9 @@ if [ "$(id -u 2>/dev/null || echo 1)" = 0 ] && [ "$PLATFORM" != "termux" ]; then
   case "${FAMILIA_ALLOW_ROOT:-}" in
     [Yy][Ee][Ss]) say "continuing as root (FAMILIA_ALLOW_ROOT=yes)" ;;
     *)
-      if [ -t 0 ]; then
+      if [ "$_fi_reexecuted" = 1 ]; then
+        say "continuing as root"
+      elif [ -t 0 ]; then
         printf 'Type yes to continue as root: ' >&2
         ans=""; read -r ans || ans=""
         case "$ans" in [Yy][Ee][Ss]) say "continuing as root" ;; *) die "not confirmed; aborting" ;; esac
@@ -178,6 +195,8 @@ fi
 
 # Contribution acknowledgement (non-blocking if INSTALL_ACK=yes or --yes)
 ack_notice() {
+  # Preserve the acknowledgement from the first invocation without changing its environment.
+  [ "$_fi_reexecuted" = 1 ] && return 0
   case "${INSTALL_ACK:-}" in
     yes) return 0 ;;
     no) die "not acknowledged" ;;
@@ -299,35 +318,81 @@ if [ -n "$DEPS_SH" ]; then
   fi
 fi
 
-# Clone or update the familia repository under $REPO_DIR
-if [ -d "$REPO_DIR/.git" ]; then
-  if [ -n "$BRANCH" ]; then
-    git -C "$REPO_DIR" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || die "fetch origin/$BRANCH failed"
-    if git -C "$REPO_DIR" show-ref --verify --quiet "refs/heads/$BRANCH"; then
-      git -C "$REPO_DIR" switch -q "$BRANCH" || die "switch to $BRANCH failed"
-    else
-      git -C "$REPO_DIR" switch -q --track -c "$BRANCH" "origin/$BRANCH" || die "track origin/$BRANCH failed"
+# Installer reexecution: begin
+# Parse the whole update block before Git can replace this file.
+_fi_update_familia() {
+  _fi_self=
+  _fi_before=
+  if [ -d "$REPO_DIR/.git" ] && [ -f "$0" ]; then
+    _fi_self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P || true)
+    _fi_target_dir=$(CDPATH='' cd -- "$REPO_DIR/install/unix" 2>/dev/null && pwd -P || true)
+    if [ -n "$_fi_self_dir" ] && [ -n "$_fi_target_dir" ] &&
+       [ "$_fi_self_dir" = "$_fi_target_dir" ] && [ "${0##*/}" = install.sh ]; then
+      case "$0" in
+        /*) _fi_self=$0 ;;
+        *) _fi_self="$(pwd)/$0" ;;
+      esac
+      _fi_before=$(git -C "$REPO_DIR" rev-parse -q --verify HEAD 2>/dev/null || true)
     fi
-    git -C "$REPO_DIR" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
-    git -C "$REPO_DIR" merge --ff-only -q "origin/$BRANCH" || say "warning: fast-forward merge failed; keeping local state"
-  else
-    git -C "$REPO_DIR" pull --ff-only -q >/dev/null 2>&1 || say "warning: repo not fast-forwardable; left as is"
   fi
-elif [ -d "$REPO_ROOT_SRC/.git" ] && [ "$REPO_ROOT_SRC" != "$REPO_DIR" ] && [ -z "${FAMILIA_REPO_URL:-}" ]; then
-  if [ -n "$BRANCH" ]; then
-    git clone -q --branch "$BRANCH" "$REPO_ROOT_SRC" "$REPO_DIR" 2>/dev/null ||
-      git clone -q "$REPO_URL" "$REPO_DIR"
+
+  if [ "$_fi_reexecuted" = 1 ]; then
+    : # The first invocation already updated the checkout.
   else
-    git clone -q "$REPO_ROOT_SRC" "$REPO_DIR" 2>/dev/null ||
-      git clone -q "$REPO_URL" "$REPO_DIR"
+    # Clone or update the familia repository under $REPO_DIR
+    if [ -d "$REPO_DIR/.git" ]; then
+      if [ -n "$BRANCH" ]; then
+        git -C "$REPO_DIR" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || die "fetch origin/$BRANCH failed"
+        if git -C "$REPO_DIR" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+          git -C "$REPO_DIR" switch -q "$BRANCH" || die "switch to $BRANCH failed"
+        else
+          git -C "$REPO_DIR" switch -q --track -c "$BRANCH" "origin/$BRANCH" || die "track origin/$BRANCH failed"
+        fi
+        git -C "$REPO_DIR" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null 2>&1 || true
+        git -C "$REPO_DIR" merge --ff-only -q "origin/$BRANCH" || say "warning: fast-forward merge failed; keeping local state"
+      else
+        git -C "$REPO_DIR" pull --ff-only -q >/dev/null 2>&1 || say "warning: repo not fast-forwardable; left as is"
+      fi
+    elif [ -d "$REPO_ROOT_SRC/.git" ] && [ "$REPO_ROOT_SRC" != "$REPO_DIR" ] && [ -z "${FAMILIA_REPO_URL:-}" ]; then
+      if [ -n "$BRANCH" ]; then
+        git clone -q --branch "$BRANCH" "$REPO_ROOT_SRC" "$REPO_DIR" 2>/dev/null ||
+          git clone -q "$REPO_URL" "$REPO_DIR"
+      else
+        git clone -q "$REPO_ROOT_SRC" "$REPO_DIR" 2>/dev/null ||
+          git clone -q "$REPO_URL" "$REPO_DIR"
+      fi
+    else
+      if [ -n "$BRANCH" ]; then
+        git clone -q --branch "$BRANCH" "$REPO_URL" "$REPO_DIR"
+      else
+        git clone -q "$REPO_URL" "$REPO_DIR"
+      fi
+    fi
   fi
-else
-  if [ -n "$BRANCH" ]; then
-    git clone -q --branch "$BRANCH" "$REPO_URL" "$REPO_DIR"
-  else
-    git clone -q "$REPO_URL" "$REPO_DIR"
+  # Git replaces the running script during an update. Start the new installer
+  # from the beginning of its file so it uses the updated code and pins.
+  if [ -n "$_fi_self" ] && [ "$_fi_reexecuted" != 1 ]; then
+    _fi_after=$(git -C "$REPO_DIR" rev-parse -q --verify HEAD 2>/dev/null || true)
+    if [ -n "$_fi_after" ] && [ "$_fi_before" != "$_fi_after" ] && [ -f "$_fi_self" ]; then
+      say "Familia checkout updated; restarting with the new installer"
+      set --
+      _fi_remaining=$_fi_saved_args
+      while [ -n "$_fi_remaining" ]; do
+        _fi_encoded=${_fi_remaining%%:*}
+        _fi_remaining=${_fi_remaining#*:}
+        _fi_escapes=$(printf '%s\n' "$_fi_encoded" | sed 's/\(...\)/\\0\1/g')
+        _fi_arg=$(printf "%b" "$_fi_escapes"; printf X)
+        _fi_arg=${_fi_arg%XX}
+        set -- "$@" "$_fi_arg"
+      done
+      FAMILIA_UNIX_INSTALLER_REEXEC=1
+      export FAMILIA_UNIX_INSTALLER_REEXEC
+      exec sh "$_fi_self" "$@"
+    fi
   fi
-fi
+}
+_fi_update_familia
+# Installer reexecution: end
 
 # Ensure Charm gum via scripts/install-gum.sh
 GUM_SH=""
