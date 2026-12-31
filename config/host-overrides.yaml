@@ -58,3 +58,24 @@ angel:
     freebsd-omni:
       ubatch: 64
       threads: 3
+  # Keep Angel's LFM3 weights and projectors on the fast /hvvram dataset.
+  models:
+    lfm3-17b-uncensored-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
+    lfm3-dflash2-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-1.7B-DFlash2-Q4_K_M.gguf
+    lfm3-vl-2b-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-VL-2B-Q4_K_M.gguf
+      mmproj: /hvvram/models/familia/models/lfm3/mmproj-LFM3-VL-2B-Q8_0.gguf
+    lfm3-omni-2b-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-Omni-2B-Q4_K_M.gguf
+      mmproj: /hvvram/models/familia/models/lfm3/mmproj-LFM3-Omni-2B-Q8_0.gguf
+  # DFlash2 is off on Angel until SM11 is accelerated. Measured 2026-12-31:
+  # 13.86 tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.
+  speculative:
+    freebsd-coder-dflash2:
+      status: planned
+      notes: &angel_dflash2_off 'DFlash2 off on Angel until SM11 is accelerated. Measured 2026-12-31: 13.86 tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.'
+    freebsd-chat-dflash2:
+      status: planned
+      notes: *angel_dflash2_off

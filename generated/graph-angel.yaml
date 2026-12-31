@@ -959,30 +959,34 @@ augmentations:
       is for UD-Q4_K_M and is refused on UD-IQ2_S. The callo executable is taken from
       PATH.
 speculative:
+# DFlash2 is off on Angel until SM11 is accelerated. Measured 2026-12-31:
+# 13.86 tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.
   freebsd-coder-dflash2:
     experimental: true
-    status: active
+    status: planned
     mode: draft
     target: coder
     spec_type: draft-dflash2
     draft: lfm3-dflash2-q4km
-    draft_max: 8
+    draft_max: 15
     draft_min: 0
     p_min: 0.0
     draft_ngl: 0
-    notes: DFlash2 sidecar for freebsd-coder; draft stays on CPU (draft_ngl 0).
+    notes: 'DFlash2 off on Angel until SM11 is accelerated. Measured 2026-12-31: 13.86
+      tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.'
   freebsd-chat-dflash2:
     experimental: true
-    status: active
+    status: planned
     mode: draft
     target: chat
     spec_type: draft-dflash2
     draft: lfm3-dflash2-q4km
-    draft_max: 8
+    draft_max: 15
     draft_min: 0
     p_min: 0.0
     draft_ngl: 0
-    notes: DFlash2 sidecar for freebsd-chat; draft stays on CPU (draft_ngl 0).
+    notes: 'DFlash2 off on Angel until SM11 is accelerated. Measured 2026-12-31: 13.86
+      tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.'
 pentests:
   freebsd-guardian:
     name: freebsd-guardian
