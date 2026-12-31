@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "about": "Reference pins for operator/IDE MCP setup. Not loaded by Hermes unless copied into agents.<a>.mcp in graph.yaml.",
+  "servers": [
+    {
+      "id": "adbmcp",
+      "name": "adbmcp",
+      "description": "Thin MCP over the official adb binary (devices, shell, install, logcat, forward, wireless).",
+      "license": "MIT",
+      "upstream": "https://github.com/yhuangsh/adbmcp",
+      "npm": "@yhuangsh/adbmcp",
+      "version": "0.8.0",
+      "npm_integrity": "sha512-B+shbuTRVput/E5ltNEyyEEdHazO1yRkXArjBPRM/fAI5HC2rVHIdwdWwpqnZ6PfmFoh/v6KEhRkk60RGDf54w==",
+      "example_config": "config/mcp-adb.example.json",
+      "env_from": ["ADB_PATH", "ADBMCP_ALLOWED_DEVICES"]
+    },
+    {
+      "id": "zword-mcp",
+      "name": "zword MCP",
+      "description": "HTTP MCP from brianreborn/zword (binary RE). Build locally; bearer token at listen.",
+      "license": "see zword repo",
+      "upstream": "https://github.com/brianreborn/zword",
+      "fork_of": "https://github.com/sai2fast/zword",
+      "binary": "zword-mcp",
+      "default_listen": "127.0.0.1:8765",
+      "doc": "docs/local-dev-zword-adbmcp.md"
+    }
+  ]
+}
