@@ -208,6 +208,10 @@ case "$(uname -s 2>/dev/null)" in
     ;;
 esac
 if [ "$_nvso_hybrid" = 1 ]; then
+  # The installer nests the Familia checkout under <prefix>/src/familia;
+  # nv-sglrun-env.sh needs the sibling runtime path from this checkout root.
+  CBL=${CBL:-"$here/code-bootstraps-llama.cpp"}
+  export CBL
   _ngl_sm11="$(argv_tool ngl)"
   case "${_ngl_sm11:-0}" in ''|*[!0-9]*) _ngl_sm11=0 ;; esac
   _wrap_sm11=0
