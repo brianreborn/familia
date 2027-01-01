@@ -15,6 +15,15 @@ high RAM utilization.
 
 ## Guidance
 
+The graph launcher checks phone `MemAvailable` against estimated node usage
+plus 2048 MiB. `--memory-usage-safety warn` (the default) reports a shortfall
+but launches; `on` blocks launch, and `off` skips this check. For example:
+`sh start.sh --host HOST --fleet --memory-usage-safety off`. Android may reclaim
+apps under pressure. Estimates include file-backed model bytes and can be
+conservative when those pages are already cached. This switch does not disable
+physical-RAM validation, authentication, process limits, or OS protections;
+other launchers and resources are not controlled by it.
+
 1. **Reserve for the OS and companions.** On miryam (`ram_mib: 7270`),
    `reserve_ram_mib` is **3072** (provisional) so the OS, hermes-agent,
    browser and SSH keep headroom.

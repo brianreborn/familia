@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+{{font_css}}
+:root {
+  --w: {{width}}px; --h: {{height}}px;
+  --bg: {{theme.bg}}; --text: {{theme.text}}; --muted: {{theme.muted}};
+  --accent: {{theme.accent}}; --accent-soft: {{theme.accent_soft}};
+  --mint: {{theme.mint}}; --mint-soft: {{theme.mint_soft}};
+  --font-display: "{{theme.font_display}}", Inter, sans-serif;
+  --font-body: "{{theme.font_body}}", Inter, sans-serif;
+  --font-mono: "{{theme.font_mono}}", "Geist Mono", monospace;
+}
+{{css}}
+</style></head>
+<body class="{{body_class}}">
+{{#background}}<img class="bg" src="{{background}}" alt="">{{/background}}
+<div class="stage">
+  <div class="left">
+    <div class="brand">{{#logo}}<img src="{{logo}}" alt="">{{/logo}}<div><div class="name">{{release.brand}}</div>{{#release.brand_tagline}}<div class="tag">{{release.brand_tagline}}</div>{{/release.brand_tagline}}</div></div>
+    <h1 class="grad">{{{banner.headline}}}</h1>
+    <div class="tagline">{{banner.tagline}}</div>
+    <div class="chips">{{#banner.chips}}<div class="chip">{{.}}</div>{{/banner.chips}}</div>
+  </div>
+  <div class="right">{{#banner.metrics}}<div class="metric"><div class="value">{{#from}}{{from}}<span class="arrow">&rarr;</span>{{/from}}{{value}}{{#unit}}<span class="unit">{{unit}}</span>{{/unit}}</div><div class="label">{{label}}</div>{{#gain}}<div class="gain">{{gain}}</div>{{/gain}}</div>{{/banner.metrics}}</div>
+</div></body></html>

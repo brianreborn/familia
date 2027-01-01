@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -51,6 +52,67 @@ import familia_yaml  # noqa: E402
 GGUF_DIRS = ("~/.local/share/gguf/models", "~/models", "~/familia/models")
 OVERHEAD_MIB = 256          # runtime + small KV; conservative, not measured
 MIB = 1048576.0
+
+
+def gguf_type(path):
+    """Read general.type without loading weights or unbounded metadata."""
+    limit = 2 * 1024 * 1024
+    sizes = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+    try:
+        with open(path, "rb") as f:
+            def read(n):
+                if n < 0 or f.tell() + n > limit:
+                    raise ValueError("GGUF metadata exceeds scan limit")
+                data = f.read(n)
+                if len(data) != n:
+                    raise ValueError("truncated GGUF metadata")
+                return data
+
+            def skip(n):
+                if n < 0 or f.tell() + n > limit:
+                    raise ValueError("GGUF metadata exceeds scan limit")
+                f.seek(n, os.SEEK_CUR)
+
+            def string(keep):
+                length, = struct.unpack("<Q", read(8))
+                if keep:
+                    if length > 1024:
+                        raise ValueError("GGUF metadata string too long")
+                    return read(length).decode("utf-8")
+                skip(length)
+                return None
+
+            def skip_value(kind):
+                if kind in sizes:
+                    skip(sizes[kind])
+                elif kind == 8:
+                    string(False)
+                elif kind == 9:
+                    item, count = struct.unpack("<IQ", read(12))
+                    if item in sizes:
+                        skip(sizes[item] * count)
+                    elif item == 8 and count <= 4096:
+                        for _ in range(count):
+                            string(False)
+                    else:
+                        raise ValueError("unsupported GGUF metadata array")
+                else:
+                    raise ValueError("unsupported GGUF metadata type")
+
+            if read(4) != b"GGUF":
+                return None
+            version, _, count = struct.unpack("<IQQ", read(20))
+            if version not in (2, 3):
+                return None
+            for _ in range(min(count, 256)):
+                key = string(True)
+                kind, = struct.unpack("<I", read(4))
+                if key == "general.type":
+                    return string(True) if kind == 8 else None
+                skip_value(kind)
+    except (OSError, ValueError, UnicodeError, struct.error):
+        return None
+    return None
 
 
 def graph_path():
@@ -143,7 +205,13 @@ def catalog(graph, host_name, role=None):
     for d in (gguf_dirs() if here else []):
         for p in sorted(glob.glob(os.path.join(os.path.expanduser(d), "**", "*.gguf"), recursive=True)):
             ap = os.path.abspath(p)
-            if ap in seen or "mmproj" in os.path.basename(p).lower():
+            name = os.path.basename(p).lower()
+            if ap in seen or "mmproj" in name or not os.path.isfile(p):
+                continue
+            file_type = gguf_type(p)
+            if file_type == "adapter" or (
+                file_type is None and re.search(r"(?:^|[-_. ])lora(?:[-_. ]|$)", name)
+            ):
                 continue
             seen.add(ap)
             rows.append({"key": os.path.basename(p), "source": "local", "role": None, "arch": None,

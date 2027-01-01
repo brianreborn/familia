@@ -1,7 +1,7 @@
 # v0.4.0 Release Checklist
 
 **Version:** v0.4.0  
-**Platform:** FreeBSD is the first reference platform; Linux is the only one tested so far (FreeBSD/Windows/macOS unverified)  
+**Platform:** FreeBSD is the first reference platform; Linux and a FreeBSD native runtime have been tested (Windows/macOS unverified)
 **Status:** In progress (not released)
 
 ## Overview
@@ -14,12 +14,12 @@ Draft release notes: [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md). The v0.
 
 - [x] **Pin coherence** - `pins.txt` must name a commit that exists on `brianreborn/code-bootstraps-llama.cpp`. PR #604 (merged as `eccc593`) restored `6ab58d7` after `b1b770d` was written here by mistake (`b1b770d` is ggml-org/llama.cpp `v1.0.0`, not a code-bootstraps commit).
 - [x] **Main CI green** - including `tests/test_swarm_pull_580_validation.py`: the swarm-pull path fix (#605) is on main (`e6176b8`). Issue #605 itself is still open until someone closes it against that fix. Do not merge release PRs on red CI.
-- [ ] **llama.cpp v1.0.0 in code-bootstraps** - bump the `llama.cpp` submodule to official ggml-org `v1.0.0` (`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`), then re-pin familia. The re-pin is open PR [#614](https://github.com/brianreborn/familia/pull/614) (code-bootstraps `223bd358`, build `b12359`); until it merges, main's `pins.txt` stays at `6ab58d7`. Do not retarget `pins.txt` at that SHA directly. `brianreborn/llama.cpp` has no `v1.0.0` tag (latest version tag is `v0.9.0`). Issue #599 described the broken pin as already done; that is not the integration path.
+- [ ] **llama.cpp v1.1.1 in code-bootstraps** - integrate official ggml-org `v1.1.1` (`1579b02545274244eb159d204218d8dfab37baf0`) into the brianreborn tracking fork while preserving its patches, then update the code-bootstraps submodule and re-pin familia to a code-bootstraps commit, not a llama.cpp commit. The current `pins.txt` names code-bootstraps `223bd358` (the v1.0.0 / b12359 pin); v1.1.1 pin integration remains to be reviewed and merged.
 - [x] **Server Tools launch-only fix** - `--tools` is saved by `familia-start` and restored from `graph.yaml` when a generated graph drops `server_tools` ([#630](https://github.com/brianreborn/familia/issues/630)).
 - [ ] **Windows start.bat F-6 parity** - refuse its own `--host`, `--port` and `--api-key` argv overrides and a non-loopback bind with `--tools` (exit 2), matching Linux/Termux; must-land [#631](https://github.com/brianreborn/familia/issues/631).
 - [ ] **swarm-pull draft validator wired** - call the `83e7562` `validate_draft` (#580) from `job()` so model drafts can't reach PRs unchecked ([#616](https://github.com/brianreborn/familia/issues/616)), and cover the remaining #580 gaps: truncation check, reject/release/backoff path, preamble and fence coverage ([#624](https://github.com/brianreborn/familia/issues/624)).
 - [ ] **TR-4 at the graph layer** - `node.role` must not override a fail-closed model for tools and routing; must-land [#621](https://github.com/brianreborn/familia/issues/621) (#408 follow-up; routing PR #268 is still open).
-- [ ] **FreeBSD b12359 build and smoke test** - build and smoke-test llama.cpp `b12359` on FreeBSD; must-land [#632](https://github.com/brianreborn/familia/issues/632). FreeBSD verification is not deferred.
+- [x] **FreeBSD b12977 native build/install and load smoke** - built on angel/FreeBSD 15.2; the server reports `1.1.1 (build 12977, commit f1ede44)`, and Qwen4 loaded and passed `/health`. Token-limited inference executed but returned punctuation only; semantic/model quality is not verified. Keep [#632](https://github.com/brianreborn/familia/issues/632) open until Familia's pin/installer changes are reviewed and merged.
 - [x] **LFM3 default honesty** - README now distinguishes the single-node LFM3-1.7B-Uncensored default from `nodes.coder` on miryam (`qwen35-2b-q4km`). Wiring LFM3 into that node is still open (model entry is `role: chat`; 64k budgets were measured on Qwen3.5-2B).
 - [x] **Version labels** - README, this roadmap, and `docs/releases/v0.4.0.md` say v0.4.0 is the current target.
 
@@ -28,7 +28,7 @@ Draft release notes: [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md). The v0.
 - LFM3 VL / Omni / Audio as default graph nodes
 - BitTorrent transport beyond the existing PoC
 - Coordinator-free swarm
-- Installer depth beyond v0.4.0 must-lands (extra FreeBSD / macOS / AppImage installer features). FreeBSD build and smoke verification on `b12359` is must-land #632, not deferred.
+- Installer depth beyond v0.4.0 must-lands (extra FreeBSD / macOS / AppImage installer features). FreeBSD b12977 code integration remains must-land #632, not deferred; native smoke verification is complete.
 - Safe-build CPU node / SOUL glue
 - PQFreeBSD + green-roomz nexus audit
 - Remaining items in the historical v0.3.0 / v0.2.0 sections below

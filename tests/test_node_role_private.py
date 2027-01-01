@@ -22,17 +22,16 @@ def test_fleet_keys_are_capability_names_not_hostnames():
         for name in (g.get(section) or {}):
             if nr.is_host_prefixed(str(name), g):
                 bad.append(f"{section}.{name}")
-    # #717 restored Angel's small coder under the host-prefixed fleet key
-    # nodes.angel-coder. Renaming that key is a product decision. Any other
-    # host-prefixed key is still a regression.
-    assert bad == ["nodes.angel-coder"]
+    # #848 item 4: the small FreeBSD coder is now nodes.freebsd-coder; no
+    # tracked fleet key may be host-prefixed.
+    assert bad == []
 
 
 def test_infer_role_angel_chat_vs_coder():
     g = _fleet()
-    assert nr.infer_role("angel-coder", g["nodes"]["angel-coder"], g) == "coder"
+    assert nr.infer_role("freebsd-coder", g["nodes"]["freebsd-coder"], g) == "coder"
     assert nr.infer_role("coder", g["nodes"]["coder"], g) == "coder"
-    chat = dict(g["nodes"]["angel-coder"], role="chat")
+    chat = dict(g["nodes"]["freebsd-coder"], role="chat")
     assert nr.infer_role("chat", chat, g) == "chat"
 
 
@@ -40,13 +39,12 @@ def test_private_angel_type_names_only():
     g = _fleet()
     priv = nr.private_topology(g, "angel")
     nodes = priv["nodes"]
-    assert set(nodes) == {"coder", "guardian"}
-    assert "chat" not in nodes
+    assert set(nodes) == {"coder", "guardian", "chat", "vision", "omni"}
     assert nodes["guardian"]["host"] == "angel"
     assert nodes["guardian"]["role"] == "guardian"
     assert nodes["guardian"]["status"] == "planned"
     assert nodes["coder"]["host"] == "angel"
-    assert nodes["coder"]["model"] == "qwen35-2b-q4km"
+    assert nodes["coder"]["model"] == "lfm3-17b-uncensored-q4km"
     assert nodes["coder"]["status"] == "active"
     assert nodes["coder"]["role"] == "coder"
     for name in nodes:
@@ -81,10 +79,10 @@ def test_generate_graph_cli_angel(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stderr + r.stdout
-    assert "angel-coder→coder" in r.stdout or "angel-coder->coder" in r.stdout
+    assert "freebsd-coder→coder" in r.stdout or "freebsd-coder->coder" in r.stdout
     out = os.path.join(str(tmp_path), "graph-angel.yaml")
     g = familia_yaml.loads(open(out, encoding="utf-8").read())
-    assert set(g["nodes"]) == {"coder", "guardian"}
+    assert set(g["nodes"]) == {"coder", "guardian", "chat", "vision", "omni"}
 
 
 def test_modify_graph_host_list_and_bad_model(tmp_path):
@@ -128,6 +126,9 @@ def test_private_miryam_includes_guardian():
     assert "guardian" in priv["nodes"]
     assert priv["nodes"]["guardian"]["role"] == "guardian"
     assert "guardian" in (priv.get("aliases") or {})
-    assert priv["speculative"]["coder-ngram"]["target"] == "coder"
-    assert priv["speculative"]["coder-ngram"]["status"] == "active"
-    assert priv["nodes"]["coder"]["model"] == "qwen35-2b-q4km"
+    specs = priv["speculative"]
+    coder_specs = [s for s in specs.values() if s.get("target") == "coder"]
+    assert coder_specs and coder_specs[0]["spec_type"] == "draft-dflash2"
+    assert coder_specs[0]["draft"] == "lfm3-dflash2-q4km"
+    assert priv["nodes"]["coder"]["model"] == "lfm3-17b-uncensored-q4km"
+    assert set(priv["nodes"]) >= {"coder", "chat", "vision", "omni"}

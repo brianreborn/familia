@@ -4,8 +4,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from graph_types import validate_types, TYPES  # noqa: E402
 import validate_graph  # noqa: E402
+import llama_flags  # noqa: E402
 
 BASE = validate_graph.load(os.path.join(ROOT, "graph.yaml"))
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from retired_hosts import with_retired  # noqa: E402  (qodesh/shalom retired 2026-11-23)
+RT = with_retired(BASE)
+def rt(): return copy.deepcopy(RT)
 
 def g(): return copy.deepcopy(BASE)
 def errs(graph): return validate_types(graph)
@@ -27,11 +33,16 @@ def test_llama_070_runtime_preserves_existing_model_architectures():
     assert runtime["build"] == "b11669 (llama.cpp 0.7.0)"
     assert previous_archs <= set(runtime["supported_archs"])
     assert int(BASE["nodes"]["coder"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    assert int(BASE["nodes"]["embed"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
-    freebsd = BASE["runtimes"]["llama-b11669-freebsd"]
+    assert int(BASE["nodes"]["laptop-chat"]["runtime"].split("-b")[1].split("-")[0]) >= 11669  # 0.7.0 or newer
+    assert not [k for k, m in BASE["models"].items() if m.get("role") in ("decision", "embed")]
+    assert not [k for k, n in BASE["nodes"].items() if n.get("role") in ("decision", "embed")]
+    freebsd = BASE["runtimes"]["llama-b12977-freebsd"]
     assert freebsd["hosts"] == ["angel"]
     assert freebsd["backends"] == ["cpu"]
     assert previous_archs <= set(freebsd["supported_archs"])
+    assert freebsd["build"] == "b12977 (minimum; llama.cpp 1.1.1, FreeBSD x86_64 CPU build)"
+    assert freebsd["min_build"] == 12977
+    assert freebsd["commit"] == "f1ede44c26dfe03518d9e5502d28daa03653bf61"
 
 def test_version_required():
     x = g(); x["version"] = 1; has(x, "version: expected 2")
@@ -39,6 +50,14 @@ def test_version_required():
 def test_unknown_section_and_field():
     x = g(); x["nodez"] = {}; has(x, "nodez: unknown section")
     x = g(); x["nodes"]["coder"]["ctx_size"] = 1; has(x, "unknown field 'ctx_size'")
+
+def test_network_reachability_section_is_registered():
+    x = g()
+    x["networks"] = {"home": {
+        "stability": "permanent", "members": ["miryam"], "meshes": [],
+        "ouis": ["00:11:22"], "prefix": "10.0.0.0/24", "dn": {"dc": ["home"]},
+    }}
+    assert not errs(x)
 
 @pytest.mark.parametrize("sec,name,key", [("nodes", "coder", "cache_ram_mib"), ("models", "qwen35-2b-q4km", "role"),
                                           ("runtimes", "llama-b11374", "supported_archs"), ("agents", "hermes", "min_ctx")])
@@ -73,14 +92,24 @@ def test_box_archetypes_shapes_cover_all_kinds():
     assert ba.HOST_KINDS == set(ba.DEFAULT_SHAPES)
     assert "vm" not in ba.HOST_KINDS
     phone = ba.shape_for("phone")
-    assert "decision" in phone["roles"] and phone["reserve_ram_mib"] >= 3072
+    assert {"coder", "chat", "vision", "omni"} <= set(phone["roles"]) and phone["reserve_ram_mib"] >= 3072
+    assert "decision" not in phone["roles"] and "embed" not in phone["roles"]
     assert ba.shape_for("1U")["notes"]
 
 def test_measured_host_needs_facts_and_unmeasured_excluded():
     x = g(); del x["hosts"]["miryam"]["ram_mib"]; has(x, "measured host missing required 'ram_mib'")
-    x = g(); x["hosts"]["miryam"]["gpus"] = None; assert errs(x) == []
+    # an unknown GPU inventory is fine while no active node offloads to it; an active Vulkan
+    # offload must be refused until the inventory is measured
+    x = g(); x["hosts"]["miryam"]["gpus"] = None
+    runtime = x["nodes"]["coder"]["runtime"]
+    x["runtimes"][runtime]["backends"] = list(x["runtimes"][runtime]["backends"]) + ["vulkan"]
+    x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=1)
+    found = errs(x)
+    assert "nodes.coder.offload: GPU inventory on host 'miryam' is unknown; measure it before enabling offload" in found
+    assert all("GPU inventory on host 'miryam' is unknown" in e for e in found)
     x = g(); x["hosts"]["godslove"]["ram_mib"] = 6000; has(x, "measured is false")
-    x = g(); x["runtimes"]["llama-b11374"]["hosts"].append("godslove"); x["nodes"]["coder"]["host"] = "godslove"
+    x = g(); x["hosts"]["godslove"].pop("allow_unmeasured_placement", None)
+    x["runtimes"]["llama-b11374"]["hosts"].append("godslove"); x["nodes"]["coder"]["host"] = "godslove"
     has(x, "not measured; unmeasured hosts are excluded")
 
 def test_transport_rules():
@@ -89,6 +118,61 @@ def test_transport_rules():
 
 def test_runtime_commit_must_be_sha():
     x = g(); x["runtimes"]["llama-b11374"]["commit"] = "main"; has(x, "not a git sha")
+
+def test_llama_runtime_commit_is_provenance_and_newer_builds_meet_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.2 (build 13001, commit newer123)") is None
+    assert validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.1.1 (build 12977, commit f1ede44)") is None
+
+
+def test_runtime_binary_check_only_selects_runtimes_used_by_host_nodes():
+    selected = validate_graph.runtime_names_for_host(g(), "angel")
+    assert "llama-b13450-freebsd" in selected
+    assert "llama-b12977-freebsd" not in selected
+
+def test_llama_runtime_build_label_supplies_legacy_minimum():
+    runtime = {"kind": "llama-server", "build": "b11944 legacy", "commit": "1" * 40}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: (build 11945, commit newer)") is None
+
+def test_llama_runtime_rejects_below_or_unverifiable_minimum():
+    runtime = {"kind": "llama-server", "commit": "f1ede44c26dfe03518d9e5502d28daa03653bf61",
+               "min_build": 12977}
+    assert "below minimum" in validate_graph.runtime_version_error(
+        runtime, 0, "version: 1.0.0 (build 12900, commit older123)")
+    assert "does not report a build number" in validate_graph.runtime_version_error(
+        runtime, 0, "version: unknown")
+
+def test_llama_runtime_still_requires_auth_feature():
+    runtime = {"kind": "llama-server"}
+    assert validate_graph.runtime_feature_error(runtime, 0, "--api-key-file FNAME") is None
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 0, "--host HOST")
+    assert "required --api-key-file" in validate_graph.runtime_feature_error(runtime, 1, "")
+
+def test_distro_llama_runtime_uses_package_version_pin():
+    runtime = {"kind": "llama-server", "commit": "pkg:llama-cpp=1.1.1"}
+    assert validate_graph.runtime_version_error(runtime, 0, "version: 1.1.1 (build 0)") is None
+
+def test_alternate_runtime_requires_adapter_contract():
+    x = g()
+    x["runtimes"]["mlc-a57"] = {
+        "kind": "mlc-llm", "build": "mlc-llm Android", "commit": "0123456789abcdef",
+        "hosts": ["galaxy1"], "supported_archs": ["llama"], "backends": ["cpu", "vulkan"],
+        "spec_types": [], "adapter": "green-roomz-mlc", "protocols": ["openai-http"],
+        "model_formats": ["mlc"], "modalities": ["text"], "health_path": "/health",
+    }
+    assert errs(x) == []
+
+def test_alternate_runtime_without_adapter_is_rejected():
+    x = g()
+    x["runtimes"]["mlc-a57"] = {
+        "kind": "mlc-llm", "build": "mlc-llm Android", "commit": "0123456789abcdef",
+        "hosts": ["galaxy1"], "supported_archs": ["llama"], "backends": ["cpu", "vulkan"],
+        "spec_types": [],
+    }
+    has(x, "requires a non-empty adapter")
 
 def test_arch_not_supported_catches_gemma_embedding2():
     x = g()
@@ -108,14 +192,14 @@ def test_runtime_not_on_host_and_port_clash():
 def test_ctx_rules():
     x = g(); x["nodes"]["coder"]["ctx"] = 524288; x["agents"]["hermes"]["context_length"] = 524288
     has(x, "exceeds model trained_ctx")
-    x = g(); x["nodes"]["coder"]["parallel"] = 4; has(x, "per-slot ctx 16384 < agent min_ctx 64000")
-    x = g(); x["agents"]["hermes"]["context_length"] = 131072; has(x, "context_length 131072 != alias 'coder' per-slot ctx 65536")
+    x = g(); x["nodes"]["coder"]["parallel"] = 4; has(x, "per-slot ctx 32000 < agent min_ctx 64000")
+    x = g(); x["agents"]["hermes"]["context_length"] = 131072; has(x, "context_length 131072 != alias 'coder' per-slot ctx 128000")
     x = g(); x["nodes"]["coder"]["parallel"] = 3; has(x, "not divisible")
 
 def test_offload_rules():
     x = g(); x["nodes"]["coder"]["gpu_layers"] = 10; has(x, "unknown field 'gpu_layers'")
     x = g(); del x["nodes"]["coder"]["offload"]["split"]; has(x, "offload: missing required 'split'")
-    x = g(); x["nodes"]["coder"]["offload"]["ngl"] = 5; has(x, "backend cpu requires ngl 0")
+    x = g(); x["nodes"]["coder"]["offload"].update(backend="cpu", ngl=5); has(x, "backend cpu requires ngl 0")
     x = g(); x["nodes"]["coder"]["offload"].update(backend="cuda", ngl=5); has(x, "backend 'cuda' not in runtime")
     x = g(); x["hosts"]["miryam"]["gpus"][0]["backend_status"] = "tbd"; x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=5); has(x, "unmeasured/unverified GPU 0")
     x = g(); x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=5, main_gpu=3); has(x, "declares 1 GPU")
@@ -123,80 +207,135 @@ def test_offload_rules():
 
 def test_qodesh_gpu_offload_rejected():
     # plain cuda still mismatches the verified cuda-sm11-ptx GPU
-    x = g(); x["runtimes"]["llama-b11374"]["hosts"].append("qodesh"); x["runtimes"]["llama-b11374"]["backends"].append("cuda")
+    x = rt(); x["runtimes"]["llama-b11374"]["hosts"].append("qodesh"); x["runtimes"]["llama-b11374"]["backends"].append("cuda")
     n = x["nodes"]["cpu-resident-coder"]; n["status"] = "active"; n["offload"].update(backend="cuda", ngl=4)
     has(x, "backend 'cuda' but GPU 0 backend is 'cuda-sm11-ptx'")
 
 def test_gpu_fields():
-    x = g(); x["hosts"]["godslove"]["gpus"][0]["vram_mib"] = 4096; has(x, "measured is false; leave null")
-    x = g(); x["hosts"]["godslove"]["gpus"][0]["backend_status"] = "verified"; has(x, "verified requires measured")
-    x = g(); x["hosts"]["miryam"]["gpus"][0]["backend"] = "directx"; has(x, "not one of")
-    x = g(); del x["hosts"]["shalom"]["gpus"]; has(x, "missing required 'gpus'")
-    x = g(); x["hosts"]["miryam"]["gpus"][0]["vram_mib"] = None; has(x, "measured GPU needs vram_mib")
+    x = rt(); x["hosts"]["godslove"]["gpus"][0]["vram_mib"] = 4096; has(x, "measured is false; leave null")
+    x = rt(); x["hosts"]["godslove"]["gpus"][0]["backend_status"] = "verified"; has(x, "verified requires measured")
+    x = rt(); x["hosts"]["miryam"]["gpus"][0]["backend"] = "directx"; has(x, "not one of")
+    x = rt(); del x["hosts"]["shalom"]["gpus"]; has(x, "missing required 'gpus'")
+    x = rt(); x["hosts"]["miryam"]["gpus"][0]["vram_mib"] = None; has(x, "measured GPU needs vram_mib")
     for h in BASE["hosts"].values(): assert isinstance(h["gpus"], list) or h["gpus"] is None
-    x = g(); x["hosts"]["miryam"]["gpus"] = None
+    x = rt(); x["hosts"]["miryam"]["gpus"] = None
     x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=1)
     has(x, "GPU inventory on host 'miryam' is unknown")
 
 def test_windows_host_block():
-    x = g(); del x["hosts"]["qodesh"]["windows"]; has(x, "os windows requires a 'windows' block")
-    x = g(); x["hosts"]["qodesh"]["windows"]["startup"] = "magic"; has(x, "windows.startup")
-    x = g(); del x["hosts"]["qodesh"]["windows"]["wake"]; has(x, "missing required 'wake'")
-    x = g(); x["hosts"]["miryam"]["windows"] = dict(BASE["hosts"]["qodesh"]["windows"]); has(x, "requires os: windows")
+    x = rt(); del x["hosts"]["qodesh"]["windows"]; has(x, "os windows requires a 'windows' block")
+    x = rt(); x["hosts"]["qodesh"]["windows"]["startup"] = "magic"; has(x, "windows.startup")
+    x = rt(); del x["hosts"]["qodesh"]["windows"]["wake"]; has(x, "missing required 'wake'")
+    x = rt(); x["hosts"]["miryam"]["windows"] = dict(RT["hosts"]["qodesh"]["windows"]); has(x, "requires os: windows")
 
 def test_reported_only_unmeasured():
     x = g(); x["hosts"]["miryam"]["reported"] = {"source": "x"}; has(x, "only for unmeasured")
     x = g(); x["hosts"]["godslove"]["reported"] = {"ram_mib": 1}; has(x, "with a 'source'")
 
 def test_planned_node_skips_placement():
-    x = g(); n = x["nodes"]["cpu-resident-coder"]; n["status"] = "planned"; n["runtime"] = "llama-b11374"; assert errs(x) == []
+    x = rt(); n = x["nodes"]["cpu-resident-coder"]; n["status"] = "planned"; n["runtime"] = "llama-b11374"; assert errs(x) == []
     n["status"] = "active"; has(x, "not installed on host 'qodesh'")
 
 def test_node_selection_fallback():
-    assert BASE["nodes"]["cpu-resident-coder"]["selection"] == "fallback" and errs(g()) == []
-    x = g(); x["nodes"]["cpu-resident-coder"]["selection"] = "maybe"; has(x, "maybe")
+    assert RT["nodes"]["cpu-resident-coder"]["selection"] == "fallback" and errs(rt()) == []
+    x = rt(); x["nodes"]["cpu-resident-coder"]["selection"] = "maybe"; has(x, "maybe")
 
 def spec_draft(**kw):
-    d = {"experimental": True, "status": "planned", "mode": "draft", "target": "coder", "draft": "egemma2-q8",
-         "draft_max": 8, "draft_min": 1, "p_min": 0.75}
+    d = {"experimental": True, "status": "planned", "mode": "draft", "target": "coder", "draft": "lfm3-dflash2-q4km",
+         "spec_type": "draft-dflash2", "draft_max": 8, "draft_min": 1, "p_min": 0.75}
     d.update(kw); return d
 
+def _without_coder_spec(x):
+    x["speculative"] = {k: v for k, v in (x.get("speculative") or {}).items() if v.get("target") != "coder"}
+    return x
+
 def test_speculative_draft():
-    x = g(); x["speculative"]["d"] = spec_draft(); assert errs(x) == []
-    x = g(); x["speculative"]["d"] = spec_draft(draft_min=9); has(x, "draft_min 9 > draft_max 8")
-    x = g(); x["speculative"]["d"] = spec_draft(p_min=2); has(x, "expected 0..1")
-    x = g(); d = spec_draft(); del d["draft_max"]; x["speculative"]["d"] = d; has(x, "requires 'draft_max'")
-    x = g(); x["speculative"]["d"] = spec_draft(draft="qwen35-2b-q4km"); has(x, "draft model is the target")
-    x = g(); x["speculative"]["d"] = spec_draft(experimental=False); has(x, "experimental type")
-    x = g(); runtime = x["nodes"]["coder"]["runtime"]; x["runtimes"][runtime]["spec_types"] = []
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(); assert errs(x) == []
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(draft_min=9); has(x, "draft_min 9 > draft_max 8")
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(p_min=2); has(x, "expected 0..1")
+    x = _without_coder_spec(g()); d = spec_draft(); del d["draft_max"]; x["speculative"]["d"] = d; has(x, "requires 'draft_max'")
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(draft="lfm3-17b-uncensored-q4km"); has(x, "draft model is the target")
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(experimental=False); has(x, "experimental type")
+    x = _without_coder_spec(g()); runtime = x["nodes"]["coder"]["runtime"]; x["runtimes"][runtime]["spec_types"] = []
     x["speculative"]["d"] = spec_draft(); has(x, "does not list spec_type")
 
 def test_speculative_ngram():
-    x = g(); x["speculative"]["coder-ngram"]["spec_type"] = "draft-simple"; has(x, "needs an ngram-* spec_type")
-    x = g(); x["speculative"]["coder-ngram"]["draft"] = "egemma2-q8"; has(x, "only applies to mode draft")
+    ngram = {"experimental": True, "status": "planned", "mode": "ngram", "target": "coder", "spec_type": "ngram-simple"}
+    x = _without_coder_spec(g()); x["speculative"]["coder-ngram"] = dict(ngram, spec_type="draft-simple")
+    has(x, "needs an ngram-* spec_type")
+    x = _without_coder_spec(g()); x["speculative"]["coder-ngram"] = dict(ngram, draft="lfm3-dflash2-q4km")
+    has(x, "only applies to mode draft")
 
 def test_speculative_vocab_mismatch_and_ram(monkeypatch):
     monkeypatch.setenv("FAMILIA_HOST", "miryam")  # models miryam; validate() scopes to the local host
     monkeypatch.setattr(validate_graph, "host_swap_total_mib", lambda: None)  # not this machine's swap
-    # egemma2 (gemma4 tokenizer) cannot draft for qwen35 (gpt2 tokenizer): file-level check
-    x = g(); x["_path"] = os.path.join(ROOT, "graph.yaml")
-    x["speculative"]["d"] = spec_draft(status="experimental")
+    # qwen35 (gpt2 tokenizer) cannot draft for lfm3: file-level check
+    x = _without_coder_spec(g()); x["_path"] = os.path.join(ROOT, "graph.yaml")
+    x["speculative"]["d"] = spec_draft(status="experimental", draft="qwen35-2b-q4km", spec_type="draft-simple")
     tgt = BASE["models"][BASE["nodes"]["coder"]["model"]]["gguf"]
-    if not all(os.path.isfile(os.path.expanduser(p)) for p in (BASE["models"]["egemma2-q8"]["gguf"], tgt)):
+    if not all(os.path.isfile(os.path.expanduser(p)) for p in (BASE["models"]["qwen35-2b-q4km"]["gguf"], tgt)):
         pytest.skip("draft and target GGUFs not both on this machine")
     e, tot = validate_graph.validate(x); assert any("tokenizer/vocab mismatch" in m for m in e), e
-    _, base = validate_graph.validate(g()); assert tot["miryam"] > base["miryam"] + 290  # draft weights counted
+    _, base = validate_graph.validate(_without_coder_spec(g())); assert tot["miryam"] > base["miryam"] + 290  # draft weights counted
 
 def test_server_args_spec_flags():
-    x = g(); x["speculative"]["d"] = spec_draft(status="experimental"); x["speculative"]["coder-ngram"]["status"] = "planned"
+    x = _without_coder_spec(g()); x["speculative"]["d"] = spec_draft(status="experimental")
     a = validate_graph.server_args(x, "coder")
     for f in ("-md", "--spec-draft-n-max", "--spec-draft-n-min", "--spec-draft-p-min"): assert f in a
     assert "--draft-max" not in a  # removed upstream
-    assert "--embeddings" in validate_graph.server_args(g(), "embed")
+    assert "draft-dflash2" in a
+    assert "--embeddings" not in a
+
+
+def test_server_args_unified_kv_and_cpu_moe(monkeypatch):
+    x = g()
+    x["nodes"]["coder"]["parallel"] = 2
+    x["nodes"]["coder"]["ctx"] = 262144
+    x["nodes"]["coder"]["offload"]["ngl"] = 0
+    x["models"][x["nodes"]["coder"]["model"]]["arch"] = "qwen4exp"
+    monkeypatch.setattr(llama_flags, "supports",
+                        lambda _build, flag: flag in ("-cmoe", "--lazy-mode"))
+    a = validate_graph.server_args(x, "coder")
+    assert "--kv-unified" in a
+    assert a[a.index("--kv-unified-per-slot") + 1] == "131072"
+    assert "-cmoe" not in a
+    assert "-lm" in a
+    assert a[a.index("-lm") + 1] == "mmap"
+    assert "--lazy-mode" in a
+    assert a[a.index("--lazy-mode") + 1] == "auto"
+
+
+def test_prompt_cache_is_sized_for_host_not_fixed_256():
+    x = g()
+    x["hosts"]["angel"]["ram_mib"] = 24442
+    x["hosts"]["angel"]["reserve_ram_mib"] = 4096
+    x["nodes"]["freebsd-coder"]["host"] = "angel"
+    x["nodes"]["freebsd-coder"]["cache_ram_mib"] = 256
+    assert validate_graph.prompt_cache_mib(x, "freebsd-coder") == 4096
+
+
+def test_prompt_cache_honors_small_phone_config():
+    x = g()
+    x["hosts"]["galaxy1"]["kind"] = "phone"
+    x["nodes"]["handset-coder"]["cache_ram_mib"] = 128
+    assert validate_graph.prompt_cache_mib(x, "handset-coder") == 128
+
+
+@pytest.mark.parametrize("binary, expected", [
+    ("llama-server", "llama-server"),
+    ("./llama-server", "/tmp/familia/./llama-server"),
+    ("bin/llama-server", "/tmp/familia/bin/llama-server"),
+    ("/opt/bin/llama-server", "/opt/bin/llama-server"),
+])
+def test_server_args_runtime_binary_resolution(binary, expected):
+    x = g()
+    x["_path"] = "/tmp/familia/graph.yaml"
+    x["runtimes"][x["nodes"]["coder"]["runtime"]]["bin"] = binary
+    assert validate_graph.server_args(x, "coder")[0] == expected
 
 
 def test_server_tools_args_and_loopback():
-    """removed-large-coder-style server_tools emits --tools; non-loopback bind is rejected."""
+    """removed-large-coder-style server_tools emits --tools; non-loopback bind needs the opt-out."""
     import graph_types
     x = g()
     x["nodes"]["coder"]["server_tools"] = "all"
@@ -210,14 +349,17 @@ def test_server_tools_args_and_loopback():
     assert a[a.index("--tools") + 1] == "read_file,get_info"
     x["nodes"]["coder"]["server_tools"] = "all"
     x["nodes"]["coder"]["bind"] = "0.0.0.0"
-    has(x, "only allowed when bind is loopback")
+    has(x, "requires allow_unauthenticated_tools: true")
     for bind in ("127.0.0.2", "::ffff:127.0.0.1", "[::1]", "LOCALHOST"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
         st = [e for e in errs(x) if "server_tools" in e and "loopback" in e]
         assert st == [], (bind, st)
     for bind in ("127.evil.example", "lan.example", "::", "0.0.0.0"):
         x = g(); x["nodes"]["coder"]["server_tools"] = "all"; x["nodes"]["coder"]["bind"] = bind
-        has(x, "only allowed when bind is loopback")
+        has(x, "requires allow_unauthenticated_tools: true")
+        x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+        st = [e for e in errs(x) if "allow_unauthenticated_tools" in e]
+        assert st == [], (bind, st)
     x = g(); x["nodes"]["coder"]["server_tools"] = ["nope"]; has(x, "unknown tool")
 
 
@@ -243,7 +385,10 @@ def test_alias_node_or_fallback_list():
     x = g(); x["aliases"]["coder"]["node"] = ["coder", "auto"]; has(x, "no such nodes entry 'auto'")
     x = g(); x["aliases"]["coder"]["node"] = []; has(x, "non-empty list")
     x = g(); x["aliases"]["coder"]["node"] = ["coder", "coder"]; has(x, "duplicate entries")
-    x = g(); x["aliases"]["coder"]["node"] = ["coder", "embed"]; has(x, "mixes embedding and chat")
+    x = g()
+    x["models"]["egemma2"] = {"gguf": "/x.gguf", "sha256": "unmeasured", "arch": "gemma-embedding2", "trained_ctx": 8192, "role": "embed"}
+    x["nodes"]["embed"] = dict(x["nodes"]["coder"], model="egemma2", role="embed", embeddings=True, ctx=8192, port=19942)
+    x["aliases"]["coder"]["node"] = ["coder", "embed"]; has(x, "mixes embedding and chat")
     x = g(); x["aliases"]["coder"]["node"] = 7; has(x, "expected a nodes name or a non-empty list")
     x = g(); x["aliases"]["coder"]["remote"] = "yes"; has(x, "expected true/false")
 
@@ -401,6 +546,9 @@ def test_pentest_active_with_pentest_role_model():
     x["pentests"] = {"android-fleet": _pentest()}
     x["models"]["cyber"] = dict(x["models"]["qwen35-2b-q4km"], role="pentest")
     x["nodes"]["pentest-node"] = dict(x["nodes"]["coder"], model="cyber", port=9961, status="planned", role="pentest")
+    x["nodes"]["pentest-node"].pop("server_tools", None)
+    x["nodes"]["pentest-node"].pop("card_set", None)
+    x["nodes"]["pentest-node"].pop("sampling", None)
     x["pentests"]["android-fleet"].update({
         "node": "pentest-node",
         "status": "active",
@@ -441,27 +589,36 @@ def test_ram_safety_reserve_and_small_host_floor(monkeypatch):
     errs, totals = validate_graph.validate(g(), check_files=True)
     ram_errs = [e for e in errs if "RAM" in e or "free after" in e or "OOM" in e]
     assert ram_errs == [], (ram_errs, totals)
-    assert totals.get("miryam", 0) < 4000
+    assert totals.get("miryam", 0) < 6000
     # Inflate reserve so coder+embed no longer fit.
-    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 4500
+    x = g(); x["hosts"]["miryam"]["reserve_ram_mib"] = 6000
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("reserve" in w and "exceeds ram_mib" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
     # Soft floor: tiny reserve but free-after-estimate under 2048 on a small host.
-    x = g(); x["hosts"]["miryam"]["ram_mib"] = 4800; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
+    x = g(); x["hosts"]["miryam"]["ram_mib"] = 6000; x["hosts"]["miryam"]["reserve_ram_mib"] = 200
     errs, _ = validate_graph.validate(x, check_files=True)
     assert any("2048 MiB provisional floor" in w for w in validate_graph.WARNINGS), validate_graph.WARNINGS
 
 
 
 def test_decision_role_enum():
-    x = g(); x["models"]["stories15m-fp32"]["role"] = "magic"; has(x, "not one of")
-    x = g(); x["models"]["stories15m-fp32"]["role"] = "decision"; assert errs(x) == []
+    x = g(); x["models"]["minicpm5-1b-q4km"]["role"] = "magic"; has(x, "not one of")
+    x = g(); x["models"]["minicpm5-1b-q4km"]["role"] = "decision"; assert errs(x) == []
 
 def test_cuda_sm11_ptx_backend_allowed():
-    x = g(); x["hosts"]["miryam"]["gpus"][0]["backend"] = "cuda-sm11-ptx"; assert errs(x) == []
+    # the backend enum accepts cuda-sm11-ptx; an active Vulkan offload on that GPU is a mismatch
+    x = g(); x["hosts"]["miryam"]["gpus"][0]["backend"] = "cuda-sm11-ptx"
+    for n in x["nodes"].values():
+        if n.get("host") == "miryam" and (n.get("offload") or {}).get("backend") == "vulkan":
+            n["offload"].update(backend="cpu", ngl=0)
+    assert errs(x) == []
+    runtime = x["nodes"]["coder"]["runtime"]
+    x["runtimes"][runtime]["backends"] = list(x["runtimes"][runtime]["backends"]) + ["vulkan"]
+    x["nodes"]["coder"]["offload"].update(backend="vulkan", ngl=1)
+    assert errs(x) == ["nodes.coder.offload: backend 'vulkan' but GPU 0 backend is 'cuda-sm11-ptx'"]
 
 def test_qodesh_sm11_decision_accepted():
-    x = g()
+    x = rt()
     assert x["hosts"]["qodesh"]["gpus"][0]["backend"] == "cuda-sm11-ptx"
     assert x["hosts"]["qodesh"]["gpus"][0]["backend_status"] == "verified"
     assert x["nodes"]["cuda-sm11-decision"]["offload"]["backend"] == "cuda-sm11-ptx"
@@ -487,14 +644,14 @@ def test_validate_graph_host_option_requires_declared_host():
     assert validate_graph.parse_argv(["--host", "miryam"])["host"] == "miryam"
 
 def test_qodesh_plain_cuda_still_rejected():
-    x = g()
+    x = rt()
     x["nodes"]["cuda-sm11-decision"]["offload"]["backend"] = "cuda"
     x["runtimes"]["sm11-legacy"]["backends"] = ["cpu", "cuda", "cuda-sm11-ptx"]
     has(x, "backend 'cuda' but GPU 0 backend is 'cuda-sm11-ptx'")
 
 
 def test_smollm2_catalog_and_measured_notes():
-    x = g()
+    x = rt()
     assert "smollm2-135m-q4" in x["models"]
     assert x["models"]["smollm2-135m-q4"]["role"] == "decision"
     assert x["nodes"]["cpu-smol-decision"]["status"] == "planned"
@@ -504,13 +661,81 @@ def test_smollm2_catalog_and_measured_notes():
 
 
 def test_runtime_pkg_pin_and_phone7_vulkan():
-    x = g(); assert x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] == "pkg:llama-cpp=0.6.0"
+    x = g(); assert x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] == "pkg:llama-cpp=1.1.1"
     assert x["hosts"]["phone7"]["gpus"][0]["backend_status"] == "verified"
     assert x["hosts"]["phone8"]["gpus"][0]["backend_status"] == "verified"
-    assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["vulkan-igpu-decision"]["status"] == "planned"
-    assert x["nodes"]["vulkan-handset-decision"]["status"] == "planned"
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "main"; has(x, "is not a git sha")
-    x = g(); x["runtimes"]["termux-llama-cpp-0.6.0"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+    assert x["hosts"]["miryam"]["gpus"][0]["backend_status"] == "verified" and x["nodes"]["coder"]["status"] == "active"
+    assert "vulkan-igpu-decision" not in x["nodes"] and "vulkan-handset-decision" not in x["nodes"]
+    assert x["nodes"]["handset-coder"]["offload"]["backend"] == "vulkan"
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "main"; has(x, "is not a git sha")
+    x = g(); x["runtimes"]["termux-llama-cpp-1.1.1"]["commit"] = "pkg:llama-cpp"; has(x, "is not a git sha")
+
+
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_lfm3_media_projector_is_pinned_and_passed_to_server(model_name, pick):
+    x = g()
+    node = x["nodes"]["lfm3-vision-chat-1"]
+    node["model"] = model_name
+    node.pop("card_set", None)
+    node.pop("sampling", None)
+    model = x["models"][model_name]
+    node["role"] = model["role"]
+    assert model["fetch_pick"] == pick
+    assert model["mmproj_sha256"]
+    args = validate_graph.server_args(x, "lfm3-vision-chat-1")
+    assert args[args.index("--mmproj") + 1] == os.path.expanduser(model["mmproj"])
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    del model["mmproj"]
+    has(x, "mmproj_sha256: requires mmproj")
+
+
+def test_model_extra_args_pass_through_and_refuse_owned_flags():
+    x = g()
+    name = x["nodes"]["lfm3-vision-chat-1"]["model"]
+    x["models"][name]["extra_args"] = ["-ot", "per_layer_token_embd=CPU"]
+    assert validate_graph.server_args(x, "lfm3-vision-chat-1")[-2:] == ["-ot", "per_layer_token_embd=CPU"]
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    x["models"][name]["extra_args"] = ["--port=9", "--api-key", "k", "--tools", "all", "-m", "x", "--temp", "1"]
+    errs = validate_graph.validate(x, check_files=False)[0]
+    assert sum("is owned by the graph" in e for e in errs) == 5
+
+
+def test_model_loras_validate_and_emit_server_args():
+    x = g()
+    name = x["nodes"]["lfm3-vision-chat-1"]["model"]
+    x["models"][name]["loras"] = [{"path": "/m/a.gguf"}, {"path": "/m/b.gguf", "scale": 1.8, "sha256": "0" * 64}]
+    args = validate_graph.server_args(x, "lfm3-vision-chat-1")
+    assert args[args.index("--lora") + 1] == "/m/a.gguf"
+    assert args[args.index("--lora-scaled") + 1] == "/m/b.gguf:1.8"
+    assert validate_graph.validate(x, check_files=False)[0] == []
+    x["models"][name]["loras"] = [{"path": "/m/a:b.gguf", "scale": 0.5, "bogus": 1}]
+    has(x, "loras[0].bogus: unknown key")
+    has(x, "cannot contain ':'")
+
+
+def test_lfm3_vision_uses_card_reasoning_preservation_setting():
+    x = g()
+    for name in ("lfm3-vision-chat-1", "lfm3-vision-chat-2"):
+        args = validate_graph.server_args(x, name)
+        assert "--no-reasoning-preserve" in args
+
+
+def test_context_target_is_per_slot_and_reports_small_host_exceptions():
+    graph = {"nodes": {
+        "target": {"ctx": 131072, "parallel": 2},
+        "exception": {"ctx": 65536, "parallel": 2},
+        "legacy": {"ctx": 8192, "parallel": 1},
+    }}
+    warnings = validate_graph.context_target_warnings(graph)
+    assert len(warnings) == 2
+    assert any("nodes.exception" in w and "exception" in w for w in warnings)
+    assert any("nodes.legacy" in w and "below even" in w for w in warnings)
+    validate_graph.validate(rt(), check_files=False)  # cpu-smol-decision is on qodesh, retired 2026-11-23: fixture
+    assert any("nodes.cpu-smol-decision" in w and "fleet target" in w for w in validate_graph.WARNINGS)
 
 
 def test_server_env_hides_vulkan_when_cpu_only():
@@ -617,3 +842,50 @@ def test_server_args_argv0_is_binary_and_threads_from_host():
     rt["bin"] = "bin/llama-server"; x["nodes"]["coder"]["threads"] = 3
     a = validate_graph.server_args(x, "coder")
     assert a[0].endswith("bin/llama-server") and a[a.index("-t") + 1] == "3"   # node.threads wins
+    rt["bin"] = "~/.local/share/familia/runtime/b12977/llama-server"
+    a = validate_graph.server_args(x, "coder")
+    assert a[0] == os.path.expanduser(rt["bin"])
+
+
+def test_allow_unauthenticated_tools_never_reaches_llama_server_argv():
+    """Keel R1 (#788): the opt-in is a graph field only. llama-server's own
+    --allow-unauthenticated-tools would turn an empty key file at open time from
+    fail-closed into fail-open, so it is never emitted; the key file always is."""
+    x = g()
+    x["nodes"]["coder"]["server_tools"] = "all"
+    x["nodes"]["coder"]["bind"] = "0.0.0.0"
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = True
+    assert not [e for e in errs(x) if "server_tools" in e]
+    a = validate_graph.server_args(x, "coder")
+    assert not [t for t in a if "unauthenticated" in str(t)], a
+    assert "--api-key-file" in a and "--tools" in a
+    x["nodes"]["coder"]["allow_unauthenticated_tools"] = False
+    assert not [t for t in validate_graph.server_args(x, "coder") if "unauthenticated" in str(t)]
+
+
+# --- Keel P2 (#788): gateways.bind is a literal address, not free text ---------------
+
+def _gw_bind_errs(bind):
+    x = g()
+    gw = next(iter(x["gateways"]))
+    x["gateways"][gw]["bind"] = bind
+    return [e for e in errs(x) if "gateways." in e and ".bind" in e]
+
+
+@pytest.mark.parametrize("bind", ["0.0.0.0", "::", "127.0.0.1", "::1", "10.1.2.3", "fe80::1%eth0", "localhost"])
+def test_gateway_bind_literal_addresses_pass(bind):
+    assert _gw_bind_errs(bind) == []
+
+
+@pytest.mark.parametrize("bind", ["gw.example", "localhost.", "LOCALHOST", "[::1]", "0.0.0.0:8080",
+                                  "1.2.3.4 ", " ::1", "", "a b", "999.1.1.1", "127.1", "1.2.3"])
+def test_gateway_bind_free_text_is_refused(bind):
+    e = _gw_bind_errs(bind)
+    assert e and "bind" in e[0], (bind, e)
+
+
+def test_gateway_without_bind_is_unchanged():
+    x = g()
+    for gw in x["gateways"].values():
+        gw.pop("bind", None)
+    assert not [e for e in errs(x) if ".bind" in e and "gateways." in e]

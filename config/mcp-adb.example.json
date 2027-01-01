@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "adb": {
+      "command": "npx",
+      "args": ["-y", "@yhuangsh/adbmcp@0.8.0"],
+      "env": {
+        "ADB_PATH": "/home/green/Android/Sdk/platform-tools/adb",
+        "ADBMCP_ALLOWED_DEVICES": ""
+      }
+    }
+  }
+}

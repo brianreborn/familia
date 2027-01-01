@@ -68,10 +68,10 @@ def comment(body, login="brianreborn", typ="User", when="2026-11-10T20:00:00Z"):
 
 # Long enough for the #580 draft gate, and free of prompt-preamble lines.
 PASSING_DRAFT = (
-    "Feasibility: the channel can carry a first pass without root.\n"
-    "Root-free path: use the existing claim comment and a draft branch.\n"
-    "The claim, lease, heartbeat and result envelopes map onto forge comments.\n"
-    "Open questions: lease length on a sleeping phone, and who reaps a stale claim.\n"
+    "(a) Feasibility: the channel can carry a first pass without root.\n"
+    "(b) Root-free path: use the existing claim comment and a draft branch.\n"
+    "(c) The claim, lease, heartbeat and result envelopes map onto forge comments.\n"
+    "(d) Open questions: lease length on a sleeping phone, and who reaps a stale claim.\n"
     "No measurements were invented. Unknown values stay unknown until measured.\n"
 )
 

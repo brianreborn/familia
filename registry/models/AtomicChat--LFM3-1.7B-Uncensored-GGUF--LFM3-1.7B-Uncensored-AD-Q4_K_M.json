@@ -22,12 +22,16 @@
  "card_defaults": {
   "temp": 0.1,
   "top-k": 50,
-  "repeat-penalty": 1.1
+  "repeat-penalty": 1.1,
+  "top-p": 1.0,
+  "min-p": 0.0
  },
  "card_defaults_source": {
   "temp": "LiquidAI/LFM3-1.7B LiquidAI/LFM3-1.7B README.md:L152",
   "top-k": "LiquidAI/LFM3-1.7B LiquidAI/LFM3-1.7B README.md:L152",
-  "repeat-penalty": "LiquidAI/LFM3-1.7B LiquidAI/LFM3-1.7B README.md:L152"
+  "repeat-penalty": "LiquidAI/LFM3-1.7B LiquidAI/LFM3-1.7B README.md:L152",
+  "top-p": "Liquid AI docs, llama.cpp Chat & Streaming sampling table (docs.liquid.ai/deployment/on-device/llama-cpp/chat)",
+  "min-p": "Liquid AI docs, llama.cpp Chat & Streaming sampling table (docs.liquid.ai/deployment/on-device/llama-cpp/chat)"
  },
  "card_default_set": "General (chat, tool use, agents, coding",
  "card_defaults_how": "text/general task set among recommended",
@@ -1130,6 +1134,20 @@
     "value": "1.1",
     "source": "LiquidAI/LFM3-1.7B LiquidAI/LFM3-1.7B README.md:L152",
     "why_required": "the card's recommended sampling (General (chat, tool use, agents, coding)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-p",
+    "value": "1.0",
+    "source": "Liquid AI docs, llama.cpp Chat & Streaming sampling table (docs.liquid.ai/deployment/on-device/llama-cpp/chat)",
+    "why_required": "llama.cpp defaults are --top-p 0.95 and --min-p 0.05; Liquid's validated LFM3-1.7B defaults disable both (top_p 1.0, min_p 0.0). AtomicChat's uncensored card states no sampling values"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--min-p",
+    "value": "0.0",
+    "source": "Liquid AI docs, llama.cpp Chat & Streaming sampling table (docs.liquid.ai/deployment/on-device/llama-cpp/chat)",
+    "why_required": "llama.cpp defaults are --top-p 0.95 and --min-p 0.05; Liquid's validated LFM3-1.7B defaults disable both (top_p 1.0, min_p 0.0). AtomicChat's uncensored card states no sampling values"
    }
   ]
  },

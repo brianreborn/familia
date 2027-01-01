@@ -8,8 +8,22 @@ import host_measure
 from graph_types import validate_types
 import validate_graph
 
+import tempfile
+# host_measure pins the measured host as this machine's graph host. Keep that pin in a
+# throwaway state dir: running the suite once wrote "shalom" into real pins on
+# miryam, angel and the box (2026-11-23).
+_STATE = tempfile.mkdtemp(prefix="familia-test-state-")
+
+
 def _run(*a):
-    return subprocess.run([sys.executable, HM, *a], capture_output=True, text=True)
+    env = dict(os.environ, XDG_STATE_HOME=_STATE, LOCALAPPDATA=_STATE)
+    return subprocess.run([sys.executable, HM, *a], capture_output=True, text=True, env=env)
+
+
+def test_host_measure_pin_stays_out_of_real_state(tmp_path):
+    g = tmp_path / "graph.yaml"; shutil.copy(os.path.join(ROOT, "graph.yaml"), g)
+    assert _run("--name", "pinprobe", "--graph", str(g), "--kind", "laptop").returncode == 0
+    assert open(os.path.join(_STATE, "familia", "hostname")).read() == "pinprobe\n"
 
 def test_host_measure_insert_and_idempotent(tmp_path):
     g = tmp_path / "graph.yaml"; shutil.copy(os.path.join(ROOT, "graph.yaml"), g)
@@ -28,9 +42,9 @@ def test_host_measure_dry_run_and_force(tmp_path):
     snap = g.read_text()
     assert _run("--name", "x1", "--graph", str(g), "--kind", "laptop", "--dry-run").returncode == 0
     assert g.read_text() == snap
-    assert _run("--name", "shalom", "--graph", str(g), "--force", "--kind", "phone").returncode == 0
+    assert _run("--name", "godslove", "--graph", str(g), "--force", "--kind", "phone").returncode == 0
     d = yaml.safe_load(open(g))["hosts"]
-    assert d["shalom"]["measured"] is True and set(d) == set(yaml.safe_load(snap)["hosts"])
+    assert d["godslove"]["measured"] is True and set(d) == set(yaml.safe_load(snap)["hosts"])
 
 def test_host_measure_freebsd_sysctl_facts_are_graph_schema_compatible(tmp_path, monkeypatch):
     monkeypatch.setattr(host_measure, "sys", SimpleNamespace(platform="freebsd14"))
@@ -56,11 +70,14 @@ def test_host_measure_freebsd_sysctl_facts_are_graph_schema_compatible(tmp_path,
     candidate = validate_graph.load(str(graph_path))
     assert validate_types(candidate) == []
 
-def test_existing_unknown_host_kind_requires_explicit_choice():
+def test_existing_unknown_host_kind_requires_explicit_choice(tmp_path):
+    # shalom (the fleet's kind: unknown host) retired 2026-11-23; use a synthetic one.
     text = open(os.path.join(ROOT, "graph.yaml")).read()
+    text = text.replace("\nhosts:\n", "\nhosts:\n  unknownhost:\n    kind: unknown\n    measured: false\n    gpus: null\n", 1)
+    g = tmp_path / "graph.yaml"; g.write_text(text)
     assert host_measure.existing_kind(text, "angel") == "desktop"
-    assert host_measure.existing_kind(text, "shalom") == "unknown"
-    result = _run("--name", "shalom", "--graph", os.path.join(ROOT, "graph.yaml"), "--dry-run")
+    assert host_measure.existing_kind(text, "unknownhost") == "unknown"
+    result = _run("--name", "unknownhost", "--graph", str(g), "--dry-run")
     assert result.returncode != 0
     assert "specify --kind" in result.stderr
 
@@ -102,14 +119,16 @@ def test_first_time_setup_routes_freebsd_into_source_build(tmp_path):
                         "first-time", "--dry-run"], cwd=ROOT, env=env,
                        capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert f"[dry-run] sh {ROOT}/install/deps.sh --install --profile build" in r.stdout
-    assert f"[dry-run] would run: sh {ROOT}/install/freebsd/install-familia.sh" in r.stdout
+    assert f"[dry-run] one-pass: sh {ROOT}/install/freebsd/install-familia.sh --dry-run" in r.stdout
+    assert "Skipped install" not in r.stdout
+    assert "tier confirm" in r.stdout
 
 @pytest.mark.skipif(sys.platform.startswith("freebsd"),
                     reason="install/linux/install.sh refuses FreeBSD by design (source-build only)")
 def test_linux_installer_accepts_branch_and_dry_runs_clone(tmp_path):
     env = dict(os.environ, FAMILIA_PREFIX=str(tmp_path / "prefix"),
-               FAMILIA_BIN_DIR=str(tmp_path / "bin"))
+               FAMILIA_BIN_DIR=str(tmp_path / "bin"),
+               FAMILIA_RAM_MIB="8192", FAMILIA_BACKEND="cpu")
     r = subprocess.run(["sh", os.path.join(ROOT, "install/linux/install.sh"),
                         "--dry-run", "--no-runtime", "--name", "testhost",
                         "--branch", "feat/llama.cpp-0.7.0"],

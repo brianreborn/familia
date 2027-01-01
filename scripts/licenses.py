@@ -51,6 +51,7 @@ DECLARED = {
     "harness2": ("Apache-2.0", "https://github.com/google-research/harness2"),
     "code-bootstraps-llama.cpp": ("MIT", "https://github.com/brianreborn/code-bootstraps-llama.cpp/blob/main/LICENSE"),
     "agent-reach": ("MIT", "https://github.com/Panniantong/Agent-Reach/blob/main/LICENSE"),
+    "inference-optimisation-skill": ("MIT", "https://github.com/sybil-solutions/inference-optimisation-skill/blob/fda968e7fc1996aa23c67139c755fe541c9d4be0/LICENSE"),
     "green-agency": ("BSD-3-Clause", "https://github.com/brianreborn/green-agency/blob/main/LICENSE"),
     # LICENSE added 2026-10-19 (familia#75); older pinned revisions have no file, so use the declared one.
     "green-roomz": ("Light-ware License (BSD 4-clause plus an addition)",

@@ -128,8 +128,9 @@ def single_agent(g, agent, node, *, enforce_min_ctx=True):
         if enforce_min_ctx:
             sys.exit(msg)
         print(msg + " — continuing for --render-only only", file=sys.stderr)
-    here = socket.gethostname().split(".")[0]
-    if here in (g.get("hosts") or {}) and n["host"] != here:
+    import hermes_harness as hh
+    here = hh.local_graph_host(g)   # same host identity as start.sh (local_names, stale pin)
+    if here and n["host"] != here:
         sys.exit(f"hermes.sh: node {node} is on {n['host']}, this is {here}; single-model mode starts the node locally")
     alias = next((k for k, al in (g.get("aliases") or {}).items() if __import__("graph_types").alias_primary(al) == node), None)
     if alias is None and node in (g.get("aliases") or {}): usage_err(f"alias {node!r} names another node; cannot address node {node} directly")

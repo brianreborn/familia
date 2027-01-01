@@ -184,6 +184,51 @@ def _command_output(args):
         return None
 
 
+def _android_prop(key):
+    if not (sys.platform == "android" or (sys.platform == "linux" and os.path.isdir("/data/data/com.termux"))):
+        return None
+    return _command_output(["getprop", key])
+
+
+def _termux_vulkan_present():
+    prefix = os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
+    return (
+        os.path.isfile(os.path.join(prefix, "lib", "libvulkan.so"))
+        or os.path.isfile("/system/lib64/libvulkan.so")
+    )
+
+
+def _android_phone_gpu():
+    """Measured Vulkan inventory for Termux phones (shared-memory iGPU)."""
+    soc = (_android_prop("ro.soc.model") or "").strip()
+    if soc == "s5e8865":
+        return [{
+            "vendor": "samsung",
+            "model": "Samsung Xclipse 550",
+            "vram_mib": 0,
+            "backend": "vulkan",
+            "backend_status": "verified",
+            "compute_capability": None,
+            "driver": "Samsung Proprietary SPAL",
+            "measured": True,
+            "notes": "Termux Vulkan on Exynos s5e8865 (SM-A576U class); shared device memory.",
+        }]
+    if _termux_vulkan_present():
+        model = soc or "Android Vulkan"
+        return [{
+            "vendor": "unknown",
+            "model": model,
+            "vram_mib": 0,
+            "backend": "vulkan",
+            "backend_status": "tbd",
+            "compute_capability": None,
+            "driver": None,
+            "measured": True,
+            "notes": "Termux libvulkan present; dedicated VRAM not exposed.",
+        }]
+    return []
+
+
 def _gpu_inventory():
     """Return graph GPU inventory, [] for a measured no-GPU result, or None for unknown."""
     if sys.platform.startswith("freebsd"):
@@ -191,6 +236,8 @@ def _gpu_inventory():
         if out is None:
             return None
         return _parse_freebsd_pci(out)
+    if sys.platform == "android" or (sys.platform == "linux" and os.path.isdir("/data/data/com.termux")):
+        return _android_phone_gpu()
     return None
 
 

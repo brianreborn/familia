@@ -35,6 +35,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 import config_paths  # DUP-02/DUP-10 owner
+import enroll  # #848 item 5: untracked operator inventory
 STATE_ROOT = Path(
     os.environ.get("FAMILIA_OFFLINE_IMPROVE_DIR")
     or (Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "familia" / "offline-improve")
@@ -135,16 +136,15 @@ def _find_small_gguf() -> Optional[Path]:
         p = Path(env).expanduser()
         return p if p.is_file() else None
     candidates = [
+        Path.home() / ".local/share/gguf/models/general/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
         Path.home() / ".local/share/gguf/models/general/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
-        Path.home() / ".local/share/gguf/models/general/SmolLM2-135M-Instruct-Q4_0.gguf",
-        Path.home() / ".local/share/gguf/models/general/smollm2-135m-instruct-q4_0.gguf",
         ROOT / "models",
     ]
     for c in candidates:
         if c.is_file():
             return c
         if c.is_dir():
-            for pat in ("*SmolLM*", "*smollm*", "*LFM2.5-1.2B*", "*135M*", "*0.5B*"):
+            for pat in ("*LFM3-1.7B-Uncensored*", "*LFM2.5-1.2B*", "*0.5B*"):
                 hits = sorted(c.rglob(pat + "*.gguf"))
                 if hits:
                     return hits[0]
@@ -340,9 +340,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     state_dir = Path(args.state_dir).expanduser()
     graph = _load_graph(Path(args.graph))
     peers = [p.strip() for p in args.peers.split(",") if p.strip()] or peer_hosts(graph, args.host)
-    # Always try common fleet aliases if graph empty
+    # #848 item 5: no built-in fleet list. Fall back to the operator's untracked
+    # enroll file; with none, peers stay empty and check() reports "no peers configured".
     if not peers:
-        peers = [p for p in ("miryam", "box", "qodesh", "angel") if p.lower() != args.host.lower()]
+        try:
+            peers = enroll.peers(args.host)
+        except enroll.EnrollError as e:
+            print(f"offline_improve: {e}", file=sys.stderr)
+            return 2
 
     def check() -> Tuple[bool, List[dict]]:
         if args.offline or os.environ.get("FAMILIA_OFFLINE_IMPROVE") == "force":

@@ -34,7 +34,7 @@ def test_offloopback_capable_source_explicit_tool_route_is_nexus():
     assert "server_tools" not in g["nodes"]["a"]
     assert not VG._loopback(g["nodes"]["a"]["bind"])
     assert VG.tool_capable(g, "a")
-    assert VG.tool_policy(g, "a") == VG.READ_ONLY_TOOLS  # routed grant
+    assert VG.tool_policy(g, "a") == VG.DEFAULT_SERVER_TOOLS  # routed grant
     r = HH.route_tools(g, "hermes")
     assert r == {"mode": "nexus", "node": "p", "via": None, "reason": "tool_route"}
     assert EP.tool_target(g, "a") == "p"

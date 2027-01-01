@@ -32,8 +32,10 @@ Report the disagreement instead of working around it.
    recipe leaves out is written into the graph and listed in the plan.
 4. **No secrets, no real addresses.** `hosts.*.addr` / `user` stay
    `REPLACE_ME`; real ones live in `hosts.local.yaml` (#104).
-5. **Loopback only.** Nodes bind `127.0.0.1`. LAN exposure is a hand edit
-   with its own review, never a recipe output.
+5. **Explicit exposure.** Nodes bind `127.0.0.1` by default. A recipe may
+   request a non-loopback bind only with `allow_unauthenticated_tools: true`
+   when `server_tools` is enabled; Familia still requires and passes the
+   per-instance API-key file. The plan must call out the LAN exposure.
 6. **RAM safety.** Respect `ram_mib - reserve_ram_mib` (docs/ram-safety.md).
    An over-budget plan is an error, not a warning.
 7. **Measured means measured.** Never mark a host or GPU `measured: true`
@@ -61,6 +63,12 @@ Report the disagreement instead of working around it.
    gateway: {port: 8090}                   # optional, default 8080
    agent: {kind: hermes-agent, main: coder, min_ctx: 8192}   # optional
    ```
+
+   Nodes may also set `load_mode`, `slot_save`, `spill_path`, and
+   `swap_budget_mib` for a full-context, swap-backed graph. These values pass
+   through to graph.yaml and are checked by the normal graph validator.
+   A `speculative` mapping may declare draft or n-gram speculation for a
+   generated node; the graph validator checks the target, mode, and flags.
 
    Working samples: `skills/protograph/examples/*.recipe.yaml`.
 3. **Dry run.** `python3 scripts/protograph.py RECIPE`. Read the plan lines
@@ -92,3 +100,21 @@ Report the disagreement instead of working around it.
 
 Advanced: models & graph -> "protograph: recipe -> graph.yaml (dry run)"
 (`adv.protograph`, CLI `familia graph proto RECIPE`).
+
+## System prompt
+
+The protomodel chat (`scripts/proto_chat.sh`) loads
+`skills/protograph/prompts/system.md` (version 1). A ctx that cannot hold
+that file plus the fleet greeting, a user turn, and 512 output tokens gets
+the static compact file `system-compact.md` instead. Both files stay
+byte-for-byte stable so a prefix cache can reuse them. The loader opens
+with O_NOFOLLOW and fstat, and only accepts a regular file inside
+`skills/protograph/prompts`. `FAMILIA_PROTOGRAPH_PROMPT` may name another
+file in that directory only. A symlink, a path outside it, or a file that
+is not ASCII falls back to the short pre-#327 prompt and warns.
+`scripts/protograph.py --print-prompt --ctx N` prints the chosen file.
+
+The model executes menu commands by emitting `RUN: ./familia <subcommand>`.
+`proto_chat.sh` and `protograph.py --exec-reply` run that line as an argv
+array when the subcommand resolves to `scripts/menu-items.txt`. There is
+no shell. The compiler remains `scripts/protograph.py`.

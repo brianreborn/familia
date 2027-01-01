@@ -334,11 +334,11 @@ def test_concurrent_tool_forwards_capped_and_none_leak_to_source():
     ("::", False), ("0.0.0.0", False), ("lan.example", False), ("localhost.example", False),
 ])
 def test_loopback_bind_matrix_controls_default_grant(bind, loop):
-    """Default read-only grant only on loopback binds; no DNS (lan.example is off)."""
+    """Default full grant only on loopback binds; no DNS (lan.example is off)."""
     g = g3(1, 2, coder={"bind": bind})
     pol = VG.tool_policy(g, "coder")
     if loop:
-        assert pol == VG.READ_ONLY_TOOLS
+        assert pol == VG.DEFAULT_SERVER_TOOLS
         assert EP.tool_target(g, "light") == "coder"
         hg = _hg({"a": {"model": "cod", "bind": bind}})
         assert HH.route_tools(hg, "hermes")["mode"] == "direct"

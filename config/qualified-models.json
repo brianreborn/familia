@@ -1,0 +1,4017 @@
+{
+  "records": [
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:04:20Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:20Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.3,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2518.3,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 8,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.5,
+          "pass": true,
+          "prompt_tok_s": 125.3,
+          "prompt_tokens": 14,
+          "reasoning_chars": 0,
+          "tok_s": 17.42
+        },
+        {
+          "chars": 124,
+          "completion_tokens": 30,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.3,
+          "pass": true,
+          "prompt_tok_s": 207.6,
+          "prompt_tokens": 122,
+          "reasoning_chars": 0,
+          "tok_s": 17.16
+        }
+      ],
+      "tok_s_mean": 17.29,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:17Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:17Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.4,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2561.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 6,
+          "completion_tokens": 3,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.2,
+          "pass": true,
+          "prompt_tok_s": 127.4,
+          "prompt_tokens": 16,
+          "reasoning_chars": 0,
+          "tok_s": 16.7
+        },
+        {
+          "chars": 125,
+          "completion_tokens": 31,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.4,
+          "pass": true,
+          "prompt_tok_s": 189.4,
+          "prompt_tokens": 122,
+          "reasoning_chars": 0,
+          "tok_s": 17.0
+        }
+      ],
+      "tok_s_mean": 16.85,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:04:28Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:28Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 4.2,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2518.3,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 153,
+          "completion_tokens": 46,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 3.3,
+          "pass": false,
+          "prompt_tok_s": 217.2,
+          "prompt_tokens": 127,
+          "reasoning_chars": 0,
+          "tok_s": 16.96
+        },
+        {
+          "chars": 226,
+          "completion_tokens": 63,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 4.2,
+          "pass": false,
+          "prompt_tok_s": 172.4,
+          "prompt_tokens": 71,
+          "reasoning_chars": 0,
+          "tok_s": 16.29
+        }
+      ],
+      "tok_s_mean": 16.62,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:32Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:32Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 8.6,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2573.5,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 541,
+          "completion_tokens": 139,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 8.6,
+          "pass": false,
+          "prompt_tok_s": 173.3,
+          "prompt_tokens": 103,
+          "reasoning_chars": 0,
+          "tok_s": 17.34
+        },
+        {
+          "chars": 215,
+          "completion_tokens": 69,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 4.7,
+          "pass": false,
+          "prompt_tok_s": 149.6,
+          "prompt_tokens": 71,
+          "reasoning_chars": 0,
+          "tok_s": 15.98
+        }
+      ],
+      "tok_s_mean": 16.66,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:04:09Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:09Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 27.2,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2518.3,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1396,
+          "completion_tokens": 338,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 27.2,
+          "pass": true,
+          "prompt_tok_s": 207.2,
+          "prompt_tokens": 919,
+          "reasoning_chars": 0,
+          "tok_s": 14.82
+        },
+        {
+          "chars": 464,
+          "completion_tokens": 112,
+          "echo": 0.0,
+          "fails": [
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 9.2,
+          "pass": false,
+          "prompt_tok_s": 210.8,
+          "prompt_tokens": 474,
+          "reasoning_chars": 0,
+          "tok_s": 16.01
+        }
+      ],
+      "tok_s_mean": 15.42,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:03Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:03Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 36.8,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2669.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 763,
+          "completion_tokens": 208,
+          "echo": 0.151,
+          "fails": [
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 17.4,
+          "pass": false,
+          "prompt_tok_s": 210.3,
+          "prompt_tokens": 893,
+          "reasoning_chars": 0,
+          "tok_s": 15.73
+        },
+        {
+          "chars": 1579,
+          "completion_tokens": 531,
+          "echo": 0.833,
+          "fails": [
+            "prompt echo 0.83 > 0.30",
+            "internal sentinel (fence-marker)",
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 36.8,
+          "pass": false,
+          "prompt_tok_s": 199.8,
+          "prompt_tokens": 474,
+          "reasoning_chars": 0,
+          "tok_s": 15.43
+        }
+      ],
+      "tok_s_mean": 15.58,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:04:17Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:04:17Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.0,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2518.3,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 210,
+          "completion_tokens": 41,
+          "echo": 0.0,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 3.5,
+          "pass": false,
+          "prompt_tok_s": 206.3,
+          "prompt_tokens": 206,
+          "reasoning_chars": 0,
+          "tok_s": 16.28
+        },
+        {
+          "chars": 266,
+          "completion_tokens": 60,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 5.0,
+          "pass": true,
+          "prompt_tok_s": 206.9,
+          "prompt_tokens": 277,
+          "reasoning_chars": 0,
+          "tok_s": 16.12
+        }
+      ],
+      "tok_s_mean": 16.2,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:49:13Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:49:13Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 3.7,
+      "llama_build": "b11944",
+      "model": "HY-MT1.5-1.8B-Q4_K_M.gguf",
+      "model_sha256": "4383ac0c3c8e476de98ff979c2a3f069f8c4fb385e7860cf2d28da896cc477c7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2575.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 192,
+          "completion_tokens": 42,
+          "echo": 0.0,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 3.5,
+          "pass": false,
+          "prompt_tok_s": 196.0,
+          "prompt_tokens": 208,
+          "reasoning_chars": 0,
+          "tok_s": 17.15
+        },
+        {
+          "chars": 180,
+          "completion_tokens": 40,
+          "echo": 0.0,
+          "fails": [
+            "class hollow, expected useful-notes/needs-human"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 3.7,
+          "pass": false,
+          "prompt_tok_s": 199.9,
+          "prompt_tokens": 277,
+          "reasoning_chars": 0,
+          "tok_s": 16.82
+        }
+      ],
+      "tok_s_mean": 16.98,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:03:15Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:15Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 1.6,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1637.1,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 8,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.4,
+          "pass": true,
+          "prompt_tok_s": 177.2,
+          "prompt_tokens": 22,
+          "reasoning_chars": 0,
+          "tok_s": 27.14
+        },
+        {
+          "chars": 112,
+          "completion_tokens": 30,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 1.6,
+          "pass": true,
+          "prompt_tok_s": 277.5,
+          "prompt_tokens": 136,
+          "reasoning_chars": 0,
+          "tok_s": 26.4
+        }
+      ],
+      "tok_s_mean": 26.77,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:42:33Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:33Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 1.7,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1554.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 8,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.5,
+          "pass": true,
+          "prompt_tok_s": 152.3,
+          "prompt_tokens": 22,
+          "reasoning_chars": 0,
+          "tok_s": 22.41
+        },
+        {
+          "chars": 112,
+          "completion_tokens": 30,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 1.7,
+          "pass": true,
+          "prompt_tok_s": 227.2,
+          "prompt_tokens": 136,
+          "reasoning_chars": 0,
+          "tok_s": 26.53
+        }
+      ],
+      "tok_s_mean": 24.47,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:03:25Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:25Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 6.4,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1642.2,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 233,
+          "completion_tokens": 69,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 3.1,
+          "pass": false,
+          "prompt_tok_s": 285.6,
+          "prompt_tokens": 141,
+          "reasoning_chars": 0,
+          "tok_s": 26.59
+        },
+        {
+          "chars": 483,
+          "completion_tokens": 148,
+          "echo": 0.0,
+          "fails": [
+            "2 python code blocks, expected 1"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 6.4,
+          "pass": false,
+          "prompt_tok_s": 276.4,
+          "prompt_tokens": 117,
+          "reasoning_chars": 0,
+          "tok_s": 24.71
+        }
+      ],
+      "tok_s_mean": 25.65,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:42:38Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:38Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.2,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1552.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 130,
+          "completion_tokens": 42,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 2.1,
+          "pass": false,
+          "prompt_tok_s": 239.2,
+          "prompt_tokens": 113,
+          "reasoning_chars": 0,
+          "tok_s": 25.27
+        },
+        {
+          "chars": 137,
+          "completion_tokens": 48,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 2.2,
+          "pass": false,
+          "prompt_tok_s": 269.1,
+          "prompt_tokens": 89,
+          "reasoning_chars": 0,
+          "tok_s": 24.97
+        }
+      ],
+      "tok_s_mean": 25.12,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:03:06Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:06Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 13.1,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1618.2,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1055,
+          "completion_tokens": 223,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 11.8,
+          "pass": true,
+          "prompt_tok_s": 342.4,
+          "prompt_tokens": 1069,
+          "reasoning_chars": 0,
+          "tok_s": 25.69
+        },
+        {
+          "chars": 1225,
+          "completion_tokens": 293,
+          "echo": 0.0,
+          "fails": [
+            "says 'no clear bugs' about a diff with a known bug"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 13.1,
+          "pass": false,
+          "prompt_tok_s": 336.2,
+          "prompt_tokens": 624,
+          "reasoning_chars": 0,
+          "tok_s": 26.1
+        }
+      ],
+      "tok_s_mean": 25.9,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:42:24Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:24Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 11.1,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1616.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 817,
+          "completion_tokens": 182,
+          "echo": 0.0,
+          "fails": [
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 11.1,
+          "pass": false,
+          "prompt_tok_s": 295.4,
+          "prompt_tokens": 1041,
+          "reasoning_chars": 0,
+          "tok_s": 24.01
+        },
+        {
+          "chars": 930,
+          "completion_tokens": 192,
+          "echo": 0.0,
+          "fails": [
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 9.4,
+          "pass": false,
+          "prompt_tok_s": 350.7,
+          "prompt_tokens": 596,
+          "reasoning_chars": 0,
+          "tok_s": 24.87
+        }
+      ],
+      "tok_s_mean": 24.44,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:03:13Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:03:13Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 3.8,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1629.7,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 320,
+          "completion_tokens": 67,
+          "echo": 0.0,
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 3.3,
+          "pass": false,
+          "prompt_tok_s": 344.0,
+          "prompt_tokens": 260,
+          "reasoning_chars": 0,
+          "tok_s": 26.27
+        },
+        {
+          "chars": 270,
+          "completion_tokens": 63,
+          "echo": 0.0,
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 3.8,
+          "pass": false,
+          "prompt_tok_s": 347.4,
+          "prompt_tokens": 489,
+          "reasoning_chars": 0,
+          "tok_s": 26.06
+        }
+      ],
+      "tok_s_mean": 26.16,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:42:29Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:42:29Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.0,
+      "llama_build": "b11944",
+      "model": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "model_sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1597.0,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 150,
+          "completion_tokens": 30,
+          "echo": 0.0,
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 2.0,
+          "pass": false,
+          "prompt_tok_s": 296.9,
+          "prompt_tokens": 232,
+          "reasoning_chars": 0,
+          "tok_s": 23.49
+        },
+        {
+          "chars": 94,
+          "completion_tokens": 14,
+          "echo": 0.0,
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 1.9,
+          "pass": false,
+          "prompt_tok_s": 341.8,
+          "prompt_tokens": 461,
+          "reasoning_chars": 0,
+          "tok_s": 24.91
+        }
+      ],
+      "tok_s_mean": 24.2,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:08:01Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:08:01Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.3,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2395.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.7,
+          "pass": true,
+          "prompt_tok_s": 126.1,
+          "prompt_tokens": 22,
+          "reasoning_chars": 0,
+          "tok_s": 16.64
+        },
+        {
+          "chars": 104,
+          "completion_tokens": 30,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.3,
+          "pass": true,
+          "prompt_tok_s": 232.8,
+          "prompt_tokens": 129,
+          "reasoning_chars": 0,
+          "tok_s": 16.69
+        }
+      ],
+      "tok_s_mean": 16.66,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:46:00Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:46:00Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.6,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2367.5,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.8,
+          "pass": true,
+          "prompt_tok_s": 95.2,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 15.51
+        },
+        {
+          "chars": 127,
+          "completion_tokens": 34,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.6,
+          "pass": true,
+          "prompt_tok_s": 194.9,
+          "prompt_tokens": 129,
+          "reasoning_chars": 0,
+          "tok_s": 16.66
+        }
+      ],
+      "tok_s_mean": 16.09,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:09:11Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:09:11Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 64.4,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2395.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 3977,
+          "completion_tokens": 1024,
+          "echo": 0.0,
+          "fails": [
+            "finish=length",
+            "0 python code blocks, expected 1"
+          ],
+          "finish": "length",
+          "id": "code-range",
+          "latency_s": 64.4,
+          "pass": false,
+          "prompt_tok_s": 199.6,
+          "prompt_tokens": 138,
+          "reasoning_chars": 0,
+          "tok_s": 16.05
+        },
+        {
+          "chars": 271,
+          "completion_tokens": 84,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: TypeError: '<=' not supported between instances of 'str' and 'int'"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 5.7,
+          "pass": false,
+          "prompt_tok_s": 199.6,
+          "prompt_tokens": 111,
+          "reasoning_chars": 0,
+          "tok_s": 16.04
+        }
+      ],
+      "tok_s_mean": 16.05,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:46:29Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:46:29Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 22.8,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2371.9,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1424,
+          "completion_tokens": 355,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 22.8,
+          "pass": false,
+          "prompt_tok_s": 177.9,
+          "prompt_tokens": 113,
+          "reasoning_chars": 0,
+          "tok_s": 15.95
+        },
+        {
+          "chars": 259,
+          "completion_tokens": 79,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 5.4,
+          "pass": true,
+          "prompt_tok_s": 198.9,
+          "prompt_tokens": 85,
+          "reasoning_chars": 0,
+          "tok_s": 15.88
+        }
+      ],
+      "tok_s_mean": 15.91,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:07:51Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:07:51Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 99.0,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2395.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 5312,
+          "completion_tokens": 1536,
+          "echo": 0.526,
+          "fails": [
+            "finish=length",
+            "prompt echo 0.53 > 0.30"
+          ],
+          "finish": "length",
+          "id": "review-wrap",
+          "latency_s": 97.8,
+          "pass": false,
+          "prompt_tok_s": 271.8,
+          "prompt_tokens": 975,
+          "reasoning_chars": 0,
+          "tok_s": 16.3
+        },
+        {
+          "chars": 6166,
+          "completion_tokens": 1536,
+          "echo": 0.183,
+          "fails": [
+            "finish=length",
+            "internal sentinel (prompt-scaffold)",
+            "length 6166 outside 120..6000",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-stop",
+          "latency_s": 99.0,
+          "pass": false,
+          "prompt_tok_s": 255.8,
+          "prompt_tokens": 582,
+          "reasoning_chars": 0,
+          "tok_s": 15.88
+        }
+      ],
+      "tok_s_mean": 16.09,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "b2015b90ac8e",
+      "date": "2026-12-08T17:54:54Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:45:35Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        },
+        {
+          "date": "2026-12-08T17:53:45Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T17:54:54Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 28.4,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2416.5,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1590,
+          "completion_tokens": 402,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 28.4,
+          "pass": true,
+          "prompt_tok_s": 242.8,
+          "prompt_tokens": 949,
+          "reasoning_chars": 0,
+          "tok_s": 16.36
+        },
+        {
+          "chars": 1620,
+          "completion_tokens": 403,
+          "echo": 0.012,
+          "fails": [
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 27.0,
+          "pass": false,
+          "prompt_tok_s": 230.6,
+          "prompt_tokens": 556,
+          "reasoning_chars": 0,
+          "tok_s": 16.35
+        }
+      ],
+      "tok_s_mean": 16.36,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:07:58Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:07:58Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 4.3,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2395.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 111,
+          "completion_tokens": 30,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 2.8,
+          "pass": true,
+          "prompt_tok_s": 238.5,
+          "prompt_tokens": 244,
+          "reasoning_chars": 0,
+          "tok_s": 16.22
+        },
+        {
+          "chars": 150,
+          "completion_tokens": 39,
+          "echo": 0.0,
+          "fails": [
+            "class hollow, expected useful-notes/needs-human"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 4.3,
+          "pass": false,
+          "prompt_tok_s": 239.5,
+          "prompt_tokens": 465,
+          "reasoning_chars": 0,
+          "tok_s": 16.21
+        }
+      ],
+      "tok_s_mean": 16.21,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "b2015b90ac8e",
+      "date": "2026-12-08T17:55:02Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:45:53Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T17:53:54Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T17:55:02Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 4.2,
+      "llama_build": "b11944",
+      "model": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+      "model_sha256": "b22df65673b54ed326f18f74826d76f3b65dadc237ffd6306cd52be04544827d",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2405.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 76,
+          "completion_tokens": 23,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 2.3,
+          "pass": true,
+          "prompt_tok_s": 231.1,
+          "prompt_tokens": 219,
+          "reasoning_chars": 0,
+          "tok_s": 16.62
+        },
+        {
+          "chars": 133,
+          "completion_tokens": 38,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 4.2,
+          "pass": true,
+          "prompt_tok_s": 225.0,
+          "prompt_tokens": 439,
+          "reasoning_chars": 0,
+          "tok_s": 16.25
+        }
+      ],
+      "tok_s_mean": 16.44,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:02:23Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:23Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 1.0,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1534.1,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.4,
+          "pass": true,
+          "prompt_tok_s": 236.8,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 31.14
+        },
+        {
+          "chars": 79,
+          "completion_tokens": 23,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 1.0,
+          "pass": true,
+          "prompt_tok_s": 450.4,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 31.68
+        }
+      ],
+      "tok_s_mean": 31.41,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:45Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:45Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 1.3,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1315.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 6,
+          "completion_tokens": 5,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.3,
+          "pass": true,
+          "prompt_tok_s": 165.0,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 25.09
+        },
+        {
+          "chars": 87,
+          "completion_tokens": 23,
+          "echo": 0.0,
+          "fails": [
+            "misses 'FAMILIA_STOP_GRACE'"
+          ],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 1.3,
+          "pass": false,
+          "prompt_tok_s": 331.9,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 24.93
+        }
+      ],
+      "tok_s_mean": 25.01,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:02:36Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:36Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 6.6,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1616.9,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 750,
+          "completion_tokens": 199,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 6.6,
+          "pass": false,
+          "prompt_tok_s": 418.9,
+          "prompt_tokens": 137,
+          "reasoning_chars": 0,
+          "tok_s": 31.75
+        },
+        {
+          "chars": 684,
+          "completion_tokens": 188,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 6.2,
+          "pass": false,
+          "prompt_tok_s": 414.2,
+          "prompt_tokens": 114,
+          "reasoning_chars": 0,
+          "tok_s": 31.95
+        }
+      ],
+      "tok_s_mean": 31.85,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:58Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:58Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 6.3,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1316.7,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 575,
+          "completion_tokens": 153,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: ZeroDivisionError: integer modulo by zero"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 6.3,
+          "pass": false,
+          "prompt_tok_s": 288.3,
+          "prompt_tokens": 110,
+          "reasoning_chars": 0,
+          "tok_s": 25.69
+        },
+        {
+          "chars": 297,
+          "completion_tokens": 90,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 3.9,
+          "pass": false,
+          "prompt_tok_s": 344.2,
+          "prompt_tokens": 87,
+          "reasoning_chars": 0,
+          "tok_s": 24.73
+        }
+      ],
+      "tok_s_mean": 25.21,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:02:17Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:17Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 56.2,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1402.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 3314,
+          "completion_tokens": 1536,
+          "echo": 0.746,
+          "fails": [
+            "finish=length",
+            "prompt echo 0.75 > 0.30",
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-wrap",
+          "latency_s": 56.2,
+          "pass": false,
+          "prompt_tok_s": 465.7,
+          "prompt_tokens": 985,
+          "reasoning_chars": 0,
+          "tok_s": 28.4
+        },
+        {
+          "chars": 780,
+          "completion_tokens": 196,
+          "echo": 0.27,
+          "fails": [
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 7.7,
+          "pass": false,
+          "prompt_tok_s": 458.4,
+          "prompt_tokens": 584,
+          "reasoning_chars": 0,
+          "tok_s": 30.9
+        }
+      ],
+      "tok_s_mean": 29.65,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:37Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:37Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 19.4,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1389.7,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1668,
+          "completion_tokens": 453,
+          "echo": 0.013,
+          "fails": [
+            "internal sentinel (fence-marker)",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 19.4,
+          "pass": false,
+          "prompt_tok_s": 408.7,
+          "prompt_tokens": 958,
+          "reasoning_chars": 0,
+          "tok_s": 26.54
+        },
+        {
+          "chars": 184,
+          "completion_tokens": 36,
+          "echo": 0.0,
+          "fails": [
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 2.9,
+          "pass": false,
+          "prompt_tok_s": 386.5,
+          "prompt_tokens": 557,
+          "reasoning_chars": 0,
+          "tok_s": 25.78
+        }
+      ],
+      "tok_s_mean": 26.16,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:02:22Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:02:22Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 3.3,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1469.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 335,
+          "completion_tokens": 85,
+          "echo": 0.113,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 3.3,
+          "pass": true,
+          "prompt_tok_s": 479.2,
+          "prompt_tokens": 254,
+          "reasoning_chars": 0,
+          "tok_s": 30.73
+        },
+        {
+          "chars": 91,
+          "completion_tokens": 20,
+          "echo": 0.0,
+          "fails": [
+            "class hollow, expected useful-notes/needs-human"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 1.7,
+          "pass": false,
+          "prompt_tok_s": 464.5,
+          "prompt_tokens": 491,
+          "reasoning_chars": 0,
+          "tok_s": 30.66
+        }
+      ],
+      "tok_s_mean": 30.7,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "34fcb3fb887c+dirty",
+      "date": "2026-12-08T17:57:29Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:42Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        },
+        {
+          "date": "2026-12-08T17:57:24Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        },
+        {
+          "date": "2026-12-08T17:57:29Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.2,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "model_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 1294.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 54,
+          "completion_tokens": 17,
+          "echo": 0.0,
+          "fails": [
+            "class needs-human, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 1.2,
+          "pass": false,
+          "prompt_tok_s": 359.6,
+          "prompt_tokens": 227,
+          "reasoning_chars": 0,
+          "tok_s": 29.62
+        },
+        {
+          "chars": 114,
+          "completion_tokens": 28,
+          "echo": 0.0,
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 2.2,
+          "pass": false,
+          "prompt_tok_s": 384.7,
+          "prompt_tokens": 464,
+          "reasoning_chars": 0,
+          "tok_s": 28.67
+        }
+      ],
+      "tok_s_mean": 29.15,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27+dirty",
+      "date": "2026-12-08T17:19:36Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:36Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.5,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2357.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 1.0,
+          "pass": true,
+          "prompt_tok_s": 102.7,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 12.67
+        },
+        {
+          "chars": 89,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.5,
+          "pass": true,
+          "prompt_tok_s": 203.4,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 13.33
+        }
+      ],
+      "tok_s_mean": 13.0,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:43Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:43Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.4,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2754.4,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.9,
+          "pass": true,
+          "prompt_tok_s": 87.7,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 13.75
+        },
+        {
+          "chars": 83,
+          "completion_tokens": 24,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 2.4,
+          "pass": true,
+          "prompt_tok_s": 190.1,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 13.48
+        }
+      ],
+      "tok_s_mean": 13.62,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27+dirty",
+      "date": "2026-12-08T17:19:45Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:45Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.9,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2357.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 235,
+          "completion_tokens": 69,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 5.9,
+          "pass": false,
+          "prompt_tok_s": 172.6,
+          "prompt_tokens": 137,
+          "reasoning_chars": 0,
+          "tok_s": 13.41
+        },
+        {
+          "chars": 103,
+          "completion_tokens": 35,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 3.2,
+          "pass": false,
+          "prompt_tok_s": 170.5,
+          "prompt_tokens": 114,
+          "reasoning_chars": 0,
+          "tok_s": 13.61
+        }
+      ],
+      "tok_s_mean": 13.51,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:54Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:54Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.1,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2753.8,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 143,
+          "completion_tokens": 47,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 4.1,
+          "pass": false,
+          "prompt_tok_s": 167.2,
+          "prompt_tokens": 110,
+          "reasoning_chars": 0,
+          "tok_s": 13.48
+        },
+        {
+          "chars": 207,
+          "completion_tokens": 66,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 5.1,
+          "pass": false,
+          "prompt_tok_s": 177.8,
+          "prompt_tokens": 87,
+          "reasoning_chars": 0,
+          "tok_s": 14.24
+        }
+      ],
+      "tok_s_mean": 13.86,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27+dirty",
+      "date": "2026-12-08T17:19:16Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:16Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 183.5,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2357.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "fails": [
+            "request failed: TimeoutError"
+          ],
+          "id": "review-wrap",
+          "pass": false
+        },
+        {
+          "chars": 5262,
+          "completion_tokens": 1536,
+          "echo": 0.526,
+          "fails": [
+            "finish=length",
+            "stray think tag in the answer",
+            "prompt echo 0.53 > 0.30",
+            "internal sentinel (fence-marker)",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-stop",
+          "latency_s": 183.5,
+          "pass": false,
+          "prompt_tok_s": 151.4,
+          "prompt_tokens": 584,
+          "reasoning_chars": 0,
+          "tok_s": 13.07
+        }
+      ],
+      "tok_s_mean": 13.07,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:26Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:26Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 32.4,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2845.5,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1659,
+          "completion_tokens": 376,
+          "echo": 0.0,
+          "fails": [
+            "internal sentinel (fence-marker)",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 32.4,
+          "pass": false,
+          "prompt_tok_s": 206.5,
+          "prompt_tokens": 958,
+          "reasoning_chars": 0,
+          "tok_s": 13.51
+        },
+        {
+          "chars": 862,
+          "completion_tokens": 195,
+          "echo": 0.0,
+          "fails": [
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 17.3,
+          "pass": false,
+          "prompt_tok_s": 197.6,
+          "prompt_tokens": 557,
+          "reasoning_chars": 0,
+          "tok_s": 13.44
+        }
+      ],
+      "tok_s_mean": 13.47,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27+dirty",
+      "date": "2026-12-08T17:19:32Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:19:32Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 9.2,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2357.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 407,
+          "completion_tokens": 78,
+          "echo": 0.0,
+          "fails": [
+            "stray think tag in the answer",
+            "length 407 outside 10..400",
+            "class needs-human, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 6.8,
+          "pass": false,
+          "prompt_tok_s": 223.8,
+          "prompt_tokens": 254,
+          "reasoning_chars": 0,
+          "tok_s": 13.73
+        },
+        {
+          "chars": 350,
+          "completion_tokens": 98,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 9.2,
+          "pass": true,
+          "prompt_tok_s": 230.7,
+          "prompt_tokens": 491,
+          "reasoning_chars": 0,
+          "tok_s": 13.64
+        }
+      ],
+      "tok_s_mean": 13.69,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "a7591ab6be19",
+      "date": "2026-12-08T17:47:37Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:47:37Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 6.2,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 2747.9,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 119,
+          "completion_tokens": 27,
+          "echo": 0.0,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 2.9,
+          "pass": false,
+          "prompt_tok_s": 214.5,
+          "prompt_tokens": 227,
+          "reasoning_chars": 0,
+          "tok_s": 14.23
+        },
+        {
+          "chars": 270,
+          "completion_tokens": 55,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 6.2,
+          "pass": true,
+          "prompt_tok_s": 218.4,
+          "prompt_tokens": 464,
+          "reasoning_chars": 0,
+          "tok_s": 13.36
+        }
+      ],
+      "tok_s_mean": 13.79,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:35:18Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:35:18Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.9,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5863.8,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 10,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 1.9,
+          "pass": true,
+          "prompt_tok_s": 46.8,
+          "prompt_tokens": 23,
+          "reasoning_chars": 0,
+          "tok_s": 6.57
+        },
+        {
+          "chars": 104,
+          "completion_tokens": 28,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 5.9,
+          "pass": true,
+          "prompt_tok_s": 81.4,
+          "prompt_tokens": 130,
+          "reasoning_chars": 0,
+          "tok_s": 6.38
+        }
+      ],
+      "tok_s_mean": 6.47,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:35:44Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:35:44Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 14.9,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5864.4,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 157,
+          "completion_tokens": 45,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 8.4,
+          "pass": true,
+          "prompt_tok_s": 69.3,
+          "prompt_tokens": 110,
+          "reasoning_chars": 0,
+          "tok_s": 6.47
+        },
+        {
+          "chars": 303,
+          "completion_tokens": 89,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 14.9,
+          "pass": true,
+          "prompt_tok_s": 76.1,
+          "prompt_tokens": 87,
+          "reasoning_chars": 0,
+          "tok_s": 6.43
+        }
+      ],
+      "tok_s_mean": 6.45,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:40:38Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:34:50Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:38:33Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:40:38Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 67.8,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5985.7,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1213,
+          "completion_tokens": 248,
+          "echo": 0.0,
+          "fails": [
+            "internal sentinel (fence-marker)",
+            "names no file, changed line or changed code from the diff"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 50.5,
+          "pass": false,
+          "prompt_tok_s": 88.4,
+          "prompt_tokens": 958,
+          "reasoning_chars": 0,
+          "tok_s": 6.23
+        },
+        {
+          "chars": 1813,
+          "completion_tokens": 406,
+          "echo": 0.033,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 67.8,
+          "pass": true,
+          "prompt_tok_s": 93.7,
+          "prompt_tokens": 557,
+          "reasoning_chars": 0,
+          "tok_s": 6.58
+        }
+      ],
+      "tok_s_mean": 6.41,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:35:08Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:35:08Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 8.8,
+      "llama_build": "b11944",
+      "model": "Qwen3.5-4B-Q4_K_M.gguf",
+      "model_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 5804.3,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 115,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 6.6,
+          "pass": true,
+          "prompt_tok_s": 87.2,
+          "prompt_tokens": 227,
+          "reasoning_chars": 0,
+          "tok_s": 6.02
+        },
+        {
+          "chars": 93,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 8.8,
+          "pass": true,
+          "prompt_tok_s": 90.3,
+          "prompt_tokens": 464,
+          "reasoning_chars": 0,
+          "tok_s": 6.57
+        }
+      ],
+      "tok_s_mean": 6.29,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:01:07Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:07Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 0.2,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "purpose": "chat",
+      "quant": "Q4_0",
+      "ram_peak_mib": 565.7,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 8,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.0,
+          "pass": true,
+          "prompt_tok_s": 1819.9,
+          "prompt_tokens": 19,
+          "reasoning_chars": 0,
+          "tok_s": 503.31
+        },
+        {
+          "chars": 178,
+          "completion_tokens": 45,
+          "echo": 0.0,
+          "fails": [
+            "misses 'FAMILIA_STOP_GRACE'",
+            "misses '3'"
+          ],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 0.2,
+          "pass": false,
+          "prompt_tok_s": 2037.5,
+          "prompt_tokens": 139,
+          "reasoning_chars": 0,
+          "tok_s": 448.56
+        }
+      ],
+      "tok_s_mean": 475.94,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:06Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:06Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 0.1,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_0",
+      "ram_peak_mib": 401.7,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 50,
+          "completion_tokens": 13,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 0.1,
+          "pass": true,
+          "prompt_tok_s": 1543.2,
+          "prompt_tokens": 43,
+          "reasoning_chars": 0,
+          "tok_s": 454.1
+        },
+        {
+          "chars": 40,
+          "completion_tokens": 14,
+          "echo": 0.0,
+          "fails": [
+            "misses 'FAMILIA_STOP_GRACE'",
+            "misses '3'"
+          ],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 0.1,
+          "pass": false,
+          "prompt_tok_s": 1838.2,
+          "prompt_tokens": 139,
+          "reasoning_chars": 0,
+          "tok_s": 422.93
+        }
+      ],
+      "tok_s_mean": 438.51,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:01:08Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:08Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 0.4,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "purpose": "code",
+      "quant": "Q4_0",
+      "ram_peak_mib": 577.0,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 525,
+          "completion_tokens": 140,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: ValueError: Length cannot be less than 0"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 0.4,
+          "pass": false,
+          "prompt_tok_s": 2200.9,
+          "prompt_tokens": 141,
+          "reasoning_chars": 0,
+          "tok_s": 430.8
+        },
+        {
+          "chars": 526,
+          "completion_tokens": 139,
+          "echo": 0.256,
+          "fails": [
+            "no def ascii_clean("
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 0.4,
+          "pass": false,
+          "prompt_tok_s": 2101.0,
+          "prompt_tokens": 85,
+          "reasoning_chars": 0,
+          "tok_s": 456.73
+        }
+      ],
+      "tok_s_mean": 443.76,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:09Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:09Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 1.0,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_0",
+      "ram_peak_mib": 409.9,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1121,
+          "completion_tokens": 320,
+          "echo": 0.042,
+          "fails": [
+            "3 python code blocks, expected 1"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 1.0,
+          "pass": false,
+          "prompt_tok_s": 1839.3,
+          "prompt_tokens": 135,
+          "reasoning_chars": 0,
+          "tok_s": 357.48
+        },
+        {
+          "chars": 353,
+          "completion_tokens": 85,
+          "echo": 0.136,
+          "fails": [
+            "no def ascii_clean("
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 0.2,
+          "pass": false,
+          "prompt_tok_s": 2033.3,
+          "prompt_tokens": 85,
+          "reasoning_chars": 0,
+          "tok_s": 432.75
+        }
+      ],
+      "tok_s_mean": 395.12,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:01:03Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:03Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 9.7,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "purpose": "pr-review",
+      "quant": "Q4_0",
+      "ram_peak_mib": 471.6,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 2383,
+          "completion_tokens": 1536,
+          "echo": 0.0,
+          "fails": [
+            "finish=length",
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-wrap",
+          "latency_s": 9.7,
+          "pass": false,
+          "prompt_tok_s": 1490.9,
+          "prompt_tokens": 1176,
+          "reasoning_chars": 0,
+          "tok_s": 171.6
+        },
+        {
+          "chars": 4573,
+          "completion_tokens": 1536,
+          "echo": 0.035,
+          "fails": [
+            "finish=length",
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-stop",
+          "latency_s": 7.6,
+          "pass": false,
+          "prompt_tok_s": 1665.5,
+          "prompt_tokens": 561,
+          "reasoning_chars": 0,
+          "tok_s": 212.49
+        }
+      ],
+      "tok_s_mean": 192.05,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:01Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:01Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 10.2,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_0",
+      "ram_peak_mib": 471.2,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 3222,
+          "completion_tokens": 1536,
+          "echo": 0.096,
+          "fails": [
+            "finish=length",
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-wrap",
+          "latency_s": 10.2,
+          "pass": false,
+          "prompt_tok_s": 1578.4,
+          "prompt_tokens": 1146,
+          "reasoning_chars": 0,
+          "tok_s": 161.28
+        },
+        {
+          "chars": 3478,
+          "completion_tokens": 1536,
+          "echo": 0.054,
+          "fails": [
+            "finish=length",
+            "names no file, changed line or changed code from the diff",
+            "misses the known problem"
+          ],
+          "finish": "length",
+          "id": "review-stop",
+          "latency_s": 8.1,
+          "pass": false,
+          "prompt_tok_s": 1525.2,
+          "prompt_tokens": 561,
+          "reasoning_chars": 0,
+          "tok_s": 200.81
+        }
+      ],
+      "tok_s_mean": 181.05,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "commit": "7726dba38b27",
+      "date": "2026-12-08T17:01:07Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:01:07Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 2.6,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "purpose": "triage",
+      "quant": "Q4_0",
+      "ram_peak_mib": 544.1,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 766,
+          "completion_tokens": 768,
+          "echo": 0.0,
+          "fails": [
+            "finish=length",
+            "length 766 outside 10..400",
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "length",
+          "id": "triage-hollow",
+          "latency_s": 2.6,
+          "pass": false,
+          "prompt_tok_s": 2273.6,
+          "prompt_tokens": 247,
+          "reasoning_chars": 0,
+          "tok_s": 306.51
+        },
+        {
+          "chars": 899,
+          "completion_tokens": 359,
+          "echo": 0.676,
+          "fails": [
+            "prompt echo 0.68 > 0.30",
+            "internal sentinel (fence-marker)",
+            "length 899 outside 10..400",
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 1.5,
+          "pass": false,
+          "prompt_tok_s": 1521.5,
+          "prompt_tokens": 349,
+          "reasoning_chars": 0,
+          "tok_s": 280.42
+        }
+      ],
+      "tok_s_mean": 293.47,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "d9b168fa5a61",
+      "date": "2026-12-08T17:41:05Z",
+      "history": [
+        {
+          "date": "2026-12-08T17:41:05Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 3.4,
+      "llama_build": "b11944",
+      "model": "SmolLM2-135M-Instruct-Q4_0.gguf",
+      "model_sha256": "bcc3af2849ad6095af57e9b5cd43775256efdc66e306acb529172f92d0c04b03",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_0",
+      "ram_peak_mib": 406.1,
+      "scored_by": "34fcb3fb887c+dirty",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 44,
+          "completion_tokens": 22,
+          "echo": 0.0,
+          "fails": [
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 0.2,
+          "pass": false,
+          "prompt_tok_s": 1775.2,
+          "prompt_tokens": 271,
+          "reasoning_chars": 0,
+          "tok_s": 262.65
+        },
+        {
+          "chars": 1812,
+          "completion_tokens": 768,
+          "echo": 0.248,
+          "fails": [
+            "finish=length",
+            "length 1812 outside 10..400",
+            "no class: line in the swarm-pull format"
+          ],
+          "finish": "length",
+          "id": "triage-real",
+          "latency_s": 3.4,
+          "pass": false,
+          "prompt_tok_s": 1589.3,
+          "prompt_tokens": 349,
+          "reasoning_chars": 0,
+          "tok_s": 244.19
+        }
+      ],
+      "tok_s_mean": 253.42,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:44:15Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:44:15Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "PASS"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 3.7,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "chat",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4010.2,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 31,
+          "completion_tokens": 8,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-fact",
+          "latency_s": 1.3,
+          "pass": true,
+          "prompt_tok_s": 80.7,
+          "prompt_tokens": 42,
+          "reasoning_chars": 0,
+          "tok_s": 9.53
+        },
+        {
+          "chars": 109,
+          "completion_tokens": 26,
+          "echo": 0.0,
+          "fails": [],
+          "finish": "stop",
+          "id": "chat-repo",
+          "latency_s": 3.7,
+          "pass": true,
+          "prompt_tok_s": 115.8,
+          "prompt_tokens": 122,
+          "reasoning_chars": 0,
+          "tok_s": 9.59
+        }
+      ],
+      "tok_s_mean": 9.56,
+      "verdict": "PASS"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:44:27Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:44:27Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 6.1,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "code",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4015.0,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 84,
+          "completion_tokens": 25,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: AssertionError"
+          ],
+          "finish": "stop",
+          "id": "code-range",
+          "latency_s": 3.8,
+          "pass": false,
+          "prompt_tok_s": 96.7,
+          "prompt_tokens": 129,
+          "reasoning_chars": 0,
+          "tok_s": 9.57
+        },
+        {
+          "chars": 134,
+          "completion_tokens": 52,
+          "echo": 0.0,
+          "fails": [
+            "unit test failed: SyntaxError: unmatched ')'"
+          ],
+          "finish": "stop",
+          "id": "code-ascii",
+          "latency_s": 6.1,
+          "pass": false,
+          "prompt_tok_s": 98.3,
+          "prompt_tokens": 78,
+          "reasoning_chars": 0,
+          "tok_s": 9.6
+        }
+      ],
+      "tok_s_mean": 9.59,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:47:22Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:43:56Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:45:26Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        },
+        {
+          "date": "2026-12-08T18:47:22Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 58.5,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "pr-review",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4122.7,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 1673,
+          "completion_tokens": 462,
+          "echo": 0.0,
+          "fails": [
+            "misses the known problem"
+          ],
+          "finish": "stop",
+          "id": "review-wrap",
+          "latency_s": 58.5,
+          "pass": false,
+          "prompt_tok_s": 108.6,
+          "prompt_tokens": 926,
+          "reasoning_chars": 0,
+          "tok_s": 9.23
+        },
+        {
+          "chars": 1958,
+          "completion_tokens": 459,
+          "echo": 0.003,
+          "fails": [],
+          "finish": "stop",
+          "id": "review-stop",
+          "latency_s": 52.0,
+          "pass": true,
+          "prompt_tok_s": 119.5,
+          "prompt_tokens": 476,
+          "reasoning_chars": 0,
+          "tok_s": 9.56
+        }
+      ],
+      "tok_s_mean": 9.39,
+      "verdict": "FAIL"
+    },
+    {
+      "args": [
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "-t",
+        "3",
+        "-ngl",
+        "0",
+        "--reasoning-budget",
+        "0"
+      ],
+      "args_sha256": "dce4006dc1c3a3df6dc8ddaddc9af25b37fa53345e7a200f01c8282de0ff31e2",
+      "client": {},
+      "client_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "commit": "cadd3896bca6",
+      "date": "2026-12-08T18:44:08Z",
+      "history": [
+        {
+          "date": "2026-12-08T18:44:08Z",
+          "suite_version": "3e3aaedf6f53ee1f",
+          "verdict": "FAIL"
+        }
+      ],
+      "host": "box",
+      "latency_s_max": 5.2,
+      "llama_build": "b11944",
+      "model": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "model_sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "prompt_profile": "no-think-lead",
+      "purpose": "triage",
+      "quant": "Q4_K_M",
+      "ram_peak_mib": 4037.2,
+      "scored_by": "1b996479592b",
+      "suite_version": "3e3aaedf6f53ee1f",
+      "tasks": [
+        {
+          "chars": 90,
+          "completion_tokens": 23,
+          "echo": 0.3,
+          "fails": [
+            "class useful-notes, expected hollow"
+          ],
+          "finish": "stop",
+          "id": "triage-hollow",
+          "latency_s": 4.5,
+          "pass": false,
+          "prompt_tok_s": 104.7,
+          "prompt_tokens": 232,
+          "reasoning_chars": 0,
+          "tok_s": 9.75
+        },
+        {
+          "chars": 131,
+          "completion_tokens": 28,
+          "echo": 0.062,
+          "fails": [],
+          "finish": "stop",
+          "id": "triage-real",
+          "latency_s": 5.2,
+          "pass": true,
+          "prompt_tok_s": 123.6,
+          "prompt_tokens": 300,
+          "reasoning_chars": 0,
+          "tok_s": 9.72
+        }
+      ],
+      "tok_s_mean": 9.73,
+      "verdict": "FAIL"
+    }
+  ]
+}

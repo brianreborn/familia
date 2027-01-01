@@ -1,0 +1,990 @@
+{
+ "schema": 2,
+ "id": "LiquidAI--LFM3-1.7B-DFlash2-GGUF--LFM3-1.7B-DFlash2-Q4_K_M",
+ "repo": "LiquidAI/LFM3-1.7B-DFlash2-GGUF",
+ "revision": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+ "file": "LFM3-1.7B-DFlash2-Q4_K_M.gguf",
+ "sha256": "1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204",
+ "bytes": 206208736,
+ "quant": "Q4_K_M",
+ "arch": "dflash",
+ "roles": [
+  "general"
+ ],
+ "license": "lfm1.0 (LICENSE)",
+ "license_source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license",
+ "ctx": 128000,
+ "ctx_source": "GGUF dflash.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "LiquidAI/LFM3-1.7B-DFlash2",
+ "base_revision": "2e5428869729d8afd7824b06d88c531d06593a92",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "Mean accepted tokens per decoding step, by benchmark (batch size 1), greedy and with the model card's sampling (T 0.1",
+   "kind": "benchmark",
+   "mode": null,
+   "params": {
+    "top-k": 50,
+    "repeat-penalty": 1.1
+   },
+   "source": "LiquidAI/LFM3-1.7B-DFlash2 README.md:L118"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L96-97",
+   "file": "README.md",
+   "lines": [
+    96,
+    97
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "llama-quantize --tensor-type selector_predecessor=q8_0 --tensor-type selector_successor=q8_0 \\\n    LFM3-1.7B-DFlash2-BF16.gguf LFM3-1.7B-DFlash2-Q4_0.gguf Q4_0",
+   "doc": "card",
+   "doc_sha": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+   "scope": "model"
+  },
+  {
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109-112",
+   "file": "README.md",
+   "lines": [
+    109,
+    112
+   ],
+   "lang": "bash",
+   "tool": "llama.cpp",
+   "kind": "command",
+   "text": "llama-server -m LFM3-1.7B-QAD-Q4_0.gguf \\\n  -md LFM3-1.7B-DFlash2-BF16.gguf \\\n  --spec-type draft-dflash2 --spec-draft-n-max 15 \\\n  -fa on --jinja",
+   "llama": [
+    {
+     "tool": "llama-server",
+     "raw": "llama-server -m LFM3-1.7B-QAD-Q4_0.gguf    -md LFM3-1.7B-DFlash2-BF16.gguf    --spec-type draft-dflash2 --spec-draft-n-max 15    -fa on --jinja",
+     "flags": [
+      {
+       "flag": "-m",
+       "canonical": "--model",
+       "value": "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-md",
+       "canonical": "--spec-draft-model",
+       "value": "LFM3-1.7B-DFlash2-BF16.gguf",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-type",
+       "canonical": "--spec-type",
+       "value": "draft-dflash2",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--spec-draft-n-max",
+       "canonical": "--spec-draft-n-max",
+       "value": "15",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "-fa",
+       "canonical": "--flash-attn",
+       "value": "on",
+       "known": true,
+       "note": null
+      },
+      {
+       "flag": "--jinja",
+       "canonical": "--jinja",
+       "value": null,
+       "known": true,
+       "note": null
+      }
+     ],
+     "positional": [],
+     "env": null
+    }
+   ],
+   "doc": "card",
+   "doc_sha": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+   "scope": "model"
+  },
+  {
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L128-129",
+   "file": "README.md",
+   "lines": [
+    128,
+    129
+   ],
+   "lang": "bash",
+   "tool": "python",
+   "kind": "code",
+   "text": "git apply llama-cpp-lfm3-dflash2.patch\npython convert_hf_to_gguf.py LFM3-1.7B-DFlash2 --target-model-dir LFM3-1.7B --outtype bf16 --outfile LFM3-1.7B-DFlash2-BF16.gguf",
+   "doc": "card",
+   "doc_sha": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+   "scope": "model"
+  },
+  {
+   "source": "LiquidAI/LFM3-1.7B-DFlash2 README.md:L282-285",
+   "file": "README.md",
+   "lines": [
+    282,
+    285
+   ],
+   "lang": "bash",
+   "tool": "git",
+   "kind": "command",
+   "text": "git clone https://github.com/Liquid4All/lfm3-metal.git\ncd lfm3-metal\nmake\nuv run chat.py",
+   "doc": "base-card",
+   "doc_sha": "2e5428869729d8afd7824b06d88c531d06593a92",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/Liquid4All/lfm3-metal README.md:L18-20",
+   "file": "README.md",
+   "lines": [
+    18,
+    20
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "make\nuv run chat.py            # LFM3-1.7B\nuv run chat.py --vision   # LFM3-VL-2B; /image PATH attaches a picture",
+   "doc": "github",
+   "doc_sha": "18ba8fc8eec73050854254702af37084de235d28",
+   "scope": "model"
+  }
+ ],
+ "card_notes": null,
+ "chat_template": {
+  "gguf_sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+  "gguf_chars": 12129,
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token_id": 124900,
+  "eos_token_id_source": "GGUF"
+ },
+ "rope": {
+  "rope.freq_base": 1000000.0
+ },
+ "aux": [
+  {
+   "kind": "draft",
+   "ref": "LFM3-1.7B-DFlash2-BF16.gguf",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109"
+  }
+ ],
+ "gguf": {
+  "general.architecture": "dflash",
+  "general.name": "LFM3 1.7B DFlash2 5L B16 Draft15 FullMix Scratch Ep13",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "LiquidAI--LFM3-1.7B-DFlash2-GGUF/d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+  "fetched_bytes": 29200,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "LiquidAI--LFM3-1.7B-DFlash2/2e5428869729d8afd7824b06d88c531d06593a92",
+  "fetched_bytes": 36300,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 1777,
+   "sha256": null,
+   "blob": "70abcb475ddffc459a3920b5aa45f4dd871adaa9",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "LFM3-1.7B-DFlash2-BF16.gguf": {
+   "size": 686045568,
+   "sha256": "e12ed5dd2ac160f7f9f047f65d076e075648576add63d5a24a3d5ad7c5d031e8",
+   "blob": "95411dcb24ac62ecf6a3ed5e8eaa77b9ee0f8aa5",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (686 MB)"
+  },
+  "LFM3-1.7B-DFlash2-Q4_0.gguf": {
+   "size": 231948000,
+   "sha256": "21f902addbb3c402f022a63fc2b06f94393eccc091de3c9da7f61451ddd63707",
+   "blob": "fa1b93ac7e7c401aa76f896c30ba2cfe8f6e617c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (231 MB)"
+  },
+  "LFM3-1.7B-DFlash2-Q4_K_M.gguf": {
+   "size": 206208736,
+   "sha256": "1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204",
+   "blob": "6729bdf0eecd8d72123c30fcd2d48e7dbf057da8",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (206 MB)"
+  },
+  "LFM3-1.7B-DFlash2-Q8_0.gguf": {
+   "size": 368525024,
+   "sha256": "0de5d36399e7d6a81f7c3329a211b6ff2164adb42638ec32d9c4f87947b505c0",
+   "blob": "58d9ef310dba11d7b8588d52f2c47348b8e8af33",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (368 MB)"
+  },
+  "LICENSE": {
+   "size": 10574,
+   "sha256": null,
+   "blob": "25e731c697c4fe4c52ee654cedf7106a827748d2",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 11200,
+   "sha256": null,
+   "blob": "f3fcce2054d18939871fad48171b7bc9b75102d1",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "llama-cpp-lfm3-dflash2.patch": {
+   "size": 5649,
+   "sha256": null,
+   "blob": "d0026cc753b75b52472c6bba71e0e8d2b7788afe",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1519,
+   "sha256": null,
+   "blob": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "LICENSE": {
+   "size": 10574,
+   "sha256": null,
+   "blob": "25e731c697c4fe4c52ee654cedf7106a827748d2",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 22390,
+   "sha256": null,
+   "blob": "626d960bb9fe4ebc1d048a8c7e411c333c3d5596",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 1367,
+   "sha256": null,
+   "blob": "26de73e50701315f91a0be4773959ff5898fc42b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model.safetensors": {
+   "size": 677604368,
+   "sha256": "1270d95484a5bdc4c241007403c93e801882736e82ac27c4048f21749aea2ce8",
+   "blob": "15bf1d50a0b070c7f35742bb37bd720e2517a0a5",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (677 MB)"
+  },
+  "native_model_config.json": {
+   "size": 450,
+   "sha256": null,
+   "blob": "95e16479849651917bcf9fb5504535bc319dcb23",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "add-model.sh --fetch"
+ ],
+ "match": null,
+ "local_check": {
+  "host": "angel",
+  "sha256_ok": true,
+  "checked": "2026-12-22"
+ },
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-12-22",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "dflash",
+  "general.type": "model",
+  "general.name": "LFM3 1.7B DFlash2 5L B16 Draft15 FullMix Scratch Ep13",
+  "general.finetune": "1.7b-DFlash2-5L-b16-draft15-FullMix-Scratch-ep13",
+  "general.basename": "LFM3",
+  "general.size_label": "339M",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "LFM3 1.7B",
+  "general.base_model.0.organization": "AtomicChat",
+  "general.base_model.0.repo_url": "https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF",
+  "general.tags": [
+   "dflash2",
+   "speculative-decoding",
+   "lfm3"
+  ],
+  "dflash.block_count": 5,
+  "dflash.context_length": 128000,
+  "dflash.embedding_length": 2048,
+  "dflash.feed_forward_length": 6144,
+  "dflash.attention.head_count": 16,
+  "dflash.attention.head_count_kv": 4,
+  "dflash.rope.freq_base": 1000000.0,
+  "dflash.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "dflash.attention.key_length": 128,
+  "dflash.attention.value_length": 128,
+  "dflash.block_size": 16,
+  "dflash.conv_kernel_size": 2,
+  "dflash.conv_group_size": 16,
+  "dflash.selector_rank": 256,
+  "dflash.selector_top_k": 16,
+  "dflash.target_layers": {
+   "array_len": 5
+  },
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "lfm2",
+  "tokenizer.ggml.tokens": {
+   "array_len": 128000
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 128000
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 293320
+  },
+  "tokenizer.ggml.bos_token_id": 124894,
+  "tokenizer.ggml.eos_token_id": 124900,
+  "tokenizer.ggml.padding_token_id": 124893,
+  "tokenizer.ggml.add_bos_token": false,
+  "tokenizer.ggml.add_eos_token": false,
+  "tokenizer.chat_template": {
+   "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+   "chars": 12129
+  },
+  "tokenizer.ggml.mask_token_id": 124893,
+  "general.quantization_version": 2,
+  "general.file_type": 15,
+  "_gguf_version": 3,
+  "_n_tensors": 81
+ },
+ "base_chain": [
+  {
+   "repo": "LiquidAI/LFM3-1.7B-DFlash2",
+   "api_id": "LiquidAI/LFM3-1.7B-DFlash2",
+   "revision": "2e5428869729d8afd7824b06d88c531d06593a92",
+   "via": "card base_model",
+   "card_data": {
+    "license": "other",
+    "license_name": "lfm1.0",
+    "license_link": "LICENSE",
+    "base_model": "LiquidAI/LFM3-1.7B",
+    "pipeline_tag": "text-generation"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 338797824
+    },
+    "total": 338797824,
+    "totalFileSize": 677604368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "LiquidAI/LFM3-1.7B",
+   "api_id": "LiquidAI/LFM3-1.7B",
+   "revision": "f72dfe953f534820b0cbbbff63b003fd2d43ced5",
+   "via": "LiquidAI/LFM3-1.7B-DFlash2 card base_model",
+   "card_data": {
+    "license": "other",
+    "license_name": "lfm1.0",
+    "license_link": "LICENSE",
+    "language": [
+     "en",
+     "ar",
+     "zh",
+     "fr",
+     "de",
+     "it",
+     "ja",
+     "ko",
+     "pt",
+     "es",
+     "vi",
+     "th",
+     "id",
+     "hi",
+     "ru",
+     "pl"
+    ],
+    "base_model": "LiquidAI/LFM3-1.7B-Base",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1728801536
+    },
+    "total": 1728801536,
+    "totalFileSize": 3457635448
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "LiquidAI/LFM3-1.7B-Base",
+   "api_id": "LiquidAI/LFM3-1.7B-Base",
+   "revision": "9078183e52eccec520d59cbd482ab1562709634e",
+   "via": "LiquidAI/LFM3-1.7B card base_model",
+   "card_data": {
+    "license": "other",
+    "license_name": "lfm1.0",
+    "license_link": "LICENSE",
+    "language": [
+     "en",
+     "ar",
+     "zh",
+     "fr",
+     "de",
+     "it",
+     "ja",
+     "ko",
+     "pt",
+     "es",
+     "vi",
+     "th",
+     "id",
+     "hi",
+     "ru",
+     "pl"
+    ],
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 1728801536
+    },
+    "total": 1728801536,
+    "totalFileSize": 3457635448
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": [
+  {
+   "repo": "Liquid4All/lfm3-metal",
+   "resolved": "Liquid4All/lfm3-metal",
+   "sha": "18ba8fc8eec73050854254702af37084de235d28",
+   "renamed": null,
+   "description": "LFM3 inference for Apple silicon: a Metal engine with DFlash2 speculative decoding",
+   "license_spdx": null,
+   "files": {
+    "readme": {
+     "path": "README.md",
+     "sha256": "1e7df23723d5f9bbf9740a0324dd74bd9b5b48b47daac38edcf00b7940f6593e",
+     "bytes": 2494
+    }
+   },
+   "extra": null,
+   "snapshot": "github/Liquid4All--lfm3-metal/18ba8fc8eec73050854254702af37084de235d28"
+  }
+ ],
+ "github_dropped": [
+  {
+   "repo": "ggml-org/llama.cpp",
+   "why": "inference/training tool repo"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "LiquidAI/LFM3-1.7B-DFlash2-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "LFM3-1.7B-DFlash2-Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 206208736,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "1cc8d1243dbf03d7c3e11e29293f809db664dc3f54724a3561e2c30373569204",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "other",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license",
+   "values": [
+    {
+     "value": "other",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license"
+    },
+    {
+     "value": "other",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 card license"
+    },
+    {
+     "value": "other",
+     "source": "LiquidAI/LFM3-1.7B card license"
+    },
+    {
+     "value": "other",
+     "source": "LiquidAI/LFM3-1.7B-Base card license"
+    }
+   ]
+  },
+  "license_name": {
+   "effective": "lfm1.0",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license_name",
+   "values": [
+    {
+     "value": "lfm1.0",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license_name"
+    },
+    {
+     "value": "lfm1.0",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 card license_name"
+    },
+    {
+     "value": "lfm1.0",
+     "source": "LiquidAI/LFM3-1.7B card license_name"
+    },
+    {
+     "value": "lfm1.0",
+     "source": "LiquidAI/LFM3-1.7B-Base card license_name"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "LICENSE",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license_link",
+   "values": [
+    {
+     "value": "LICENSE",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license_link"
+    },
+    {
+     "value": "LICENSE",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 card license_link"
+    },
+    {
+     "value": "LICENSE",
+     "source": "LiquidAI/LFM3-1.7B card license_link"
+    },
+    {
+     "value": "LICENSE",
+     "source": "LiquidAI/LFM3-1.7B-Base card license_link"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "LiquidAI/LFM3-1.7B-DFlash2-GGUF@d061c25fbbc1/LICENSE",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF repo file",
+   "values": [
+    {
+     "value": "LiquidAI/LFM3-1.7B-DFlash2-GGUF@d061c25fbbc1/LICENSE",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF repo file"
+    },
+    {
+     "value": "LiquidAI/LFM3-1.7B-DFlash2@2e5428869729/LICENSE",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 repo file"
+    },
+    {
+     "value": "LiquidAI/LFM3-1.7B@f72dfe953f53/LICENSE",
+     "source": "LiquidAI/LFM3-1.7B repo file"
+    },
+    {
+     "value": "LiquidAI/LFM3-1.7B-Base@9078183e52ec/LICENSE",
+     "source": "LiquidAI/LFM3-1.7B-Base repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "LiquidAI/LFM3-1.7B-DFlash2",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "LiquidAI/LFM3-1.7B-DFlash2",
+     "source": "card base_model"
+    },
+    {
+     "value": "LiquidAI/LFM3-1.7B",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 card base_model"
+    },
+    {
+     "value": "LiquidAI/LFM3-1.7B-Base",
+     "source": "LiquidAI/LFM3-1.7B card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "LFM3 1.7B",
+    "organization": "LiquidAI",
+    "repo_url": "https://huggingface.co/LiquidAI/LFM3-1.7B"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "dflash",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "dflash",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "dflash",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "DFlash2DraftLfm3"
+   ],
+   "source": "LiquidAI/LFM3-1.7B-DFlash2 config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "lfm3_dflash2_draft",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2 config.json model_type"
+  },
+  "parameters": {
+   "effective": 338797824,
+   "source": "HF API gguf.total (LiquidAI/LFM3-1.7B-DFlash2-GGUF)",
+   "values": [
+    {
+     "value": 338797824,
+     "source": "HF API gguf.total (LiquidAI/LFM3-1.7B-DFlash2-GGUF)"
+    },
+    {
+     "value": 338797824,
+     "source": "HF API safetensors.total (LiquidAI/LFM3-1.7B-DFlash2)"
+    },
+    {
+     "value": 1728801536,
+     "source": "HF API safetensors.total (LiquidAI/LFM3-1.7B)"
+    },
+    {
+     "value": 1728801536,
+     "source": "HF API safetensors.total (LiquidAI/LFM3-1.7B-Base)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "339M",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 128000,
+   "source": "LiquidAI/LFM3-1.7B-DFlash2 config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 128000,
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 config.json max_position_embeddings"
+    },
+    {
+     "value": 128000,
+     "source": "GGUF dflash.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "LiquidAI/LFM3-1.7B-DFlash2 HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "LiquidAI/LFM3-1.7B HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "LiquidAI/LFM3-1.7B-Base HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en",
+    "ar",
+    "zh",
+    "fr",
+    "de",
+    "it",
+    "ja",
+    "ko",
+    "pt",
+    "es",
+    "vi",
+    "th",
+    "id",
+    "hi",
+    "ru",
+    "pl"
+   ],
+   "source": "LiquidAI/LFM3-1.7B card language",
+   "values": [
+    {
+     "value": [
+      "en",
+      "ar",
+      "zh",
+      "fr",
+      "de",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "es",
+      "vi",
+      "th",
+      "id",
+      "hi",
+      "ru",
+      "pl"
+     ],
+     "source": "LiquidAI/LFM3-1.7B card language"
+    },
+    {
+     "value": [
+      "en",
+      "ar",
+      "zh",
+      "fr",
+      "de",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "es",
+      "vi",
+      "th",
+      "id",
+      "hi",
+      "ru",
+      "pl"
+     ],
+     "source": "LiquidAI/LFM3-1.7B-Base card language"
+    }
+   ]
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 128000,
+  "native_ctx_source": "LiquidAI/LFM3-1.7B-DFlash2 config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (f45005c50cd2)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation",
+    "also": [
+     "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109-112"
+    ]
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-model",
+    "value": "LFM3-1.7B-DFlash2-BF16.gguf",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109-112",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-type",
+    "value": "draft-dflash2",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109-112",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--spec-draft-n-max",
+    "value": "15",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109-112",
+    "why_required": "performance / tool option in the card's command"
+   },
+   {
+    "class": "OPTIONAL",
+    "flag": "--flash-attn",
+    "value": "on",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF README.md:L109-112",
+    "why_required": "performance / tool option in the card's command"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 128000,
+ "native_ctx_source": "LiquidAI/LFM3-1.7B-DFlash2 config.json max_position_embeddings",
+ "license_info": {
+  "id": "lfm1.0",
+  "id_source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card front matter license_name",
+  "name": "lfm1.0",
+  "summary": "lfm1.0 (LICENSE)",
+  "summary_source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license",
+  "link": "https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF/blob/d061c25fbbc1c516a1e0ff077e0195bf860d2277/LICENSE",
+  "link_source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license_link",
+  "texts": [
+   {
+    "file": "LiquidAI/LFM3-1.7B-DFlash2-GGUF@d061c25fbbc1/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/LiquidAI--LFM3-1.7B-DFlash2-GGUF/d061c25fbbc1c516a1e0ff077e0195bf860d2277/LICENSE",
+    "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF/blob/d061c25fbbc1c516a1e0ff077e0195bf860d2277/LICENSE",
+    "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c",
+    "bytes": 10574,
+    "what": "model"
+   },
+   {
+    "file": "LiquidAI/LFM3-1.7B-DFlash2@2e5428869729/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/LiquidAI--LFM3-1.7B-DFlash2/2e5428869729d8afd7824b06d88c531d06593a92/LICENSE",
+    "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2/blob/2e5428869729d8afd7824b06d88c531d06593a92/LICENSE",
+    "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c",
+    "bytes": 10574,
+    "what": "model"
+   }
+  ],
+  "obligations": [
+   {
+    "quote": "\"Commercial Use\" shall mean any use of the Work for direct or indirect commercial advantage or monetary compensation.",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L27"
+   },
+   {
+    "quote": "\"Non-Commercial or Research Purposes\" shall mean purposes that do not involve any use of the Work or a Derivative Work for Commercial Use.",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L31"
+   },
+   {
+    "quote": "2. Grant of Copyright License. Subject to the terms and conditions of this License, including the Commercial Use limitation set forth in Section 5, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepar...",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L35"
+   },
+   {
+    "quote": "3. Grant of Patent License. Subject to the terms and conditions of this License, including the Commercial Use limitation set forth in Section 5, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent...",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L37"
+   },
+   {
+    "quote": "(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L41"
+   },
+   {
+    "quote": "(b) You must cause any modified files to carry prominent notices stating that You changed the files; and",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L43"
+   },
+   {
+    "quote": "(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L45"
+   },
+   {
+    "quote": "(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at l...",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF LICENSE:L47"
+   },
+   {
+    "quote": "\"Commercial Use\" shall mean any use of the Work for direct or indirect commercial advantage or monetary compensation.",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L27"
+   },
+   {
+    "quote": "\"Non-Commercial or Research Purposes\" shall mean purposes that do not involve any use of the Work or a Derivative Work for Commercial Use.",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L31"
+   },
+   {
+    "quote": "2. Grant of Copyright License. Subject to the terms and conditions of this License, including the Commercial Use limitation set forth in Section 5, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepar...",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L35"
+   },
+   {
+    "quote": "3. Grant of Patent License. Subject to the terms and conditions of this License, including the Commercial Use limitation set forth in Section 5, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent...",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L37"
+   },
+   {
+    "quote": "(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L41"
+   },
+   {
+    "quote": "(b) You must cause any modified files to carry prominent notices stating that You changed the files; and",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L43"
+   },
+   {
+    "quote": "(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L45"
+   },
+   {
+    "quote": "(d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at l...",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 LICENSE:L47"
+   }
+  ],
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "other",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2-GGUF card license"
+   },
+   {
+    "value": "other",
+    "source": "LiquidAI/LFM3-1.7B-DFlash2 card license"
+   },
+   {
+    "value": "other",
+    "source": "LiquidAI/LFM3-1.7B card license"
+   },
+   {
+    "value": "other",
+    "source": "LiquidAI/LFM3-1.7B-Base card license"
+   }
+  ]
+ }
+}

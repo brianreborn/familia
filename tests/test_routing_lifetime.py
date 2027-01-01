@@ -28,7 +28,7 @@ def tree(tmp_path):
     t = tmp_path / "repo"; (t / "scripts").mkdir(parents=True); (t / "lib").mkdir()
     shutil.copy(os.path.join(ROOT, "scripts", "serve.sh"), t / "scripts" / "serve.sh")
     shutil.copy(os.path.join(ROOT, "lib", "msg.mk"), t / "lib" / "msg.mk")
-    for _n in ("bind_auth_guard.py", "familia_auth.py"):
+    for _n in ("bind_auth_guard.py", "familia_auth.py", "serve_argv.py"):
         shutil.copy(os.path.join(ROOT, "scripts", _n), t / "scripts" / _n)
     kf = tmp_path / "api-keys"; kf.write_text("k" * 32); kf.chmod(0o600)
     srv = tmp_path / "bin" / "llama-server"; srv.parent.mkdir(); srv.write_text(FAKE_SERVER); srv.chmod(0o755)

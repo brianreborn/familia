@@ -1,0 +1,321 @@
+{
+ "_id": "6adbd32e8a9fcd3cba5db0ff",
+ "author": "LiquidAI",
+ "cardData": {
+  "base_model": "LiquidAI/LFM3-1.7B-Base",
+  "language": [
+   "en",
+   "ar",
+   "zh",
+   "fr",
+   "de",
+   "it",
+   "ja",
+   "ko",
+   "pt",
+   "es",
+   "vi",
+   "th",
+   "id",
+   "hi",
+   "ru",
+   "pl"
+  ],
+  "library_name": "transformers",
+  "license": "other",
+  "license_link": "LICENSE",
+  "license_name": "lfm1.0",
+  "pipeline_tag": "text-generation",
+  "tags": [
+   "liquid",
+   "lfm3",
+   "edge",
+   "conversational",
+   "custom_code"
+  ]
+ },
+ "config": {
+  "architectures": [
+   "Lfm3ForCausalLM"
+  ],
+  "auto_map": {
+   "AutoConfig": "configuration_lfm3.Lfm3Config",
+   "AutoModel": "modeling_lfm3.Lfm3Model",
+   "AutoModelForCausalLM": "modeling_lfm3.Lfm3ForCausalLM"
+  },
+  "chat_template_jinja": "{{- bos_token -}}\n{%- set preserve_thinking = preserve_thinking | default(false) -%}\n{%- set enable_thinking = enable_thinking | default(true) -%}\n\n{%- macro render_value(v) -%}\n    {%- if v is string -%}\n        {{- v -}}\n    {%- elif v is boolean -%}\n        {{- \"true\" if v else \"false\" -}}\n    {%- elif v is none -%}\n        {{- \"null\" -}}\n    {%- elif v is mapping or (v is sequence and v is not string) -%}\n        {{- v | tojson -}}\n    {%- else -%}\n        {{- v -}}\n    {%- endif -%}\n{%- endmacro -%}\n\n{%- macro parse_content(content) -%}\n    {%- if content is string -%}\n        {{- content -}}\n    {%- elif content is mapping and content.get(\"type\") == \"image\" -%}\n        {{- \"<|vision_start|><|image|><|vision_end|>\" -}}\n    {%- elif content is mapping and content.get(\"type\") == \"video\" -%}\n        {{- \"<|vision_start|><|video|><|vision_end|>\" -}}\n    {%- elif content is mapping and content.get(\"type\") == \"text\" -%}\n        {{- (content.get(\"text\") or \"\") | string -}}\n    {%- elif content is mapping -%}\n        {{- content | tojson -}}\n    {%- elif content is iterable -%}\n        {%- set _ns = namespace(result=\"\") -%}\n        {%- for item in content -%}\n            {%- if item is string -%}\n                {%- set _ns.result = _ns.result + item -%}\n            {%- elif item is mapping and item.get(\"type\") == \"image\" -%}\n                {%- set _ns.result = _ns.result + \"<|vision_start|><|image|><|vision_end|>\" -%}\n            {%- elif item is mapping and item.get(\"type\") == \"video\" -%}\n                {%- set _ns.result = _ns.result + \"<|vision_start|><|video|><|vision_end|>\" -%}\n            {%- elif item is mapping and item.get(\"type\") == \"text\" -%}\n                {%- set _ns.result = _ns.result + ((item.get(\"text\") or \"\") | string) -%}\n            {%- else -%}\n                {%- set _ns.result = _ns.result + (item | tojson) -%}\n            {%- endif -%}\n        {%- endfor -%}\n        {{- _ns.result -}}\n    {%- elif content is not none -%}\n        {{- content | tojson -}}\n    {%- endif -%}\n{%- endmacro -%}\n\n{%- macro render_tool_calls(tool_calls) -%}\n    {%- for tool_call in tool_calls -%}\n        {%- if not loop.first -%}{{- \"\\n\\n\" -}}{%- endif -%}\n        {%- set func = tool_call[\"function\"] if \"function\" in tool_call else tool_call -%}\n        {%- set func_args = func.get(\"arguments\") -%}\n        {%- if func_args is string and (func_args | trim) not in [\"\", \"{}\", \"null\"] -%}\n            {{- raise_exception(\"Tool call arguments must be a mapping, got a JSON-encoded string: parse arguments with json.loads() before applying the chat template\") -}}\n        {%- endif -%}\n        {{- \"<tool_call>\\n<function=\" + func[\"name\"] + \">\\n\" -}}\n        {%- if func_args is mapping -%}\n            {%- for arg_name, arg_value in func_args.items() -%}\n                {{- \"<parameter=\" + arg_name + \">\\n\" + render_value(arg_value) + \"\\n</parameter>\\n\" -}}\n            {%- endfor -%}\n        {%- endif -%}\n        {{- \"</function>\\n</tool_call>\" -}}\n    {%- endfor -%}\n{%- endmacro -%}\n\n{%- macro tool_to_json(tool) -%}\n    {%- set fn = tool.function if tool.function is defined else tool -%}\n    {%- set ns_t = namespace(first=true) -%}\n    {{- \"{\" -}}\n    {%- for k, v in fn.items() -%}\n        {%- if k != \"defer_loading\" -%}\n            {%- if not ns_t.first -%}{{- \", \" -}}{%- endif -%}\n            {%- set ns_t.first = false -%}\n            {{- k | tojson -}}{{- \": \" -}}{{- v | tojson -}}\n        {%- endif -%}\n    {%- endfor -%}\n    {{- \"}\" -}}\n{%- endmacro -%}\n\n{%- macro is_tool_reference(item) -%}\n    {{- \"1\" if item is mapping and item.get(\"type\") == \"tool_reference\" else \"\" -}}\n{%- endmacro -%}\n\n{%- macro referenced_tool_to_json(name) -%}\n    {%- set _ns = namespace(found=none) -%}\n    {%- for tool in tools or [] -%}\n        {%- set fn = tool.function if tool.function is defined else tool -%}\n        {%- if fn.name == name -%}\n            {%- set _ns.found = fn -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {%- if _ns.found is none -%}\n        {{- raise_exception(\"Tool reference '\" + name | string + \"' not found in available tools. Every tool referenced by a tool_reference must be in `tools` on every request.\") -}}\n    {%- endif -%}\n    {{- tool_to_json(_ns.found) -}}\n{%- endmacro -%}\n\n{%- macro render_tool_response(content) -%}\n    {%- if content is string and \"<tool_response>\" in content -%}\n        {{- content -}}\n    {%- else -%}\n    {{- \"<tool_response>\\n\" -}}\n    {%- if content is string -%}\n        {{- content -}}\n    {%- elif content is mapping -%}\n        {{- parse_content(content) -}}\n    {%- elif content is iterable -%}\n        {%- for item in content -%}\n            {%- if not loop.first -%}{{- \"\\n\" -}}{%- endif -%}\n            {%- if is_tool_reference(item) -%}\n                {%- if loop.first or not is_tool_reference(loop.previtem) -%}\n                    {{- \"<additional_tools>\\n\" -}}\n                {%- endif -%}\n                {{- referenced_tool_to_json(item.name) -}}\n                {%- if loop.last or not is_tool_reference(loop.nextitem) -%}\n                    {{- \"\\n</additional_tools>\" -}}\n                {%- endif -%}\n            {%- elif item is mapping and item.result is defined and item.result is mapping and item.result.tools is defined -%}\n                {{- \"<additional_tools>\\n\" -}}\n                {%- set _tl = item.result.tools -%}\n                {%- if _tl is string -%}\n                    {{- _tl -}}\n                {%- elif _tl is mapping -%}\n                    {{- tool_to_json(_tl) -}}\n                {%- else -%}\n                    {%- for t in _tl -%}\n                        {%- if not loop.first -%}{{- \"\\n\" -}}{%- endif -%}\n                        {{- tool_to_json(t) -}}\n                    {%- endfor -%}\n                {%- endif -%}\n                {{- \"\\n</additional_tools>\" -}}\n            {%- else -%}\n                {{- parse_content(item) -}}\n            {%- endif -%}\n        {%- endfor -%}\n    {%- elif content is not none -%}\n        {{- content | tojson -}}\n    {%- endif -%}\n    {{- \"\\n</tool_response>\" -}}\n    {%- endif -%}\n{%- endmacro -%}\n\n{%- set ns = namespace(system_prompt=\"\", last_user_index=-1) -%}\n{%- if messages and messages[0][\"role\"] == \"system\" -%}\n    {%- if messages[0].get(\"content\") -%}\n        {%- set ns.system_prompt = parse_content(messages[0][\"content\"]) -%}\n    {%- endif -%}\n    {%- set messages = messages[1:] -%}\n{%- endif -%}\n{%- if tools -%}\n    {%- set tools_ns = namespace(lines=[]) -%}\n    {%- for tool in tools -%}\n        {%- set fn = tool.function if tool.function is defined else tool -%}\n        {%- set _dyn = (fn.defer_loading is defined and fn.defer_loading) or (tool.defer_loading is defined and tool.defer_loading) -%}\n        {%- if not _dyn -%}\n            {%- set tools_ns.lines = tools_ns.lines + [tool_to_json(fn)] -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {%- if tools_ns.lines -%}\n        {%- set ns.system_prompt = ns.system_prompt + (\"\\n\\n\" if ns.system_prompt else \"\") + \"<tools>\\n\" + (tools_ns.lines | join(\"\\n\")) + \"\\n</tools>\" -%}\n    {%- endif -%}\n{%- endif -%}\n{%- if ns.system_prompt -%}\n    {{- \"<|im_start|>system\\n\" + ns.system_prompt + \"<|im_end|>\\n\" -}}\n{%- endif -%}\n{%- for message in messages -%}\n    {%- if message[\"role\"] == \"user\" -%}\n        {%- set ns.last_user_index = loop.index0 -%}\n    {%- endif -%}\n{%- endfor -%}\n{%- set carry = namespace(pending=[]) -%}\n{%- for message in messages -%}\n    {%- set _next = messages[loop.index0 + 1] if not loop.last else none -%}\n    {%- set _merge = message.role == \"tool\" and not message.get(\"additional_tools\")\n        and _next is not none and _next.role == \"tool\" and not _next.get(\"additional_tools\")\n        and message.get(\"tool_call_id\") and _next.get(\"tool_call_id\") == message.get(\"tool_call_id\") -%}\n    {%- set _items = [] -%}\n    {%- if message.role == \"tool\" and not message.get(\"additional_tools\") -%}\n        {%- set _c = message.get(\"content\") -%}\n        {%- if _c is string -%}\n            {%- set _items = [{\"type\": \"text\", \"text\": _c}] if _c else [] -%}\n        {%- elif _c is mapping -%}\n            {%- set _items = [_c] -%}\n        {%- elif _c is iterable -%}\n            {%- set _items = _c | list -%}\n        {%- elif _c is not none -%}\n            {%- set _items = [_c] -%}\n        {%- endif -%}\n    {%- endif -%}\n    {%- if _merge -%}\n        {%- set carry.pending = carry.pending + _items -%}\n    {%- else -%}\n    {{- \"<|im_start|>\" + message.role + \"\\n\" -}}\n    {%- if message.role == \"assistant\" -%}\n        {%- generation -%}\n        {%- set thinking = message.thinking if message.thinking is defined else message.reasoning if message.reasoning is defined else message.reasoning_content -%}\n        {%- set keep_thinking = preserve_thinking or loop.index0 > ns.last_user_index -%}\n        {%- if thinking is defined and keep_thinking -%}\n            {{- \"<think>\" + (thinking or \"\") + \"</think>\" -}}\n        {%- elif keep_thinking and \"</think>\" not in (message.get(\"content\") if message.get(\"content\") is string else \"\") -%}\n            {{- \"<think></think>\" -}}\n        {%- endif -%}\n        {%- set _cfm_tag = \"CONTINUE_FINAL_MESSAGE_TAG \" -%}\n        {%- set _has_cfm = false -%}\n        {%- set content = \"\" -%}\n        {%- if message.get(\"content\") -%}\n            {%- set content = parse_content(message.content) -%}\n        {%- endif -%}\n        {%- if not keep_thinking -%}\n            {%- if \"</think>\" in content -%}\n                {%- set content = content.split(\"</think>\")[-1] | trim -%}\n            {%- endif -%}\n            {%- set content = \"<think></think>\" + content -%}\n        {%- endif -%}\n        {%- if content.endswith(_cfm_tag) -%}\n            {%- set _has_cfm = true -%}\n            {%- set _trunc_len = (content | length) - (_cfm_tag | length) -%}\n            {%- set content = content[:_trunc_len] -%}\n        {%- endif -%}\n        {{- content -}}\n        {%- if message.tool_calls -%}\n            {{- render_tool_calls(message.tool_calls) -}}\n        {%- endif -%}\n        {%- if _has_cfm -%}\n            {{- _cfm_tag -}}\n        {%- endif -%}\n        {{- \"<|im_end|>\\n\" -}}\n        {%- endgeneration -%}\n    {%- elif message.role == \"tool\" -%}\n        {%- if message.get(\"additional_tools\") -%}\n            {%- set _at = message[\"additional_tools\"] -%}\n            {%- if _at is mapping or (_at is sequence and _at is not string) -%}\n                {%- set _src = _at -%}\n            {%- else -%}\n                {%- set _src = message.get(\"content\") -%}\n            {%- endif -%}\n            {%- if _src is string and \"<tool_response>\" in _src -%}\n                {{- _src -}}\n            {%- elif _src is string and \"<additional_tools>\" in _src -%}\n                {{- \"<tool_response>\\n\" + _src + \"\\n</tool_response>\" -}}\n            {%- elif _src -%}\n                {{- \"<tool_response>\\n<additional_tools>\\n\" -}}\n                {%- if _src is string -%}\n                    {{- _src -}}\n                {%- elif _src is mapping -%}\n                    {{- tool_to_json(_src) -}}\n                {%- else -%}\n                    {%- for t in _src -%}\n                        {%- if not loop.first -%}{{- \"\\n\" -}}{%- endif -%}\n                        {{- tool_to_json(t) -}}\n                    {%- endfor -%}\n                {%- endif -%}\n                {{- \"\\n</additional_tools>\\n</tool_response>\" -}}\n            {%- endif -%}\n        {%- elif carry.pending -%}\n            {{- render_tool_response(carry.pending + _items) -}}\n            {%- set carry.pending = [] -%}\n        {%- else -%}\n            {{- render_tool_response(\"\" if message.get(\"content\") is none else message.get(\"content\")) -}}\n        {%- endif -%}\n        {{- \"<|im_end|>\\n\" -}}\n    {%- else %}\n        {%- if message.get(\"content\") -%}\n            {{- parse_content(message[\"content\"]) -}}\n        {%- endif -%}\n        {{- \"<|im_end|>\\n\" -}}\n    {%- endif %}\n    {%- endif -%}\n{%- endfor -%}\n{%- if add_generation_prompt -%}\n    {{- \"<|im_start|>assistant\\n\" -}}\n    {%- if enable_thinking -%}\n        {{- \"<think>\" -}}\n    {%- else -%}\n        {{- \"<think></think>\" -}}\n    {%- endif -%}\n{%- endif -%}\n",
+  "model_type": "lfm3",
+  "tokenizer_config": {
+   "bos_token": "<|startoftext|>",
+   "eos_token": "<|im_end|>",
+   "pad_token": "<|pad|>"
+  }
+ },
+ "createdAt": "2026-10-23T21:35:42.000Z",
+ "disabled": false,
+ "downloads": 148857,
+ "gated": false,
+ "id": "LiquidAI/LFM3-1.7B",
+ "lastModified": "2026-12-02T22:33:24.000Z",
+ "library_name": "transformers",
+ "likes": 1420,
+ "model-index": null,
+ "modelId": "LiquidAI/LFM3-1.7B",
+ "pipeline_tag": "text-generation",
+ "private": false,
+ "safetensors": {
+  "parameters": {
+   "BF16": 1728801536
+  },
+  "total": 1728801536
+ },
+ "sha": "f382538cba9c99c6706a608e91c567c7b530b751",
+ "siblings": [
+  {
+   "blobId": "0edd2cd8b3b9dcd54a87adf362d27f24e503273f",
+   "rfilename": ".eval_results/LFM3-1.7B.yaml",
+   "size": 1553
+  },
+  {
+   "blobId": "505fcdb23958a644ebbf05bd51ba3d777223a47c",
+   "rfilename": ".eval_results/ifbench.yaml",
+   "size": 192
+  },
+  {
+   "blobId": "6d2346e3c9f233ca07abefd3530497b08ca878af",
+   "rfilename": ".gitattributes",
+   "size": 1838
+  },
+  {
+   "blobId": "25e731c697c4fe4c52ee654cedf7106a827748d2",
+   "rfilename": "LICENSE",
+   "size": 10574
+  },
+  {
+   "blobId": "81ec9a759b7a986e9a890fd3230d84ffb779fd0d",
+   "rfilename": "README.md",
+   "size": 55262
+  },
+  {
+   "blobId": "3fd70077e11bbb4e247c25b17763fe7ee775d29f",
+   "rfilename": "assets/icons/api.svg",
+   "size": 304
+  },
+  {
+   "blobId": "548b8b833485666cf1a09f8827249c2577ebd8d0",
+   "rfilename": "assets/icons/blog.svg",
+   "size": 329
+  },
+  {
+   "blobId": "32afed245bfeb69f85d8f0e6878a72bc853dbce9",
+   "rfilename": "assets/icons/docs.svg",
+   "size": 347
+  },
+  {
+   "blobId": "a21c7c20aea335301b1cbfdd0eebc234451a5427",
+   "rfilename": "assets/icons/try.svg",
+   "size": 317
+  },
+  {
+   "blobId": "d5253663ae09494833b2e61fd041bc455eb03b82",
+   "lfs": {
+    "pointerSize": 131,
+    "sha256": "ac73ebf33a4ea9aa3191d64f28d10a3ed51531dfa5442390071b876ae1b37ea4",
+    "size": 213860
+   },
+   "rfilename": "assets/lfm3-edge-inference.webp",
+   "size": 213860
+  },
+  {
+   "blobId": "659e2bf2de26130a2d93ef3f329935683916cc0f",
+   "rfilename": "assets/lfm3-gpu-throughput-b300.png",
+   "size": 85302
+  },
+  {
+   "blobId": "4d1ba5945031f92b64ba31cc0fca6765fe5dc604",
+   "rfilename": "assets/lfm3-post-training-recipe.webp",
+   "size": 19342
+  },
+  {
+   "blobId": "c71f9250bca05d41a14ab063ee2b7054c8654cd1",
+   "rfilename": "assets/lfm3-pre-training-recipe.webp",
+   "size": 28860
+  },
+  {
+   "blobId": "6215ed705c92655e6dbf40f955abc1169f3c3516",
+   "rfilename": "assets/liquid-ai-banner.webp",
+   "size": 38172
+  },
+  {
+   "blobId": "d0747b8b5fc99eaecfe02a04eefcff75eb181334",
+   "rfilename": "chat_template.jinja",
+   "size": 12129
+  },
+  {
+   "blobId": "99c878848ecd01f7b599148315c84634b5c5c656",
+   "rfilename": "config.json",
+   "size": 1454
+  },
+  {
+   "blobId": "a3cc0e726e8f4656f8468df5c8445f26e6dc8464",
+   "rfilename": "configuration_lfm3.py",
+   "size": 6113
+  },
+  {
+   "blobId": "828e9a1ac7789d8b38af0dfe573ab6362598745b",
+   "rfilename": "generation_config.json",
+   "size": 328
+  },
+  {
+   "blobId": "a1b67afdb605452f5a99751862863d5460a1fa69",
+   "rfilename": "lfm3_conv.py",
+   "size": 8532
+  },
+  {
+   "blobId": "fe4026d62a6850c14abd481137e151920a37072f",
+   "lfs": {
+    "pointerSize": 135,
+    "sha256": "135922caef64e81e52af88ede8b7c3ddaa9d6da220a9737fb3065275dbfb4330",
+    "size": 3457635448
+   },
+   "rfilename": "model.safetensors",
+   "size": 3457635448
+  },
+  {
+   "blobId": "0ccffc7ed179c2e3aaa19ab93bba735abb1d124d",
+   "rfilename": "modeling_lfm3.py",
+   "size": 42359
+  },
+  {
+   "blobId": "5d871daaacbf26aaa9cb47c2935f30e797ee35a7",
+   "rfilename": "special_tokens_map.json",
+   "size": 92
+  },
+  {
+   "blobId": "6378e4e44d17d17b8acfd77923e66aef8c495234",
+   "lfs": {
+    "pointerSize": 133,
+    "sha256": "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701",
+    "size": 17908635
+   },
+   "rfilename": "tokenizer.json",
+   "size": 17908635
+  },
+  {
+   "blobId": "562b1ed0762f36c964646b8737081ced6af40754",
+   "rfilename": "tokenizer_config.json",
+   "size": 1545
+  }
+ ],
+ "spaces": [
+  "trl-lib/trl-recipes",
+  "townbox/ava",
+  "fastgpu/vram-and-gpu-cost-calculator",
+  "ginigen-ai/edge-ai-news",
+  "fusorlabs/voice-call-wasm",
+  "apathy-exe/LFM3-1.7B",
+  "burtenshaw/harness-adapters-for-all-figures",
+  "FlameF0X/SLM-Playground",
+  "fusorlabs/liquidai-lmf3-wasm",
+  "skylei/SituationDJ",
+  "akhaliq/lfm3-studio",
+  "siyah1/talking-3d-avatar",
+  "josgrevar/grok-bot-room",
+  "tanishqsharmaai/Ava",
+  "violita777/ava",
+  "kshitijthakkar/LiquidChat",
+  "bowtiedrahman/lfm3-abliterated-demo",
+  "jcrabapples/LFM3-Agent-Workbench",
+  "barisuke/lfm3-1.7b-playground",
+  "bh-ab/Deepmind",
+  "Aptheos/browser-control-demo",
+  "Aptheos/browser-control-live",
+  "falconNGCO/my-lfm3-assistant",
+  "hxrikp/lfm3-weight-space-repair",
+  "Mayhemmusicals/prismlab-ai-playground",
+  "violita777/liquidai-lmf3-wasm",
+  "hsinjululu/ava",
+  "Shanny1126/ava01",
+  "sony3021919/ava01",
+  "Mnemosyne-OS/mnemosyne-avatar",
+  "DoDChristopher/lfm3-1.7b-chat",
+  "subhajit9434/llm",
+  "SamJoshua/agent-harness-checks",
+  "Wodocjxj/ava",
+  "Rights4AI/ava",
+  "FreddyQQQ/avaremix",
+  "l0d0v1c/LFM3-1.7B",
+  "vramradar/llm-vram-gpu-price-sizer",
+  "IFMedTechdemo/ava",
+  "LEEsufegyw3w8/ava",
+  "SadikNawazAI/ava",
+  "Nareshkumar04/ava",
+  "addlabsviral/ava",
+  "RobinsAIWorld/natally-lfm3-omni-webgpu",
+  "ijohn07/ava",
+  "mn1236677/d",
+  "atakan1980/ava",
+  "sammiwen/talking-3d-avatar",
+  "QUT-GenAILab/chain-of-thought",
+  "Aswah-016/basic-agent-evaluation",
+  "Rafia12/Unit4",
+  "Fatim123/fatim-agent",
+  "SamJoshua/agent-security-bench",
+  "mancave1productionz/ava",
+  "Teologia/enquiridion-taller",
+  "ZuhalSicim/tunnel-taught-designer-demo"
+ ],
+ "tags": [
+  "transformers",
+  "safetensors",
+  "lfm3",
+  "text-generation",
+  "liquid",
+  "edge",
+  "conversational",
+  "custom_code",
+  "en",
+  "ar",
+  "zh",
+  "fr",
+  "de",
+  "it",
+  "ja",
+  "ko",
+  "pt",
+  "es",
+  "vi",
+  "th",
+  "id",
+  "hi",
+  "ru",
+  "pl",
+  "arxiv:2612.00514",
+  "base_model:LiquidAI/LFM3-1.7B-Base",
+  "base_model:finetune:LiquidAI/LFM3-1.7B-Base",
+  "license:other",
+  "eval-results",
+  "endpoints_compatible",
+  "region:us"
+ ],
+ "transformersInfo": {
+  "auto_model": "AutoModelForCausalLM",
+  "pipeline_tag": "text-generation",
+  "processor": "AutoTokenizer"
+ },
+ "usedStorage": 3475757943,
+ "widgetData": [
+  {
+   "text": "Hi, what can you help me with?"
+  },
+  {
+   "text": "What is 84 * 3 / 2?"
+  },
+  {
+   "text": "Tell me an interesting fact about the universe!"
+  },
+  {
+   "text": "Explain quantum computing in simple terms."
+  }
+ ]
+}

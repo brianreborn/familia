@@ -1,0 +1,988 @@
+{
+ "schema": 2,
+ "id": "DavidAU--OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf--OpenAI-20B-NEO-CODEPlus-Uncensored-IQ4_NL",
+ "repo": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf",
+ "revision": "9cd2b1754921f0b55bb23bde7c5dbc7f7b861c70",
+ "file": "OpenAI-20B-NEO-CODEPlus-Uncensored-IQ4_NL.gguf",
+ "sha256": "c5039c77237abca7c93da866e12f72d63ea8537cc27b5622767ac78aba46d858",
+ "bytes": 11815760864,
+ "quant": "IQ4_NL",
+ "arch": "gpt-oss",
+ "roles": [
+  "coder"
+ ],
+ "license": "apache-2.0",
+ "license_source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card license",
+ "ctx": 131072,
+ "ctx_source": "GGUF gpt-oss.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "p-e-w/gpt-oss-20b-heretic",
+ "base_revision": "40a07b3c6d681a949db1ace3185050b5a0893093",
+ "card_defaults": {
+  "top-k": 40,
+  "min-p": 0.05
+ },
+ "card_defaults_source": {
+  "top-k": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L185",
+  "min-p": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L185"
+ },
+ "card_default_set": "Rep pen 1.1",
+ "card_defaults_how": "the card's only recommended set",
+ "card_sampling_modes": {
+  "Rep pen 1.1": {
+   "top-k": 40,
+   "min-p": 0.05
+  }
+ },
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": [
+  {
+   "label": "However, sometimes",
+   "kind": "mention",
+   "mode": null,
+   "params": {
+    "temp": 1
+   },
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L176"
+  },
+  {
+   "label": "Context: 8k min",
+   "kind": "mention",
+   "mode": null,
+   "params": {
+    "temp": 1
+   },
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L184"
+  },
+  {
+   "label": "Rep pen 1.1",
+   "kind": "recommended",
+   "mode": null,
+   "params": {
+    "top-k": 40,
+    "min-p": 0.05
+   },
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L185"
+  }
+ ],
+ "card_commands": [
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L83-83",
+   "file": "README.md",
+   "lines": [
+    83,
+    83
+   ],
+   "lang": null,
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U transformers kernels torch ",
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "model"
+  },
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L89-109",
+   "file": "README.md",
+   "lines": [
+    89,
+    109
+   ],
+   "lang": "py",
+   "tool": "transformers",
+   "kind": "code",
+   "text": "from transformers import pipeline\nimport torch\n\nmodel_id = \"openai/gpt-oss-20b\"\n\npipe = pipeline(\n    \"text-generation\",\n    model=model_id,\n    torch_dtype=\"auto\",\n    device_map=\"auto\",\n)\n\nmessages = [\n    {\"role\": \"user\", \"content\": \"Explain quantum mechanics clearly and concisely.\"},\n]\n\noutputs = pipe(\n    messages,\n    max_new_tokens=256,\n)\nprint(outputs[0][\"generated_text\"][-1])",
+   "translation": {
+    "translated": true,
+    "params": [
+     {
+      "flag": "-n",
+      "value": "256",
+      "from": "max_new_tokens: 256"
+     }
+    ],
+    "untranslatable": null
+   },
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "family: openai/gpt-oss-20b"
+  },
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L115-116",
+   "file": "README.md",
+   "lines": [
+    115,
+    116
+   ],
+   "lang": null,
+   "tool": "transformers-serve",
+   "kind": "command",
+   "text": "transformers serve\ntransformers chat localhost:8000 --model-name-or-path openai/gpt-oss-20b",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--model-name-or-path openai/gpt-oss-20b",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "model"
+  },
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L126-131",
+   "file": "README.md",
+   "lines": [
+    126,
+    131
+   ],
+   "lang": "bash",
+   "tool": "vllm",
+   "kind": "command",
+   "text": "uv pip install --pre vllm==0.10.1+gptoss \\\n    --extra-index-url https://wheels.vllm.ai/gpt-oss/ \\\n    --extra-index-url https://download.pytorch.org/whl/nightly/cu128 \\\n    --index-strategy unsafe-best-match\n\nvllm serve openai/gpt-oss-20b",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "--pre vllm==0.10.1+gptoss",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--extra-index-url https://wheels.vllm.ai/gpt-oss/",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--extra-index-url https://download.pytorch.org/whl/nightly/cu128",
+      "why": "no llama.cpp mapping known"
+     },
+     {
+      "arg": "--index-strategy unsafe-best-match",
+      "why": "no llama.cpp mapping known"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "family: openai/gpt-oss-20b"
+  },
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L145-147",
+   "file": "README.md",
+   "lines": [
+    145,
+    147
+   ],
+   "lang": "bash",
+   "tool": "ollama",
+   "kind": "command",
+   "text": "# gpt-oss-20b\nollama pull gpt-oss:20b\nollama run gpt-oss:20b",
+   "translation": {
+    "translated": true,
+    "params": [],
+    "untranslatable": [
+     {
+      "arg": "ollama run gpt-oss:20b",
+      "why": "Ollama pulls and runs the model with its own defaults; no flags to translate"
+     }
+    ]
+   },
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "model"
+  },
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L157-158",
+   "file": "README.md",
+   "lines": [
+    157,
+    158
+   ],
+   "lang": "bash",
+   "tool": "shell",
+   "kind": "command",
+   "text": "# gpt-oss-20b\nlms get openai/gpt-oss-20b",
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "model"
+  },
+  {
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L170-173",
+   "file": "README.md",
+   "lines": [
+    170,
+    173
+   ],
+   "lang": "shell",
+   "tool": "hf-download",
+   "kind": "command",
+   "text": "# gpt-oss-20b\nhuggingface-cli download openai/gpt-oss-20b --include \"original/*\" --local-dir gpt-oss-20b/\npip install gpt-oss\npython -m gpt_oss.chat model/",
+   "doc": "base-card",
+   "doc_sha": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/p-e-w/heretic README.md:L83-84",
+   "file": "README.md",
+   "lines": [
+    83,
+    84
+   ],
+   "lang": "sh",
+   "tool": "pip",
+   "kind": "command",
+   "text": "pip install -U heretic-llm\nheretic Qwen/Qwen3-4B-Instruct-2507",
+   "doc": "github",
+   "doc_sha": "cd315cbceb0232755a1e4402ac42a5ffb10398e1",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/p-e-w/heretic README.md:L197-197",
+   "file": "README.md",
+   "lines": [
+    197,
+    197
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "heretic --reproduce path/to/reproduce.json",
+   "doc": "github",
+   "doc_sha": "cd315cbceb0232755a1e4402ac42a5ffb10398e1",
+   "scope": "model"
+  },
+  {
+   "source": "github.com/p-e-w/heretic README.md:L220-220",
+   "file": "README.md",
+   "lines": [
+    220,
+    220
+   ],
+   "lang": "sh",
+   "tool": "shell",
+   "kind": "command",
+   "text": "heretic --collect-reproducibles path/to/target/folder/",
+   "doc": "github",
+   "doc_sha": "cd315cbceb0232755a1e4402ac42a5ffb10398e1",
+   "scope": "model"
+  }
+ ],
+ "card_notes": [
+  {
+   "text": "You can use `gpt-oss-120b` and `gpt-oss-20b` with Transformers. If you use the Transformers chat template, it will automatically apply the [harmony response format](https://github.com/openai/harmony). If you use `model.generate` directly, you need to apply the harmony format manually using the chat ",
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L78"
+  },
+  {
+   "text": "The reasoning level can be set in the system prompts, e.g., \"Reasoning: high\".",
+   "source": "p-e-w/gpt-oss-20b-heretic README.md:L184"
+  },
+  {
+   "text": "NO System prompt. (default thinking level)",
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L262"
+  }
+ ],
+ "chat_template": {
+  "gguf_sha256": "a4c9919cbbd4acdd51ccffe22da049264b1b73e59055fa58811a99efbd7c8146",
+  "repo_sha256": "a4c9919cbbd4acdd51ccffe22da049264b1b73e59055fa58811a99efbd7c8146",
+  "repo_file": "chat_template.jinja",
+  "same": true,
+  "gguf_chars": 16714,
+  "repo_chars": 16714,
+  "repo_label": "p-e-w/gpt-oss-20b-heretic",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|return|>",
+  "eos_token_id": [
+   200002,
+   199999,
+   200012
+  ],
+  "eos_token_id_source": "p-e-w/gpt-oss-20b-heretic generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 200002,
+     "text": "<|return|>",
+     "source": "p-e-w/gpt-oss-20b-heretic generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 199999,
+     "text": "<|endoftext|>",
+     "source": "p-e-w/gpt-oss-20b-heretic generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    },
+    {
+     "id": 200012,
+     "text": "<|call|>",
+     "source": "p-e-w/gpt-oss-20b-heretic generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 200002
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 150000.0,
+  "rope.scaling.type": "yarn",
+  "rope.scaling.factor": 32.0,
+  "rope.scaling.original_context_length": 4096,
+  "config": {
+   "beta_fast": 32.0,
+   "beta_slow": 1.0,
+   "factor": 32.0,
+   "original_max_position_embeddings": 4096,
+   "rope_type": "yarn",
+   "truncate": false
+  }
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "gpt-oss",
+  "general.name": "Gpt Oss 20b Heretic",
+  "general.file_type": 25,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "DavidAU--OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf/9cd2b1754921f0b55bb23bde7c5dbc7f7b861c70",
+  "fetched_bytes": 162192,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "p-e-w--gpt-oss-20b-heretic/40a07b3c6d681a949db1ace3185050b5a0893093",
+  "fetched_bytes": 27934578,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 3079,
+   "sha256": null,
+   "blob": "1816939e460ac6fad3e2a2fc9b452e44b2ea91d5",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "OpenAI-20B-NEO-CODE-DI-Uncensored-Q5_1.gguf": {
+   "size": 15728920544,
+   "sha256": "ff3fccbafa7807f9ed9331f1a5b8548925ec72c5e8004af1432f0ccf92c306e2",
+   "blob": "1ff1b82f4c4fcc83ce3f6c2a259b04d0a9cf98ab",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15728 MB)"
+  },
+  "OpenAI-20B-NEO-CODE-DI-Uncensored-Q8_0.gguf": {
+   "size": 22080933344,
+   "sha256": "f110ab7c9ba662816496fe54286893e1f87830780ce03c30488aa53c79d788db",
+   "blob": "dae90c39a9ba8c808fa8818c01257347bada12a3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (22080 MB)"
+  },
+  "OpenAI-20B-NEO-CODEPlus-Uncensored-IQ4_NL.gguf": {
+   "size": 11815760864,
+   "sha256": "c5039c77237abca7c93da866e12f72d63ea8537cc27b5622767ac78aba46d858",
+   "blob": "adb52111c0e52ea3b8a58177ec0a1a3b15dab504",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11815 MB)"
+  },
+  "OpenAI-20B-NEO-CODEPlus-Uncensored-Q5_1.gguf": {
+   "size": 15728920544,
+   "sha256": "d69afb063bf402d37260ce993f1e857127e145f7cf72c728da035baae9491721",
+   "blob": "d633be50901c70488615937b0f64e9a8e8ccc40b",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15728 MB)"
+  },
+  "OpenAI-20B-NEO-CODEPlus16-Uncensored-IQ4_NL.gguf": {
+   "size": 12648265184,
+   "sha256": "41b575bf5c7004626de893ff781fc0657b4185daf9b2e1088f3a257e28a2e185",
+   "blob": "ac369bc7e6f09030761be291d92be4b4dceb055e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (12648 MB)"
+  },
+  "OpenAI-20B-NEO-HRR-CODE-5-TRI-Uncensored-Q8_0.gguf": {
+   "size": 22080933344,
+   "sha256": "dff95cd294c06092a3bfe1c12dcf56d3a3254267d15051e7d6a6dfc4d4cde5fb",
+   "blob": "771e4899274c10506e9dc0334971175d85a316c7",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (22080 MB)"
+  },
+  "OpenAI-20B-NEO-HRR-CODE-TRI-Uncensored-IQ4_NL.gguf": {
+   "size": 11815760864,
+   "sha256": "95b7ae382cda03fcf145aa6d0cc4972c148a81af8a94cd9f2ba3ccacb60b3f24",
+   "blob": "94b22584c4ca88788e80c9d059c42f8186591f56",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11815 MB)"
+  },
+  "OpenAI-20B-NEO-HRR-CODE-TRI-Uncensored-Q5_1.gguf": {
+   "size": 15728920544,
+   "sha256": "36764e88975cf0ac3d5d6e8a9fcc01e31497a8fb480ef35db52c7d0fec90c3d3",
+   "blob": "9f5eb86604150fb72643dcd91eb327ffe06c0d44",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15728 MB)"
+  },
+  "OpenAI-20B-NEO-HRR-CODE-TRI-Uncensored-Q8_0.gguf": {
+   "size": 21972345824,
+   "sha256": "2e89f56786c7d35e1379a7edb17ea63e7a1914c04d35093d20ef6ab4f66bc200",
+   "blob": "1bd95f0c566edf259c6ed265ef183ecd77dfe77c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (21972 MB)"
+  },
+  "OpenAI-20B-NEO-HRR-DI-Uncensored-Q5_1.gguf": {
+   "size": 15728920544,
+   "sha256": "c426a30f3403fd3ba8f0b92e1de783ef1302a8b0b91ea6c32f2b4293944e3d9a",
+   "blob": "20b88f6d34122513f6ecd372080d8e2b5995da5f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15728 MB)"
+  },
+  "OpenAI-20B-NEO-HRR-DI-Uncensored-Q8_0.gguf": {
+   "size": 22080933344,
+   "sha256": "9df4e0aa55bd104a15b6a6c69e0f4a148b2e6b488b8db37bd5135971f49cf54d",
+   "blob": "005b52c7ef077b8474829879ab1b55d4357debaf",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (22080 MB)"
+  },
+  "OpenAI-20B-NEO-HRRPlus-Uncensored-IQ4_NL.gguf": {
+   "size": 11815760864,
+   "sha256": "f5ff2bb3424d025f2e4f93d5aff4abf5fc2018f1c83a6469a9c80838b24c5991",
+   "blob": "e9895c76bb7679da4ffa8e9a6256dd1bfb35e54d",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11815 MB)"
+  },
+  "OpenAI-20B-NEO-Uncensored2-IQ4_NL.gguf": {
+   "size": 12648265152,
+   "sha256": "f7e505e16e6ebd1cbca2c42f1766129325d1630a608d0b9dcfe98ffff3e01b72",
+   "blob": "beb5d513f67afd1d0a097c3e1949a583fd91b9dd",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (12648 MB)"
+  },
+  "OpenAI-20B-NEO-Uncensored2-Q5_1.gguf": {
+   "size": 16452837312,
+   "sha256": "9392670e68fd4bc933e3253f8d7c329331b6b6286ca7498458075b93a583ebdd",
+   "blob": "0f8cce21ee421003f80c994a07de634e5d3890ff",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (16452 MB)"
+  },
+  "OpenAI-20B-NEOPlus-Uncensored-IQ4_NL.gguf": {
+   "size": 11815760864,
+   "sha256": "fed72782bd0ae75c50734dcf044c88cc4cd9ed72b5fa091eda8ed9360e223a63",
+   "blob": "ce7890812fa001fdc45b781fd57abe70ed9630ca",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (11815 MB)"
+  },
+  "OpenAI-20B-NEOPlus-Uncensored-Q5_1.gguf": {
+   "size": 15728920544,
+   "sha256": "8de9d2ad6c7e8dd302bca1f8106886e06ff92f2fb89b8b504b9f083bbb44aee7",
+   "blob": "c37788d96e2d9791047aedd5568b5d8c8b862887",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (15728 MB)"
+  },
+  "OpenAI-20B-NEOPlus-Uncensored-Q8_0.gguf": {
+   "size": 22080933344,
+   "sha256": "f93afa801f6de0e0f6cbf5349d91b5385f4c2d8e5c1681722262a55d16827bc9",
+   "blob": "9be08451624dc676f97f9b257a52974fae31caab",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (22080 MB)"
+  },
+  "README.md": {
+   "size": 11781,
+   "sha256": null,
+   "blob": "88b5aaa63645bd42b96b24132d5c335f4be78f13",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "power-the-matrix.gif": {
+   "size": 147332,
+   "sha256": "bedb52a85d19008c688c58a6fdf751066bdf06a1d6d0874be5c4a35a6b09be53",
+   "blob": "4366b2edaa12f106433f25d1d75f54c35b68b8a6",
+   "verified": "lfs-sha256",
+   "fetched": true
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1570,
+   "sha256": null,
+   "blob": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 8037,
+   "sha256": null,
+   "blob": "321b0d474e5d9672b4787a687a86a7618fdf1bb1",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "chat_template.jinja": {
+   "size": 16738,
+   "sha256": null,
+   "blob": "dc7bb11927d29f653ba2740f2db2c688fd77592f",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 1612,
+   "sha256": null,
+   "blob": "1342712ef5653acb3f514512e6e0282272e03c9e",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 172,
+   "sha256": null,
+   "blob": "53199408c19d8d3432a5ea06fea31e0a4c289e32",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model-00001-of-00009.safetensors": {
+   "size": 4504304664,
+   "sha256": "dc729189133161b61e287dd7bdec06afc2b7f77ed1820ca53eda0553fa742230",
+   "blob": "cb1a7c68fdb1611b0109e221c6317adbef7721fd",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4504 MB)"
+  },
+  "model-00002-of-00009.safetensors": {
+   "size": 4939127656,
+   "sha256": "6bb5664500acc5de241a073fcfb190b82055aec43c70340596e8d59ab3ebfbbb",
+   "blob": "9454b93943ceb48b90caec22e759d36e38ebe443",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00003-of-00009.safetensors": {
+   "size": 4939127656,
+   "sha256": "fbfb5ded842a2f5edc694495f80938da0712f692570a08719105e703ba5bfb36",
+   "blob": "ed4c7a21af8679975e519a21a11e1251cfc58c86",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00004-of-00009.safetensors": {
+   "size": 4939127680,
+   "sha256": "01f2fb39560160526487b54a858e1d1aec0e5ea4ace85ac9ad9166f2ec6e2b84",
+   "blob": "5c82e85ce6260c95b1d841c5d8c89f221d21f5e3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00005-of-00009.safetensors": {
+   "size": 4939127704,
+   "sha256": "39a6844ad0c03b1bb8ec25af318b13978a90f3e166064af1941cf777afcf07b9",
+   "blob": "f5adadd85b58a143399f0e311bbbfd61331f2d1c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00006-of-00009.safetensors": {
+   "size": 4939127704,
+   "sha256": "623640c40cbcf517f1e410374f3dd3eb7a643f6bf42f345e430e908ef80e9dce",
+   "blob": "e5f1b883b99e9d9c77a2cc8a815de782a4df264a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00007-of-00009.safetensors": {
+   "size": 4939127704,
+   "sha256": "19753c706d8c4996ad5eeaa271b4ce4fe3b6bca18d2de6f8f5a5f924dc5f9bd1",
+   "blob": "02b93b85accc183215d495728558e758bd9a6eb3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00008-of-00009.safetensors": {
+   "size": 4939127704,
+   "sha256": "7656dd58153a2eb488df017f02660d7b01ce9ed001f35f9c8215c28eed1fd51d",
+   "blob": "998a6454a16bf0e446b544ff34ff7f09238d81ee",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4939 MB)"
+  },
+  "model-00009-of-00009.safetensors": {
+   "size": 2751362856,
+   "sha256": "6f1787a6326808fd666345276177c7a8757aade229d45bba890cc83f859def3f",
+   "blob": "7d5708d76fb51e6fb641d104bbf990ff71222f4c",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (2751 MB)"
+  },
+  "model.safetensors.index.json": {
+   "size": 33635,
+   "sha256": null,
+   "blob": "7353bb66a54fb06a17bf3c636ee14b8e83018ca2",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "special_tokens_map.json": {
+   "size": 440,
+   "sha256": null,
+   "blob": "6274cc1bd159aa75de771315558e5cac7dd8bea0",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer.json": {
+   "size": 27868174,
+   "sha256": "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3",
+   "blob": "6ec3ef1795cbbda6b7cb7d1f114919cbe3fdd647",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 4200,
+   "sha256": null,
+   "blob": "c021cddb0a9dd35b1bf83a9f145be2d9b3757891",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "add-model.sh --fetch"
+ ],
+ "match": null,
+ "local_check": {
+  "host": "angel",
+  "sha256_ok": true,
+  "checked": "2026-12-17"
+ },
+ "unknown": null,
+ "warnings": null,
+ "updated": "2026-12-17",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "gpt-oss",
+  "general.type": "model",
+  "general.name": "Gpt Oss 20b Heretic",
+  "general.finetune": "heretic",
+  "general.basename": "gpt-oss",
+  "general.size_label": "20B",
+  "general.license": "apache-2.0",
+  "general.tags": [
+   "vllm",
+   "heretic",
+   "uncensored",
+   "decensored",
+   "abliterated",
+   "text-generation"
+  ],
+  "gpt-oss.block_count": 24,
+  "gpt-oss.context_length": 131072,
+  "gpt-oss.embedding_length": 2880,
+  "gpt-oss.feed_forward_length": 2880,
+  "gpt-oss.attention.head_count": 64,
+  "gpt-oss.attention.head_count_kv": 8,
+  "gpt-oss.rope.freq_base": 150000.0,
+  "gpt-oss.attention.layer_norm_rms_epsilon": 9.999999747378752e-06,
+  "gpt-oss.expert_count": 32,
+  "gpt-oss.expert_used_count": 4,
+  "gpt-oss.attention.key_length": 64,
+  "gpt-oss.attention.value_length": 64,
+  "gpt-oss.attention.sliding_window": 128,
+  "gpt-oss.expert_feed_forward_length": 2880,
+  "gpt-oss.rope.scaling.type": "yarn",
+  "gpt-oss.rope.scaling.factor": 32.0,
+  "gpt-oss.rope.scaling.original_context_length": 4096,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "gpt-4o",
+  "tokenizer.ggml.tokens": {
+   "array_len": 201088
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 201088
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 446189
+  },
+  "tokenizer.ggml.bos_token_id": 199998,
+  "tokenizer.ggml.eos_token_id": 200002,
+  "tokenizer.ggml.padding_token_id": 199999,
+  "tokenizer.chat_template": {
+   "sha256": "a4c9919cbbd4acdd51ccffe22da049264b1b73e59055fa58811a99efbd7c8146",
+   "chars": 16714
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 25,
+  "quantize.imatrix.file": "E:/_imx/OpenAi-GPT-oss-20b-HERETIC-NEO-CODE-OT.gguf",
+  "quantize.imatrix.dataset": "f:/llamacpp/_raw_imatrix/neo1-v2.txt",
+  "quantize.imatrix.entries_count": 193,
+  "quantize.imatrix.chunks_count": 324,
+  "_gguf_version": 3,
+  "_n_tensors": 459
+ },
+ "base_chain": [
+  {
+   "repo": "p-e-w/gpt-oss-20b-heretic",
+   "api_id": "p-e-w/gpt-oss-20b-heretic",
+   "revision": "40a07b3c6d681a949db1ace3185050b5a0893093",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "pipeline_tag": "text-generation",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "text-generation",
+   "safetensors": {
+    "parameters": {
+     "BF16": 20914757184
+    },
+    "total": 20914757184,
+    "totalFileSize": 41829594963
+   },
+   "license_files": null
+  }
+ ],
+ "github": [
+  {
+   "repo": "p-e-w/heretic",
+   "resolved": "p-e-w/heretic",
+   "sha": "cd315cbceb0232755a1e4402ac42a5ffb10398e1",
+   "renamed": null,
+   "description": "Training-free language model modification: Remove censorship, suppress slop, reduce sycophancy, and more",
+   "license_spdx": "AGPL-3.0",
+   "files": {
+    "license": {
+     "path": "LICENSE",
+     "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+     "bytes": 34523
+    },
+    "readme": {
+     "path": "README.md",
+     "sha256": "257dd9b8baf3d29a57fc031b92f264667d814e2539eea821e1f5394abd94b2eb",
+     "bytes": 15430
+    }
+   },
+   "extra": null,
+   "snapshot": "github/p-e-w--heretic/cd315cbceb0232755a1e4402ac42a5ffb10398e1"
+  }
+ ],
+ "github_dropped": [
+  {
+   "repo": "openai/harmony",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  },
+  {
+   "repo": "openai/gpt-oss",
+   "why": "owner and name unrelated to the model's Hugging Face repos"
+  }
+ ],
+ "descriptor": {
+  "repo_id": {
+   "effective": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "9cd2b1754921f0b55bb23bde7c5dbc7f7b861c70",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "OpenAI-20B-NEO-CODEPlus-Uncensored-IQ4_NL.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 11815760864,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "c5039c77237abca7c93da866e12f72d63ea8537cc27b5622767ac78aba46d858",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "IQ4_NL",
+   "source": "file name",
+   "values": [
+    {
+     "value": "IQ4_NL",
+     "source": "file name"
+    },
+    {
+     "value": "IQ4_NL",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "p-e-w/gpt-oss-20b-heretic card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "code_license": {
+   "effective": "AGPL-3.0",
+   "source": "GitHub github.com/p-e-w/heretic license (spdx)"
+  },
+  "license_file": {
+   "effective": "github.com/p-e-w/heretic@cd315cbceb02/LICENSE",
+   "source": "GitHub github.com/p-e-w/heretic"
+  },
+  "base_model_chain": {
+   "effective": "p-e-w/gpt-oss-20b-heretic",
+   "source": "card base_model"
+  },
+  "architecture": {
+   "effective": "gpt-oss",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "gpt-oss",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "gpt-oss",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "GptOssForCausalLM"
+   ],
+   "source": "p-e-w/gpt-oss-20b-heretic config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "gpt_oss",
+   "source": "p-e-w/gpt-oss-20b-heretic config.json model_type"
+  },
+  "parameters": {
+   "effective": 20914757184,
+   "source": "HF API gguf.total (DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf)",
+   "values": [
+    {
+     "value": 20914757184,
+     "source": "HF API gguf.total (DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf)"
+    },
+    {
+     "value": 20914757184,
+     "source": "HF API safetensors.total (p-e-w/gpt-oss-20b-heretic)"
+    }
+   ]
+  },
+  "size_label": {
+   "effective": "20B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx_statements": {
+   "effective": {
+    "value": 8192,
+    "quote": "- Context: 8k min."
+   },
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L183"
+  },
+  "ctx": {
+   "effective": 131072,
+   "source": "p-e-w/gpt-oss-20b-heretic config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 131072,
+     "source": "p-e-w/gpt-oss-20b-heretic config.json max_position_embeddings"
+    },
+    {
+     "value": 131072,
+     "source": "GGUF gpt-oss.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "text-generation",
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf HF API pipeline_tag",
+   "values": [
+    {
+     "value": "text-generation",
+     "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf HF API pipeline_tag"
+    },
+    {
+     "value": "text-generation",
+     "source": "p-e-w/gpt-oss-20b-heretic HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en"
+   ],
+   "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card language"
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 131072,
+  "native_ctx_source": "p-e-w/gpt-oss-20b-heretic config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (a4c9919cbbd4)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--top-k",
+    "value": "40",
+    "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L185",
+    "why_required": "the card's recommended sampling (Rep pen 1.1)"
+   },
+   {
+    "class": "RECOMMENDED",
+    "flag": "--min-p",
+    "value": "0.05",
+    "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf README.md:L185",
+    "why_required": "the card's recommended sampling (Rep pen 1.1)"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 131072,
+ "native_ctx_source": "p-e-w/gpt-oss-20b-heretic config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card license",
+  "link": "https://spdx.org/licenses/Apache-2.0.html",
+  "link_source": "SPDX license list (standard text of apache-2.0)",
+  "texts": [
+   {
+    "file": "github.com/p-e-w/heretic@cd315cbceb02/LICENSE",
+    "path": "/home/green/.local/share/gguf/hf-meta/github/p-e-w--heretic/cd315cbceb0232755a1e4402ac42a5ffb10398e1/LICENSE",
+    "url": "https://github.com/p-e-w/heretic/blob/cd315cbceb0232755a1e4402ac42a5ffb10398e1/LICENSE",
+    "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+    "bytes": 34523,
+    "what": "code (GitHub p-e-w/heretic, spdx AGPL-3.0)"
+   }
+  ],
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "DavidAU/OpenAi-GPT-oss-20b-HERETIC-uncensored-NEO-Imatrix-gguf card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "p-e-w/gpt-oss-20b-heretic card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

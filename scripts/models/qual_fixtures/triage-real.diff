@@ -1,0 +1,15 @@
+diff --git a/tests/test_protograph_prompt.py b/tests/test_protograph_prompt.py
+index 1eac032..d7e4af3 100644
+--- a/tests/test_protograph_prompt.py
++++ b/tests/test_protograph_prompt.py
+@@ -309,7 +309,9 @@ def test_budget_across_graph_ctx_sizes():
+     import fleet_greeting
+     greeting = fleet_greeting.load()
+     ctxs = protograph.graph_ctx_values()
+-    assert ctxs == [256, 2048, 8192, 65536, 128000]
++    # The graph's ctx sizes change as hosts come and go (qodesh's 256 went in #734); the sizes
++    # the assertions below rely on must stay present.
++    assert ctxs == sorted(set(ctxs)) and {2048, 8192, 65536} <= set(ctxs), ctxs
+     seen = {}
+     for ctx in ctxs:
+         try:

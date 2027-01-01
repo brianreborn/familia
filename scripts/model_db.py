@@ -689,7 +689,8 @@ def backfill(args):
     for c in (env.data or {}).get("candidates", []):
         if c.get("repo") and c.get("file") and "/" in c["repo"]:
             add({"repo": c["repo"], "revision": c.get("revision"), "file": c["file"], "local": find_local(c["file"]),
-                 "found_in": ["manifest %s/%s" % (c.get("role"), c.get("pick"))], "roles": [c.get("role")]})
+                 "found_in": ["manifest %s/%s" % (c.get("role"), c.get("pick"))],
+                 "roles": c.get("roles") or ([c["role"]] if c.get("role") else [])})
     for t in hf_cache_targets():
         add(t)
     g = load_graph()
@@ -1001,7 +1002,7 @@ def _ovr(reasons, flag):
 
 def runtime_build(graph, node):
     rt = (graph.get("runtimes") or {}).get(node.get("runtime")) or {}
-    name = lf.build_for_runtime(rt)
+    name = lf.build_for_runtime(rt, runtime_name=node.get("runtime"))
     return name, (lf.load(name) if name else None)
 
 

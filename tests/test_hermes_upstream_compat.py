@@ -180,6 +180,30 @@ def test_user_fallback_providers_dropped_unless_cloud_allowed(tmp_path, monkeypa
     assert cfg.get("fallback_providers") == payload
 
 
+def test_user_reasoning_effort_is_stripped_from_rendered_config(tmp_path, monkeypatch):
+    """User reasoning_effort: high is not inherited; render() writes local-safe none."""
+    assert "reasoning_effort" in hh.OWNED
+    user = tmp_path / "user.yaml"
+    # Both the top-level typo/legacy key and the key hermes-agent actually
+    # reads (agent.reasoning_effort) must lose a user "high".
+    user.write_text(yaml.safe_dump({
+        "reasoning_effort": "high",
+        "agent": {"reasoning_effort": "high"},
+    }))
+    monkeypatch.delenv(hh.ALLOW_CLOUD_ENV, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    home, *_ = hh.render(copy.deepcopy(GRAPH), "hermes", user_cfg_path=str(user))
+    cfg = yaml.safe_load(open(os.path.join(home, "config.yaml")))
+    assert "reasoning_effort" not in cfg  # top-level OWNED key stays omitted
+    assert cfg.get("agent", {}).get("reasoning_effort") == "none"
+    # Primary model is still provider=custom when cloud is allowed.
+    monkeypatch.setenv(hh.ALLOW_CLOUD_ENV, "1")
+    home, *_ = hh.render(copy.deepcopy(GRAPH), "hermes", user_cfg_path=str(user))
+    cfg = yaml.safe_load(open(os.path.join(home, "config.yaml")))
+    assert "reasoning_effort" not in cfg
+    assert cfg.get("agent", {}).get("reasoning_effort") == "none"
+
+
 def test_allow_cloud_restores_upstream_routing(tmp_path, monkeypatch):
     monkeypatch.setenv(hh.ALLOW_CLOUD_ENV, "1")
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -302,11 +326,13 @@ def test_every_upstream_registry_env_name_is_scrubbed(tmp_path, monkeypatch):
 def test_ambient_secrets_not_carried_unless_opted_in(tmp_path, monkeypatch):
     """Boundary N2: GH_TOKEN / *_SECRET / *_PASSWORD / SSH_AUTH_SOCK never reach hermes' terminal env."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv(hh.ALLOW_CLOUD_ENV, "1")
     g = copy.deepcopy(GRAPH)
     g["agents"]["hermes"]["mcp"] = {"gh": {"command": "github-mcp-server", "env_from": ["GITHUB_TOKEN"]}}
     hh.render(g, "hermes", user_cfg_path=str(tmp_path / "none.yaml"))
     src = {"GH_TOKEN": "g", "GITHUB_TOKEN": "gt", "DB_PASSWORD": "p", "CLIENT_SECRET": "s", "AWS_X": "a",
-           "MY_SECRET_KEY": "k", "SSH_AUTH_SOCK": "/run/ssh", "FAMILIA_ADMIN_PASSWORD": "f", "TERM": "xterm"}
+           "MY_SECRET_KEY": "k", "SSH_AUTH_SOCK": "/run/ssh", "FAMILIA_ADMIN_PASSWORD": "f", "TERM": "xterm",
+           hh.ALLOW_CLOUD_ENV: "1"}
     env = hh.hermes_child_env(environ=src)
     for k in ("GH_TOKEN", "DB_PASSWORD", "CLIENT_SECRET", "MY_SECRET_KEY", "SSH_AUTH_SOCK",
               "FAMILIA_ADMIN_PASSWORD"):   # secret shape matched before FAMILIA keep

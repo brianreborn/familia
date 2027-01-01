@@ -1,0 +1,55 @@
+diff --git a/gpu-legacy/nvso/tools/nvso_stage2_sim.c b/gpu-legacy/nvso/tools/nvso_stage2_sim.c
+index 9690855..22da9f2 100644
+--- a/gpu-legacy/nvso/tools/nvso_stage2_sim.c
++++ b/gpu-legacy/nvso/tools/nvso_stage2_sim.c
+@@ -25,15 +25,6 @@ struct sim_domain {
+         uint64_t dma_bytes;
+ };
+ 
+-/*
+- * sim_range_ok: [off, off + len) lies inside [0, limit). Written without adding
+- * off and len, because that sum can wrap around uint64_t and pass a naive check.
+- */
+-static int sim_range_ok(uint64_t off, uint64_t len, uint64_t limit)
+-{
+-        return len <= limit && off <= limit - len;
+-}
+-
+ static int sim_queue_export(struct sim_domain *dom, struct nvssd_queue_export_req *req)
+ {
+         if (req->domain_id != dom->domain_id || req->geom.depth == 0 ||
+@@ -59,12 +50,8 @@ static int sim_map(struct sim_domain *dom, struct nvso_map_req *req)
+                         req->status = ENXIO;
+                         return -1;
+                 }
+-                if (dom->geom.raw_lba_count > UINT64_MAX / SIM_LBA_BYTES) {
+-                        req->status = ERANGE;
+-                        return -1;
+-                }
+                 window_bytes = dom->geom.raw_lba_count * SIM_LBA_BYTES;
+-                if (!sim_range_ok(req->nvm_off, req->size, window_bytes)) {
++                if (req->nvm_off + req->size > window_bytes) {
+                         req->status = ERANGE;
+                         return -1;
+                 }
+@@ -82,16 +69,16 @@ static int sim_dma_post(struct sim_domain *dom, uint8_t *nvm_store,
+         if (!dom->mapped || desc->len == 0)
+                 return -EINVAL;
+         if (desc->dir == NVGPU_DMA_PEER || desc->dir == NVGPU_DMA_H2D) {
+-                if (!sim_range_ok(desc->src, desc->len, gpu_buf_len) ||
++                if (desc->src + desc->len > gpu_buf_len ||
+                     desc->dst < dom->map.va ||
+-                    !sim_range_ok(desc->dst - dom->map.va, desc->len, dom->map.size))
++                    (desc->dst - dom->map.va) + desc->len > dom->map.size)
+                         return -EFAULT;
+                 memcpy(nvm_store + dom->map.nvm_off + (desc->dst - dom->map.va),
+                        gpu_buf + desc->src, desc->len);
+         } else if (desc->dir == NVGPU_DMA_D2H) {
+                 if (desc->src < dom->map.va ||
+-                    !sim_range_ok(desc->src - dom->map.va, desc->len, dom->map.size) ||
+-                    !sim_range_ok(desc->dst, desc->len, gpu_buf_len))
++                    (desc->src - dom->map.va) + desc->len > dom->map.size ||
++                    desc->dst + desc->len > gpu_buf_len)
+                         return -EFAULT;
+                 memcpy(gpu_buf + desc->dst,
+                        nvm_store + dom->map.nvm_off + (desc->src - dom->map.va),

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Userspace nvso smoke. Builds tools/nvsoctl and checks the ABI dump plus
-# client exit codes. Does not load a kernel module, open /dev/nvso0, create a
-# kernel domain, or touch disks, firmware, or a deployed host.
+# client exit codes, and runs the Stage 2/3 simulator tools/nvso_stage2_sim.
+# Does not load a kernel module, open /dev/nvso0, create a kernel domain, or
+# touch disks, firmware, or a deployed host.
 set -eu
 cd "$(dirname -- "$0")" || exit 1
 
@@ -26,6 +27,10 @@ trap 'rm -rf "$work"' EXIT
 "$MAKE" clean
 "$MAKE" CFLAGS='-O2 -Wall -Wextra -Werror -Wmissing-prototypes' tools
 [ -x tools/nvsoctl ] || die "tools/nvsoctl missing after build"
+[ -x tools/nvso_stage2_sim ] || die "tools/nvso_stage2_sim missing after build"
+run_sim_out=$(./tools/nvso_stage2_sim) || die "nvso_stage2_sim failed"
+[ "$run_sim_out" = "nvso-stage2-sim: ok (lba_window=64*512B posted=2 bytes=8192)" ] ||
+  die "nvso_stage2_sim printed: $run_sim_out"
 if [ -e nvso.ko ]; then
   die "userspace build produced nvso.ko"
 fi
@@ -38,6 +43,7 @@ cat >"$work/abi.c" <<'EOF'
 
 _Static_assert(NVSO_ABI_VERSION == 2, "abi");
 _Static_assert(NVSO_CAP_SOFT_DOMAINS == 0x0001u, "cap");
+_Static_assert(NVSO_CAP_TILES == 0x0002u, "tiles cap");
 _Static_assert(NVSO_POST_SOFT == 0x0001u, "post soft");
 _Static_assert(sizeof(struct nvso_pll_cfg) == 16, "pll");
 _Static_assert(sizeof(struct nvso_domain_create_req) == 40, "create size");
@@ -48,6 +54,9 @@ _Static_assert(sizeof(struct nvgpu_dma_desc) == 32, "desc size");
 _Static_assert(sizeof(struct nvgpu_dma_post_req) == 24, "post size");
 _Static_assert(sizeof(struct nvso_domain_gate_req) == 16, "gate size");
 _Static_assert(sizeof(struct nvso_irq_attach_req) == 24, "irq size");
+_Static_assert(sizeof(struct nvso_tile_pin_req) == 40, "tile pin size");
+_Static_assert(sizeof(struct nvso_tile_unpin_req) == 16, "tile unpin size");
+_Static_assert(sizeof(struct nvso_tile_stats_req) == 40, "tile stats size");
 _Static_assert(offsetof(struct nvso_domain_create_req, domain_id) == 4, "id off");
 _Static_assert(offsetof(struct nvso_domain_create_req, pll) == 8, "pll off");
 _Static_assert(offsetof(struct nvso_domain_create_req, status) == 36, "status off");
@@ -57,6 +66,9 @@ _Static_assert((unsigned long)NVSSD_QUEUE_EXPORT == 0xc0384e03UL, "export ioctl"
 _Static_assert((unsigned long)NVGPU_DMA_POST == 0xc0184e04UL, "post ioctl");
 _Static_assert((unsigned long)NVSO_DOMAIN_GATE == 0xc0104e05UL, "gate ioctl");
 _Static_assert((unsigned long)NVSO_IRQ_ATTACH == 0xc0184e06UL, "irq ioctl");
+_Static_assert((unsigned long)NVSO_TILE_PIN == 0xc0284e07UL, "tile pin ioctl");
+_Static_assert((unsigned long)NVSO_TILE_UNPIN == 0xc0104e08UL, "tile unpin ioctl");
+_Static_assert((unsigned long)NVSO_TILE_STATS == 0xc0284e09UL, "tile stats ioctl");
 
 static unsigned long
 freebsd_iowr(unsigned long len, unsigned long num)
@@ -73,12 +85,15 @@ main(void)
             (unsigned long)NVSSD_QUEUE_EXPORT != freebsd_iowr(56, 3) ||
             (unsigned long)NVGPU_DMA_POST != freebsd_iowr(24, 4) ||
             (unsigned long)NVSO_DOMAIN_GATE != freebsd_iowr(16, 5) ||
-            (unsigned long)NVSO_IRQ_ATTACH != freebsd_iowr(24, 6)) {
+            (unsigned long)NVSO_IRQ_ATTACH != freebsd_iowr(24, 6) ||
+            (unsigned long)NVSO_TILE_PIN != freebsd_iowr(40, 7) ||
+            (unsigned long)NVSO_TILE_UNPIN != freebsd_iowr(16, 8) ||
+            (unsigned long)NVSO_TILE_STATS != freebsd_iowr(40, 9)) {
                 fprintf(stderr, "nvso-smoke: ioctl encoding != FreeBSD _IOWR\n");
                 return 1;
         }
-        printf("nvso ABI %d (soft domains CAP 0x%x)\n",
-            NVSO_ABI_VERSION, NVSO_CAP_SOFT_DOMAINS);
+        printf("nvso ABI %d (soft domains CAP 0x%x tiles CAP 0x%x)\n",
+            NVSO_ABI_VERSION, NVSO_CAP_SOFT_DOMAINS, NVSO_CAP_TILES);
         printf("  NVSO_DOMAIN_CREATE   0x%lx  alias nvso_domain_create\n",
             (unsigned long)NVSO_DOMAIN_CREATE);
         printf("  NVSO_MAP             0x%lx  alias nvso_map\n",
@@ -91,6 +106,12 @@ main(void)
             (unsigned long)NVSO_DOMAIN_GATE);
         printf("  NVSO_IRQ_ATTACH      0x%lx  alias nvso_irq_attach\n",
             (unsigned long)NVSO_IRQ_ATTACH);
+        printf("  NVSO_TILE_PIN        0x%lx  alias nvso_tile_pin\n",
+            (unsigned long)NVSO_TILE_PIN);
+        printf("  NVSO_TILE_UNPIN      0x%lx  alias nvso_tile_unpin\n",
+            (unsigned long)NVSO_TILE_UNPIN);
+        printf("  NVSO_TILE_STATS      0x%lx  alias nvso_tile_stats\n",
+            (unsigned long)NVSO_TILE_STATS);
         return 0;
 }
 EOF
@@ -142,13 +163,15 @@ blocked(const char *fn, const char *path)
 }
 
 int open(const char *path, int flags, ...) { (void)flags; blocked("open", path); return -1; }
-int open64(const char *path, int flags, ...) { (void)flags; blocked("open64", path); return -1; }
 int openat(int fd, const char *path, int flags, ...) {
         (void)fd; (void)flags; blocked("openat", path); return -1;
 }
+#if defined(__linux__)
+int open64(const char *path, int flags, ...) { (void)flags; blocked("open64", path); return -1; }
 int openat64(int fd, const char *path, int flags, ...) {
         (void)fd; (void)flags; blocked("openat64", path); return -1;
 }
+#endif
 int ioctl(int fd, unsigned long req, ...) {
         (void)fd; (void)req; blocked("ioctl", NULL); return -1;
 }
@@ -231,7 +254,9 @@ allow_open(const char *path, int flags)
 }
 
 int open(const char *path, int flags, ...) { return allow_open(path, flags); }
+#if defined(__linux__)
 int open64(const char *path, int flags, ...) { return allow_open(path, flags); }
+#endif
 int openat(int fd, const char *path, int flags, ...) {
         (void)fd;
         (void)flags;
@@ -264,6 +289,11 @@ int ioctl(int fd, unsigned long req, ...)
                         struct nvgpu_dma_post_req *post = arg;
                         post->status = 0;
                         post->soft_flags = NVSO_POST_SOFT;
+                }
+                if (req == (unsigned long)NVSO_TILE_PIN && arg != NULL) {
+                        struct nvso_tile_pin_req *pin = arg;
+                        pin->status = 0;
+                        pin->tile_id = 1;
                 }
                 return 0;
         }
@@ -318,12 +348,15 @@ run_timeout "$work/ok.out" "$work/ok.err" \
 [ "$rc" -eq 0 ] || die "injected status-0 client exited $rc, want 0"
 [ -s "$work/ok.count" ] || die "injected status-0 client wrote no ioctl count"
 ok_calls=$(cat "$work/ok.count")
-[ "$ok_calls" -eq 7 ] || die "injected status-0 client issued $ok_calls ioctls, want 7"
+[ "$ok_calls" -eq 10 ] || die "injected status-0 client issued $ok_calls ioctls, want 10"
 grep -q 'soft round-trip done' "$work/ok.out" || die "injected status-0 client omitted the done line"
 grep -q 'soft bookkeeping only' "$work/ok.out" || die "injected status-0 client omitted the soft-post note"
 if [ -e /dev/nvso0 ] && [ "$had_dev" -eq 0 ]; then
   die "/dev/nvso0 appeared during the userspace smoke"
 fi
 
-make clean >/dev/null
+# Leave tools/nvsoctl for post-reboot-validate (live round-trip after smoke).
+if [ "${NVSO_SMOKE_LEAVE_TOOLS:-0}" != 1 ]; then
+  make clean >/dev/null
+fi
 printf 'nvso-smoke: ok (userspace ABI, dry-run, and client exits; no kernel domain)\n'

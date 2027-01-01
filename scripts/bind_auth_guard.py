@@ -7,11 +7,11 @@ exception: a key is required on every bind, loopback included, matching the
 installer F-10 policy (a key on every bind). The key is passed as
 --api-key-file. --api-key on argv is refused (it shows in ps).
 
-There are two on-disk layouts and no migration yet (see GitHub issue #419).
-Canonical for graph-launched nodes (serve.sh, start.bat, graph_router,
-familia_auth's default path) is instances/<port>/api-keys. familia-start
-uses ~/.config/familia/api.key. Clients accept API_KEY_FILE or
-FAMILIA_API_KEY_FILE as an override.
+The canonical store is instances/<port>/api-keys (mode 0600) on every platform
+(#419). ~/.config/familia/api.key and legacy .secrets/api-keys are migration
+sources: --ensure copies the first safe one into the instance file on first
+start and logs a notice. They are not a second lookup path. API_KEY_FILE or
+FAMILIA_API_KEY_FILE is an explicit override.
 
 The file must be a regular file (not a symlink), owner-readable, and not
 group- or world-readable (0600 or 0400 are both accepted). Every
@@ -32,6 +32,7 @@ so they cannot override the launcher's bind, port, auth, TLS, or path.
 """
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import sys
@@ -117,6 +118,30 @@ def parse_host_and_key(argv):
     return host, key_file, api_key
 
 
+def parse_port(argv, default=None):
+    """Last --port before --extra-start, else familia_auth's default."""
+    import familia_auth
+    args = _strip_bin(argv)
+    port = None
+    i = 0
+    while i < len(args):
+        a = str(args[i])
+        if a == "--extra-start":
+            break
+        if a == "--port" and i + 1 < len(args) and str(args[i + 1]) != "--extra-start":
+            port = str(args[i + 1])
+            i += 2
+            continue
+        if a.startswith("--port="):
+            port = a.split("=", 1)[1]
+            i += 1
+            continue
+        i += 1
+    if port and port.isdigit() and 1 <= int(port) <= 65535:
+        return port
+    return str(default or familia_auth.DEFAULT_PORT)
+
+
 def parse_key_files(argv):
     """Return every --api-key-file path before --extra-start, in order."""
     args = _strip_bin(argv)
@@ -162,38 +187,87 @@ def _key_file_bytes_error(path, data):
     return None
 
 
+def first_key(data):
+    """First usable key line (llama-server keeps every non-comment line; the router needs one)."""
+    for line in data.split(b"\n"):
+        if line and not line.startswith(b"#"):
+            return line.decode("utf-8", "replace")
+    return ""
+
+
+def read_key_file_checked(path):
+    """Open `path` once and return (key, None) or (None, refusal reason).
+
+    Every check runs on the one open file descriptor, so the file that is checked
+    is the file that is read: O_NOFOLLOW (a symlink is refused, atomically), fstat
+    (regular file, owner-readable, no group/world bits) and the byte checks
+    (no BOM, no CR, no whitespace or comma in a key line, at least one key).
+    """
+    if not path:
+        return None, "no --api-key-file in argv"
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    if not nofollow and os.path.islink(path):  # platforms without O_NOFOLLOW (nt)
+        return None, "API key file %s is a symlink" % path
+    flags = os.O_RDONLY | nofollow | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        return None, "API key file %s missing" % path
+    except OSError as e:
+        if nofollow and e.errno in (errno.ELOOP, getattr(errno, "EMLINK", -1)):
+            return None, "API key file %s is a symlink" % path
+        if e.errno == errno.EACCES and os.name != "nt":
+            try:  # name the cause: a mode without the owner-read bit
+                mode = stat.S_IMODE(os.lstat(path).st_mode)
+                if not (mode & 0o400):
+                    return None, "API key file %s mode is %04o, must be owner-readable" % (path, mode)
+            except OSError:
+                pass
+        return None, "API key file %s is unreadable (%s)" % (path, e.__class__.__name__)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return None, "API key file %s is not a regular file" % path
+        if os.name != "nt":
+            mode = stat.S_IMODE(st.st_mode)
+            if mode & 0o077:
+                return None, "API key file %s mode is %04o, must not be group- or world-readable" % (path, mode)
+            if not (mode & 0o400):
+                return None, "API key file %s mode is %04o, must be owner-readable" % (path, mode)
+        try:
+            with os.fdopen(fd, "rb", closefd=False) as f:
+                data = f.read()
+        except OSError as e:
+            return None, "API key file %s is unreadable (%s)" % (path, e.__class__.__name__)
+    finally:
+        os.close(fd)
+    err = _key_file_bytes_error(path, data)
+    if err:
+        return None, err
+    return first_key(data), None
+
+
 def _key_file_error(path):
     """Return a refusal reason, or None if the file is an acceptable key file."""
-    if not path:
-        return "no --api-key-file in argv"
-    if os.path.islink(path):
-        return "API key file %s is a symlink" % path
-    if not os.path.exists(path):
-        return "API key file %s missing" % path
-    if not os.path.isfile(path):
-        return "API key file %s is not a regular file" % path
-    if os.name != "nt":
-        mode = stat.S_IMODE(os.stat(path).st_mode)
-        if mode & 0o077:
-            return "API key file %s mode is %04o, must not be group- or world-readable" % (path, mode)
-        if not (mode & 0o400):
-            return "API key file %s mode is %04o, must be owner-readable" % (path, mode)
-    try:
-        with open(path, "rb") as f:
-            data = f.read()
-    except OSError as e:
-        return "API key file %s is unreadable (%s)" % (path, e.__class__.__name__)
-    return _key_file_bytes_error(path, data)
+    return read_key_file_checked(path)[1]
 
 
 def _is_loopback_host(host):
-    """Fail closed for bind hosts: only literal loopback forms are accepted."""
+    """Fail closed for bind hosts: only literal loopback forms are accepted.
+
+    Deliberately a standalone copy of scripts/loopback.py:is_loopback (TR-6):
+    serve.sh runs this file on its own, so it must not import sibling modules.
+    tests/test_loopback_tr6.py asserts both give the same answer."""
     import ipaddress
     b = str(host or "").strip()
     if b.lower() == "localhost":
         return True
     if b.startswith("[") and b.endswith("]"):
         b = b[1:-1]
+    if "%" in b:
+        b, zone = b.split("%", 1)
+        if not zone or ":" not in b:
+            return False  # only IPv6 literals carry a zone id; never look it up
     try:
         ip = ipaddress.ip_address(b)
     except ValueError:
@@ -234,11 +308,13 @@ def check(argv, ensure=False):
         )
     key_files = parse_key_files(argv)
     if ensure:
+        port = parse_port(argv)
         for path in key_files:
             if not path:
                 continue
             try:
                 familia_auth.load_or_create_key_file(path)
+                familia_auth.seed_instance_from_file(port, path)
             except OSError as e:
                 return False, "cannot create API key file %s (%s)" % (path, e.__class__.__name__)
             except familia_auth.MissingKey as e:

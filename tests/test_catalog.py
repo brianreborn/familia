@@ -32,7 +32,8 @@ def test_models_lists_fleet_and_database():
     assert "Model database" in r.stdout
     # Hostname is placement (host:), not the model key.
     assert "smollm2-135m-q4-miryam" not in r.stdout
-    assert "smollm2-135m-q4-linux" in r.stdout
+    assert "smollm2-135m-q4-linux" not in r.stdout
+    assert "lfm3-17b-uncensored-q4km" in r.stdout
 
 
 def test_graphs_lists_fleet_private_and_examples():
@@ -48,7 +49,22 @@ def test_graphs_lists_fleet_private_and_examples():
 def test_configure_fleet_is_read_only_and_shows_nodes():
     r = _run("configure", "graph.yaml")
     assert r.returncode == 0, r.stderr
-    assert "angel-coder" in r.stdout
+    assert "freebsd-coder" in r.stdout
     assert "fleet-guardian" in r.stdout
     assert "Nothing was written." in r.stdout
     assert "removed-large-coder" not in r.stdout
+
+
+def test_graphs_omits_host_local_sidecar(tmp_path):
+    """Proof F1: catalog graphs does not list graph-HOST.local.yaml as a host graph."""
+    (tmp_path / "graph-miryam.yaml").write_text("version: 2\n", encoding="utf-8")
+    (tmp_path / "graph-miryam.local.yaml").write_text("version: 2\n", encoding="utf-8")
+    r = subprocess.run(
+        [sys.executable, SCRIPT, "graphs"],
+        cwd=ROOT, capture_output=True, text=True, timeout=60,
+        env=dict(os.environ, FAMILIA_GENERATED_DIR=str(tmp_path)),
+    )
+    assert r.returncode == 0, r.stderr
+    assert "graph-miryam.yaml" in r.stdout
+    assert "graph-miryam.local.yaml" not in r.stdout
+

@@ -495,7 +495,6 @@
   }
  },
  "found_in": [
-  "graph.yaml models.egemma2-q8",
   "manifest embed/default"
  ],
  "match": "LFS sha256 match",

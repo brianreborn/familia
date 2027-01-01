@@ -23,3 +23,21 @@ agents:
 - Literal `env:` / `headers:` are rejected by the validator.
 - Proof test: `tests/test_hermes_mcp.py::test_hermes_agent_loads_rendered_mcp` (runs against
   installed hermes-agent, or `FAMILIA_HERMES_TEST_PY` + `FAMILIA_HERMES_SRC`).
+
+## Server Tools bridge (`agents.<a>.server_tools_mcp`)
+
+llama-server's Server Tools (`--tools`, REST `GET`/`POST /tools`) are not MCP, and Hermes only
+takes tools over MCP. Set `agents.<a>.server_tools_mcp: true` and the render adds one stdio MCP
+server, `server_tools` (`scripts/server_tools_mcp.py`, stdlib only), that lists and forwards the
+routed node's server tools.
+
+- Opt-in per agent; off by default. No `server_tools` widening: the bridge exposes exactly the
+  node's `tool_policy` grant (the loopback read-only default, a `server_tools` list, or `all`).
+- Only for a route to a node bound to loopback on the agent's own host, with a non-empty grant.
+  Route mode none (tool-free nodes, `server_tools` opt-out, off-loopback without a grant) renders
+  no bridge, and the bridge itself refuses a non-loopback host.
+- The rendered entry carries the instance key file PATH of the node's own port, never the key.
+  The bridge reads the file on each call; the key is not written to config or logs.
+- The model cannot set `resp_type`, `cwd` or `runtime`; those params are dropped.
+- Lean prompt profile keeps the `mcp-server_tools` toolset like any declared server.
+- Tests: `tests/test_server_tools_mcp.py`.

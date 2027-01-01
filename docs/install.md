@@ -1,12 +1,15 @@
 # One-click install
 
-Per-user installers for each supported non-server platform. None needs admin or
-root. FreeBSD and other server-oriented systems use the manual steps in MANUAL.md.
-On the FreeBSD test host `angel`, the one-click runtime installer is unsupported;
-build the pinned llama.cpp from **code-bootstraps-llama.cpp** source. Use
-`sh install/freebsd/deps.sh` (opt-in `--install`) for an honest pkg list (git,
-python, cmake, …). `getconf` is in the FreeBSD base. Prebuilt Linux/macOS release
-assets do not provide a FreeBSD runtime.
+The install and menu redesign (one-shot graph step, memory tiers, menu as a
+front end) is `docs/design/install-menu.md`. The entry points in the table
+below stay callable as written.
+
+Use `install/unix/install.sh` as the common Unix installer for Linux, macOS,
+FreeBSD, and Termux. The platform-specific Linux, Termux, and FreeBSD scripts
+remain compatibility entry points; new install flows should go through the
+unified script. It builds llama.cpp from the pinned source on FreeBSD rather than
+trying to use a Linux/macOS release binary. Missing FreeBSD build prerequisites
+are reported by `install/deps.sh`; installing OS packages remains opt-in.
 
 When an installer is run from a familia checkout, it uses that checkout's current
 branch for the installed repo and keeps it tracking `origin/<branch>`. Set
@@ -14,19 +17,20 @@ branch for the installed repo and keeps it tracking `origin/<branch>`. Set
 a branch explicitly. Running a downloaded installer without a git checkout defaults
 a new install to `main`, but an existing install stays on its current tracked branch.
 The unified installer `install/unix/install.sh` likewise updates an existing checkout from its configured
-upstream; it does not force `main`. On FreeBSD, do not run the runtime installer:
-select/sync the desired familia branch with `./familia sync --branch BRANCH`, then
-build the pinned llama.cpp checkout from source as described above.
+upstream; it does not force `main`. `--no-start` still installs the runtime and
+host graph. Set `FAMILIA_START_GRAPH=yes` to have it start the resolved graph
+after setup; the Angel reinstall script uses that path and checks an authenticated
+chat completion before reporting success.
 
 | Platform | One click | Installs to |
 |---|---|---|
 | Windows 10/11 | double-click `install\windows\install.bat` (or `powershell -ExecutionPolicy Bypass -File install\windows\install.ps1`) | `%LOCALAPPDATA%\familia`; models on `E:\temp\familia\models` when `E:\temp` exists |
-| Desktop Linux (Ubuntu/Debian…) and macOS | `curl -fsSLo install-familia-node.sh https://raw.githubusercontent.com/brianreborn/familia/main/install/linux/install.sh && sh ./install-familia-node.sh` | `~/.local/share/familia`, launcher `~/.local/bin/familia-start` |
+| Desktop Linux (Ubuntu/Debian…), macOS, and FreeBSD | `curl -fsSLo install-familia.sh https://raw.githubusercontent.com/brianreborn/familia/main/install/unix/install.sh && sh ./install-familia.sh` | `~/brianreborn/familia-0.6.0`, launcher `~/brianreborn/familia-0.6.0/bin/familia-start` |
 | Desktop Linux **AppImage** (milestone) | download `familia-*-x86_64.AppImage`, double-click (see [appimage.md](./appimage.md)) | writable checkout `~/.local/share/familia/appimage-checkout`; terminal menu |
-| Android (Termux from F-Droid/GitHub) | `curl -fsSLo install-familia-termux.sh https://raw.githubusercontent.com/brianreborn/familia/main/install/termux/install.sh && sh ./install-familia-termux.sh` | `~/familia`, launcher `$PREFIX/bin/familia-start` |
+| Android (Termux from F-Droid/GitHub) | `curl -fsSLo install-familia.sh https://raw.githubusercontent.com/brianreborn/familia/main/install/unix/install.sh && sh ./install-familia.sh` | `~/brianreborn/familia-0.6.0`, launcher `~/brianreborn/familia-0.6.0/bin/familia-start` |
 
-macOS uses the Linux script (README lists macOS as supported); it has been
-syntax-checked but **not run on a Mac**.
+macOS uses the unified Unix installer; it has been syntax-checked but **not run
+on a Mac**.
 
 ## AppImage (Linux milestone)
 
@@ -34,7 +38,7 @@ Prefer the **AppImage** for a packaged Linux entry: download the `.AppImage` fro
 
 ## OS packages (every platform)
 
-**Safe-mode priority:** help the user install local packages and **build** before anything fancy. See [safe-mode-bootstrap.md](safe-mode-bootstrap.md). The build-helper AI lives in the pinned **code-bootstraps-llama.cpp** (decision/route GGUF **`Laya-Q8_0.gguf`**; graph alias `safe-build` = SmolLM chat face); familia dispatches into it.
+**Safe-mode priority:** help the user install local packages and **build** before anything fancy. See [safe-mode-bootstrap.md](safe-mode-bootstrap.md). The build-helper AI is the small LFM3 coder (graph alias `coder`, LFM3-1.7B with DFlash2) served by the pinned **code-bootstraps-llama.cpp**; familia dispatches into it.
 
 ```
 sh install/deps.sh                       # detect platform; list present / missing
@@ -110,11 +114,18 @@ Every installer ends by putting `familia` on your PATH for your user only (no ro
 | Dry run (changes nothing) | `--dry-run` | `--dry-run` | `-DryRun` or `-WhatIf` |
 | Uninstall (keeps models) | `--uninstall` | `--uninstall` | `-Uninstall` |
 | Remove everything | `--uninstall --purge` | `--uninstall --purge` | `-Uninstall -Purge` |
-| Host name | `--name` | `--name` | `-Name` |
+| Host name (optional override) | `--name` | `--name` | `-Name` |
 | Familia branch | `--branch BRANCH` | `--branch BRANCH` | `-Branch BRANCH` |
 | Skip runtime | `--no-runtime` | `--no-runtime` | `-NoRuntime` |
 | Don't put `familia` on PATH | `--no-path` | `--no-path` | `-NoPath` |
 | Release channel ([release-channels.md](release-channels.md)) | `--channel bleeding\|stable`, `--stable-days N` | not yet (env `FAMILIA_CHANNEL`) | not yet |
+
+Host name: the Linux/macOS and Termux installers never need `--name`. They resolve it with
+`install/lib/host-name.sh`: the saved name (the local, untracked hostname pin,
+`$XDG_STATE_HOME/familia/hostname`) is reused on every later run; on the first run a fresh
+`<device-model-or-hostname>-<6 hex>` name is made (`linux-<6 hex>` when the host has no usable name) and
+saved. `--name` only overrides it. The name labels this machine under `hosts:` in `graph.yaml`; it does not
+have to match any example node there, and nodes are picked by graph type, role or capability, never by host name.
 
 Safety: no secrets are read or written; downloads are checksum-verified;
 nothing runs as root/admin; installers are idempotent. Measuring a host only

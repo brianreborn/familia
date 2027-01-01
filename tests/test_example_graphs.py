@@ -32,7 +32,7 @@ def aliases_on(g, host="h1"):
 def test_fanout_one_alias_per_specialist():
     routes, omitted = aliases_on(load("fanout-specialists.yaml"))
     assert routes == {"chat": "http://127.0.0.1:9001", "coder": "http://127.0.0.1:9002",
-                      "emb": "http://127.0.0.1:9003"} and omitted == []
+                      "vision": "http://127.0.0.1:9003"} and omitted == []
 
 
 def test_two_host_omits_remote_alias_instead_of_routing_it():
@@ -74,16 +74,19 @@ def test_fail_closed_model_role_warns_and_refuses_proxy_alias(fail_closed_role):
     assert vg.validate(g, check_files=False)[0] == []
     assert any("aliases.chat:" in w and "fail-closed" in w for w in vg.WARNINGS)
     assert vg.tool_policy(g, "chat") == []
-    with pytest.raises(start_graph.StartupError, match="fail-closed node"):
-        start_graph.local_topology(g, "h1")
+    nodes, _remote, gateways, omitted, _rg = start_graph.local_topology(g, "h1")
+    assert "chat" not in nodes
+    routed = {alias for _name, _gw, aliases in gateways for alias in aliases}
+    assert "chat" not in routed
+    assert any(alias == "chat" for alias, _node, _host in omitted)
 
 
 def test_alias_to_unroutable_role_warns_before_start_refuses():
     g = load("single-node.yaml")
-    g["models"]["mchat"]["role"] = "vision"
+    g["models"]["mchat"]["role"] = "diffusion"
     assert vg.validate(g, check_files=False)[0] == []
-    assert any(w.startswith("aliases.chat:") and "vision" in w for w in vg.WARNINGS)
-    with pytest.raises(start_graph.StartupError, match="node role 'vision'"):
+    assert any(w.startswith("aliases.chat:") and "diffusion" in w for w in vg.WARNINGS)
+    with pytest.raises(start_graph.StartupError, match="node role 'diffusion'"):
         start_graph.local_topology(g, "h1")
 
 

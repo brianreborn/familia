@@ -1,0 +1,7 @@
+#!/bin/sh
+# Receiver entry for the swarm job transport: the sshd forced command.
+#   restrict,command="/path/to/familia-job submit --peer NAME" ssh-ed25519 AAAA...
+# Reads one job on stdin and only enqueues it. Make the line with:
+#   python3 scripts/swarm_jobs.py authorized-key --peer NAME --pubkey FILE --bin /path/to/familia-job
+here=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)
+exec python3 "$here/swarm_jobs.py" "$@"

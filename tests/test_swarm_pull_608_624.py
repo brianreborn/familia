@@ -117,7 +117,7 @@ class SwarmModes(unittest.TestCase):
         self.assertTrue(nonce)
         self.assertEqual(len(calls), 3)
         self.assertTrue(calls[0][1])
-        self.assertIn("Think step by step", calls[0][0])
+        self.assertNotIn("Think step by step", calls[0][0])  # no think lead (2026-12-08)
         self.assertIn("Self-critique", calls[1][0])
         self.assertIn("Refine", calls[2][0])
         self.assertIn("high-effort", how)
@@ -417,18 +417,23 @@ class SwarmModes(unittest.TestCase):
         self.assertIsNone(n)
         claim.assert_not_called()
 
-    def test_probe_only_fallback_skips_the_gate(self):
+    def test_probe_only_fallback_does_not_post(self):
         os.environ["SWARM_MODE"] = "dry-run"
         gate = self.sp.ApprovalResult(True, reason="approved", body="approved body", title="t")
         with mock.patch.dict(self.sp.PROBES, {383: lambda: "measured probe\n"}), \
              mock.patch.object(self.sp, "get_issue", return_value=(None, {"number": 383, "state": "open"})), \
              mock.patch.object(self.sp, "approval_status", return_value=gate), \
-             mock.patch.object(self.sp, "model_draft", side_effect=self.sp.ForgeError("down")):
-            out = self.sp.job("brianreborn/familia", 383, 1)
-        self.assertTrue(out.get("dry"))
+             mock.patch.object(self.sp, "model_draft", side_effect=self.sp.ForgeError("down")), \
+             mock.patch.object(self.sp, "deliver") as dl, \
+             mock.patch.object(self.sp, "post_comment") as post:
+            with self.assertRaises(self.sp.DraftRejected) as ei:
+                self.sp.job("brianreborn/familia", 383, 1)
+        self.assertEqual(ei.exception.reason, "unavailable")
         work = self.home / "work" / "brianreborn_familia" / "383"
-        self.assertIn("local model unavailable", (work / "draft.md").read_text())
-        self.assertFalse((work / "draft.rejected.md").exists())
+        self.assertTrue((work / "draft.rejected.md").is_file())
+        self.assertFalse((work / "draft.md").exists())
+        dl.assert_not_called()
+        post.assert_not_called()
 
     def test_fleet_cooldown_from_reject_comment(self):
         now = self.sp.parse_iso("2026-11-17T12:00:00Z")
@@ -1085,12 +1090,14 @@ class SwarmModes(unittest.TestCase):
             self.assertTrue(self.sp.head_commit_owned("brianreborn/familia", pr))
         self.assertEqual(len(seen), 1)
         self.sp.reset_api_budget()
-        self.sp._API_CALLS = self.sp.api_budget_cap() - self.sp.api_release_floor()
-        with mock.patch.object(self.sp, "fetch_commit", self._real_fetch), \
-             mock.patch.object(self.sp, "gh_api") as api:
-            with self.assertRaises(self.sp.ForgeError):
-                self.sp.fetch_commit("brianreborn/familia", SHA)
-        api.assert_not_called()
+        # The cap is off (0) by default; an explicit cap still keeps the floor.
+        with mock.patch.dict(os.environ, {"SWARM_MAX_API_CALLS": "80"}):
+            self.sp._API_CALLS = self.sp.api_budget_cap() - self.sp.api_release_floor()
+            with mock.patch.object(self.sp, "fetch_commit", self._real_fetch), \
+                 mock.patch.object(self.sp, "gh_api") as api:
+                with self.assertRaises(self.sp.ForgeError):
+                    self.sp.fetch_commit("brianreborn/familia", SHA)
+            api.assert_not_called()
         self.sp.reset_api_budget()
         calls = {"n": 0}
 
