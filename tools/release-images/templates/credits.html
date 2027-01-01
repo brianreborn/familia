@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+{{font_css}}
+:root {
+  --w: {{width}}px; --h: {{height}}px;
+  --bg: {{theme.bg}}; --text: {{theme.text}}; --muted: {{theme.muted}};
+  --accent: {{theme.accent}}; --accent-soft: {{theme.accent_soft}};
+  --mint: {{theme.mint}}; --mint-soft: {{theme.mint_soft}};
+  --font-display: "{{theme.font_display}}", Inter, sans-serif;
+  --font-body: "{{theme.font_body}}", Inter, sans-serif;
+  --font-mono: "{{theme.font_mono}}", "Geist Mono", monospace;
+}
+{{css}}
+</style></head>
+<body class="{{body_class}}">
+{{#background}}<img class="bg" src="{{background}}" alt="">{{/background}}
+<div class="stage">
+  <div class="top"><div class="brand">{{#logo}}<img src="{{logo}}" alt="">{{/logo}}<div><div class="name">{{release.brand}}</div>{{#release.brand_tagline}}<div class="tag">{{release.brand_tagline}}</div>{{/release.brand_tagline}}</div></div></div>
+  <div class="body">
+    <div class="eyebrow">{{credits.eyebrow}}</div>
+    <h2 class="grad">{{{credits.title}}}</h2>
+    {{#credits.subtitle}}<div class="sub">{{credits.subtitle}}</div>{{/credits.subtitle}}
+    <div class="ours">{{#credits.ours}}<div class="chip mint">{{.}}</div>{{/credits.ours}}</div>
+    <div class="list"><h3>{{credits.built_on_title}}</h3><div class="grid">
+      {{#credits.items}}<div class="item"><b>{{name}}</b>{{#note}} <span>&middot; {{note}}</span>{{/note}}</div>{{/credits.items}}
+    </div></div>
+  </div>
+  <div class="foot"><div>{{release.brand}} &middot; {{release.name}}</div>{{#release.url}}<div class="src">{{release.url}}</div>{{/release.url}}</div>
+</div></body></html>

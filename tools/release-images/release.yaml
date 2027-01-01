@@ -1,0 +1,173 @@
+# Familia release announcement images: content spec.
+# Render:  python3 tools/release-images/render.py tools/release-images/release.yaml --out /workspace/familia-release-images
+# Refill for a new release: see README.md in this folder.
+
+release:
+  brand: familia
+  brand_tagline: your models · your machines · one graph
+  name: Full Coder Mode
+  version: "0.6.0"
+  kicker: "0.6.0 dev line · Full Coder Mode"
+  url: github.com/brianreborn/familia
+
+theme:
+  bg: "#0E1628"
+  text: "#F4F1EA"
+  muted: "#93A0BA"
+  accent: "#E07B52"
+  accent_soft: "#F2A585"
+  mint: "#4FC79A"
+  mint_soft: "#8FE3BF"
+  font_display: Sora
+  font_body: Inter
+  font_mono: Geist Mono
+  logo: ../../assets/logo/familia-arbol-mark.svg
+  background: assets/background.svg   # committed art; set false for a flat background
+
+hero:
+  headline: "Full Coder<br><span class=\"accent\">Mode</span>"
+  tagline: "Your local coder reads, writes, edits and searches your files, runs shell commands and manages background tasks, in a real agent loop on machines you own."
+  metrics:
+    - {from: "7.5", value: "20.5", unit: "tok/s", label: "Box LFM3-1.7B generation, 2 → 8 threads", gain: "2.7× faster"}
+    - {from: "9.1", value: "29.3", unit: "tok/s", label: "AMX Xeon, llama-bench tg128, 2 → 8 threads", gain: "3.2× faster"}
+  terminal:
+    title: "POST :18080/v1/chat/completions   model: coder"
+    lines:
+      - "{p:›} list the files here, then tell me the OS"
+      - "{dim:  ↳ tool} {tool:exec_shell_command}  ls"
+      - "{dim:  ↳ tool} {tool:exec_shell_command}  uname -a"
+      - "{ok:✓} answered after 1 tool round"
+      - ""
+      - "{dim:  tools:} read_file · write_file · edit_file"
+      - "{dim:         } grep_search · file_glob_search"
+      - "{dim:         } exec_shell_command · background_task"
+  chips:
+    - "Explicit coder routing"
+    - "Green RoomZ gateway :18080"
+    - "AMX / AVX-512 auto-builds"
+    - "SM11 legacy GPU backend"
+    - "Callo augmentation"
+
+cards:
+  - id: performance
+    eyebrow: Performance
+    title: "More speed from<br>the CPUs you own"
+    subtitle: "Familia now tunes the runtime and the thread count to the host it lands on."
+    metrics:
+      - {from: "7.5", value: "20.5", unit: "tok/s", label: "Box LFM3-1.7B generation served through the router, 2 → 8 threads", gain: "2.7× faster"}
+      - {from: "9.1", value: "29.3", unit: "tok/s", label: "8-core AMX + AVX-512 Xeon, llama-bench tg128, 2 → 8 threads", gain: "3.2× faster"}
+    bullets:
+      - "<b>AMX / AVX-512 auto-detect:</b> the installer builds a host-tuned llama.cpp on x86 hosts that have them"
+      - "<b>All cores by default:</b> CPU nodes on those hosts use every CPU instead of the copied 2-thread default"
+    source: "#1038 · install/lib/cpu-accel.sh"
+
+  - id: coder-mode
+    eyebrow: Full Coder Mode
+    title: "A coder that<br>actually uses tools"
+    subtitle: "The coder and chat agents run llama-server's tools in an agent loop behind the Familia router."
+    terminal:
+      title: "agent loop · max_iterations 8"
+      lines:
+        - "{tool:read_file}          {tool:write_file}         {tool:edit_file}"
+        - "{tool:grep_search}        {tool:file_glob_search}"
+        - "{tool:exec_shell_command} {tool:background_task}   {tool:get_info}"
+    bullets:
+      - "<b>Explicit routing:</b> a request for <b>model: coder</b> reaches the coder instead of falling through to chat"
+      - "<b>Visible loop:</b> responses carry <b>X-Familia-Tool-Loop</b>, iteration and tool-call counts"
+    source: "#1044"
+
+  - id: routing-guis
+    eyebrow: Routing
+    title: "One gateway,<br>three GUIs"
+    subtitle: "Green RoomZ on :18080 puts Unicorn, Llama Chat and Hermes behind one address and one key."
+    bullets:
+      - "<b>Slash commands:</b> start a message with <b>/code</b>, <b>/chat</b> or any route name to pick the model"
+      - "<b>Automatic Omni / VL:</b> image requests go to vision, audio requests go to Omni"
+      - "<b>Resident coder stays up</b> when you switch the GUI to chat"
+      - "<b>Hermes v1.1.2</b> served through the gateway, with browser sign-in handled by Familia"
+    source: "#1032 · #1039 · #1040 · #1042"
+
+  - id: hardware
+    eyebrow: Hardware
+    title: "Old silicon,<br>back to work"
+    subtitle: "Per-host builds for modern CPUs, and a GPU backend for a 2007 graphics card."
+    bullets:
+      - "<b>SM11 GPU backend</b> in our llama.cpp fork for the GeForce 8600 GT (G84), with HVVRAM weight paging <span class=\"badge\">in progress</span>"
+      - "<b>Per-host builds:</b> AMX / AVX-512 on capable x86 hosts, SM11 auto-detected on FreeBSD"
+      - "<b>LFM3 on /hvvram:</b> angel serves its LFM3 models and projectors from the fast dataset"
+      - "<b>DFlash2 speculative decoding</b> wired per node, and switched off where it measured slower"
+    source: "brianreborn/llama.cpp #3 #4 · #1006 · #1032 · #1038"
+
+  - id: swarm-graph
+    eyebrow: Swarm and graph
+    title: "Many machines,<br>one declared graph"
+    subtitle: "graph.yaml declares which model serves which route on which host, and the installers build it."
+    bullets:
+      - "<b>Fleet deploy:</b> auto-install across hosts, with health polling and retries"
+      - "<b>Swarm jobs:</b> crash-safe claims, fair round-robin and RAM-based admission"
+      - "<b>KV cache shipping:</b> move a slot's KV between nodes running the same model <span class=\"badge\">proof of concept</span>"
+      - "<b>Pair mode:</b> one model as writer and reviewer over a shared transcript"
+    source: "#1021 · #1031 · #1038 · #950–#974 · #981"
+
+minor:
+  id: minor-features
+  eyebrow: Also in this line
+  title: "And a lot more"
+  groups:
+    - title: Callo and agents
+      items:
+        - "<b>Callo augmentation:</b> Callosum in front of a graph node <span class=\"badge\">experimental</span>"
+        - "Llama Chat agent mode with a tools grant"
+        - "Pair mode with an optional IRC transcript"
+    - title: Fleet
+      items:
+        - "IRC nexus chat on ircd-hybrid, per user"
+        - "Fleet DNS under the <b>.familia</b> zone"
+        - "Phone workers on Termux"
+    - title: Models
+      items:
+        - "LFM3 family picks: VL, Omni, Audio"
+        - "Per-model LoRA and PLE tables"
+        - "Chunk-level repair of damaged downloads"
+    - title: Reliability
+      kind: reliability
+      items:
+        - "Hermes restarts with backoff if it exits"
+        - "Updated installers re-exec to finish in one run"
+        - "Hermes self-updates routed through Familia"
+  source: "#1041 · #1043 · 6212dca"
+
+credits:
+  line: "Built on llama.cpp / ggml · Liquid AI LFM · Hermes Agent · Callosum"
+  eyebrow: Credits
+  title: "Our graph,<br>built on giants"
+  subtitle: "Most of this release is integration, routing, tooling and hardware work we did ourselves, on top of these projects."
+  ours:
+    - "Full Coder Mode tool loop"
+    - "Explicit model routing"
+    - "Green RoomZ gateway + GUIs"
+    - "AMX / AVX-512 auto-builds"
+    - "SM11 GPU backend"
+    - "Swarm and fleet installers"
+    - "Callo graph augmentation"
+  built_on_title: "Built on, with thanks"
+  items:
+    - {name: "llama.cpp / ggml", note: "ggml-org, inference engine"}
+    - {name: "Liquid AI LFM models", note: "LFM3 text, VL, Omni, DFlash2"}
+    - {name: "Hermes Agent", note: "Nous Research"}
+    - {name: "Callosum (callo)", note: "peculiar-ragdoll, Apache-2.0"}
+    - {name: "Agent-Reach", note: "Panniantong, reach tools"}
+    - {name: "ircd-hybrid", note: "IRC nexus"}
+
+banner:
+  headline: "Full <span class=\"accent\">Coder Mode</span>"
+  tagline: "Local agents with real tools, one gateway, and hardware-tuned builds."
+  chips:
+    - "Tool loop"
+    - "Explicit routing"
+    - "Green RoomZ :18080"
+    - "AMX / AVX-512"
+    - "SM11"
+  metrics:
+    - {from: "7.5", value: "20.5", unit: "tok/s", label: "Box LFM3-1.7B generation, 2 → 8 threads", gain: "2.7× faster"}
+    - {from: "9.1", value: "29.3", unit: "tok/s", label: "AMX Xeon tg128, 2 → 8 threads", gain: "3.2× faster"}
