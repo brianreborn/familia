@@ -1639,8 +1639,10 @@ def make_server(cfg, host="127.0.0.1", port=9940, api_key=None, private=False):
                                                 locked = _cmd != "auto"
                                         break
                             break
+            # Only "auto", "default", or an absent model is classified. An explicit
+            # route name (coder, chat, vision, ...) stays on that node.
             if (kind == "chat" and cfg.get("auto_route") and not locked and name not in cfg["refused_routes"]
-                    and (name in cfg["routes"] or name in ("auto", "default", ""))):
+                    and name in ("auto", "default", "")):
                 chosen = auto_route_name(cfg, name, body)
                 if chosen and chosen in cfg["routes"]:
                     name = chosen

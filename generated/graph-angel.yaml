@@ -807,7 +807,16 @@ nodes:
     server_tools: all
     agent_loop:
       allow:
+      - read_file
+      - file_glob_search
+      - grep_search
+      - exec_shell_command
+      - background_task
+      - write_file
+      - edit_file
       - get_info
+      max_iterations: 8
+      result_chars: 8000
     sampling:
       temp: 0.1
       top-p: 1.0
@@ -854,6 +863,19 @@ nodes:
     note: LFM3 chat/general for math, science, and other non-agentic turns. DFlash2
       optional via FAMILIA_DFLASH2=1 at graph generation. CPU until CUDA close is
       safe.
+    server_tools: all
+    agent_loop:
+      allow:
+      - read_file
+      - file_glob_search
+      - grep_search
+      - exec_shell_command
+      - background_task
+      - write_file
+      - edit_file
+      - get_info
+      max_iterations: 8
+      result_chars: 8000
   vision:
     model: lfm3-vl-2b-q4km
     role: vision
@@ -959,8 +981,6 @@ augmentations:
       is for UD-Q4_K_M and is refused on UD-IQ2_S. The callo executable is taken from
       PATH.
 speculative:
-# DFlash2 is off on Angel until SM11 is accelerated. Measured 2026-12-31:
-# 13.86 tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.
   freebsd-coder-dflash2:
     experimental: true
     status: planned
@@ -1021,20 +1041,20 @@ gateways:
     port: 18080
     bind: 127.0.0.1
 aliases:
-  coder:
-    node: coder
-    gateway: roomz
-  omni:
-    node: omni
-    gateway: roomz
   guardian:
     node: guardian
+    gateway: roomz
+  coder:
+    node: coder
     gateway: roomz
   chat:
     node: chat
     gateway: roomz
   vision:
     node: vision
+    gateway: roomz
+  omni:
+    node: omni
     gateway: roomz
   general:
     node: chat
