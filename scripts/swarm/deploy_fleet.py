@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -63,13 +64,50 @@ def run(cmd: list[str], timeout: int) -> tuple[int, str]:
                            timeout=timeout, check=False)
         return p.returncode, p.stdout[-12000:]
     except subprocess.TimeoutExpired as e:
-        return 124, (e.stdout or "")[-12000:] + "\nTIMEOUT\n"
+        output = e.stdout or ""
+        if isinstance(output, bytes):
+            output = output.decode(errors="replace")
+        return 124, output[-12000:] + "\nTIMEOUT\n"
 
 
 def record(entry: dict) -> None:
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with LEDGER.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, sort_keys=True) + "\n")
+
+
+def this_graph_host() -> str | None:
+    """Graph host id for this machine, or None if unknown or ambiguous."""
+    try:
+        import start_graph
+        graph = start_graph.graph_validator.load(str(ROOT / "graph.yaml"))
+        return start_graph._os_host_matches(graph, socket.gethostname())
+    except Exception:
+        return None
+
+
+def machine_matches_host(host: str) -> bool:
+    """True when this machine is the declared graph host (key or local_names)."""
+    try:
+        import start_graph
+        graph = start_graph.graph_validator.load(str(ROOT / "graph.yaml"))
+        hostname = socket.gethostname()
+        if start_graph._os_host_matches(graph, hostname) == host:
+            return True
+        return start_graph._pin_claims_hostname(graph, host, hostname)
+    except Exception:
+        short = (socket.gethostname() or "").strip().split(".", 1)[0]
+        return bool(short) and short == host
+
+
+def is_angel_controller() -> bool:
+    """True when this machine is the fleet's local deploy controller.
+
+    The controller is the graph host that claims this OS hostname. Callers that
+    apply a local enroll target still check machine_matches_host() for that host.
+    """
+    me = this_graph_host()
+    return bool(me) and machine_matches_host(me)
 
 
 def _shell_cd(root: str) -> str:
@@ -142,6 +180,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"deploy_fleet: {e}", file=sys.stderr)
         return 2
     hosts = dedupe_hosts(hosts)
+    if args.apply:
+        for host, _host_id in hosts:
+            entry = entries.get(host) or {}
+            target = entry.get("target") or host
+            if target == "local" and not machine_matches_host(host):
+                print(json.dumps({"host": host, "ref": args.ref, "status": "refused",
+                                  "output": "local apply must run on the declared host"}))
+                return 2
     failures = 0
     for host, host_id in hosts:
         attempt = 0
