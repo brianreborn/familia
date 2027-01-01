@@ -43,6 +43,11 @@ angel:
       batch: 128
       ubatch: 64
       flash_attn: false
+      server_tools: all
+      agent_loop:
+        allow: [read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info]
+        max_iterations: 8
+        result_chars: 8000
       override_reasons:
         ctx: 'Angel uses 65536 tokens for local LFM3 coding sessions'
     freebsd-chat:
@@ -50,6 +55,11 @@ angel:
       batch: 128
       ubatch: 64
       flash_attn: false
+      server_tools: all
+      agent_loop:
+        allow: [read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info]
+        max_iterations: 8
+        result_chars: 8000
       override_reasons:
         ctx: 'Fleet serving context 128000; model card native 262144'
     freebsd-vision:

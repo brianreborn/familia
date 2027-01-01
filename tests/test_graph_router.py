@@ -698,3 +698,29 @@ def test_router_ipv4_hosts_keep_the_stock_server_class():
     assert gr.server_class("127.0.0.1") is gr.ThreadingHTTPServer
     assert gr.server_class("0.0.0.0") is gr.ThreadingHTTPServer
     assert gr.server_class("::1").address_family == socket.AF_INET6
+
+
+def test_explicit_coder_model_is_not_reclassified_to_chat(fakes):
+    coder = fakes("coder")
+    chat = fakes("chat")
+    post = serve({
+        "auto_route": True,
+        "nodes": {
+            "coder": {"url": coder.url, "role": "coder"},
+            "chat": {"url": chat.url, "role": "chat"},
+        },
+        "routes": {"coder": "coder", "chat": "chat"},
+    })
+    try:
+        st, h, raw = post("coder", "Say hello in one short sentence.")
+        assert st == 200
+        assert h.get("X-Familia-Route") == "coder"
+        assert h.get("X-Familia-Node") == "coder"
+        assert len(coder.seen) == 1 and len(chat.seen) == 0
+
+        st, h, raw = post("auto", "Say hello in one short sentence.")
+        assert st == 200
+        assert h.get("X-Familia-Route") == "chat"
+        assert len(chat.seen) == 1
+    finally:
+        post.srv.shutdown(); post.srv.server_close()
