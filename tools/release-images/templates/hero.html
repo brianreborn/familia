@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+{{font_css}}
+:root {
+  --w: {{width}}px; --h: {{height}}px;
+  --bg: {{theme.bg}}; --text: {{theme.text}}; --muted: {{theme.muted}};
+  --accent: {{theme.accent}}; --accent-soft: {{theme.accent_soft}};
+  --mint: {{theme.mint}}; --mint-soft: {{theme.mint_soft}};
+  --font-display: "{{theme.font_display}}", Inter, sans-serif;
+  --font-body: "{{theme.font_body}}", Inter, sans-serif;
+  --font-mono: "{{theme.font_mono}}", "Geist Mono", monospace;
+}
+{{css}}
+</style></head>
+<body class="{{body_class}}">
+{{#background}}<img class="bg" src="{{background}}" alt="">{{/background}}
+<div class="stage">
+  <div class="top"><div class="brand">{{#logo}}<img src="{{logo}}" alt="">{{/logo}}<div><div class="name">{{release.brand}}</div>{{#release.brand_tagline}}<div class="tag">{{release.brand_tagline}}</div>{{/release.brand_tagline}}</div></div>{{#release.kicker}}<div class="pill"><span class="dot"></span>{{release.kicker}}</div>{{/release.kicker}}</div>
+  <div class="main">
+    <div>
+      <h1 class="grad">{{{hero.headline}}}</h1>
+      <div class="tagline">{{hero.tagline}}</div>
+      <div class="metrics">{{#hero.metrics}}<div class="metric"><div class="value">{{#from}}{{from}}<span class="arrow">&rarr;</span>{{/from}}{{value}}{{#unit}}<span class="unit">{{unit}}</span>{{/unit}}</div><div class="label">{{label}}</div>{{#gain}}<div class="gain">{{gain}}</div>{{/gain}}</div>{{/hero.metrics}}</div>
+    </div>
+    <div>{{#hero.terminal}}<div class="term"><div class="bar"><i></i><i></i><i></i><span>{{title}}</span></div><pre>{{{lines}}}</pre></div>{{/hero.terminal}}</div>
+  </div>
+  <div class="bottom">
+    <div class="chips">{{#hero.chips}}<div class="chip">{{.}}</div>{{/hero.chips}}</div>
+    {{#credits_line}}<div class="credits">{{credits_line}}</div>{{/credits_line}}
+  </div>
+</div></body></html>
