@@ -18,7 +18,7 @@ An invalid channel or day count is an error (exit 2), never a silent default.
 
 | Channel | Ref | Commit | Notes |
 |---|---|---|---|
-| bleeding (default) | `v0.22.6` | `f0d94882e89a` | equal to upstream `main` on 2026-11-02 |
+| bleeding (default) | `v1.1.2` | `d8778557d32` | upstream stable release v1.1.2, published 2026-12-28 |
 | stable | `v0.22.5` | `bf0203a794a0` | channel.py stable (30 days) on 2026-11-02 |
 
 Python floor: **3.14** (upstream declares its dependencies only for python >= 3.14).

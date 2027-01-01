@@ -450,7 +450,9 @@ def test_gateway_console_is_public_but_keeps_keys_client_side(fakes):
 def test_router_main_creates_instance_key_once(tmp_path, monkeypatch):
     """CLI default: per-port instance key, created 0600 on first start, never rotated; fail closed."""
     import stat, familia_auth
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path)); monkeypatch.delenv("API_KEY_FILE", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("API_KEY_FILE", raising=False)
+    monkeypatch.delenv("FAMILIA_API_KEY_FILE", raising=False)
     cfgf = tmp_path / "r.yaml"; cfgf.write_text("version: 1\nnodes: {a: 'http://127.0.0.1:1'}\n")
     started = []
     monkeypatch.setattr(gr, "make_server", lambda cfg, h, p, api_key=None: started.append(api_key) or
@@ -696,3 +698,29 @@ def test_router_ipv4_hosts_keep_the_stock_server_class():
     assert gr.server_class("127.0.0.1") is gr.ThreadingHTTPServer
     assert gr.server_class("0.0.0.0") is gr.ThreadingHTTPServer
     assert gr.server_class("::1").address_family == socket.AF_INET6
+
+
+def test_explicit_coder_model_is_not_reclassified_to_chat(fakes):
+    coder = fakes("coder")
+    chat = fakes("chat")
+    post = serve({
+        "auto_route": True,
+        "nodes": {
+            "coder": {"url": coder.url, "role": "coder"},
+            "chat": {"url": chat.url, "role": "chat"},
+        },
+        "routes": {"coder": "coder", "chat": "chat"},
+    })
+    try:
+        st, h, raw = post("coder", "Say hello in one short sentence.")
+        assert st == 200
+        assert h.get("X-Familia-Route") == "coder"
+        assert h.get("X-Familia-Node") == "coder"
+        assert len(coder.seen) == 1 and len(chat.seen) == 0
+
+        st, h, raw = post("auto", "Say hello in one short sentence.")
+        assert st == 200
+        assert h.get("X-Familia-Route") == "chat"
+        assert len(chat.seen) == 1
+    finally:
+        post.srv.shutdown(); post.srv.server_close()

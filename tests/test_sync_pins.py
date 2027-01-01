@@ -231,6 +231,19 @@ def test_missing_part_is_cloned_and_unfetchable_pin_changes_nothing(tmp_path, fa
     assert g(fam / "a", "rev-parse", "HEAD") == a2 and g(fam / "b", "rev-parse", "HEAD") == b2
 
 
+def test_failed_clone_preserves_existing_temp_and_reports_git_error(tmp_path, fam):
+    old_temp = fam / "a.sync-tmp"
+    old_temp.mkdir()
+    (old_temp / "keep").write_text("user data")
+    pins(fam, [("a", "0" * 40, tmp_path / "missing")])
+    r = sync(fam)
+    assert r.returncode == 1
+    assert "could not clone a" in r.stderr and "does not exist" in r.stderr
+    assert (old_temp / "keep").read_text() == "user data"
+    assert not list(fam.glob("a.sync-tmp-*"))
+    assert not (fam / "a").exists()
+
+
 def test_engine_pin_only_when_asked_for(tmp_path, fam):
     e, e1, e2 = upstream(tmp_path, "e")
     pins(fam, [("llama-server__x__y", e2, e)])

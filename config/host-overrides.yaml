@@ -1,0 +1,91 @@
+# Per-host graph tweaks (merged by scripts/generate_graph.py).
+# Tuned against inference-optimisation-skill: KV pool = parallel × ctx; one lever per change logged in
+# generated/inference-opt/<host>/PLAN.md
+
+galaxy1:
+  nodes:
+    handset-coder:
+      parallel: 1
+      ubatch: 64
+    handset-chat:
+      parallel: 1
+      ubatch: 64
+
+galaxy2:
+  nodes:
+    handset2-coder:
+      parallel: 1
+      ubatch: 64
+    handset2-chat:
+      parallel: 1
+      ubatch: 64
+
+miryam:
+  nodes:
+    coder:
+      parallel: 1
+      batch: 128
+      ubatch: 64
+    laptop-chat:
+      parallel: 1
+      batch: 128
+      ubatch: 64
+
+angel:
+  gateways:
+    roomz:
+      # Firefox and the graph run on Angel itself.
+      host: angel
+      port: 18080
+      bind: 127.0.0.1
+  nodes:
+    freebsd-coder:
+      batch: 128
+      ubatch: 64
+      flash_attn: false
+      server_tools: all
+      agent_loop:
+        allow: [read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info]
+        max_iterations: 8
+        result_chars: 8000
+      override_reasons:
+        ctx: 'Angel uses 65536 tokens for local LFM3 coding sessions'
+    freebsd-chat:
+      # SM11_GPU_OPS=SSM_CONV default in gpu-legacy/scripts/nv-sglrun-env.sh (serve.sh sources it).
+      batch: 128
+      ubatch: 64
+      flash_attn: false
+      server_tools: all
+      agent_loop:
+        allow: [read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info]
+        max_iterations: 8
+        result_chars: 8000
+      override_reasons:
+        ctx: 'Fleet serving context 128000; model card native 262144'
+    freebsd-vision:
+      ubatch: 64
+      threads: 3
+    freebsd-omni:
+      ubatch: 64
+      threads: 3
+  # Keep Angel's LFM3 weights and projectors on the fast /hvvram dataset.
+  models:
+    lfm3-17b-uncensored-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf
+    lfm3-dflash2-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-1.7B-DFlash2-Q4_K_M.gguf
+    lfm3-vl-2b-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-VL-2B-Q4_K_M.gguf
+      mmproj: /hvvram/models/familia/models/lfm3/mmproj-LFM3-VL-2B-Q8_0.gguf
+    lfm3-omni-2b-q4km:
+      gguf: /hvvram/models/familia/models/lfm3/LFM3-Omni-2B-Q4_K_M.gguf
+      mmproj: /hvvram/models/familia/models/lfm3/mmproj-LFM3-Omni-2B-Q8_0.gguf
+  # DFlash2 is off on Angel until SM11 is accelerated. Measured 2026-12-31:
+  # 13.86 tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.
+  speculative:
+    freebsd-coder-dflash2:
+      status: planned
+      notes: &angel_dflash2_off 'DFlash2 off on Angel until SM11 is accelerated. Measured 2026-12-31: 13.86 tok/s without the draft vs 6.21 tok/s with it, at 36.9% acceptance.'
+    freebsd-chat-dflash2:
+      status: planned
+      notes: *angel_dflash2_off

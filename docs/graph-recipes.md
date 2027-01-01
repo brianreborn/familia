@@ -7,6 +7,7 @@ and preview what `familia start` would do with
 
 | Shape | Example | Keys that make it work | Routed by | Status today |
 |---|---|---|---|---|
+| 8600 GT decision | (commented out in `graph.yaml`) | was `cuda-sm11-decision` / `smollm2-135m-q8` + `llama-b13450-freebsd` | — | deferred until ggml-sm11 serving is verified (#665); angel work focuses on LFM3 + DFlash2 |
 | Single node | `single-node.yaml` | `nodes`, one `aliases` entry, `gateways` | `scripts/graph_router.py` (alias = model name); `router: false` -> green-roomz graph-proxy | works |
 | Specialists fan-out | `fanout-specialists.yaml` | one alias per node | client picks alias; no auto-classifier | works (manual pick only) |
 | Light -> heavy chain | `escalation-chain.yaml` | `escalates_to`, `escalation.mode` | `scripts/escalation_proxy.py` (`hermes.sh --escalate`) | suggest/auto works with mock upstreams; green-roomz hookup planned (#39) |
@@ -16,6 +17,7 @@ and preview what `familia start` would do with
 | Escalate light -> heavy | `escalation-chain.yaml` | `escalates_to` | escalation proxy falls back to the light node (tests/test_escalation_proxy.py) | unreachable targets are dropped; no target -> `decision: none` |
 | Remote node in an alias | `two-host.yaml` + `remote: true` | `aliases.<a>.remote: true`, `hosts.<h>.addr`, node `bind` not loopback | `scripts/graph_router.py` | opt-in only; without all three the alias is omitted |
 | Cascade council (A's reply -> B) | `councils.<c>: {mode: cascade, agents: [a, b]}` | each agent's `main` alias, in order | `scripts/graph_router.py` chain route named `<c>` | works when every agent's main alias is on the same local gateway, else `familia start` refuses |
+| Qwen4-35B-A3B abliterated (direct build, or stock UD + LoRA bolt-on) | `qwen4-abliterated.yaml` | `models.<m>.ple` (separate shard 2), `models.<m>.loras: [{path, sha256?, scale?}]` -> `--ple`, `--lora` / `--lora-scaled PATH:SCALE`; download steps in the file header | `validate_graph.server_args` / `familia start` | nodes ship `planned` until the files are fetched; no automatic fetch pick yet |
 | Classifier, chain, tool keys | `router/*.yaml` | graph_router routes file (below) | `scripts/graph_router.py` by hand | works; not expressible in graph.yaml yet |
 
 ## Gotchas the validator now warns about
@@ -112,9 +114,66 @@ mismatch -> 400; a graph alias to a planned or slash-only node -> 409 naming the
 `X-Familia-Route` and `X-Familia-Node`; chains add `X-Familia-Chain`, routers `X-Familia-Route-Label`.
 Timeouts: `FAMILIA_ROUTER_CONNECT_S` (3), `FAMILIA_ROUTER_TIMEOUT_S` (600). Binds 127.0.0.1 only.
 
+Upstream read timeout from the config file: set `options.router.upstream_timeout_s`
+in the host graph. start_graph copies it into the generated routes config as the
+top-level key `upstream_timeout_s`, which the router reads at startup. A routes
+config given to graph_router.py by hand can carry the same key. Precedence: the
+config key, then the deprecated environment variable `FAMILIA_ROUTER_TIMEOUT_S`,
+then 600 s. Slow hosts (for example a CPU-only thinking coder) can need 1800.
+
+    options:
+      router:
+        upstream_timeout_s: 1800
+
+
+### Agentic nodes: `agent_loop` (server-side tool loop)
+
+A llama-server started with `--tools` only lists and runs its Server Tools; a plain client (curl,
+Talk, the Green-Roomz gateway) gets raw `tool_calls` nobody executes. Set `agent_loop` on a node in
+the routes file and graph_router runs the loop itself (`scripts/tool_loop.py`):
+
+```yaml
+nodes:
+  coder:
+    agent_loop:
+      allow: [read_file, grep_search]   # required, explicit names; "all" is refused
+      max_iterations: 4                 # tool rounds, 1..8 (default 4); then one final call without tools
+      result_chars: 8000                # per tool result fed back, 256..65536 (default 8000)
+```
+
+- Offered and executed: only names in `allow` that the node lists as type `server`. Any other
+  name, bad arguments or a tool failure is sent back to the model as the tool result, never run.
+- Loopback chat nodes only (config error otherwise); uses the node's own key like `tools: true`.
+- A client that sends its own `tools`/`functions`, or `tool_choice: "none"`, is passed through
+  untouched (it runs its own loop). The router's classifier call never gets tools.
+- `stream: true` gets the final answer as SSE after the loop. Replies carry `X-Familia-Tool-Loop`
+  (`final`, `capped`, `no-tools`, `tools-unavailable`, `upstream-error`, `bad-reply`, `loop`),
+  `X-Familia-Tool-Iterations` and `X-Familia-Tool-Calls`.
+- If the node drops after a tool has run, the route answers 502 instead of re-running on a fallback.
+- Loop guard (`scripts/loop_guard.py`): tool rounds are capped at 8 and a tool-offering call asks
+  for at most 2048 completion tokens (the final answer keeps the client's `max_tokens`). A reply
+  that repeats a 40+ char span 3 times in its last 1500 chars (answer or `reasoning_content`), or
+  the 3rd identical tool call (same name and args) in a row, aborts the round; the call is not run.
+  The round is retried once per request with the DRY sampler (`dry_multiplier`, `dry_base`,
+  `dry_allowed_length`, `dry_penalty_last_n`); a second trip answers 502 with
+  `X-Familia-Tool-Loop: loop` and no partial text. No other sampler field is ever added by the router.
+
+## Pair mode (#980)
+
+`routes: {code: {pair: {model: m, max_rounds: 3}}}` (or `mode: pair` on a graph node, giving route
+`<node>.pair`): one model, a writer (thinking off) and a reviewer (thinking on, per request via
+`chat_template_kwargs.enable_thinking`). Roles are a list (`roles: [{name, count, thinking, sampling,
+system, max_rounds}]`); only one writer and one reviewer for now. The router plans the topology from the
+graph: `single` (one host, `-np 2`), `split` (two linked hosts), or `best-fit`; it re-plans when a host
+drops out. Both roles read one shared transcript; each reply (content and reasoning) passes verbatim.
+Reviewer default: `max_tokens: 4096` (serve it with `--reasoning-budget 2048`). If its reasoning hits the cap, only its verdict is passed on; with no verdict the writer's answer is returned (`X-Familia-Pair-Note`). `python3 scripts/pair_mode.py graph.yaml --model m` prints the plan. Reply headers:
+`X-Familia-Pair-Topology`, `X-Familia-Pair-Rounds`, `X-Familia-Pair-Approved`.
+
 ## Not available yet (SPEC in docs/config/routing-spec.md)
 - Alias policies other than ordered fallback (`competing | tandem | escalate`), CFG-SPEC-ALIAS-001.
   An ordered list (= `first-active`) works today.
 - Classifier routes and chains declared in graph.yaml (use a router/ routes file).
 - Streaming through chain/router routes.
 - `councils: mode: quorum` validates but nothing runs it.
+
+The 340.108 kernel module patch for this shape is [freebsd15-kmod.patch](https://github.com/brianreborn/angel-freebsd/blob/master/Projects/cuda-8600gt/freebsd15-kmod.patch) in brianreborn/angel-freebsd.

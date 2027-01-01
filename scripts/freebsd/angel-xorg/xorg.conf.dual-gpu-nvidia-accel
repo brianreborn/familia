@@ -1,0 +1,88 @@
+# Config 3: Single Xorg server holding BOTH Intel (PCI:0:2:0) on Screen 0 (:0.0)
+# and NVIDIA G84 (PCI:1:0:0) on Screen 1 (:0.1) with NVIDIA GLX loaded.
+# Note: NVIDIA 340.108 predates libglvnd, so :0.1 gets NVIDIA-accelerated GLX
+# while :0.0 drives VGA-1 + HDMI-1. For simultaneous Mesa GL on :0 + NVIDIA GL
+# on :1, use `dual-xorg` instead.
+
+Section "ServerLayout"
+	Identifier     "Dual GPU Layout"
+	Screen      0  "Screen0" 0 0
+	Screen      1  "ScreenNV" RightOf "Screen0"
+	InputDevice    "Mouse0" "CorePointer"
+	InputDevice    "Keyboard0" "CoreKeyboard"
+EndSection
+
+Section "ServerFlags"
+	Option "IgnoreABI" "true"
+EndSection
+
+Section "Files"
+	ModulePath   "/usr/local/lib/xorg/modules/extensions/.nvidia"
+	ModulePath   "/usr/local/lib/xorg/modules"
+	FontPath     "/usr/local/share/fonts/misc/"
+	FontPath     "/usr/local/share/fonts/TTF/"
+	FontPath     "/usr/local/share/fonts/OTF/"
+	FontPath     "/usr/local/share/fonts/Type1/"
+	FontPath     "/usr/local/share/fonts/100dpi/"
+	FontPath     "/usr/local/share/fonts/75dpi/"
+	FontPath     "catalogue:/usr/local/etc/X11/fontpath.d"
+EndSection
+
+Section "Module"
+	Load  "glx"
+EndSection
+
+Section "InputDevice"
+	Identifier  "Keyboard0"
+	Driver      "kbd"
+EndSection
+
+Section "InputDevice"
+	Identifier  "Mouse0"
+	Driver      "mouse"
+	Option      "Protocol" "auto"
+	Option      "Device" "/dev/sysmouse"
+	Option      "ZAxisMapping" "4 5 6 7"
+EndSection
+
+Section "Monitor"
+	Identifier   "Monitor0"
+EndSection
+
+Section "Monitor"
+	Identifier   "MonitorNV"
+EndSection
+
+Section "Device"
+	Identifier  "Card0"
+	Driver      "modesetting"
+	BusID       "PCI:0:2:0"
+EndSection
+
+Section "Device"
+	Identifier  "GeForce 8600 GT"
+	Driver      "nvidia"
+	BusID       "PCI:1:0:0"
+	Option      "AllowEmptyInitialConfiguration" "true"
+	Option      "UseDisplayDevice" "none"
+EndSection
+
+Section "Screen"
+	Identifier "Screen0"
+	Device     "Card0"
+	Monitor    "Monitor0"
+	SubSection "Display"
+		Viewport   0 0
+		Depth     24
+	EndSubSection
+EndSection
+
+Section "Screen"
+	Identifier "ScreenNV"
+	Device     "GeForce 8600 GT"
+	Monitor    "MonitorNV"
+	SubSection "Display"
+		Depth     24
+		Modes     "1920x1080"
+	EndSubSection
+EndSection

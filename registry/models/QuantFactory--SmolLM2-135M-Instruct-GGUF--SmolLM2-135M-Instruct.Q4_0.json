@@ -568,7 +568,6 @@
   }
  },
  "found_in": [
-  "graph.yaml models.smollm2-135m-q4"
  ],
  "match": "unique filename + size match (sha256 not measured)",
  "local_check": null,

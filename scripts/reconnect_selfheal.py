@@ -37,6 +37,7 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 import offline_improve as oi  # noqa: E402
+import enroll  # noqa: E402  (#848 item 5: untracked operator inventory)
 
 ROOT = Path(__file__).resolve().parent.parent
 import config_paths  # DUP-02/DUP-10 owner
@@ -678,7 +679,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     graph = oi._load_graph(Path(args.graph))
     peers = [p.strip() for p in args.peers.split(",") if p.strip()] or oi.peer_hosts(graph, args.host)
     if not peers:
-        peers = [p for p in ("miryam", "box", "qodesh", "angel") if p.lower() != args.host.lower()]
+        # #848 item 5: no built-in fleet list; the untracked enroll file or nothing
+        # (run_probe then records "no_peers").
+        try:
+            peers = enroll.peers(args.host)
+        except enroll.EnrollError as e:
+            print(f"reconnect_selfheal: {e}", file=sys.stderr)
+            return 2
 
     extra_health = [u.strip() for u in args.health_urls.split(",") if u.strip()]
     health_urls = health_urls_from_env_and_graph(graph, args.host, extra=extra_health)

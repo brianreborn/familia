@@ -7,15 +7,23 @@
 # New rows: python3 scripts/menu_registry.py --write, then fix the category by hand.
 
 # models
+everyday.talk|models|Talk to the model (starts it if it is not running)|item:everyday.talk
+everyday.start|models|Start the model|item:everyday.start
+everyday.stop|models|Stop the model|item:everyday.stop
+everyday.status|models|Status: what is running|item:everyday.status
+everyday.selftest|models|Check that the model gives a real answer|item:everyday.selftest
+everyday.size|models|Change model or size (memory tier)|item:everyday.size
+everyday.repair|models|Update and repair this install (safe to repeat)|item:everyday.repair
 setup.android-cockpit|models|Android installer switches (on-device inference; gate, dry-run, key, host)|item:setup.android-cockpit
 setup.logon-task|models|Windows: start the model server at logon (registers the task)|item:setup.logon-task
 models.list-all|models|List every graph model, unplaced option, and model-database entry|item:models.list-all
 models.add|models|Add a model from a Hugging Face folder or a .gguf|item:models.add
 models.lfm3|models|LFM3 family: download an optional LFM3 model (lfm3 lfm3-qad lfm3-vl lfm3-omni lfm3-audio; vision/audio use --mmproj; media picks Linux/macOS only for now)|item:models.lfm3
+models.minicpm5|models|MiniCPM5-1B: download the optional MiniCPM5 text model (option, not a platform default; LFM3 stays the default)|item:models.minicpm5
 models.fetch|models|Download and add a model from Hugging Face (asks you to accept its license)|item:models.fetch
 models.cards|models|Fetch only a model's card, config and license (no weights)|item:models.cards
 models.license|models|Show one model's license and what it obliges you to|item:models.license
-models.pick|models|Pick a model for this host: full catalog, search, Enter = host default; previews a host graph (writes generated/ only with --write)|item:models.pick
+models.pick|models|Choose the model tier (memory and backend) and write parameters|item:models.pick
 models.check|models|Check graph.yaml: models, RAM budget, required launch parameters|item:models.check
 models.explain|models|Show the exact launch parameters for one node|item:models.explain
 models.licenses|models|List model, skill and engine licenses (records nothing)|item:models.licenses
@@ -36,6 +44,7 @@ hosts.phones|models|Start every phone listed in graph.yaml|item:hosts.phones
 hosts.watchdog|models|Keep a phone's node running (restart it if it stops answering)|item:hosts.watchdog
 adv.args|models|validate_graph: the llama-server arguments for one node|item:adv.args
 adv.routes|models|graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools)|item:adv.routes
+adv.router-elevated-tools|models|Router: allow nodes with elevated tools (off by default; asks for confirmation)|item:adv.router-elevated-tools
 adv.verify|models|validate_graph: also verify model sha256 and runtimes (slow)|item:adv.verify
 adv.graph-edit|models|modify_graph: assign models: key to a type-named node (prefer --host for private topology)|item:adv.graph-edit
 adv.protograph|models|protograph: recipe -> graph.yaml (dry run; skills/protograph/SKILL.md)|item:adv.protograph
@@ -45,6 +54,7 @@ adv.db-damp|models|Model database: add a repo without weights (damp)|item:adv.db
 adv.db-backfill|models|Model database: backfill entries for models in the manifest|item:adv.db-backfill
 adv.llama-flags|models|llama_flags: does a pinned llama.cpp build have a flag?|item:adv.llama-flags
 adv.scale-down|models|Scale-down (opt-in smaller models) ? apply|item:adv.scale-down
+adv.inference-opt|models|Inference optimisation: quick speed check of the running local server (pp and gen tok/s)|item:adv.inference-opt
 adv.licenses-json|models|All licenses as JSON (records nothing)|item:adv.licenses-json
 adv.registry-query|models|Benchmark records for one host|item:adv.registry-query
 adv.registry-match|models|Hardware profile that matches a host|item:adv.registry-match
@@ -63,17 +73,34 @@ home.models.stop|models|Home: stop models (--apply)|item:home.models.stop
 home.models.status|models|Home: models status|item:home.models.status
 home.talk|models|Talk to the protomodel|item:home.talk
 home.find-models|models|Find more models|item:home.find-models
-node.cuda-sm11-decision|models|node cuda-sm11-decision (decision on qodesh)|graph:nodes.cuda-sm11-decision
-node.cpu-smol-decision|models|node cpu-smol-decision (decision on qodesh)|graph:nodes.cpu-smol-decision
-node.vulkan-igpu-decision|models|node vulkan-igpu-decision (decision on miryam)|graph:nodes.vulkan-igpu-decision
-node.vulkan-handset-decision|models|node vulkan-handset-decision (decision on phone7)|graph:nodes.vulkan-handset-decision
-node.vulkan-handset-general|models|node vulkan-handset-general (general on phone8)|graph:nodes.vulkan-handset-general
-node.coder|models|node coder (coder on miryam)|graph:nodes.coder
-node.embed|models|node embed (embed on miryam)|graph:nodes.embed
-node.cpu-resident-coder|models|node cpu-resident-coder (coder on qodesh)|graph:nodes.cpu-resident-coder
-node.angel-coder|models|node angel-coder (coder on angel)|graph:nodes.angel-coder
-node.dogfood-decision|models|node dogfood-decision (decision on box)|graph:nodes.dogfood-decision
-node.dogfood-coder|models|node dogfood-coder (coder on box)|graph:nodes.dogfood-coder
+node.coder|models|node coder (LFM3 coder on miryam)|graph:nodes.coder
+node.laptop-chat|models|node laptop-chat (LFM3 chat on miryam)|graph:nodes.laptop-chat
+node.laptop-vision|models|node laptop-vision (LFM3-VL on miryam)|graph:nodes.laptop-vision
+node.laptop-omni|models|node laptop-omni (LFM3-Omni on miryam)|graph:nodes.laptop-omni
+node.freebsd-coder|models|node freebsd-coder (LFM3 coder on angel)|graph:nodes.freebsd-coder
+node.freebsd-chat|models|node freebsd-chat (LFM3 chat on angel)|graph:nodes.freebsd-chat
+node.freebsd-vision|models|node freebsd-vision (LFM3-VL on angel)|graph:nodes.freebsd-vision
+node.freebsd-omni|models|node freebsd-omni (LFM3-Omni on angel)|graph:nodes.freebsd-omni
+node.unmeasured-coder|models|node unmeasured-coder (LFM3 coder on godslove)|graph:nodes.unmeasured-coder
+node.unmeasured-chat|models|node unmeasured-chat (LFM3 chat on godslove)|graph:nodes.unmeasured-chat
+node.unmeasured-vision|models|node unmeasured-vision (LFM3-VL on godslove)|graph:nodes.unmeasured-vision
+node.unmeasured-omni|models|node unmeasured-omni (LFM3-Omni on godslove)|graph:nodes.unmeasured-omni
+node.dogfood-coder|models|node dogfood-coder (LFM3 coder on box)|graph:nodes.dogfood-coder
+node.dogfood-chat|models|node dogfood-chat (LFM3 chat on box)|graph:nodes.dogfood-chat
+node.dogfood-vision|models|node dogfood-vision (LFM3-VL on box)|graph:nodes.dogfood-vision
+node.dogfood-omni|models|node dogfood-omni (LFM3-Omni on box)|graph:nodes.dogfood-omni
+node.bigram-coder|models|node bigram-coder (LFM3 coder on centos10-bigram)|graph:nodes.bigram-coder
+node.bigram-chat|models|node bigram-chat (LFM3 chat on centos10-bigram)|graph:nodes.bigram-chat
+node.bigram-vision|models|node bigram-vision (LFM3-VL on centos10-bigram)|graph:nodes.bigram-vision
+node.bigram-omni|models|node bigram-omni (LFM3-Omni on centos10-bigram)|graph:nodes.bigram-omni
+node.handset-coder|models|node handset-coder (LFM3 coder on galaxy1)|graph:nodes.handset-coder
+node.handset-chat|models|node handset-chat (LFM3 chat on galaxy1)|graph:nodes.handset-chat
+node.lfm3-vision-chat-1|models|node lfm3-vision-chat-1 (LFM3-VL on galaxy1)|graph:nodes.lfm3-vision-chat-1
+node.handset-omni|models|node handset-omni (LFM3-Omni on galaxy1)|graph:nodes.handset-omni
+node.handset2-coder|models|node handset2-coder (LFM3 coder on galaxy2)|graph:nodes.handset2-coder
+node.handset2-chat|models|node handset2-chat (LFM3 chat on galaxy2)|graph:nodes.handset2-chat
+node.lfm3-vision-chat-2|models|node lfm3-vision-chat-2 (LFM3-VL on galaxy2)|graph:nodes.lfm3-vision-chat-2
+node.handset2-omni|models|node handset2-omni (LFM3-Omni on galaxy2)|graph:nodes.handset2-omni
 node.fleet-guardian|models|node fleet-guardian (guardian on miryam)|graph:nodes.fleet-guardian
 node.freebsd-guardian|models|node freebsd-guardian (guardian on angel)|graph:nodes.freebsd-guardian
 
@@ -101,12 +128,21 @@ agents.hermes-model|agents|Hermes: single model (pick model)|item:agents.hermes-
 agents.hermes-graph|agents|Hermes: full graph|item:agents.hermes-graph
 agents.hermes|agents|Hermes on the graph coder node (64K context)|item:agents.hermes
 agents.hermes-render|agents|Write the hermes config only; start nothing|item:agents.hermes-render
+agents.hermes-webapp|agents|Hermes webapp (desktop-in-browser via the gateway)|item:agents.hermes-webapp
+agents.hermes-desktop|agents|Hermes Desktop (native frontend)|item:agents.hermes-desktop
 agents.fleet-test|agents|Launch-test a role: validate, would-start, stop|item:agents.fleet-test
 agents.fleet|agents|Launch a role from graph.yaml (guardian/defender: seatbelts on by default)|item:agents.fleet
 agents.guardian-launch-test|agents|Guardian/defender node: launch-test (seatbelts on; validate ? would-start ? stop)|item:agents.guardian-launch-test
 agents.guardian-start|agents|Guardian/defender: operator-confirmed model start (owned scope; tools empty)|item:agents.guardian-start
+agents.guardian-weights|agents|Guardian: dry-run fetch/measure/activate path (Dolphin3 Q2_K; no seatbelt edits)|item:agents.guardian-weights
 agents.pentest-launch-test|agents|Legacy id ? guardian launch-test|item:agents.pentest-launch-test
 agents.pentest-start|agents|Legacy id ? guardian operator-start|item:agents.pentest-start
+security.status|agents|Security node levels: which guardian/pentest nodes are on and why|item:security.status
+security.list|agents|List the security levels (off, guardian, pentest, full) and their sets|item:security.list
+security.level|agents|Set the security level (local override; graph.yaml unchanged; pentest asks you to type pentest)|item:security.level
+security.tier-show|agents|Show one node's risk tier (default is low)|item:security.tier-show
+security.tier-escalate|agents|Raise a node's risk tier (out-of-band confirm; a node cannot do this itself)|item:security.tier-escalate
+security.tier-deescalate|agents|Lower a node's risk tier (local; no admin token)|item:security.tier-deescalate
 hosts.phone-agents|agents|Phone assistants (Bixby, Gemini): which are set up and what leaves the phone|item:hosts.phone-agents
 hosts.phone-agents-licenses|agents|Phone assistants: Shizuku license and the terms each assistant brings|item:hosts.phone-agents-licenses
 hosts.phone-agent-probe|agents|On this phone (Termux): is Shizuku running, which assistants are installed|item:hosts.phone-agent-probe
@@ -140,6 +176,7 @@ skills.list|tools|List every skill with its license and status|item:skills.list
 skills.show|tools|Show one skill: license, where it lives, what it adds|item:skills.show
 skills.vendor|tools|Bring a survey skill into green-zkillz|item:skills.vendor
 skills.validate|tools|Check the skills catalog and the skills in graph.yaml|item:skills.validate
+reach.install|mcp|Agent-Reach on demand (skip download if on PATH)|item:reach.install
 reach.status|tools|Agent-Reach: pin checkout, CLI, which agents are opted in|item:reach.status
 reach.enable|tools|Opt an agent into Agent-Reach (writes reaches: in graph.yaml)|item:reach.enable
 reach.disable|tools|Remove an agent from Agent-Reach|item:reach.disable
@@ -152,11 +189,20 @@ home.tools.stop|tools|Home: stop tool sets|item:home.tools.stop
 home.tools.status|tools|Home: tool set status|item:home.tools.status
 home.search-x|tools|Search my X / Twitter posts|item:home.search-x
 
+irc.setup|tools|Set up nexus chat: which hosts run IRC, the hub, TLS (3 questions; writes ~/.config/familia/irc.yaml)|item:irc.setup
+irc.install|tools|Install the IRC server (ircd-hybrid, pinned and checksum-checked; per user, no sudo)|item:irc.install
+irc.start|tools|Start this host's IRC server (runs as you, ports above 1024)|item:irc.start
+irc.stop|tools|Stop this host's IRC server|item:irc.stop
+irc.status|tools|IRC: show the topology and whether this host's server is running|item:irc.status
+irc.advanced|tools|IRC advanced: ports, addresses, uplinks, TLS mode, channels, operator, bots, pair channel|item:irc.advanced
+irc.service|tools|IRC: write a systemd --user unit for this host (no root)|item:irc.service
+
 # apps
-setup.first-time|apps|First-time setup on this machine (deps ? licenses ? install ? PATH)|item:setup.first-time
+setup.first-time|apps|First-time setup on this machine (one-pass install)|item:setup.first-time
 setup.update|apps|Update this checkout (git pull --ff-only, then sync pins)|item:setup.update
 setup.licenses|apps|Review / accept licenses|item:setup.licenses
-setup.settings|apps|Change launcher settings (terminal)|item:setup.settings
+setup.settings|apps|Choose the model tier and write launch parameters|item:setup.settings
+setup.termux-worker|apps|Phone worker setup (same script as the Termux one-liner)|item:setup.termux-worker
 setup.sync-goal|apps|Sync pinned parts only (asks preview vs apply)|item:setup.sync-goal
 setup.safe-build|apps|Safe-mode / offline build help|item:setup.safe-build
 setup.remove-path|apps|Remove familia from PATH (danger; )|item:setup.remove-path

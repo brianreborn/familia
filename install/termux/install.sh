@@ -15,13 +15,14 @@
 # Runtime comes from Termux's own `llama-cpp` package (pkg verifies package
 # signatures/hashes), so no unverified binary is downloaded here.
 # Flags: --dry-run  --uninstall [--purge]  --name NAME  --sshd (install+start openssh)
-# familia-start: a key (FAMILIA_API_KEY_FILE or ~/.config/familia/api.key, 0600/0400, Termux $HOME, not /sdcard) is required on every bind, loopback included.
+# familia-start runs the local graph; set FAMILIA_MODEL for the standalone server.
+# Standalone mode requires a key (FAMILIA_API_KEY_FILE or ~/.config/familia/api.key, 0600/0400, Termux $HOME, not /sdcard) on every bind.
 #        --yes (accept the license review; summary still printed)  --accept-unknown
 #        --no-runtime  --force-host  --no-wakelock
 #        --branch BRANCH  select the familia branch (default: checkout branch, else main)
 #        --no-path (do not write the $PREFIX/bin/familia shim; scripts/install-cli.sh)
-#   --name defaults to <model>-<last IPv4 octet> (or <model>-<boot_id prefix>), unique per phone;
-#          interactive installs prompt with that value as the default.
+#   --name is optional: default is the saved name, else a fresh <device-model-or-hostname>-<6hex> name;
+#          it is saved and reused. Never has to match a graph node (install/lib/host-name.sh).
 # Example: sh install/termux/install.sh --dry-run
 set -eu
 
@@ -58,7 +59,11 @@ while [ $# -gt 0 ]; do
     --force-host) FORCE_HOST=--force ;;
     --no-wakelock) WAKE=0 ;;
     --no-path) NOPATH=1 ;;
-    --yes|-y) FAMILIA_ACCEPT_LICENSES=yes; export FAMILIA_ACCEPT_LICENSES ;;
+    --yes|-y)
+      FAMILIA_ACCEPT_LICENSES=yes
+      FAMILIA_ONESHOT_YES=1
+      export FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+      ;;
     --accept-unknown) FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes; export FAMILIA_ACCEPT_UNKNOWN_LICENSES ;;
     -h|--help) sed -n '2,14p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true; exit 0 ;;
     *) die "unknown flag: $1 (see --help)" ;;
@@ -89,7 +94,7 @@ fi
 # Default Termux packages (Brian 2026-10-27): getconf + pytest were missing on phones.
 # Full list / --profile build: sh install/deps.sh or install/termux/deps.sh
 PKGS="git python getconf"
-[ "$RUNTIME" = 1 ] && PKGS="$PKGS llama-cpp"
+[ "$RUNTIME" = 1 ] && PKGS="$PKGS llama-cpp llama-cpp-backend-vulkan"
 [ "$SSHD" = 1 ] && PKGS="$PKGS openssh"
 # shellcheck disable=SC2086 # word list
 run pkg install -y $PKGS
@@ -110,25 +115,31 @@ if [ "$WAKE" = 1 ]; then
   else say "termux-wake-lock not found; Android may kill the node when the screen is off"; fi
 fi
 
-short_id() {
-  ip4=$( { ifconfig 2>/dev/null || true; ip -4 addr 2>/dev/null || true; } | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9.]*\).*/\2/p' | grep -v '^127\.' | head -n1)
-  if [ -n "$ip4" ]; then echo "${ip4##*.}"; return; fi
-  b=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -cd 'a-f0-9' | cut -c1-6)
-  [ -n "$b" ] && echo "$b"
-}
-if [ -z "$NAME" ]; then
-  MODEL=$(getprop ro.product.model 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
-  SID=$(short_id || true)
-  [ -n "$MODEL" ] || MODEL=$(uname -n 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
-  [ -n "$MODEL" ] && NAME="$MODEL${SID:+-$SID}"
-  if [ -n "$NAME" ] && [ -t 0 ]; then
-    printf 'Host name for graph.yaml [%s]: ' "$NAME" >&2
-    IFS= read -r ANSWER || ANSWER=""
-    [ -z "$ANSWER" ] || NAME=$ANSWER
+# Host name: shared resolver install/lib/host-name.sh. Order: --name (optional override), saved name
+# (the untracked local binding written on the last run), system hostname or device model, else a
+# fresh <model-or-hostname>-<6hex> name. The name only labels THIS machine under hosts: in graph.yaml; it never
+# has to match a graph node id. Called where the name is first needed, once the checkout exists.
+resolve_host_name() {  # $1 = installed repo dir
+  _hnl=""
+  for _c in "${1:-}/install/lib/host-name.sh" "${SOURCE_ROOT:-}/install/lib/host-name.sh"; do
+    if [ -f "$_c" ]; then _hnl=$_c; break; fi
+  done
+  if [ -z "$_hnl" ]; then
+    [ "$DRY" = 1 ] || die "install/lib/host-name.sh not found in the checkout"
+    [ -n "$NAME" ] || NAME=dryrun-host
+    return 0
   fi
-fi
-[ -n "$NAME" ] || die "could not determine host name; pass --name (e.g. a57, note9, pixel8)"
-say "host $NAME, prefix $PREFIX_DIR"
+  # shellcheck source=SCRIPTDIR/../lib/host-name.sh
+  . "$_hnl"
+  if [ -n "$NAME" ] && ! host_name_valid "$(_hn_clean "$NAME")"; then
+    die "--name '$NAME' has no usable characters (use a-z 0-9 _ -)"
+  fi
+  [ "$DRY" != 1 ] || FW_NAME_NOPERSIST=1
+  GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT  # the lib reads the public worker-name list; never prompt
+  NAME=$(host_name_resolve "$NAME") || die "could not resolve a host name; pass --name once to set it"
+  say "host $NAME"
+}
+say "prefix $PREFIX_DIR"
 run mkdir -p "$PREFIX_DIR/models"
 # Vulkan: Termux's loader only sees llvmpipe; llama.cpp finds the real GPU (e.g. Xclipse 550)
 # when LD_LIBRARY_PATH holds BOTH libvulkan.so and libvulkan.so.1 -> /system/lib64/libvulkan.so (#34).
@@ -141,7 +152,37 @@ else
   say "no /system/lib64/libvulkan.so; Vulkan offload unavailable, CPU only"
 fi
 
-if [ -d "$PREFIX_DIR/repo/.git" ]; then
+# An existing checkout may be PREFIX_DIR itself rather than PREFIX_DIR/repo.
+# The checkout that contains this installer wins. Otherwise PREFIX_DIR itself
+# is reused when it is already a familia checkout.
+REPO_EXISTING=0
+if [ -f "$PREFIX_DIR/graph.yaml" ] && [ -d "$PREFIX_DIR/.git" ]; then
+  REPO_EXISTING=1
+  if [ -n "${SOURCE_ROOT:-}" ] && [ "$SOURCE_ROOT" = "$PREFIX_DIR/repo" ] && [ -d "$PREFIX_DIR/repo/.git" ]; then
+    REPO_EXISTING=0
+  fi
+fi
+if [ "$REPO_EXISTING" = 1 ]; then
+  say "using existing checkout $PREFIX_DIR"
+  if [ "$SELECT_BRANCH" = 1 ]; then
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] would switch $PREFIX_DIR to track origin/$BRANCH and fast-forward only"
+    else
+      git -C "$PREFIX_DIR" fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" ||
+        die "could not fetch origin/$BRANCH"
+      if git -C "$PREFIX_DIR" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+        run git -C "$PREFIX_DIR" switch "$BRANCH"
+      else
+        run git -C "$PREFIX_DIR" switch --track -c "$BRANCH" "origin/$BRANCH"
+      fi
+      run git -C "$PREFIX_DIR" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" 2>/dev/null || true
+      run git -C "$PREFIX_DIR" merge --ff-only "origin/$BRANCH" ||
+        say "warning: $PREFIX_DIR branch $BRANCH could not be fast-forwarded; left as is (stash or commit local changes, then re-run with --branch $BRANCH)"
+    fi
+  else
+    run git -C "$PREFIX_DIR" pull --ff-only -q || say "warning: checkout not fast-forwardable; left as is"
+  fi
+elif [ -d "$PREFIX_DIR/repo/.git" ]; then
   if [ "$SELECT_BRANCH" = 1 ]; then
     if [ "$DRY" = 1 ]; then
       say "[dry-run] would switch $PREFIX_DIR/repo to track origin/$BRANCH and fast-forward only"
@@ -164,13 +205,66 @@ else
   run git clone -q --branch "$BRANCH" "$REPO_URL" "$PREFIX_DIR/repo"
 fi
 
-REPO="$PREFIX_DIR/repo"
+if [ "${REPO_EXISTING:-0}" = 1 ]; then REPO="$PREFIX_DIR"; else REPO="$PREFIX_DIR/repo"; fi
 # Licenses before anything else is downloaded (docs/licenses.md).
 if [ "$DRY" = 1 ]; then
   say "[dry-run] would show the license review: python $REPO/scripts/licenses.py gate"
 elif [ -f "$REPO/scripts/licenses.py" ]; then
   python "$REPO/scripts/licenses.py" gate || die "licenses not accepted; nothing else was downloaded. Review: python $REPO/scripts/licenses.py review (or re-run with --yes, plus --accept-unknown)"
 fi
+# Native GPU llama.cpp on the phone. Vulkan is the Xclipse path; Hexagon is for Qualcomm DSP.
+phone_gpu_backend() {
+  if [ -n "${FAMILIA_BACKEND:-${GPU:-}}" ]; then
+    _g=${FAMILIA_BACKEND:-$GPU}
+    [ "$_g" = cpu ] && _g=off
+    echo "$_g"
+    return
+  fi
+  if [ -e /system/lib64/libvulkan.so ]; then echo vulkan
+  elif [ -e /dev/adsprpc-smd ] || [ -e /dev/adsprpc ] || [ -e /vendor/lib64/libcdsprpc.so ]; then echo hexagon
+  elif [ -e "${PREFIX:-/data/data/com.termux/files/usr}/lib/libOpenCL.so" ] || [ -e /system/lib64/libOpenCL.so ]; then echo opencl
+  else echo off
+  fi
+}
+PHONE_GPU=$(phone_gpu_backend)
+_tlib_auto=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)
+# shellcheck disable=SC1091
+[ -f "$_tlib_auto/auto-install.sh" ] && . "$_tlib_auto/auto-install.sh"
+if [ "$RUNTIME" = 1 ] && [ "$PHONE_GPU" != off ]; then
+  _src=""
+  for _c in "$REPO/code-bootstraps-llama.cpp" "$PREFIX_DIR/code-bootstraps-llama.cpp" "$HOME/code-bootstraps-llama.cpp"; do
+    [ -f "$_c/scripts/build-termux.sh" ] && { _src=$_c; break; }
+  done
+  if [ -n "$_src" ]; then
+    say "building llama.cpp natively with GPU=$PHONE_GPU"
+    if [ "$DRY" = 1 ]; then
+      say "[dry-run] GPU=$PHONE_GPU sh $_src/scripts/build-termux.sh"
+    else
+      _arch=$(uname -m)
+      _bdir="$_src/build-termux-$_arch"
+      if [ -x "$_bdir/bin/llama-server" ] && [ -e "$_bdir/bin/libggml-$PHONE_GPU.so" ] && [ "${FAMILIA_REBUILD_LLAMA:-0}" != 1 ]; then
+        say "native GPU=$PHONE_GPU llama-server already built"
+        familia_termux_llama_wrapper "$_bdir" "$PHONE_GPU" "\$HOME/familia/vulkan" "${PREFIX:-/data/data/com.termux/files/usr}" 2>/dev/null \
+          || say "warning: could not refresh llama-server wrapper"
+      elif [ "${FAMILIA_BUILD_LLAMA:-1}" != 0 ]; then
+        (
+          cd "$_src"
+          JOBS=${JOBS:-2} GPU="$PHONE_GPU" FAMILIA_BACKEND="$PHONE_GPU" sh scripts/build-termux.sh
+        ) || die "native GPU=$PHONE_GPU llama.cpp build failed"
+      fi
+      if [ ! -x "$_bdir/bin/llama-server" ] || [ ! -e "$_bdir/bin/libggml-$PHONE_GPU.so" ]; then
+        say "native GPU=$PHONE_GPU build not ready; keeping the Termux llama-server"
+      else
+        familia_termux_llama_wrapper "$_bdir" "$PHONE_GPU" "\$HOME/familia/vulkan" "${PREFIX:-/data/data/com.termux/files/usr}" \
+          || die "could not install llama-server wrapper"
+        familia_termux_path_profile
+      fi
+    fi
+  else
+    say "no llama.cpp checkout; using the Termux llama-cpp package"
+  fi
+fi
+
 # Every pinned part to its pin, together (scripts/sync_pins.py); again after each later git pull.
 if [ "$DRY" = 1 ]; then
   say "[dry-run] would sync the pinned parts: python $REPO/scripts/sync_pins.py"
@@ -193,6 +287,7 @@ NPSPEC=numpy; [ -n "$MREPO" ] && [ -f "$MREPO/scripts/cpu_level.py" ] && NPSPEC=
 python -c 'import numpy' 2>/dev/null || run pip install --quiet "$NPSPEC" || say "note: numpy not installed (optional; pkg install python-numpy)"
 else MREPO=""; fi
 if [ -n "$MREPO" ]; then
+  resolve_host_name "$REPO"
   MF=""; [ "$DRY" = 1 ] && MF=--dry-run
   python3 "$MREPO/scripts/host_measure.py" --name "$NAME" --kind phone --reserve-mib "$RESERVE_MIB" --graph "$MREPO/graph.yaml" $MF $FORCE_HOST || say "warning: host measurement failed"
   if [ "$DRY" != 1 ] && [ -f "$REPO/scripts/hostname_pin.py" ]; then
@@ -205,6 +300,16 @@ else
   say "warning: host_measure.py unavailable; host not measured"
 fi
 [ -n "$MTMP" ] && rm -rf -- "$MTMP"
+_tlib=$(CDPATH='' cd -- "$(dirname -- "$0")/../lib" 2>/dev/null && pwd || true)  # absent when downloaded standalone
+# shellcheck disable=SC1091
+[ -f "$_tlib/call-oneshot.sh" ] || _tlib="$REPO/install/lib"  # standalone download: use the checkout
+. "$_tlib/call-oneshot.sh"
+call_oneshot "$DRY" "$_tlib/oneshot.sh" "${SOURCE_ROOT:-}/install/lib/oneshot.sh" || die "one-shot graph step failed"
+# shellcheck disable=SC1091
+[ -f "$_tlib/auto-install.sh" ] && . "$_tlib/auto-install.sh"
+if [ "$DRY" != 1 ] && [ -f "$_tlib/auto-install.sh" ]; then
+  familia_generate_host_graph_checked "$REPO" "$NAME" say || die "private host graph generation failed"
+fi
 
 LAUNCH="${PREFIX:-/data/data/com.termux/files/usr}/bin/familia-start"
 # Phones always require an API key (Brian 2026-11-02), loopback included: generate a 0600 key
@@ -223,8 +328,6 @@ else
   cat > "$LAUNCH" <<EOS
 #!/data/data/com.termux/files/usr/bin/sh
 # generated by familia install/termux/install.sh
-: "\${FAMILIA_MODEL:?set FAMILIA_MODEL to a GGUF path or a name in $PREFIX_DIR/models}"
-M="\$FAMILIA_MODEL"; [ -f "\$M" ] || M="$PREFIX_DIR/models/\$FAMILIA_MODEL"
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
 echo "familia-start: logs: this terminal (stdout/stderr)" >&2
 VK="$VKDIR"; NGL="\${FAMILIA_NGL:-0}"
@@ -235,6 +338,16 @@ if [ -e /system/lib64/libvulkan.so ]; then
   export LD_LIBRARY_PATH="\$VK\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
   NGL="\${FAMILIA_NGL:-99}"
 fi
+if [ -z "\${FAMILIA_MODEL:-}" ]; then
+  case ":\${PATH:-}:" in
+    *":\$HOME/.local/bin:"*) ;;
+    *) PATH="\$HOME/.local/bin\${PATH:+:\$PATH}" ;;
+  esac
+  export PATH
+  exec sh "$REPO/start.sh" "\$@"
+fi
+echo "familia-start: deprecated: FAMILIA_MODEL builds a llama-server command line outside scripts/start_graph.py; removed in 0.7.0. Unset FAMILIA_MODEL to start from the host graph." >&2
+M="\$FAMILIA_MODEL"; [ -f "\$M" ] || M="$PREFIX_DIR/models/\$FAMILIA_MODEL"
 # Loopback by default. A key file (0600) is required on EVERY bind, loopback included (other
 # Termux apps / adb on the same phone can reach 127.0.0.1).
 # BEGIN familia-bind-check (extracted by tests/test_termux_bind_check.py)
@@ -253,12 +366,44 @@ is_loopback() {
   done
   [ "\$_n" -eq 4 ]
 }
-familia_key_args() { # sets positional-safe FAMILIA_KF or exits
-  B="\${FAMILIA_BIND:-127.0.0.1}"; FAMILIA_KF=""
-  # F-9: llama-server --host takes a bare IPv6 address: [::1] -> ::1.
-  [ "\$B" = '[::1]' ] && B=::1
-  # Brian 2026-11-02: key required on every bind, loopback included.
-  KF="\${FAMILIA_API_KEY_FILE:-\$HOME/.config/familia/api.key}"
+# Canonical store is instances/<port>/api-keys on Termux too (#419). api.key is only
+# copied in on first start. There is no Termux-only lookup order.
+_familia_shared_ok() {
+  KF=\$1
+  case "\$KF" in /storage|/storage/*|/sdcard|/sdcard/*|/mnt/sdcard|/mnt/sdcard/*|/mnt/user|/mnt/user/*|/mnt/media_rw|/mnt/media_rw/*|/data/media|/data/media/*|/data/local/tmp|/data/local/tmp/*) echo "familia-start: \$KF (resolved) is on shared/adb storage; refusing" >&2; exit 2 ;; esac
+}
+_familia_publish_instance() { # token dest source
+  _tok=\$1; _dest=\$2; _src=\$3
+  [ -L "\$_dest" ] && { echo "familia-start: \$_dest is a symlink; refusing" >&2; exit 2; }
+  _dir=\$(dirname "\$_dest")
+  ( umask 077; mkdir -p "\$_dir" ) || { echo "familia-start: cannot create \$_dir; refusing" >&2; exit 2; }
+  _tmp="\$_dir/.api-keys.\$\$"
+  rm -f "\$_tmp"
+  ( umask 077; set -C; printf '%s\n' "# llama-server API key(s), one per line" "\$_tok" > "\$_tmp" ) || {
+    echo "familia-start: cannot write \$_tmp; refusing" >&2; exit 2; }
+  chmod 600 "\$_tmp" || { rm -f "\$_tmp"; echo "familia-start: cannot chmod \$_tmp; refusing" >&2; exit 2; }
+  _published=0
+  if [ -e "\$_dest" ] || [ -L "\$_dest" ]; then
+    rm -f "\$_tmp"
+  elif ln "\$_tmp" "\$_dest" 2>/dev/null; then
+    rm -f "\$_tmp"; _published=1
+  elif [ -e "\$_dest" ] || [ -L "\$_dest" ]; then
+    rm -f "\$_tmp"
+  elif mv "\$_tmp" "\$_dest" 2>/dev/null; then
+    chmod 600 "\$_dest" || { echo "familia-start: cannot chmod \$_dest; refusing" >&2; exit 2; }
+    _published=1
+  else
+    rm -f "\$_tmp"
+    echo "familia-start: cannot publish \$_dest; refusing" >&2
+    exit 2
+  fi
+  [ -L "\$_dest" ] && { echo "familia-start: \$_dest is a symlink; refusing" >&2; exit 2; }
+  if [ "\$_published" -eq 1 ]; then
+    echo "familia-start: migrated API key from \$_src into \$_dest (#419). \$_src is a migration source only and is not used for lookup." >&2
+  fi
+}
+_familia_strict_key() { # one-token file (no CR/LF/whitespace). sets FAMILIA_KF
+  KF=\$1; FAMILIA_KF=""
   [ -e "\$KF" ] || [ -L "\$KF" ] || { echo "familia-start: API key file \$KF missing; a key is required on every bind (loopback included); re-run install or set FAMILIA_API_KEY_FILE to a 0600 key file" >&2; exit 2; }
   [ -L "\$KF" ] && { echo "familia-start: \$KF is a symlink; refusing" >&2; exit 2; }
   # F-7: resolve first (a symlinked parent dir must not dodge the shared-storage check).
@@ -266,16 +411,101 @@ familia_key_args() { # sets positional-safe FAMILIA_KF or exits
   KF="\$_r"
   # Same list as green-roomz config/shared-storage-prefixes.txt (duplicated on purpose: the
   # launcher is standalone; tests/test_termux_bind_check.py keeps them in sync).
-  case "\$KF" in /storage|/storage/*|/sdcard|/sdcard/*|/mnt/sdcard|/mnt/sdcard/*|/mnt/user|/mnt/user/*|/mnt/media_rw|/mnt/media_rw/*|/data/media|/data/media/*|/data/local/tmp|/data/local/tmp/*) echo "familia-start: \$KF (resolved) is on shared/adb storage; refusing" >&2; exit 2 ;; esac
+  _familia_shared_ok "\$KF"
   [ -f "\$KF" ] || { echo "familia-start: \$KF is not a regular file" >&2; exit 2; }
   case "\$(stat -c %a "\$KF" 2>/dev/null)" in 600|400) ;; *) echo "familia-start: \$KF must be mode 0600" >&2; exit 2 ;; esac
   [ "\$(stat -c %u "\$KF" 2>/dev/null)" = "\$(id -u)" ] || { echo "familia-start: \$KF is not owned by you" >&2; exit 2; }
   # One token: no CR, no LF (incl. trailing newline), no whitespace. llama-server reads one key
-  # per line and does not trim; install writes it with printf '%s'.
+  # per line and does not trim; install writes the legacy file with printf '%s'.
   _all=\$(wc -c < "\$KF"); _tok=\$(tr -d '[:space:]' < "\$KF" | wc -c)
   [ "\$_tok" -gt 0 ] || { echo "familia-start: \$KF is empty; refusing" >&2; exit 2; }
   [ "\$_all" -eq "\$_tok" ] || { echo "familia-start: \$KF contains CR/LF/whitespace (write it with printf '%s'); refusing" >&2; exit 2; }
   FAMILIA_KF="\$KF"
+}
+_familia_instance_key() { # canonical file: '#' comments and LF are allowed; a key line is not
+  KF=\$1; FAMILIA_KF=""
+  [ -e "\$KF" ] || [ -L "\$KF" ] || { echo "familia-start: API key file \$KF missing; a key is required on every bind (loopback included); re-run install or set FAMILIA_API_KEY_FILE to a 0600 key file" >&2; exit 2; }
+  [ -L "\$KF" ] && { echo "familia-start: \$KF is a symlink; refusing" >&2; exit 2; }
+  _r=\$(realpath -e -- "\$KF" 2>/dev/null) || { echo "familia-start: \$KF does not resolve; refusing" >&2; exit 2; }
+  KF="\$_r"
+  _familia_shared_ok "\$KF"
+  [ -f "\$KF" ] || { echo "familia-start: \$KF is not a regular file" >&2; exit 2; }
+  case "\$(stat -c %a "\$KF" 2>/dev/null)" in 600|400) ;; *) echo "familia-start: \$KF must be mode 0600" >&2; exit 2 ;; esac
+  [ "\$(stat -c %u "\$KF" 2>/dev/null)" = "\$(id -u)" ] || { echo "familia-start: \$KF is not owned by you" >&2; exit 2; }
+  _all=\$(wc -c < "\$KF"); _nocr=\$(tr -d "\$(printf '\r')" < "\$KF" | wc -c)
+  [ "\$_all" -eq "\$_nocr" ] || { echo "familia-start: \$KF contains CR/LF/whitespace (write it with printf '%s'); refusing" >&2; exit 2; }
+  _ok=0
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in
+      ''|'#'*) continue ;;
+      *[[:space:]]*|*,*) echo "familia-start: \$KF contains CR/LF/whitespace (write it with printf '%s'); refusing" >&2; exit 2 ;;
+    esac
+    _ok=1
+  done < "\$KF"
+  [ "\$_ok" -eq 1 ] || { echo "familia-start: \$KF is empty; refusing" >&2; exit 2; }
+  FAMILIA_KF="\$KF"
+}
+familia_key_args() { # sets positional-safe FAMILIA_KF or exits
+  B="\${FAMILIA_BIND:-127.0.0.1}"; FAMILIA_KF=""
+  # F-9: llama-server --host takes a bare IPv6 address: [::1] -> ::1.
+  [ "\$B" = '[::1]' ] && B=::1
+  # Brian 2026-11-02: key required on every bind, loopback included.
+  _port="\${FAMILIA_PORT:-9941}"
+  case "\$_port" in
+    *[!0-9]*) echo "familia-start: FAMILIA_PORT must be a number; refusing" >&2; exit 2 ;;
+  esac
+  if [ "\$_port" -lt 1 ] || [ "\$_port" -gt 65535 ]; then
+    echo "familia-start: FAMILIA_PORT must be 1-65535; refusing" >&2; exit 2
+  fi
+  _base="\${XDG_CONFIG_HOME:-\$HOME/.config}"
+  _inst="\$_base/familia/instances/\$_port/api-keys"
+  # Refuse shared storage before creating the canonical file (F-7).
+  _familia_shared_ok "\$_inst"
+  _legacy="\$HOME/.config/familia/api.key"
+  if [ -n "\${FAMILIA_API_KEY_FILE:-}" ]; then
+    _familia_strict_key "\$FAMILIA_API_KEY_FILE"
+    if [ -n "\${XDG_CONFIG_HOME:-\${HOME:-}}" ] && [ ! -e "\$_inst" ] && [ ! -L "\$_inst" ]; then
+      _tok=\$(tr -d '[:space:]' < "\$FAMILIA_KF")
+      _familia_publish_instance "\$_tok" "\$_inst" "\$FAMILIA_KF"
+    fi
+    return 0
+  fi
+  if [ -e "\$_inst" ] || [ -L "\$_inst" ]; then
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  if [ -e "\$_legacy" ] || [ -L "\$_legacy" ]; then
+    _familia_strict_key "\$_legacy"
+    _src=\$FAMILIA_KF
+    _tok=\$(tr -d '[:space:]' < "\$_src")
+    _familia_publish_instance "\$_tok" "\$_inst" "\$_src"
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  _xdgleg="\$_base/familia/api.key"
+  if [ "\$_xdgleg" != "\$_legacy" ] && { [ -e "\$_xdgleg" ] || [ -L "\$_xdgleg" ]; }; then
+    _familia_strict_key "\$_xdgleg"
+    _src=\$FAMILIA_KF
+    _tok=\$(tr -d '[:space:]' < "\$_src")
+    _familia_publish_instance "\$_tok" "\$_inst" "\$_src"
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  _sec="\${HOME:-}/code-bootstraps-llama.cpp/.secrets/api-keys"
+  if [ -n "\${HOME:-}" ] && { [ -e "\$_sec" ] || [ -L "\$_sec" ]; }; then
+    _familia_instance_key "\$_sec"
+    _src=\$FAMILIA_KF
+    _tok=""
+    while IFS= read -r _line || [ -n "\$_line" ]; do
+      case "\$_line" in ''|'#'*) continue ;; esac
+      _tok=\$_line; break
+    done < "\$_src"
+    _familia_publish_instance "\$_tok" "\$_inst" "\$_src"
+    _familia_instance_key "\$_inst"
+    return 0
+  fi
+  echo "familia-start: API key file \$_legacy missing; a key is required on every bind (loopback included); re-run install or set FAMILIA_API_KEY_FILE to a 0600 key file" >&2
+  exit 2
 }
 # F-6 + Boundary Reviewer items: FAMILIA_EXTRA (whitespace-split) and the launcher's own argv ("\$@") are checked
 # token by token. If any token would override bind, port, auth, TLS or a path
@@ -347,8 +577,40 @@ if [ -f "\$_tp" ]; then
       ;;
   esac
 fi
+# Llama Chat Enable MCP defaults on when this loopback launch carries a tools grant.
+case "\$B" in
+  127.0.0.1|localhost|::1)
+    _mcp=0
+    _skip=0
+    for _t in "\$@" \${FAMILIA_EXTRA:-}; do
+      if [ "\$_skip" = 1 ]; then _skip=0; continue; fi
+      case "\$_t" in
+        --tools) _skip=1; _mcp=1 ;;
+        --tools=none|--tools=) ;;
+        --tools=*) _mcp=1 ;;
+      esac
+    done
+    if [ "\$_mcp" = 1 ]; then
+      set -- "\$@" --ui-agent --ui-config '{"enableMcp":true}'
+    fi
+    ;;
+esac
 # Defaults from the 2026-10-10 A57 sweep (#34): 3 threads, flash-attn on; -ngl 99 on Vulkan (CPU ngl 0 on 0.6.0 collapses to <1 t/s tg).
-exec llama-server -m "\$M" -ngl "\$NGL" -t "\${FAMILIA_THREADS:-3}" -fa "\${FAMILIA_FA:-on}" --host "\$B" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-2048}" "\$@" \${FAMILIA_EXTRA:-}
+# One-shot tier args (one token per line) override the default context.
+_oa="\$HOME/.config/familia/llama.args"
+if [ -f "\$_oa" ]; then
+  while IFS= read -r _line || [ -n "\$_line" ]; do
+    case "\$_line" in '') continue ;; esac
+    set -- "\$@" "\$_line"
+  done < "\$_oa"
+fi
+_th="$REPO/install/lib/tools-hook.sh"
+if [ -f "\$_th" ]; then
+  # shellcheck disable=SC1090
+  . "\$_th"
+  familia_android_tools_hook "\$B" || true
+fi
+exec llama-server -m "\$M" -ngl "\$NGL" -t "\${FAMILIA_THREADS:-3}" -fa "\${FAMILIA_FA:-on}" --host "\$B" --port "\${FAMILIA_PORT:-9941}" -c "\${FAMILIA_CTX:-128000}" "\$@" \${FAMILIA_EXTRA:-}
 EOS
   chmod +x "$LAUNCH"
 fi
@@ -411,5 +673,41 @@ if [ -f "$REPO/scripts/install-gum.sh" ]; then
     sh "$REPO/scripts/install-gum.sh" --yes || say "warning: gum not installed; retry: sh $REPO/scripts/install-gum.sh"
   fi
 fi
-say "done. Put GGUFs in $PREFIX_DIR/models; start: FAMILIA_MODEL=x.gguf familia-start"
+# Storage roots (~/.config/familia/storage.yaml, scripts/storage.py): written once, never overwritten.
+_st_repo="$REPO"
+if [ -f "$_st_repo/scripts/storage.py" ]; then
+  if [ "${DRY:-0}" = 1 ]; then
+    python3 "$_st_repo/scripts/storage.py" setup --dry-run || true
+  else
+    python3 "$_st_repo/scripts/storage.py" setup || say "warning: storage setup did not finish; the default storage root is used"
+  fi
+fi
+
+# Full LFM3 + DFlash2 worker: coder, chat, vision, omni, and the DFlash2 draft.
+_worker="$REPO/install/termux/worker/setup.sh"
+if [ -f "$_worker" ]; then
+  _wargs="--no-pkg --no-start --update"
+  [ "$DRY" = 1 ] && _wargs="$_wargs --dry-run"
+  [ "$PHONE_GPU" = off ] && _wargs="$_wargs --cpu"
+  if [ -z "${FAMILIA_ACCEPT_LICENSES:-}" ] && ! ( : </dev/tty ) 2>/dev/null; then
+    FAMILIA_ACCEPT_LICENSES=yes
+    export FAMILIA_ACCEPT_LICENSES
+  fi
+  case "${FAMILIA_ACCEPT_LICENSES:-}" in
+    yes|1|y|true) _wargs="$_wargs --yes" ;;
+  esac
+  [ -n "$NAME" ] && _wargs="$_wargs --name $NAME"
+  say "installing the LFM3 coder, chat, VL, Omni, and DFlash2 worker"
+  if [ "$DRY" = 1 ]; then
+    say "[dry-run] sh $_worker $_wargs"
+  else
+    # shellcheck disable=SC2086
+    FAMILIA_ROOT="$REPO" FW_GPU="$PHONE_GPU" FW_BUILD_LLAMA=0 sh "$_worker" $_wargs || die "LFM3 worker setup failed"
+  fi
+else
+  say "warning: worker setup not found; LFM3 serve scripts were not written"
+fi
+
+say "done. Start the local graph: familia-start (same as: sh $REPO/start.sh --host ${NAME:-local} --yes)"
+say "if familia on PATH is an old release tree: sh $REPO/scripts/install-cli.sh --force"
 say "what now: run $REPO/familia for the Charm/gum home (Talk to the protomodel). Quick start: $REPO/QUICKSTART.md"

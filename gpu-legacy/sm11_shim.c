@@ -7,6 +7,10 @@
 #include <string.h>
 #include <math.h>
 #include "sm11_shim.h"
+#include "sm11_hvvram.h"
+#include "nvso_client.h"
+#include "sm11_q4k.h"
+#include "sm11_kind.h"
 
 typedef int CUresult; typedef int CUdevice; typedef void* CUcontext; typedef void* CUmodule; typedef void* CUfunction;
 typedef unsigned long long CUdeviceptr;
@@ -40,7 +44,10 @@ static CUresult (SM11_API *p_cuEventQuery)(CUevent_);
 static CUresult (SM11_API *p_cuEventSynchronize)(CUevent_);
 static CUevent_ g_fev; static int g_async = 0;
 static unsigned char* g_pin; static size_t g_pinsz = 0, g_pinoff = 0;
+static int g_ready;
 volatile long long g_sm11_polls = 0, g_sm11_fences = 0;
+#define SM11_FENCE_TIMEOUT_MS 5000.0
+
 static void async_init(sm11_lib_t h) {
     p_cuMemHostAlloc = (void*)sm11_dlsym(h, "cuMemHostAlloc");
     p_cuMemcpyHtoDAsync = (void*)sm11_dlsym(h, "cuMemcpyHtoDAsync_v2");
@@ -59,12 +66,29 @@ static void async_init(sm11_lib_t h) {
 /* wait for all enqueued device work without blocking in the driver */
 static int sm11_fence(void) {
     if (!g_async) return p_cuCtxSynchronize() ? -1 : 0;
-    if (p_cuEventRecord(g_fev, 0)) return -1;
-    CUresult r; g_sm11_fences++;
-    int k = 0;
-    while ((r = p_cuEventQuery(g_fev)) == 600 /*NOT_READY*/) { g_sm11_polls++; if (++k > 64 && p_cuEventSynchronize) { r = p_cuEventSynchronize(g_fev); break; } sm11_yield(); }
+    if (p_cuEventRecord(g_fev, 0)) {
+        g_ready = 0;
+        return -1;
+    }
+    CUresult r;
+    double deadline = sm11_time_ms() + SM11_FENCE_TIMEOUT_MS;
+    g_sm11_fences++;
+    while ((r = p_cuEventQuery(g_fev)) == 600 /*NOT_READY*/) {
+        g_sm11_polls++;
+        if (sm11_time_ms() >= deadline) {
+            fprintf(stderr, "sm11: event fence timed out after %.0f ms; disabling GPU path\n",
+                SM11_FENCE_TIMEOUT_MS);
+            g_ready = 0;
+            return -1;
+        }
+        sm11_yield();
+    }
+    if (r) {
+        g_ready = 0;
+        return -1;
+    }
     g_pinoff = 0;                     /* all staged copies have completed */
-    return r ? -1 : 0;
+    return 0;
 }
 static unsigned char* pin_take(size_t n) {
     n = (n + 255) & ~(size_t)255;
@@ -127,7 +151,6 @@ static CUdeviceptr g_mv_dx = 0, g_mv_dy = 0; static size_t g_mv_dxsz = 0, g_mv_d
 static CUdeviceptr g_q_dw = 0; static size_t g_q_dwsz = 0; static const void* g_q_host = 0; static int g_q_kind = 0;
 static const char* g_hbase; static size_t g_nbytes, g_resident;
 static CUdeviceptr g_dbase, g_stage; static size_t g_stage_bytes;
-static int g_ready;
 
 static Sm11Config g_cfg;
 static CUdeviceptr d_x, d_xb, d_xb2, d_hb, d_hb2, d_q, d_att, d_logits, d_kc, d_vc, d_cos, d_sin, d_scores;
@@ -208,6 +231,13 @@ int sm11_register(const void* base, size_t nbytes) {
     fprintf(stderr, "sm11: %s cc%d.%d vram free %u/%u MiB, weights %u MiB\n", name, ma, mi,
             (unsigned)(fr>>20), (unsigned)(tot>>20), (unsigned)(nbytes>>20));
     g_stage_bytes = 4u << 20;
+    {
+        const char * arena = getenv("SM11_ARENA_MIB");
+        if (arena) {
+            size_t mb = (size_t)atoi(arena);
+            if (mb >= 8 && mb <= 240) g_stage_bytes = mb << 20;
+        }
+    }
     /* Prefer full residency for always-active models. Soften leave when the blob fits. */
     size_t leave = g_stage_bytes + (8u << 20);
     if (nbytes + leave <= fr) leave = g_stage_bytes + (4u << 20);
@@ -451,16 +481,105 @@ static CUdeviceptr wc_get(const void* h, size_t n) {
     return d;
 }
 size_t sm11_wcache_bytes(void) { return g_wc_bytes; }
-/* kind: 0=F32, 4=Q4_0, 8=Q8_0. Returns 0 on GPU success, -1 => caller does CPU. */
+
+/* Stream host-resident / HVVRAM mmap weights through g_stage when the weight cache cannot hold W. */
+static int wmatvec_staged(int kind, float* y, const float* x, const void* w, int n, int d) {
+    CUfunction f;
+    size_t rowb;
+    unsigned block_threads;
+    if (kind == SM11_W_F32) {
+        f = f_matvec;
+        rowb = (size_t)n * 4;
+        block_threads = 128;
+    } else if (kind == SM11_W_Q4_0) {
+        if (!f_q4 || (n & 31)) return -1;
+        f = f_q4;
+        rowb = (size_t)(n / 32) * 18;
+        block_threads = 64;
+    } else if (kind == SM11_W_Q8_0) {
+        if (!f_q8 || (n & 31)) return -1;
+        f = f_q8;
+        rowb = (size_t)(n / 32) * 34;
+        block_threads = 64;
+    } else if (kind == SM11_W_Q4_K) {
+        if (n & 255) return -1;
+        f = f_matvec;
+        rowb = (size_t)n * 4;
+        block_threads = 128;
+    } else {
+        return -1;
+    }
+    int rows = (int)(g_stage_bytes / rowb);
+    if (rows < 1) rows = 1;
+    size_t xs = (size_t)n * 4, ys = (size_t)d * 4;
+    if (xs > g_mv_dxsz) { if (g_mv_dx) p_cuMemFree(g_mv_dx); CK(p_cuMemAlloc(&g_mv_dx, xs)); g_mv_dxsz = xs; }
+    if (ys > g_mv_dysz) { if (g_mv_dy) p_cuMemFree(g_mv_dy); CK(p_cuMemAlloc(&g_mv_dy, ys)); g_mv_dysz = ys; }
+    CK(sm11_htod(g_mv_dx, x, xs));
+    float* f32_rows = NULL;
+    if (kind == SM11_W_Q4_K) {
+        f32_rows = (float*)malloc(rowb * (size_t)rows);
+        if (!f32_rows) return -1;
+    }
+    for (int r0 = 0; r0 < d; r0 += rows) {
+        int nr = d - r0 < rows ? d - r0 : rows;
+        unsigned unr = (unsigned)nr;
+        size_t chunk = rowb * (size_t)nr;
+        const void * host_tile = (const char *)w +
+            (kind == SM11_W_Q4_K ? sm11_q4k_row_bytes(n) * (size_t)r0 : rowb * (size_t)r0);
+        if (kind != SM11_W_Q4_K) {
+            sm11_hvvram_maybe_prefetch((const char *)host_tile + chunk, rowb);
+        }
+        double t0 = sm11_time_ms();
+        if (kind == SM11_W_Q4_K) {
+            for (int r = 0; r < nr; r++) {
+                sm11_q4k_dequant_row(w, n, r0 + r, f32_rows + (size_t)r * (size_t)n);
+            }
+            sm11_hvvram_maybe_prefetch((const char *)host_tile + sm11_q4k_row_bytes(n) * (size_t)nr,
+                                       sm11_q4k_row_bytes(n) * (size_t)nr);
+            host_tile = f32_rows;
+            if (sm11_htod(g_stage, f32_rows, chunk)) { free(f32_rows); return -1; }
+        } else {
+            if (sm11_htod(g_stage, host_tile, chunk)) { free(f32_rows); return -1; }
+        }
+        sm11_hvvram_note_staged(chunk);
+        if (sm11_nvso_enabled()) {
+            (void)sm11_nvso_post_h2d((uint64_t)(uintptr_t)host_tile, (uint64_t)(uintptr_t)g_stage,
+                                     (uint32_t)chunk);
+        }
+        double t1 = sm11_time_ms();
+        sm11_hvvram_note_stall(t1 - t0);
+        sm11_hvvram_timing_pad(t1 - t0);
+        unsigned un = (unsigned)n;
+        CUdeviceptr dy0 = g_mv_dy + (CUdeviceptr)((size_t)r0 * 4);
+        void* args[] = {&dy0, &g_mv_dx, &g_stage, &un, &unr};
+        unsigned grid = unr;
+        if (kind == SM11_W_Q4_0 || kind == SM11_W_Q8_0) {
+            const char* genv = getenv("SM11_QGRID");
+            unsigned gq = genv ? (unsigned)atoi(genv) : 32;
+            if (gq && gq < grid) grid = gq;
+        }
+        CK(launch(f, grid, block_threads, args));
+    }
+    free(f32_rows);
+    CK(sm11_dtoh_wait(y, g_mv_dy, ys));
+    return 0;
+}
+
+/* kind: SM11_W_* in sm11_kind.h. Returns 0 on GPU success, -1 => caller does CPU. */
 int sm11_wmatvec(int kind, float* y, const float* x, const void* w, int n, int d) {
     if (!g_ready) return -1;
     CUfunction f; size_t wb;
-    if (kind == 0) { f = f_matvec; wb = (size_t)n * d * 4; }
-    else if (kind == 4) { if (!f_q4 || (n & 31)) return -1; f = f_q4; wb = (size_t)(n/32)*18*d; }
-    else if (kind == 8) { if (!f_q8 || (n & 31)) return -1; f = f_q8; wb = (size_t)(n/32)*34*d; }
-    else return -1;
-    if (kind != 0 && n > 1536) return -1;          /* smem x cache holds 1536 floats */
-    CUdeviceptr dw = wc_get(w, wb); if (!dw) return -1;
+    if (kind == SM11_W_F32) { f = f_matvec; wb = (size_t)n * d * 4; }
+    else if (kind == SM11_W_Q4_0) { if (!f_q4 || (n & 31)) return -1; f = f_q4; wb = (size_t)(n/32)*18*d; }
+    else if (kind == SM11_W_Q8_0) { if (!f_q8 || (n & 31)) return -1; f = f_q8; wb = (size_t)(n/32)*34*d; }
+    else if (kind == SM11_W_Q4_K) {
+        if (n & 255) return -1;
+        return wmatvec_staged(SM11_W_Q4_K, y, x, w, n, d);
+    } else return -1;
+    if (kind != SM11_W_F32 && n > 1536) return -1;  /* q4/q8 smem x cache */
+    CUdeviceptr dw = wc_get(w, wb);
+    if (!dw && sm11_hvvram_enabled()) return wmatvec_staged(kind, y, x, w, n, d);
+    if (!dw) return -1;
     size_t xs = (size_t)n*4, ys = (size_t)d*4;
     if (xs > g_mv_dxsz) { if (g_mv_dx) p_cuMemFree(g_mv_dx); CK(p_cuMemAlloc(&g_mv_dx, xs)); g_mv_dxsz = xs; }
     if (ys > g_mv_dysz) { if (g_mv_dy) p_cuMemFree(g_mv_dy); CK(p_cuMemAlloc(&g_mv_dy, ys)); g_mv_dysz = ys; }

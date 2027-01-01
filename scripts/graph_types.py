@@ -6,7 +6,9 @@ function.  Adding a refined or new type = one TYPES entry + one checker.
 See docs/graph-types.md.
 """
 import ipaddress
+import os
 import re
+import sys
 from box_archetypes import HOST_KINDS, OBSOLETE_HOST_KINDS  # noqa: E402
 
 # ---- field specs -----------------------------------------------------------
@@ -38,7 +40,7 @@ def check_field(g, sec, name, key, spec, val, errs):
     elif k == "enum":
         if sec == "hosts" and key == "kind" and val in OBSOLETE_HOST_KINDS:
             errs.append(f"{where}: {val!r} {OBSOLETE_HOST_KINDS[val]}")
-        elif val not in spec.choices:
+        elif isinstance(val, (list, dict, set)) or val not in spec.choices:
             errs.append(f"{where}: {val!r} not one of {sorted(spec.choices)}")
     elif k == "sha":
         if val != "unmeasured" and not (isinstance(val, str) and SHA_RE.match(val)):
@@ -79,6 +81,38 @@ def check_field(g, sec, name, key, spec, val, errs):
 def lookup(g, sec, key):
     """Entry `key` of section `sec`, or None (also for malformed, unhashable keys)."""
     return (g.get(sec) or {}).get(key) if isinstance(key, str) else None
+
+# Model classes (#199): primary = heavyweight work models (share the swap pool, count toward the resident
+# limit; the default, so a graph without the key behaves as before). sidecar = small router/tuner/embedder/
+# classifier models: always resident, their own small RAM budget, never counted as primaries.
+MODEL_CLASSES = ("primary", "sidecar")
+DEFAULT_MODEL_CLASS = "primary"
+DEFAULT_SIDECAR_RAM_MIB = 1024   # ~2 small Q4 models (<=1B) plus KV; override per host or by env
+SIDECAR_BUDGET_ENV = "FAMILIA_SIDECAR_BUDGET_MIB"
+
+
+def model_class(g, node):
+    """'primary' or 'sidecar' for graph node `node` (its model's `class`; absent = primary)."""
+    n = lookup(g, "nodes", node) or {}
+    m = lookup(g, "models", n.get("model")) or {}
+    c = m.get("class", DEFAULT_MODEL_CLASS)
+    return c if c in MODEL_CLASSES else DEFAULT_MODEL_CLASS
+
+
+def sidecar_budget_mib(host, env=None):
+    """Sidecar RAM budget (MiB) for a host entry: hosts.<h>.sidecar_ram_mib, else FAMILIA_SIDECAR_BUDGET_MIB,
+    else DEFAULT_SIDECAR_RAM_MIB."""
+    v = (host or {}).get("sidecar_ram_mib")
+    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+        return v
+    raw = (os.environ if env is None else env).get(SIDECAR_BUDGET_ENV)
+    try:
+        if raw not in (None, "") and int(raw) >= 0:
+            return int(raw)
+    except ValueError:
+        pass
+    return DEFAULT_SIDECAR_RAM_MIB
+
 
 HOST_FACTS = ("os", "cpu", "threads", "ram_mib", "gpus", "reserve_ram_mib")
 GPU_BACKENDS = {"cuda", "cuda-sm11-ptx", "vulkan", "sycl", "metal", "opencl", "rocm", "auto", "none"}  # auto=prefer GPU when measured; none only if truly unusable
@@ -158,9 +192,14 @@ def check_runtime(g, name, r, errs):
     kind = r.get("kind")
     if kind == "llama-server":
         c = r.get("commit")
-        # A git sha, or a distro package pin pkg:<name>=<version> (Termux llama-cpp reports no commit).
+        # A git sha records the known source baseline, not an exact-version ceiling.
         if isinstance(c, str) and not re.match(r"^([0-9a-f]{7,40}|pkg:[a-z0-9][a-z0-9.+-]*=[0-9][A-Za-z0-9.+~-]*)$", c):
             errs.append(f"runtimes.{name}: commit {c!r} is not a git sha (a branch name is not a pin)")
+        min_build = r.get("min_build")
+        if min_build is not None and (not isinstance(min_build, int) or isinstance(min_build, bool) or min_build < 1):
+            errs.append(f"runtimes.{name}.min_build: expected a positive build number")
+        if isinstance(c, str) and c.startswith("pkg:") and min_build is not None:
+            errs.append(f"runtimes.{name}: min_build is for source builds, not a package version pin")
     b = r.get("backends")
     if isinstance(b, list):
         bad = [x for x in b if x not in (GPU_BACKENDS | {"cpu"}) - {"none", "auto"}]
@@ -192,7 +231,89 @@ def windows_unsafe_name(name):
 
 TEXT_ROLE_VIEWS = {"chat", "general", "coder", "reasoning"}
 
+# Flags the graph already sets itself; models.<name>.extra_args may not repeat them (fail closed).
+EXTRA_ARGS_OWNED = {
+    "model": ("-m", "--model", "-mu", "--model-url", "-hf", "-hfr", "--hf-repo", "-hff", "--hf-file", "--docker-repo"),
+    "bind": ("--host",),
+    "port": ("--port",),
+    "api_key": ("--api-key", "--api-key-file"),
+    "tools": ("--tools", "--no-tools", "--tools-runtime", "--agent", "--ui-mcp-proxy", "--webui-mcp-proxy",
+              "--allow-unauthenticated-tools"),
+    "lora": ("--lora", "--lora-scaled", "--lora-init-without-apply"),
+    "ple": ("--ple",),
+    "ctx": ("-c", "--ctx-size"),
+    "sampling": ("--temp", "--temperature", "--top-p", "--top-k", "--min-p", "--repeat-penalty", "--presence-penalty",
+                 "--frequency-penalty", "--xtc-probability", "--xtc-threshold", "--typical", "--typical-p", "--tfs",
+                 "--tfs-z", "--top-nsigma", "--top-n-sigma", "--mirostat", "--mirostat-lr", "--mirostat-ent",
+                 "--dynatemp-range", "--dynatemp-exponent", "--samplers", "--sampler-seq", "--seed", "-s"),
+}
+
+
+def extra_args_owner(arg):
+    """Owner name if `arg` (a flag token, possibly --flag=value) is a flag the graph owns, else None."""
+    flag = arg.split("=", 1)[0] if arg.startswith("-") else None
+    if not flag:
+        return None
+    for owner, flags in EXTRA_ARGS_OWNED.items():
+        if flag in flags:
+            return owner
+    return None
+
+
+def check_extra_args(name, m, errs):
+    """models.<name>.extra_args: list of strings; flags the graph owns are refused."""
+    extra = m.get("extra_args")
+    if extra is None:
+        return
+    if not isinstance(extra, list) or not extra or not all(isinstance(x, str) and x for x in extra):
+        errs.append(f"models.{name}.extra_args: expected a non-empty list of strings"); return
+    for i, x in enumerate(extra):
+        owner = extra_args_owner(x)
+        if owner:
+            errs.append(f"models.{name}.extra_args[{i}]: {x.split('=', 1)[0]} is owned by the graph ({owner}); "
+                        "remove it from extra_args and set it through the graph")
+        if "\n" in x or "\0" in x:
+            errs.append(f"models.{name}.extra_args[{i}]: newline or NUL in an argument")
+
+
+def check_loras(name, m, errs):
+    """models.<name>.loras: list of {path, sha256?, scale?} LoRA adapters (llama-server --lora / --lora-scaled)."""
+    loras = m.get("loras")
+    if loras is None:
+        return
+    if not isinstance(loras, list) or not loras:
+        errs.append(f"models.{name}.loras: expected a non-empty list of {{path, sha256?, scale?}}"); return
+    for i, l in enumerate(loras):
+        where = f"models.{name}.loras[{i}]"
+        if not isinstance(l, dict) or not isinstance(l.get("path"), str) or not l["path"]:
+            errs.append(f"{where}: expected a mapping with a non-empty path"); continue
+        for k in l:
+            if k not in ("path", "sha256", "scale"): errs.append(f"{where}.{k}: unknown key (path, sha256, scale)")
+        sha = l.get("sha256")
+        if sha is not None and not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha)):
+            errs.append(f"{where}.sha256: expected 64 lowercase hex characters")
+        sc = l.get("scale")
+        if sc is not None:
+            if not isinstance(sc, (int, float)) or isinstance(sc, bool) or sc != sc:
+                errs.append(f"{where}.scale: expected a number")
+            elif sc != 1 and any(c in l["path"] for c in ":,"):
+                errs.append(f"{where}.path: a scaled LoRA path cannot contain ':' or ',' (llama-server FNAME:SCALE syntax)")
+
+
 def check_model(g, name, m, errs):
+    if "mmproj_sha256" in m and "mmproj" not in m:
+        errs.append(f"models.{name}.mmproj_sha256: requires mmproj")
+    if "ple_sha256" in m and "ple" not in m:
+        errs.append(f"models.{name}.ple_sha256: requires ple")
+    check_loras(name, m, errs)
+    check_extra_args(name, m, errs)
+    if "tags" in m:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import storage
+        errs += storage.check_tags(m.get("tags"), f"models.{name}")
+    pick = m.get("fetch_pick")
+    if pick is not None and (not isinstance(pick, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", pick)):
+        errs.append(f"models.{name}.fetch_pick: expected a lowercase model-pick name")
     text_roles = m.get("text_roles")
     if text_roles is None:
         return
@@ -210,7 +331,7 @@ def check_node(g, name, n, errs):
         errs.append(f"nodes.{name}: name is not a valid Windows file name (reserved device name or trailing dot/space)")
     h, r, m = lookup(g, "hosts", n.get("host")), lookup(g, "runtimes", n.get("runtime")), lookup(g, "models", n.get("model"))
     planned = n.get("status") == "planned"
-    if h is not None and h.get("measured") is not True and not planned:
+    if h is not None and h.get("measured") is not True and not planned and h.get("allow_unmeasured_placement") is not True:
         errs.append(f"nodes.{name}: host {n['host']!r} is not measured; unmeasured hosts are excluded from placement")
     if r is not None and not planned and n.get("host") not in (r.get("hosts") or []):
         errs.append(f"nodes.{name}: runtime {n['runtime']!r} is not installed on host {n.get('host')!r} (runtime hosts: {r.get('hosts')})")
@@ -277,6 +398,21 @@ def check_node(g, name, n, errs):
             elif tn.get("tool_route"):
                 errs.append(f"{w}: target {tr!r} is itself routed (one hop only)")
 
+    if n.get("agent_loop") is not None:
+        import tool_loop
+        import validate_graph
+        where = f"nodes.{name}.agent_loop"
+        try:
+            loop = tool_loop.parse_config(where, n["agent_loop"])
+        except ValueError as exc:
+            errs.append(str(exc))
+        else:
+            if loop:
+                if not validate_graph._loopback(n.get("bind", "")) or n.get("embeddings"):
+                    errs.append(f"{where}: requires a loopback chat node")
+                grant = validate_graph.tool_policy(g, name)
+                if grant != "all" and not set(loop["allow"]).issubset(grant):
+                    errs.append(f"{where}: allow exceeds the node's server_tools grant")
     st = n.get("server_tools")
     if st is not None:
         w = f"nodes.{name}.server_tools"
@@ -341,7 +477,7 @@ def check_offload(name, n, h, r, errs):
     if gp.get("backend") != be: errs.append(f"{w}: backend {be!r} but GPU {mg} backend is {gp.get('backend')!r}")
     if gp.get("measured") is not True or gp.get("backend_status") != "verified":
         errs.append(f"{w}: ngl {ngl} on unmeasured/unverified GPU {mg} ({gp.get('model')}); measure it and set backend_status verified first")
-    elif gp.get("vram_mib") == 0 and gp.get("vendor") not in ("intel", "qualcomm", "arm", "apple"):
+    elif gp.get("vram_mib") == 0 and gp.get("vendor") not in ("intel", "qualcomm", "arm", "apple", "samsung"):
         errs.append(f"{w}: ngl {ngl} but GPU {mg} has vram_mib 0")
 
 ALTERNATE_ENGINE_KINDS = {
@@ -349,7 +485,7 @@ ALTERNATE_ENGINE_KINDS = {
     "onnx-genai", "mnn", "ncnn", "candle",
 }
 
-SPEC_TYPES = {"draft-simple", "draft-eagle3", "draft-mtp", "draft-dflash", "draft-dspark",
+SPEC_TYPES = {"draft-simple", "draft-eagle3", "draft-mtp", "draft-dflash", "draft-dflash2", "draft-dspark",
               "ngram-simple", "ngram-map-k", "ngram-map-k4v", "ngram-mod", "ngram-cache"}
 
 def check_speculative(g, name, sp, errs):
@@ -365,6 +501,11 @@ def check_speculative(g, name, sp, errs):
         d = lookup(g, "models", sp.get("draft"))
         tm = lookup(g, "models", t.get("model")) if t else None
         if d is not None and tm is not None and d is tm: errs.append(f"{w}: draft model is the target model")
+        if st == "draft-dflash2":
+            if d is not None and d.get("arch") not in (None, "dflash"):
+                errs.append(f"{w}: draft-dflash2 requires draft arch dflash, got {d.get('arch')!r}")
+            if tm is not None and tm.get("arch") not in (None, "lfm3"):
+                errs.append(f"{w}: draft-dflash2 requires target arch lfm3, got {tm.get('arch')!r}")
         dm, dn = sp.get("draft_max"), sp.get("draft_min")
         if isinstance(dm, int) and isinstance(dn, int) and dn > dm: errs.append(f"{w}: draft_min {dn} > draft_max {dm}")
         p = sp.get("p_min")
@@ -374,11 +515,37 @@ def check_speculative(g, name, sp, errs):
         for k in ("draft", "draft_ctx", "draft_kv_type", "draft_ngl"):
             if k in sp: errs.append(f"{w}: '{k}' only applies to mode draft")
         if not (isinstance(st, str) and st.startswith("ngram-")): errs.append(f"{w}: mode ngram needs an ngram-* spec_type, got {st!r}")
+    elif mode == "mtp":
+        for k in ("draft", "draft_ctx", "draft_kv_type", "draft_ngl"):
+            if k in sp: errs.append(f"{w}: '{k}' only applies to mode draft")
+        if not (isinstance(st, str) and st == "draft-mtp"): errs.append(f"{w}: mode mtp needs spec_type draft-mtp, got {st!r}")
     eff = st or ("draft-simple" if mode == "draft" else None)
     if rt is not None and eff and eff not in (rt.get("spec_types") or []):
         errs.append(f"{w}: runtime {t.get('runtime')!r} does not list spec_type {eff!r} (spec_types {rt.get('spec_types')}); TBD until verified")
     others = [o for o, x in (g.get("speculative") or {}).items() if x.get("target") == sp.get("target") and x.get("status") == "active" and o != name]
     if sp.get("status") == "active" and others: errs.append(f"{w}: target {sp.get('target')!r} already has active speculative {others}")
+
+def check_augmentation(g, name, a, errs):
+    """A process in front of one node. Kind-specific rules live in scripts/augmentations/<kind>."""
+    w = f"augmentations.{name}"
+    t = lookup(g, "nodes", a.get("target"))
+    if t is None:
+        return
+    if a.get("port") == t.get("port"):
+        errs.append(f"{w}: listen port {a.get('port')} is the target node's port")
+    kind = a.get("kind")
+    if a.get("status") == "active" and isinstance(kind, str):
+        script = os.path.join(os.path.dirname(__file__), "augmentations", kind)
+        if not os.path.isfile(script):
+            errs.append(f"{w}: no scripts/augmentations/{kind} for active kind")
+    if kind == "callo" and a.get("status") != "planned" and isinstance(t.get("parallel"), int):
+        s = a.get("settings") if isinstance(a.get("settings"), dict) else {}
+        slots = s.get("s1_slots", 1)
+        if isinstance(slots, int) and not isinstance(slots, bool) and slots >= t["parallel"]:
+            errs.append(f"{w}: s1_slots {slots} must be below the target's parallel {t['parallel']}")
+        tb = s.get("think_budget", 0)
+        if isinstance(tb, bool) or not isinstance(tb, int) or tb < 0:
+            errs.append(f"{w}: think_budget must be an integer >= 0")
 
 def alias_nodes(a):
     """Node names of an alias in fallback order: `node: x` -> [x]; `node: [x, y]` -> [x, y]."""
@@ -666,9 +833,15 @@ TYPES = {
                 "measured": req("bool"), "os": opt("str"), "cpu": opt("str"), "threads": opt("int", min=1),
                 "ram_mib": opt("int", min=1), "gpus": req("gpus", nullable=True),
                 "reserve_ram_mib": opt("int", min=0), "notes": opt("str"), "reported": opt("any"),
+                # Declared small-install placement on a host whose inventory is only reported.
+                "allow_unmeasured_placement": opt("bool"),
+                "sidecar_ram_mib": opt("int", min=0),  # RAM budget for class: sidecar models on this host (default 1024)
                 "windows": opt("any"),
                 # OS hostnames that map to this graph host (select_host / start.sh); not DNS
                 "local_names": opt("strlist"),
+                # canonical fleet host ID <label>-<fp8> (registry/fleet-hosts.yaml, scripts/fleet/hostid.py);
+                # the hosts.<key> name is a label. alias_of: legacy key for the same physical device.
+                "host_id": opt("str"), "alias_of": opt("ref", ref="hosts"),
                 # reachability for meshes (transport PoC, #22); key-only, never a password
                 "addr": opt("str"), "user": opt("str"), "port": opt("int", min=1)}, check_host,
                doc="physical/dedicated form-factor box (see box_archetypes.HOST_KINDS); not virtualization"),
@@ -680,24 +853,39 @@ TYPES = {
                  "hub": opt("str"), "root": opt("str"), "identity": opt("str"), "host_key_policy": opt("str"),
                  "tracker": opt("str"), "bind": opt("str"), "port": opt("int", min=1), "private": opt("bool"),
                  "client": opt("str")}, doc="multi-member transport (ssh nexus / bittorrent swarm)"),
+    "networks": T({"stability": opt("enum", choices={"permanent", "mobile", "ephemeral"}),
+                   "members": opt("strlist"), "meshes": opt("strlist"), "ouis": opt("strlist"),
+                   "prefix": opt("str"), "dn": opt("any")},
+                  doc="network identity and reachability metadata (see hosts_overlay.py)"),
     "runtimes": T({"kind": req("enum", choices={"llama-server", "drex-dlm", "sm11-legacy", "reference"} | ALTERNATE_ENGINE_KINDS), "build": req("str"), "commit": req("str"),
+                   "min_build": opt("int", min=1),
                    "hosts": req("refs", ref="hosts"), "supported_archs": req("list"),
                    "backends": req("list"), "spec_types": req("strlist"), "bin": opt("str"),
                    "quants": opt("strlist"), "adapter": opt("str"), "protocols": opt("strlist"),
                    "model_formats": opt("strlist"), "modalities": opt("strlist"),
                    "health_path": opt("str")}, check_runtime, doc="inference engine build"),
     "models": T({"gguf": req("str"), "sha256": req("sha"), "arch": req("str"), "trained_ctx": req("int", min=1),
-                "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian"}),
+                "role": req("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "omni", "diffusion", "pentest", "guardian", "draft"}),
                  "derived_from": opt("any"),
+                 "mmproj": opt("str"), "mmproj_sha256": opt("sha"), "fetch_pick": opt("str"),
+                 # per-layer embedding (n-gram) table passed as --ple PATH (Qwen4 GSQ-RCO / UD shard 2); optional
+                 "ple": opt("str"), "ple_sha256": opt("sha"),
+                 # any number of LoRA adapters: [{path, sha256?, scale?}] -> --lora PATH / --lora-scaled PATH:SCALE
+                 "loras": opt("any"),
+                 # extra llama-server arguments appended in order: list of strings (e.g. ["-ot", "per_layer_token_embd=CPU"])
+                 "extra_args": opt("strlist"),
                  # model database entry (registry/models/<db>.json, docs/model-database.md, #51)
                  "db": opt("str"), "notes": opt("str"), "tool_calls": opt("bool"),  # model can emit tool calls (CFG-SPEC-TOOLS-007)
                  "quant": opt("enum", choices={"littlebit"}),
-                 "text_roles": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
+                 "class": opt("enum", choices=set(MODEL_CLASSES)),  # primary (default) | sidecar: see MODEL_CLASSES
+                 "text_roles": opt("strlist"),
+                 # free-form lowercase [a-z0-9-] tags matched against storage.yaml root tags (scripts/storage.py)
+                 "tags": opt("strlist")}, check_model, doc="weights file"),  # derived_from: written by scripts/scale_down.py
     "nodes": T({"model": req("ref", ref="models"), "host": req("ref", ref="hosts"), "runtime": req("ref", ref="runtimes"),
                 "ctx": req("int", min=1), "parallel": req("int", min=1),
                 "kv_type": req("enum", choices={"f16", "bf16", "q8_0", "q4_0", "f32"}), "flash_attn": req("bool"),
                 "offload": req("any"), "bind": req("str"), "port": req("int", min=1),
-                "cache_ram_mib": req("int", min=0), "status": req("enum", choices={"active", "planned"}),
+                "cache_ram_mib": req("int", min=0), "status": req("enum", choices={"active", "planned", "experimental"}),
                 "embeddings": opt("bool"), "threads": opt("int", min=1), "scale_down": opt("any"),
                 "load_mode": opt("enum", choices={"auto", "mmap", "none"}),
                 "context_shift": opt("any"),  # false | true | N: --context-shift --keep N (every non-embedding node defaults on)
@@ -712,25 +900,37 @@ TYPES = {
                 # contradicts the card (ctx, sampling keys, a non-default card_set) needs override_reasons.<key>
                 "card_set": opt("str"), "sampling": opt("map"), "override_reasons": opt("map"),
                 # llama-server --tools (llama-ui Server Tools / agentic); "all" or list of SERVER_TOOL_NAMES
-                "server_tools": opt("any"), "allow_unauthenticated_tools": opt("bool"),
+                "server_tools": opt("any"), "agent_loop": opt("map"), "allow_unauthenticated_tools": opt("bool"),
                 # capability-based tools default (CFG-SPEC-TOOLS-007..010, docs/config/routing-spec.md)
                 "tool_capable": opt("bool"), "tool_route": opt("ref", ref="nodes"),
                 # type/role the node provides (coder|chat|embed|…). Design law: type implies
                 # capability; placement is host:. Prefer type-named keys in private host graphs.
-                "role": opt("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "general"})},
+                "role": opt("enum", choices={"chat", "coder", "decision", "reasoning", "embed", "vision", "omni", "diffusion", "pentest", "guardian", "general"}),
+                "batch": opt("int", min=1), "ubatch": opt("int", min=1),
+                # resident (default): familia start launches it. on-demand: installed and routable,
+                # launched by the router when a request selects it, swapping out sibling primaries.
+                "residency": opt("enum", choices={"resident", "on-demand"})},
                check_node, doc="model instance on host+runtime"),
     "speculative": T({"experimental": req("bool"), "status": req("enum", choices={"planned", "experimental", "active"}),
-                      "mode": req("enum", choices={"draft", "ngram"}), "target": req("ref", ref="nodes"),
+                      "mode": req("enum", choices={"draft", "ngram", "mtp"}), "target": req("ref", ref="nodes"),
                       "spec_type": opt("enum", choices=SPEC_TYPES), "draft": opt("ref", ref="models"),
                       "draft_max": opt("int", min=1), "draft_min": opt("int", min=0), "p_min": opt("num"),
                       "draft_ctx": opt("int", min=1), "draft_kv_type": opt("enum", choices={"f16", "bf16", "q8_0", "q4_0", "f32"}),
                       "draft_ngl": opt("int", min=0), "notes": opt("str")},
                      check_speculative, experimental=True,
                      doc="edge draft->target (same vocab) or model-free n-gram lookup decoding"),
+    "augmentations": T({"experimental": req("bool"),
+                        "status": req("enum", choices={"planned", "active"}),
+                        "kind": req("str"), "target": req("ref", ref="nodes"),
+                        "bind": req("str"), "port": req("int", min=1),
+                        "settings": opt("map"), "note": opt("str")},
+                       check_augmentation, experimental=True,
+                       doc="process in front of a node; kind selects scripts/augmentations/<kind>"),
     "gateways": T({"kind": req("enum", choices={"green-roomz"}), "host": req("ref", ref="hosts"),
-                   "port": req("int", min=1), "router": opt("bool"), "bind": opt("str")}, check_gateway,
-                  doc="router exposing aliases; served by scripts/graph_router.py (default; caller auth, 3 s connect "
-                      "bound); router: false uses green-roomz graph-proxy (retries a down node for 180 s)"),
+                   "port": req("int", min=1), "router": opt("bool"), "bind": opt("str"),
+                   "root_ui": opt("enum", choices={"unicorn", "llama-ui", "hermes"})}, check_gateway,
+                  doc="Green RoomZ public listener with a private graph adapter. root_ui defaults to unicorn. "
+                      "The legacy router flag no longer selects a different public listener."),
     "aliases": T({"node": req("noderefs", ref="nodes"), "gateway": req("ref", ref="gateways"), "remote": opt("bool")}, check_alias,
                  doc="route name -> exactly one node"),
     "agents": T({"kind": req("enum", choices={"hermes-agent"}), "host": req("ref", ref="hosts"),
@@ -779,6 +979,12 @@ TYPES = {
                       "slot": opt("int", min=0), "notes": opt("str")},
                      check_kv_channel, experimental=True,
                      doc="C2C stage 1 edge: llama-server slot save/restore file shipped between same-model nodes (#22)"),
+
+    # Nexus chat (#958, docs/irc-nexus.md): where router pair mode posts its transcript.
+    # Host and port stay private (irc.yaml pair.endpoint and the hosts overlay).
+    "chats": T({"experimental": req("bool"), "via": req("enum", choices={"irc"}), "config": req("str"),
+                "channel": req("str"), "notes": opt("str")},
+               experimental=True, doc="chat channel endpoint (IRC) for transcripts, e.g. router pair mode"),
 
     # Self-improving harness layer (docs/harness2.md, #65). Independent of any agent kind:
     # a descriptor names one harness's prompt/guardrails/memory/skills files (nothing else is

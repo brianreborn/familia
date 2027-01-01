@@ -40,14 +40,16 @@ if ($Background) {
       if ($bashPath) {
         & $bashPath $sh *>> $log
       } else {
-        # Inline fallback without bash: two add_model fetches
+        # Inline fallback without bash: small LFM3 install fetches
         $py = Get-Command python -ErrorAction SilentlyContinue
         if (-not $py) { $py = Get-Command python3 -ErrorAction SilentlyContinue }
         if (-not $py) { Add-Content $log 'prefetch: no python; skip'; return }
         $env:FAMILIA_ACCEPT_LICENSES = 'yes'
         $models = @(
-          @{ Spec = 'bartowski/SmolLM2-135M-Instruct-GGUF@09816acd5d99df7be770d85ea30822623dab342c'; File = 'SmolLM2-135M-Instruct-Q4_0.gguf'; Role = 'chat' },
-          @{ Spec = 'ggml-org/Laya-GGUF@da4b4753d62197659d8c90103cd4c43bef9afea6'; File = 'Laya-Q8_0.gguf'; Role = 'decision' }
+          @{ Spec = 'AtomicChat/LFM3-1.7B-Uncensored-GGUF@8851ef23eecf16f8d1bae46408cccd4249284bad'; File = 'LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf'; Role = 'coder' },
+          @{ Spec = 'LiquidAI/LFM3-1.7B-DFlash2-GGUF@d061c25fbbc1c516a1e0ff077e0195bf860d2277'; File = 'LFM3-1.7B-DFlash2-Q4_K_M.gguf'; Role = 'draft' },
+          @{ Spec = 'LiquidAI/LFM3-VL-2B-GGUF@017b19da2dcffadb41d67745941f3d785f0d162f'; File = 'LFM3-VL-2B-Q4_K_M.gguf'; Role = 'vision' },
+          @{ Spec = 'LiquidAI/LFM3-Omni-2B-GGUF@5e850dad8e109c728e99d24660fed65bb3c2c362'; File = 'LFM3-Omni-2B-Q4_K_M.gguf'; Role = 'omni' }
         )
         foreach ($m in $models) {
           Add-Content $log "prefetch: ORDNANCE $($m.Spec)"
@@ -64,7 +66,7 @@ if ($Background) {
 }
 
 if ($DryRun) {
-  if ($bash) { & $bash.Source $sh --dry-run } else { Say '[dry-run] would fetch SmolLM2-135M Q4_0 + Laya-Q8_0 via add_model.py' }
+  if ($bash) { & $bash.Source $sh --dry-run } else { Say '[dry-run] would fetch LFM3-1.7B, LFM3 DFlash2, LFM3-VL and LFM3-Omni via add_model.py' }
   exit 0
 }
 if ($bash) { & $bash.Source $sh } else {

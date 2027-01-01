@@ -1,0 +1,900 @@
+{
+ "schema": 2,
+ "id": "mradermacher--Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF--Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_K_M",
+ "repo": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF",
+ "revision": "e9e5d1799049dadbd53df72ad9b1e9c1181f4711",
+ "file": "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_K_M.gguf",
+ "sha256": "bdb612bd97d752fca46515a351760c0d8c956d4c743dddffe5ce21889789adcc",
+ "bytes": 5780092064,
+ "quant": "Q4_K_M",
+ "arch": "qwen35",
+ "roles": [
+  "coder"
+ ],
+ "license": "apache-2.0",
+ "license_source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card license",
+ "ctx": 262144,
+ "ctx_source": "GGUF qwen35.context_length",
+ "card_ctx": null,
+ "card_ctx_source": null,
+ "base_model": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+ "base_revision": "3a8cc8a0406d74c8dbf6daadd5f96bb21168e5c7",
+ "card_defaults": null,
+ "card_defaults_source": null,
+ "card_default_set": null,
+ "card_defaults_how": "the card and generation_config.json state no sampling values",
+ "card_sampling_modes": null,
+ "card_default_mode": null,
+ "card_default_mode_source": null,
+ "card_sampling_sets": null,
+ "card_commands": null,
+ "card_notes": null,
+ "chat_template": {
+  "gguf_sha256": "8452ca85cb1e0ff04304c02f417a53305d5ba17f6eb9d5693343ad8355f985a8",
+  "repo_sha256": "8452ca85cb1e0ff04304c02f417a53305d5ba17f6eb9d5693343ad8355f985a8",
+  "repo_file": "chat_template.jinja",
+  "same": true,
+  "gguf_chars": 7992,
+  "repo_chars": 7992,
+  "repo_label": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+  "use": "gguf"
+ },
+ "stop": {
+  "eos_token": "<|im_end|>",
+  "eos_token_id": [
+   248046,
+   248044
+  ],
+  "eos_token_id_source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled generation_config.json",
+  "analysis": {
+   "tokens": [
+    {
+     "id": 248046,
+     "text": "<|im_end|>",
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled generation_config.json eos_token_id",
+     "eog_by": "GGUF tokenizer.ggml.eos_token_id"
+    },
+    {
+     "id": 248044,
+     "text": "<|endoftext|>",
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled generation_config.json eos_token_id",
+     "eog_by": "llama.cpp built-in EOG text"
+    }
+   ],
+   "missing": [],
+   "gguf": {
+    "eos": 248046
+   }
+  }
+ },
+ "rope": {
+  "rope.freq_base": 10000000.0,
+  "config": {
+   "mrope_interleaved": true,
+   "mrope_section": [
+    11,
+    11,
+    10
+   ],
+   "partial_rotary_factor": 0.25,
+   "rope_theta": 10000000,
+   "rope_type": "default"
+  }
+ },
+ "aux": null,
+ "gguf": {
+  "general.architecture": "qwen35",
+  "general.name": "Qwen3.5 9B Kimi K3 Distilled",
+  "general.file_type": 15,
+  "general.quantization_version": 2,
+  "_gguf_version": 3
+ },
+ "snapshot": {
+  "path": "mradermacher--Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF/e9e5d1799049dadbd53df72ad9b1e9c1181f4711",
+  "fetched_bytes": 10439,
+  "errors": null,
+  "gated": false
+ },
+ "base_snapshot": {
+  "path": "khazarai--Qwen3.5-9B-Kimi-k3-Distilled/3a8cc8a0406d74c8dbf6daadd5f96bb21168e5c7",
+  "fetched_bytes": 20102875,
+  "errors": null,
+  "gated": false
+ },
+ "repo_files": {
+  ".gitattributes": {
+   "size": 3505,
+   "sha256": null,
+   "blob": "a534dfeada0dd047dd8f83d6483885b6cdfc8eb9",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ1_M.gguf": {
+   "size": 3285445312,
+   "sha256": "78246e61f52bd3f2c88940d9fc4145dbe810e3ecf156b3970b08b209fa36641f",
+   "blob": "04008668e9f8bb8d2b91e7292c9fbbb4b6cb8b39",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3285 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ1_S.gguf": {
+   "size": 3160402624,
+   "sha256": "39d2f82bf4d351e1c6f280ef44d44f47d4099e151b6f86c6c3cfcd70e55a7813",
+   "blob": "725a8cfcf8ea31934036c2f0df8c402e49ad26c6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3160 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ2_M.gguf": {
+   "size": 3974113984,
+   "sha256": "7562d0d6c3b01f348de0e60ae844860d9881718b052a792122a4b003479282c9",
+   "blob": "924681f8d37e67e6573f632386b0c69031ceb729",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3974 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ2_S.gguf": {
+   "size": 3807390400,
+   "sha256": "fd8b7d06640c76bf0e36e2940fcfe5df7f9448575f6692330fdb4083ed484385",
+   "blob": "5070d0b85bb7ef56131fdb59450a199c2737eddd",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3807 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ2_XS.gguf": {
+   "size": 3664767680,
+   "sha256": "9b7ed336e7a505db61ce56014cddc9d40ccc06a5dbe4c40346989c4d5728716f",
+   "blob": "ba83f6a3d1e332d6a3878ddfce3027c6f402f9df",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3664 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ2_XXS.gguf": {
+   "size": 3493849792,
+   "sha256": "353e4b6d1a4d3780576e2ff459735d71b5e2e936e1792537488d26707988c899",
+   "blob": "17700c4948d637d06e1c3f5b2a566076ee35cb34",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3493 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ3_M.gguf": {
+   "size": 4522783904,
+   "sha256": "aa1cee0aeb644f03d071577e8e3c9accbccbfa78cbce65bb98d30a75b6751cd2",
+   "blob": "75af2dd7b1c9364e68d8b04689af35fa1ca7fc52",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4522 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ3_S.gguf": {
+   "size": 4475991200,
+   "sha256": "2ac178d9eccccbc7d5759850a2236c537b882a0a4ba0054271c861f7eba766ef",
+   "blob": "e8acc2c646e2d42337a21ec49d6c4eb5490354c7",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4475 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ3_XS.gguf": {
+   "size": 4565330624,
+   "sha256": "8bc1744ea795865ea76cfa24b9f95e8ff8f563bea770800a4451e335fa459a5f",
+   "blob": "45dd1b9e0dc0b63d0f54f5d83d680ed216f9771a",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4565 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ3_XXS.gguf": {
+   "size": 4279249600,
+   "sha256": "36f1244304d0ce169457d27a7186ce2398911fa5d3d8bf73095dcf211a8a6285",
+   "blob": "f49b7aeed8f36436f5aafc6bfc38b2932ad88661",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4279 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ4_NL.gguf": {
+   "size": 5555664032,
+   "sha256": "31c5937393d7eb2005931d5d95c670aede39f39b1e580e91be267f997fc9d66d",
+   "blob": "c42570987d2009a18fa214840f75ba7acba37da5",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5555 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-IQ4_XS.gguf": {
+   "size": 5326419104,
+   "sha256": "009cc1909996fdd35b6c7060e9dd4a4fd494f137b0fa9eb66d4a3f962dc56038",
+   "blob": "3dc65c0931feb0fe1902266277ebb7baf7ac8a20",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5326 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q2_K.gguf": {
+   "size": 3914970272,
+   "sha256": "c5e1211322645058b74ebf9b834b5d4d6698d3489ed859ed6099ea2a61149713",
+   "blob": "295f96920fd644252c4a360c6ba2a455c6478b53",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3914 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q2_K_S.gguf": {
+   "size": 4060687040,
+   "sha256": "0e7b7e39e94468cee7a9b17b168289bd860d814cd6dc93ff9c40cf40bec972fa",
+   "blob": "4b08bd6bb91ef00df94ef6a9d7737ef8e28801f5",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4060 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q3_K_L.gguf": {
+   "size": 5048513696,
+   "sha256": "b5ffbdad88d3c3537c99447e6d4c28d60d1ad353bcce16658ee13ceed1367e85",
+   "blob": "f9b8dd6d6a002afadf8f84da3da146e8089fa436",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5048 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q3_K_M.gguf": {
+   "size": 4737610912,
+   "sha256": "8a7037201dd32df871c202a3e9745fa18e1f175568c5b925ed3faff55da9e01b",
+   "blob": "ed4504bee04b9de4dad30bce0f5b5d723b3de097",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4737 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q3_K_S.gguf": {
+   "size": 4364022944,
+   "sha256": "00f495ebcd95b818902b35ef6a69a4383ae1b189242511db479864af3dd8d636",
+   "blob": "44047c8220a45ad6422e376f2885230128bed3e6",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (4364 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_0.gguf": {
+   "size": 5462865056,
+   "sha256": "a6624fafaee472eea920ecfa6f4f7d283b9d7ba2db5c8c1c4b9590373399653d",
+   "blob": "bf681bf5ec69db21d5db0e93b1afad4c9b5afc4d",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5462 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_1.gguf": {
+   "size": 5961462944,
+   "sha256": "4b89c9dc9a881e7e5d5951e36f52aba8eb53f65a68b991da8896261345aeaa16",
+   "blob": "c1a9b1c2a01e9f6bf19e6a321f0fa6c2eeafbf9e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5961 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_K_M.gguf": {
+   "size": 5780092064,
+   "sha256": "bdb612bd97d752fca46515a351760c0d8c956d4c743dddffe5ce21889789adcc",
+   "blob": "f758e8fa7d0470917535cb2ffb2f1f068c1bdab3",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5780 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_K_S.gguf": {
+   "size": 5488555168,
+   "sha256": "45602407112ae1775b26b68759d597ffd7fdd7467e4aba6a846af317231c06cd",
+   "blob": "209bfb524bbffe6e7d987391d4c66b77de07d991",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5488 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q5_K_M.gguf": {
+   "size": 6642545824,
+   "sha256": "63d343b367f14e3cf578c68b527e853e5f9cfec7912b9f583942ea86e7994159",
+   "blob": "19f250629b7dbaa2490ccfaac8f65b794852b65e",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (6642 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q5_K_S.gguf": {
+   "size": 6472643744,
+   "sha256": "41575a5627c7a671d280baf2c1eb6f128b7ea8dcb70937803551702a94da5ba1",
+   "blob": "4329a0d52e979c9a91276ed3b77b2fedb8728c13",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (6472 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q6_K.gguf": {
+   "size": 7558902944,
+   "sha256": "2be8615d071e3eb08c8b3c76e92d81f6c80fc5f54a499d44a21a5e615aa34828",
+   "blob": "339bdf6afc1fd09b5004c27b118acb88ea9d74d0",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (7558 MB)"
+  },
+  "Qwen3.5-9B-Kimi-k3-Distilled.imatrix.gguf": {
+   "size": 5150176,
+   "sha256": "eb3c34d0d72c4a4f9519a02b948125e5e075ace28f2e877d43e73ba7df046fa1",
+   "blob": "aac02785a2a104de2c1eb95dc3476d6dfa4089c1",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5 MB)"
+  },
+  "README.md": {
+   "size": 6934,
+   "sha256": null,
+   "blob": "57d90b6d366da80e8a265df724afe0a90f7aa161",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "base_repo_files": {
+  ".gitattributes": {
+   "size": 1570,
+   "sha256": null,
+   "blob": "52373fe24473b1aa44333d318f578ae6bf04b49b",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "README.md": {
+   "size": 4137,
+   "sha256": null,
+   "blob": "55c9b0b2326b053e2a0444928a2e32faa763fabb",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "chat_template.jinja": {
+   "size": 7992,
+   "sha256": null,
+   "blob": "f210a31e5fa2e912432a30e748ac419f72744893",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "config.json": {
+   "size": 3289,
+   "sha256": null,
+   "blob": "7e52bef8b849eba9da1df5c96971996652a66140",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "generation_config.json": {
+   "size": 163,
+   "sha256": null,
+   "blob": "251a2e682af49a5647e86d230bddff92c6976ff1",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "model.safetensors-00001-of-00004.safetensors": {
+   "size": 5276436216,
+   "sha256": "0849c19f2bfd8f1963f05a25d0d82d6a7ac2fe2b43c567135be303f18c0ae7b6",
+   "blob": "048d3780666407ca121edc2296d7cadb17deadc7",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5276 MB)"
+  },
+  "model.safetensors-00002-of-00004.safetensors": {
+   "size": 5335161512,
+   "sha256": "9e899748bb6a1b2830d3bd87dc263401559395dfa8e0c99a4681930aa87b8a9d",
+   "blob": "b8688401855fb6f9dd47242d8b369fade612f57f",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5335 MB)"
+  },
+  "model.safetensors-00003-of-00004.safetensors": {
+   "size": 5368717440,
+   "sha256": "6f695b31d859888ba91d70837118af7c8ed3bdd81866f502a2e1a4b72d34542a",
+   "blob": "84c40bde90b289658e3d37be552fb561d9b967a7",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (5368 MB)"
+  },
+  "model.safetensors-00004-of-00004.safetensors": {
+   "size": 3325995712,
+   "sha256": "a0d28a4263cef825d89afff95259a56875fc49bd246e7d1a3c8dc2a5d5ee2fa9",
+   "blob": "2ad8e76a92045775d71079247c19d54266c42c17",
+   "fetched": false,
+   "skipped": "weight file, fetched only by a full run (3325 MB)"
+  },
+  "model.safetensors.index.json": {
+   "size": 79657,
+   "sha256": null,
+   "blob": "e4c1cb7dba5096b43b9d92bc781aba5e3aa8acd8",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "processor_config.json": {
+   "size": 1296,
+   "sha256": null,
+   "blob": "8af8110fe33fb48d1a0aefafb83005347beda96a",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  },
+  "tokenizer.json": {
+   "size": 19989343,
+   "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4",
+   "blob": "67741b04f23bfdb46501f748ce27865ec82eccfb",
+   "verified": "lfs-sha256",
+   "fetched": true
+  },
+  "tokenizer_config.json": {
+   "size": 15428,
+   "sha256": null,
+   "blob": "8df542b269114c3d76f51bd2358d49d993d9cc55",
+   "verified": "git-blob-sha1",
+   "fetched": true
+  }
+ },
+ "found_in": [
+  "add-model.sh --fetch"
+ ],
+ "match": null,
+ "local_check": {
+  "host": "angel",
+  "sha256_ok": true,
+  "checked": "2026-12-17"
+ },
+ "unknown": [
+  "card_defaults: the card and generation_config.json state no sampling values"
+ ],
+ "warnings": null,
+ "updated": "2026-12-17",
+ "by": "scripts/model_db.py",
+ "gguf_meta": {
+  "general.architecture": "qwen35",
+  "general.type": "model",
+  "general.name": "Qwen3.5 9B Kimi K3 Distilled",
+  "general.finetune": "Kimi-k3-Distilled",
+  "general.basename": "Qwen3.5",
+  "general.size_label": "9B",
+  "general.license": "apache-2.0",
+  "general.base_model.count": 1,
+  "general.base_model.0.name": "Qwen3.5 9B",
+  "general.base_model.0.organization": "Unsloth",
+  "general.base_model.0.repo_url": "https://huggingface.co/unsloth/Qwen3.5-9B",
+  "general.dataset.count": 1,
+  "general.dataset.0.name": "Kimi K3 Coding And Debugging Traces",
+  "general.dataset.0.organization": "Greghavens",
+  "general.dataset.0.repo_url": "https://huggingface.co/greghavens/kimi-k3-coding-and-debugging-traces",
+  "general.tags": [
+   "text-generation-inference",
+   "transformers",
+   "unsloth",
+   "qwen3_5",
+   "agent",
+   "reasoning",
+   "coding",
+   "kimi-k3",
+   "distilled",
+   "image-text-to-text"
+  ],
+  "general.languages": [
+   "en"
+  ],
+  "qwen35.block_count": 33,
+  "qwen35.context_length": 262144,
+  "qwen35.embedding_length": 4096,
+  "qwen35.feed_forward_length": 12288,
+  "qwen35.attention.head_count": 16,
+  "qwen35.attention.head_count_kv": 4,
+  "qwen35.rope.dimension_sections": {
+   "array_len": 4
+  },
+  "qwen35.rope.freq_base": 10000000.0,
+  "qwen35.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+  "qwen35.attention.key_length": 256,
+  "qwen35.attention.value_length": 256,
+  "qwen35.nextn_predict_layers": 1,
+  "qwen35.ssm.conv_kernel": 4,
+  "qwen35.ssm.state_size": 128,
+  "qwen35.ssm.group_count": 16,
+  "qwen35.ssm.time_step_rank": 32,
+  "qwen35.ssm.inner_size": 4096,
+  "qwen35.full_attention_interval": 4,
+  "qwen35.rope.dimension_count": 64,
+  "tokenizer.ggml.model": "gpt2",
+  "tokenizer.ggml.pre": "qwen35",
+  "tokenizer.ggml.tokens": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.token_type": {
+   "array_len": 248320
+  },
+  "tokenizer.ggml.merges": {
+   "array_len": 247587
+  },
+  "tokenizer.ggml.eos_token_id": 248046,
+  "tokenizer.ggml.padding_token_id": 248055,
+  "tokenizer.chat_template": {
+   "sha256": "8452ca85cb1e0ff04304c02f417a53305d5ba17f6eb9d5693343ad8355f985a8",
+   "chars": 7992
+  },
+  "general.quantization_version": 2,
+  "general.file_type": 15,
+  "general.url": "https://huggingface.co/mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF",
+  "mradermacher.quantize_version": "2",
+  "mradermacher.quantized_by": "mradermacher",
+  "mradermacher.quantized_at": "2026-09-16T16:12:10+02:00",
+  "mradermacher.quantized_on": "nico1",
+  "general.source.url": "https://huggingface.co/khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+  "mradermacher.convert_type": "hf",
+  "quantize.imatrix.file": "Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF/Qwen3.5-9B-Kimi-k3-Distilled.imatrix.gguf",
+  "quantize.imatrix.dataset": "imatrix-training-full-3",
+  "quantize.imatrix.entries_count": 248,
+  "quantize.imatrix.chunks_count": 319,
+  "_gguf_version": 3,
+  "_n_tensors": 442
+ },
+ "base_chain": [
+  {
+   "repo": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+   "api_id": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+   "revision": "3a8cc8a0406d74c8dbf6daadd5f96bb21168e5c7",
+   "via": "card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "language": [
+     "en"
+    ],
+    "base_model": "unsloth/Qwen3.5-9B",
+    "pipeline_tag": "image-text-to-text"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": null
+  },
+  {
+   "repo": "unsloth/Qwen3.5-9B",
+   "api_id": "unsloth/Qwen3.5-9B",
+   "revision": "005429cee5cb648998cf2b70eebdd83175989c9a",
+   "via": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+    "base_model": [
+     "Qwen/Qwen3.5-9B"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen3.5-9B",
+   "api_id": "Qwen/Qwen3.5-9B",
+   "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+   "via": "unsloth/Qwen3.5-9B card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+    "base_model": [
+     "Qwen/Qwen3.5-9B-Base"
+    ],
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  },
+  {
+   "repo": "Qwen/Qwen3.5-9B-Base",
+   "api_id": "Qwen/Qwen3.5-9B-Base",
+   "revision": "68c46c4b3498877f3ef123c856ecfde50c39f404",
+   "via": "Qwen/Qwen3.5-9B card base_model",
+   "card_data": {
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/main/LICENSE",
+    "pipeline_tag": "image-text-to-text",
+    "library_name": "transformers"
+   },
+   "pipeline_tag": "image-text-to-text",
+   "safetensors": {
+    "parameters": {
+     "BF16": 9653100528,
+     "F32": 3840
+    },
+    "total": 9653104368
+   },
+   "license_files": [
+    "LICENSE"
+   ]
+  }
+ ],
+ "github": null,
+ "github_dropped": null,
+ "descriptor": {
+  "repo_id": {
+   "effective": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF",
+   "source": "HF API id"
+  },
+  "revision": {
+   "effective": "e9e5d1799049dadbd53df72ad9b1e9c1181f4711",
+   "source": "pinned (manifest / database)"
+  },
+  "file": {
+   "effective": "Qwen3.5-9B-Kimi-k3-Distilled.i1-Q4_K_M.gguf",
+   "source": "HF API siblings"
+  },
+  "bytes": {
+   "effective": 5780092064,
+   "source": "HF API LFS size"
+  },
+  "sha256": {
+   "effective": "bdb612bd97d752fca46515a351760c0d8c956d4c743dddffe5ce21889789adcc",
+   "source": "HF API LFS oid"
+  },
+  "quant": {
+   "effective": "Q4_K_M",
+   "source": "file name",
+   "values": [
+    {
+     "value": "Q4_K_M",
+     "source": "file name"
+    },
+    {
+     "value": "Q4_K_M",
+     "source": "GGUF general.file_type"
+    }
+   ]
+  },
+  "license": {
+   "effective": "apache-2.0",
+   "source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card license",
+   "values": [
+    {
+     "value": "apache-2.0",
+     "source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "unsloth/Qwen3.5-9B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3.5-9B card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "Qwen/Qwen3.5-9B-Base card license"
+    },
+    {
+     "value": "apache-2.0",
+     "source": "GGUF general.license"
+    }
+   ]
+  },
+  "license_link": {
+   "effective": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+   "source": "unsloth/Qwen3.5-9B card license_link",
+   "values": [
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+     "source": "unsloth/Qwen3.5-9B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+     "source": "Qwen/Qwen3.5-9B card license_link"
+    },
+    {
+     "value": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/main/LICENSE",
+     "source": "Qwen/Qwen3.5-9B-Base card license_link"
+    }
+   ]
+  },
+  "license_file": {
+   "effective": "unsloth/Qwen3.5-9B@005429cee5cb/LICENSE",
+   "source": "unsloth/Qwen3.5-9B repo file",
+   "values": [
+    {
+     "value": "unsloth/Qwen3.5-9B@005429cee5cb/LICENSE",
+     "source": "unsloth/Qwen3.5-9B repo file"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B@c20223623576/LICENSE",
+     "source": "Qwen/Qwen3.5-9B repo file"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B-Base@68c46c4b3498/LICENSE",
+     "source": "Qwen/Qwen3.5-9B-Base repo file"
+    }
+   ]
+  },
+  "base_model_chain": {
+   "effective": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+   "source": "card base_model",
+   "values": [
+    {
+     "value": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled",
+     "source": "card base_model"
+    },
+    {
+     "value": "unsloth/Qwen3.5-9B",
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B",
+     "source": "unsloth/Qwen3.5-9B card base_model"
+    },
+    {
+     "value": "Qwen/Qwen3.5-9B-Base",
+     "source": "Qwen/Qwen3.5-9B card base_model"
+    }
+   ]
+  },
+  "gguf_base_model": {
+   "effective": {
+    "name": "Qwen3.5 9B",
+    "organization": "Unsloth",
+    "repo_url": "https://huggingface.co/unsloth/Qwen3.5-9B"
+   },
+   "source": "GGUF general.base_model.0"
+  },
+  "architecture": {
+   "effective": "qwen35",
+   "source": "GGUF general.architecture",
+   "values": [
+    {
+     "value": "qwen35",
+     "source": "GGUF general.architecture"
+    },
+    {
+     "value": "qwen35",
+     "source": "HF API gguf.architecture"
+    }
+   ]
+  },
+  "hf_architectures": {
+   "effective": [
+    "Qwen3_5ForConditionalGeneration"
+   ],
+   "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled config.json architectures"
+  },
+  "hf_model_type": {
+   "effective": "qwen3_5",
+   "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled config.json model_type"
+  },
+  "parameters": {
+   "effective": 9197093888,
+   "source": "HF API gguf.total (mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF)",
+   "values": [
+    {
+     "value": 9197093888,
+     "source": "HF API gguf.total (mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (khazarai/Qwen3.5-9B-Kimi-k3-Distilled)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (unsloth/Qwen3.5-9B)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (Qwen/Qwen3.5-9B)"
+    },
+    {
+     "value": 9653104368,
+     "source": "HF API safetensors.total (Qwen/Qwen3.5-9B-Base)"
+    }
+   ],
+   "conflict": true
+  },
+  "size_label": {
+   "effective": "9B",
+   "source": "GGUF general.size_label"
+  },
+  "ctx": {
+   "effective": 262144,
+   "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled config.json max_position_embeddings",
+   "values": [
+    {
+     "value": 262144,
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled config.json max_position_embeddings"
+    },
+    {
+     "value": 262144,
+     "source": "GGUF qwen35.context_length"
+    }
+   ],
+   "precedence": "card statement > config.json > GGUF header > GitHub README"
+  },
+  "pipeline_tag": {
+   "effective": "image-text-to-text",
+   "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled HF API pipeline_tag",
+   "values": [
+    {
+     "value": "image-text-to-text",
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "unsloth/Qwen3.5-9B HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "Qwen/Qwen3.5-9B HF API pipeline_tag"
+    },
+    {
+     "value": "image-text-to-text",
+     "source": "Qwen/Qwen3.5-9B-Base HF API pipeline_tag"
+    }
+   ]
+  },
+  "languages": {
+   "effective": [
+    "en"
+   ],
+   "source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card language",
+   "values": [
+    {
+     "value": [
+      "en"
+     ],
+     "source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled card language"
+    },
+    {
+     "value": [
+      "en"
+     ],
+     "source": "GGUF general.languages"
+    }
+   ]
+  }
+ },
+ "required_params": {
+  "kind": "chat",
+  "native_ctx": 262144,
+  "native_ctx_source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled config.json max_position_embeddings",
+  "yarn": null,
+  "yarn_source": null,
+  "items": [
+   {
+    "class": "REQUIRED",
+    "flag": "--jinja",
+    "value": null,
+    "source": "GGUF tokenizer.chat_template (8452ca85cb1e)",
+    "why_required": "messages, tool calls and thinking are formatted by the model's chat template; without --jinja llama-server falls back to a built-in approximation"
+   }
+  ]
+ },
+ "blockers": null,
+ "params_problems": null,
+ "params_build": "b11374",
+ "native_ctx": 262144,
+ "native_ctx_source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled config.json max_position_embeddings",
+ "license_info": {
+  "id": "apache-2.0",
+  "id_source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card front matter license",
+  "name": null,
+  "summary": "apache-2.0",
+  "summary_source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card license",
+  "link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+  "link_source": "unsloth/Qwen3.5-9B card license_link",
+  "texts": null,
+  "obligations": null,
+  "gated": false,
+  "unknown": false,
+  "seen": [
+   {
+    "value": "apache-2.0",
+    "source": "mradermacher/Qwen3.5-9B-Kimi-k3-Distilled-i1-GGUF card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "khazarai/Qwen3.5-9B-Kimi-k3-Distilled card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "unsloth/Qwen3.5-9B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3.5-9B card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "Qwen/Qwen3.5-9B-Base card license"
+   },
+   {
+    "value": "apache-2.0",
+    "source": "GGUF general.license"
+   }
+  ]
+ }
+}

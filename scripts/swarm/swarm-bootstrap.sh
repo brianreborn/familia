@@ -7,6 +7,8 @@
 # usage: swarm-bootstrap.sh [--official=owner/repo] [--dev=owner/repo]
 #          [--official-branch=main] [--dev-branch=main] [--project=familia]
 #          [--role=swarm-bench] [--runner] [--dry-run]
+#          [--all-projects]   one checkout per SWARM_PROJECTS entry (owner/name[:branch],...)
+#                             in $SWARM_HOME/swarm-pull.conf (default ~/swarm)
 set -eu
 
 OFFICIAL_REPO=brianreborn/familia
@@ -17,8 +19,10 @@ PROJECT=
 ROLE=swarm-bench
 RUNNER=0
 DRY=0
+ALLP=0
 for a in "$@"; do
 	case "$a" in
+	--all-projects) ALLP=1 ;;
 	--official=*) OFFICIAL_REPO=${a#--official=} ;;
 	--dev=*) DEV_REPO=${a#--dev=} ;;
 	--official-branch=*) OFFICIAL_BRANCH=${a#--official-branch=} ;;
@@ -27,12 +31,28 @@ for a in "$@"; do
 	--role=*) ROLE=${a#--role=} ;;
 	--runner) RUNNER=1 ;;
 	--dry-run) DRY=1 ;;
-	-h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+	-h|--help) sed -n '2,11p' "$0"; exit 0 ;;
 	*) echo "unknown arg: $a" >&2; exit 2 ;;
 	esac
 done
+if [ "$ALLP" -eq 1 ]; then
+	conf=${SWARM_HOME:-$HOME/swarm}/swarm-pull.conf
+	[ -f "$conf" ] || { echo "no $conf" >&2; exit 1; }
+	list=$(sed -n 's/^\(export \)\{0,1\}SWARM_PROJECTS=//p' "$conf" | tail -n1 | tr -d "'\"")
+	[ -n "$list" ] || { echo "SWARM_PROJECTS not set in $conf" >&2; exit 1; }
+	rc=0
+	for item in $(echo "$list" | tr ',' ' '); do
+		r=${item%%:*}; b=main; case "$item" in *:*) b=${item#*:} ;; esac
+		if [ "$DRY" -eq 1 ]; then
+			sh "$0" --official="$r" --official-branch="$b" --role="$ROLE" --dry-run || rc=1
+		else
+			sh "$0" --official="$r" --official-branch="$b" --role="$ROLE" || rc=1
+		fi
+	done
+	exit $rc
+fi
 [ -n "$PROJECT" ] || PROJECT=${OFFICIAL_REPO##*/}
-[ -n "$DEV_REPO" ] || DEV_REPO=$OFFICIAL_REPO
+[ -n "$DEV_REPO" ] || { DEV_REPO=$OFFICIAL_REPO; DEV_BRANCH=$OFFICIAL_BRANCH; }
 
 home=${HOME:?HOME is not set}
 host=$(hostname 2>/dev/null | cut -d. -f1)

@@ -8,7 +8,7 @@ what was already measured on it (or on identical hardware) and get a placement f
 |---|---|---|
 | `registry/records.jsonl` | append-only results, one JSON object per line | yes (host names are ours) |
 | `registry/hardware/<id>.yaml` | hardware profiles keyed by hardware identity | **yes, no private data** |
-| `registry/hosts.yaml` | our host name -> profile id | private mapping |
+| `registry/hosts.local.yaml` | our host name -> profile id; untracked (#848), `FAMILIA_REGISTRY_HOSTS` overrides the path; see `registry/hosts.example.yaml` | private, never committed |
 | `registry/seed_2026-10-10.py` | one-off transcription of results already published in this repo | - |
 
 ## Record fields

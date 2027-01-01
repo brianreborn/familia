@@ -36,9 +36,9 @@ Other hosts are reached in this order:
    It is never committed:
    ```json
    {"hosts": {
-     "qodesh": {"ssh": "qodesh"},
+     "angel": {"ssh": "angel"},
      "phone7": {"ssh": "phone7", "ssh_opts": ["-i", "~/.ssh/familia_monitor", "-o", "IdentitiesOnly=yes"]},
-     "shalom": {"enabled": false},
+     "godslove": {"enabled": false},
      "miryam": {"local": true}
    }}
    ```
@@ -147,7 +147,7 @@ machines and phones.
   WMI video controller; the legacy 341.xx driver reports `N/A` for most nvidia-smi fields). It is sent
   as `powershell -NoProfile -NonInteractive -Command "[Console]::In.ReadToEnd() | Invoke-Expression"`,
   so the command contains no `$` and works the same whether sshd's shell is cmd.exe or Git bash. The
-  Windows host needs OpenSSH **Server** to be monitored (qodesh currently has only the client). Running the
+  Windows host needs OpenSSH **Server** to be monitored. Running the
   console *on* Windows works without ControlMaster, which Win32-OpenSSH lacks.
 
 ## Hardened monitoring key (optional)
@@ -176,7 +176,27 @@ Re-copy the probe when it changes. On Windows the equivalent forced command is
 This is part of the end-of-sprint SSH lockdown, tracked privately. Keep real host names, keys and
 addresses out of this repo.
 
+## Deploy the pinned probe (one command)
+
+```sh
+# this machine
+./familia-monitor --deploy-probe --   # or:
+sh scripts/monitor/deploy-probe.sh --local
+
+# one or more ssh aliases
+sh scripts/monitor/deploy-probe.sh miryam phone7
+# or from private monitor.json hosts.*.ssh:
+sh scripts/monitor/deploy-probe.sh
+
+# Windows OpenSSH Server (also copies probe.ps1)
+sh scripts/monitor/deploy-probe.sh --windows qodesh
+```
+
+Then set `"probe": "pinned"` for those hosts in `~/.config/familia/monitor.json`.
+`--dry-run` prints the mkdir/scp/cp plan without touching the remotes.
+
 ## Not yet
 
-Planned follow-ups are tracked in the monitoring issue: a live tok/s readout against registry
-numbers, forwarding alerts to the hermes relay, and a one-command deploy for the pinned probe.
+Still open on #71: a live tok/s readout against registry numbers, and forwarding
+alerts to the hermes relay. Live tests of `probe.ps1` / Termux once those hosts
+are back in range.

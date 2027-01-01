@@ -8,10 +8,18 @@
 #   empty posix command = Windows only (hidden by familia-menu.sh)
 #   every user-facing script must appear here; internal-only ones are listed in scripts/menu-internal.txt
 #   every key also needs one row (its top-level category) in scripts/menu-categories.txt
-setup.first-time|Set up|First-time setup on this machine (deps → licenses → install → PATH)|sh scripts/setup_goals.sh first-time|||powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal first-time
+everyday.talk|Everyday|Talk to the model (starts it if it is not running)|sh scripts/proto_chat.sh|||
+everyday.start|Everyday|Start the model|PY scripts/home_catalog.py models start --apply|lic||python scripts\home_catalog.py models start --apply
+everyday.stop|Everyday|Stop the model|PY scripts/home_catalog.py models stop --apply|||python scripts\home_catalog.py models stop --apply
+everyday.status|Everyday|Status: what is running|PY scripts/home_catalog.py models status|||python scripts\home_catalog.py models status
+everyday.selftest|Everyday|Check that the model gives a real answer|PY scripts/selftest.py|||python scripts\selftest.py
+everyday.size|Everyday|Change model or size (memory tier)|sh install/lib/oneshot.sh|||python install\lib\oneshot.py run
+everyday.repair|Everyday|Update and repair this install (safe to repeat)|sh scripts/update_repair.sh|||
+setup.first-time|Set up|First-time setup on this machine (one-pass install)|sh scripts/setup_goals.sh first-time|||powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal first-time
+setup.termux-worker|Set up|Phone worker setup (same script as the Termux one-liner)|sh install/termux/worker/setup.sh|||
 setup.update|Set up|Update this checkout (git pull --ff-only, then sync pins)|PY scripts/sync_pins.py --update|lic||python scripts\sync_pins.py --update
 setup.licenses|Set up|Review / accept licenses|PY scripts/licenses.py review|||python scripts\licenses.py review
-setup.settings|Set up|Change launcher settings (terminal)|sh scripts/configure.sh --interactive|||
+setup.settings|Set up|Choose the model tier and write launch parameters|sh install/lib/oneshot.sh|||python install\lib\oneshot.py run
 setup.android-cockpit|Set up|Android installer switches (on-device inference; gate, dry-run, key, host)|sh scripts/android-cockpit-switches.sh|||
 setup.sync-goal|Set up|Sync pinned parts only (asks preview vs apply)|sh scripts/setup_goals.sh sync-pins|lic||powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\setup-goals.ps1 -Goal sync-pins
 setup.safe-build|Set up|Safe-mode / offline build help|sh scripts/safe-build-help.sh|||powershell -NoProfile -Command "Write-Host (Get-Content -Raw docs\safe-mode-bootstrap.md)"
@@ -22,6 +30,7 @@ skills.list|Skills|List every skill with its license and status|PY scripts/skill
 skills.show|Skills|Show one skill: license, where it lives, what it adds|PY scripts/skills.py show {SKILL:skill id, e.g. green-probe}|||python scripts\skills.py show {SKILL:skill id, e.g. green-probe}
 skills.vendor|Skills|Bring a survey skill into green-zkillz|PY scripts/skills.py vendor {SKILL:skill id}|||python scripts\skills.py vendor {SKILL:skill id}
 skills.validate|Skills|Check the skills catalog and the skills in graph.yaml|PY scripts/skills.py validate|||python scripts\skills.py validate
+reach.install|Reach tools (Agent-Reach)|Download Agent-Reach pin only when not on PATH; wire MCP config|PY scripts/mcp_ondemand.py install agent-reach|||python scripts\mcp_ondemand.py install agent-reach
 reach.status|Reach tools (Agent-Reach)|Agent-Reach: pin checkout, CLI, which agents are opted in|PY scripts/agent_reach.py status|||python scripts\agent_reach.py status
 reach.enable|Reach tools (Agent-Reach)|Opt an agent into Agent-Reach (writes reaches: in graph.yaml)|PY scripts/agent_reach.py enable --agent {AGENT:agent name [hermes]}|lic||python scripts\agent_reach.py enable --agent {AGENT:agent name [hermes]}
 reach.disable|Reach tools (Agent-Reach)|Remove an agent from Agent-Reach|PY scripts/agent_reach.py disable --agent {AGENT:agent name [hermes]}|||python scripts\agent_reach.py disable --agent {AGENT:agent name [hermes]}
@@ -30,10 +39,11 @@ reach.mcp|Reach tools (Agent-Reach)|Print mcpServers JSON for llama UI / code-bo
 models.list-all|Models|List every graph model, unplaced option, and model-database entry|PY scripts/catalog.py models|||python scripts\catalog.py models
 models.add|Models|Add a model from a Hugging Face folder or a .gguf|scripts/add-model.sh {PATH:model folder or .gguf file}|||python scripts\add_model.py {PATH:model folder or .gguf file}
 models.lfm3|Models|LFM3 family: download an optional LFM3 model (lfm3 lfm3-qad lfm3-vl lfm3-omni lfm3-audio; vision/audio use --mmproj; media picks Linux/macOS only for now)|sh code-bootstraps-llama.cpp/scripts/fetch-models.sh --pick {PICK:LFM3 pick (lfm3 lfm3-qad lfm3-vl lfm3-omni lfm3-audio) [lfm3-vl]}|lic|file:code-bootstraps-llama.cpp/scripts/fetch-models.sh|powershell -NoProfile -ExecutionPolicy Bypass -File code-bootstraps-llama.cpp\scripts\fetch-models.ps1 -Pick {PICK:LFM3 pick (lfm3 lfm3-qad lfm3-vl lfm3-omni lfm3-audio) [lfm3-vl]}
+models.minicpm5|Models|MiniCPM5-1B: download the optional MiniCPM5 text model (option, not a platform default; LFM3 stays the default)|scripts/add-model.sh --fetch openbmb/MiniCPM5-1B-GGUF@195bf3e132f23992a3966fa716c4937f17f5d860 --file MiniCPM5-1B-Q4_K_M.gguf|||python scripts\add_model.py --fetch openbmb/MiniCPM5-1B-GGUF@195bf3e132f23992a3966fa716c4937f17f5d860 --file MiniCPM5-1B-Q4_K_M.gguf
 models.fetch|Models|Download and add a model from Hugging Face (asks you to accept its license)|scripts/add-model.sh --fetch {REPO:Hugging Face repo ORG/NAME[@REV]} --quant {QUANT:quant [Q4_K_M]}|||python scripts\add_model.py --fetch {REPO:Hugging Face repo ORG/NAME[@REV]} --quant {QUANT:quant [Q4_K_M]}
 models.cards|Models|Fetch only a model's card, config and license (no weights)|PY scripts/hf_fetch.py {REPO:Hugging Face repo ORG/NAME[@REV]} --damp-run|||python scripts\hf_fetch.py {REPO:Hugging Face repo ORG/NAME[@REV]} --damp-run
 models.license|Models|Show one model's license and what it obliges you to|PY scripts/model_license.py show {ID:model database id (see Advanced: model database list)}|||python scripts\model_license.py show {ID:model database id (see Advanced: model database list)}
-models.pick|Models|Pick a model for this host: full catalog, search, Enter = host default; previews a host graph (writes generated/ only with --write)|PY scripts/model_pick.py menu --host {HOST:local graph host [hostname]} --role {ROLE:node role [coder]}|||python scripts\model_pick.py menu --host {HOST:local graph host [hostname]} --role {ROLE:node role [coder]}
+models.pick|Models|Choose the model tier (memory and backend) and write parameters|sh install/lib/oneshot.sh|||python install\lib\oneshot.py run
 models.check|Models|Check graph.yaml: models, RAM budget, required launch parameters|PY scripts/validate_graph.py --graph graph.yaml|||python scripts\validate_graph.py --graph graph.yaml
 models.explain|Models|Show the exact launch parameters for one node|PY scripts/validate_graph.py --graph graph.yaml --explain {NODE:node name, e.g. coder}|||python scripts\validate_graph.py --graph graph.yaml --explain {NODE:node name, e.g. coder}
 models.licenses|Models|List model, skill and engine licenses (records nothing)|PY scripts/licenses.py list|||python scripts\licenses.py list
@@ -43,12 +53,21 @@ agents.hermes-model|Agents (hermes)|Hermes: single model (pick model)|scripts/he
 agents.hermes-graph|Agents (hermes)|Hermes: full graph|scripts/hermes.sh --graph-mode|lic|grep:scripts/hermes_modes.py:--graph-mode|
 agents.hermes|Agents (hermes)|Hermes on the graph coder node (64K context)|scripts/hermes.sh|lic||
 agents.hermes-render|Agents (hermes)|Write the hermes config only; start nothing|scripts/hermes.sh --render-only|||
+agents.hermes-webapp|Agents (hermes)|Hermes webapp (desktop-in-browser via the gateway)|scripts/hermes.sh --client webapp|lic|grep:scripts/hermes_modes.py:--client|
+agents.hermes-desktop|Agents (hermes)|Hermes Desktop (native frontend)|scripts/hermes.sh --client desktop|lic|grep:scripts/hermes_modes.py:--client|
 agents.fleet-test|Agents (hermes)|Launch-test a role: validate, would-start, stop|sh with-fleet.sh --role {ROLE:role name, e.g. hermes} --launch-test|||
 agents.fleet|Agents (hermes)|Launch a role from graph.yaml (guardian/defender: seatbelts on by default)|sh with-fleet.sh --role {ROLE:role name, e.g. hermes or guardian}|lic||
 agents.guardian-launch-test|Agents (hermes)|Guardian/defender node: launch-test (seatbelts on; validate → would-start → stop)|sh with-fleet.sh --role guardian --launch-test|||
 agents.guardian-start|Agents (hermes)|Guardian/defender: operator-confirmed model start (owned scope; tools empty)|env FAMILIA_OPERATOR_CONFIRM=yes sh with-fleet.sh --role guardian --operator-start|lic||
+agents.guardian-weights|Agents (hermes)|Guardian: dry-run fetch/measure/activate path (Dolphin3 Q2_K; no seatbelt edits)|PY scripts/activate_guardian_weights.py|||python scripts\activate_guardian_weights.py
 agents.pentest-launch-test|Agents (hermes)|Legacy id → guardian launch-test|sh with-fleet.sh --role guardian --launch-test|||
 agents.pentest-start|Agents (hermes)|Legacy id → guardian operator-start|env FAMILIA_OPERATOR_CONFIRM=yes sh with-fleet.sh --role guardian --operator-start|lic||
+security.status|Agents (hermes)|Security node levels: which guardian/pentest nodes are on and why|PY scripts/security_levels.py status|||python scripts\security_levels.py status
+security.list|Agents (hermes)|List the security levels (off, guardian, pentest, full) and their sets|PY scripts/security_levels.py list|||python scripts\security_levels.py list
+security.level|Agents (hermes)|Set the security level (local override; graph.yaml unchanged; pentest asks you to type pentest)|PY scripts/security_levels.py {LEVEL:off, guardian, pentest or full}|||python scripts\security_levels.py {LEVEL:off, guardian, pentest or full}
+security.tier-show|Agents (hermes)|Show one node's risk tier (default is low)|PY scripts/security_levels.py tier show --host {HOST:host id} --node {NODE:node id}|||python scripts\security_levels.py tier show --host {HOST:host id} --node {NODE:node id}
+security.tier-escalate|Agents (hermes)|Raise a node's risk tier (out-of-band confirm; a node cannot do this itself)|PY scripts/security_levels.py tier escalate --host {HOST:host id} --node {NODE:node id} --type {TYPE:node type} --to {TO:medium or high} --actor {ACTOR:operator name, not the node} --reason {REASON:why}|||python scripts\security_levels.py tier escalate --host {HOST:host id} --node {NODE:node id} --type {TYPE:node type} --to {TO:medium or high} --actor {ACTOR:operator name, not the node} --reason {REASON:why}
+security.tier-deescalate|Agents (hermes)|Lower a node's risk tier (local; no admin token)|PY scripts/security_levels.py tier de-escalate --host {HOST:host id} --node {NODE:node id} --to {TO:low or medium} --actor {ACTOR:operator or node name} --reason {REASON:why}|||python scripts\security_levels.py tier de-escalate --host {HOST:host id} --node {NODE:node id} --to {TO:low or medium} --actor {ACTOR:operator or node name} --reason {REASON:why}
 apps.catalog|App catalog|Virtual app store: every app familia can run, plus open "applications" issues (cached search)|PY scripts/app_catalog.py menu|||python scripts\app_catalog.py menu
 apps.list|App catalog|List the apps (menu apps and the gum-home tools) and their ids|PY scripts/app_catalog.py list|||python scripts\app_catalog.py list
 apps.search|App catalog|Search open "applications" issues across brianreborn (public; cached, 45 min TTL)|PY scripts/app_catalog.py search {WORDS:words to look for [all]}|||python scripts\app_catalog.py search {WORDS:words to look for [all]}
@@ -80,8 +99,23 @@ hosts.generate|Hosts|Write a per-host graph to generated/graph-HOST.yaml|PY scri
 hosts.android|Hosts|Start the node on an Android phone over SSH|bash android_start.sh {HOST:phone host, e.g. phone7}|lic||
 hosts.phones|Hosts|Start every phone listed in graph.yaml|bash android_multi_start.sh|lic||
 hosts.watchdog|Hosts|Keep a phone's node running (restart it if it stops answering)|bash watchdog_android.sh {HOST:phone host, e.g. phone7}|lic||
+irc.setup|Nexus chat (IRC)|Set up nexus chat: which hosts run IRC, the hub, TLS (3 questions; writes ~/.config/familia/irc.yaml)|PY scripts/irc_nexus.py setup|||
+irc.install|Nexus chat (IRC)|Install the IRC server (ircd-hybrid, pinned and checksum-checked; per user, no sudo)|sh install/lib/ircd-hybrid.sh|||
+irc.start|Nexus chat (IRC)|Start this host's IRC server (runs as you, ports above 1024)|PY scripts/irc_nexus.py start|||
+irc.stop|Nexus chat (IRC)|Stop this host's IRC server|PY scripts/irc_nexus.py stop|||
+irc.status|Nexus chat (IRC)|IRC: show the topology and whether this host's server is running|PY scripts/irc_nexus.py show|||
+irc.advanced|Nexus chat (IRC)|IRC advanced: ports, addresses, uplinks, TLS mode, channels, operator, bots, pair channel|PY scripts/irc_nexus.py advanced|||
+irc.service|Nexus chat (IRC)|IRC: write a systemd --user unit for this host (no root)|PY scripts/irc_nexus.py service|||
+dns.status|Fleet DNS|Show familia zone suffix, NSD hub IP, and drill/dig examples|PY scripts/emit_dns_zone.py --graph graph.yaml status|||
+dns.apply|Fleet DNS|Generate zone and resolver snippets under ~/.config/familia/dns|PY scripts/emit_dns_zone.py --graph graph.yaml apply|||
+dns.emit|Fleet DNS|Print the familia NSD zone (graph + hosts overlay)|PY scripts/emit_dns_zone.py --graph graph.yaml zone|||
+dns.nsd|Fleet DNS|Install/configure NSD on this hub for the familia zone (authoritative; needs sudo)|sh install/lib/nsd-familia.sh --graph graph.yaml|||
+dns.resolved|Fleet DNS|systemd-resolved split DNS for *.familia → NSD hub (needs sudo)|sh install/lib/resolved-familia.sh --graph graph.yaml|||
+dns.hub-local|Fleet DNS|Hub: NSD on LAN IP plus systemd-resolved split DNS (sudo)|sh install/lib/dns-hub-local.sh --graph graph.yaml|||
+dns.client|Fleet DNS|Client: split DNS for *.familia via local-unbound or systemd-resolved (sudo)|sh install/lib/dns-client-local.sh|||
 adv.args|Advanced: models & graph|validate_graph: the llama-server arguments for one node|PY scripts/validate_graph.py --graph graph.yaml --args {NODE:node name, e.g. coder}|||python scripts\validate_graph.py --graph graph.yaml --args {NODE:node name, e.g. coder}
 adv.routes|Advanced: models & graph|graph_router (default gateway): check a routes file (single, pair, fallback, chain, router, remote, tools)|PY scripts/graph_router.py {ROUTES:routes file [examples/graphs/router/fallback.yaml]} --check|||python scripts\graph_router.py {ROUTES:routes file [examples\graphs\router\fallback.yaml]} --check
+adv.router-elevated-tools|Advanced: models & graph|Router: allow nodes with elevated tools (off by default; asks for confirmation)|PY scripts/elevated_tools.py toggle|||python scripts\elevated_tools.py toggle
 adv.verify|Advanced: models & graph|validate_graph: also verify model sha256 and runtimes (slow)|PY scripts/validate_graph.py --graph graph.yaml --verify-sha --check-runtimes|||python scripts\validate_graph.py --graph graph.yaml --verify-sha --check-runtimes
 adv.graph-edit|Advanced: models & graph|modify_graph: assign models: key to a type-named node (prefer --host for private topology)|PY scripts/modify_graph.py --host {HOST:host e.g. angel} --assign-model {ASSIGN:type=models-key e.g. coder=removed-large-model}|||python scripts\modify_graph.py --host {HOST:host e.g. angel} --assign-model {ASSIGN:type=models-key e.g. coder=removed-large-model}
 adv.protograph|Advanced: models & graph|protograph: recipe -> graph.yaml (dry run; skills/protograph/SKILL.md)|PY scripts/protograph.py {RECIPE:recipe file [skills/protograph/examples/single-chat.recipe.yaml]}|||python scripts\protograph.py {RECIPE:recipe file [skills\protograph\examples\single-chat.recipe.yaml]}
@@ -91,6 +125,7 @@ adv.db-damp|Advanced: models & graph|Model database: add a repo without weights 
 adv.db-backfill|Advanced: models & graph|Model database: backfill entries for models in the manifest|PY scripts/model_db.py backfill|||python scripts\model_db.py backfill
 adv.llama-flags|Advanced: models & graph|llama_flags: does a pinned llama.cpp build have a flag?|PY scripts/llama_flags.py show {BUILD:build name, e.g. b11374} {FLAG:flag, e.g. --jinja}|||python scripts\llama_flags.py show {BUILD:build name, e.g. b11374} {FLAG:flag, e.g. --jinja}
 adv.scale-down|Advanced: models & graph|Scale-down (opt-in smaller models) — apply|PY scripts/scale_down.py|||python scripts\scale_down.py
+adv.inference-opt|Advanced: models & graph|Inference optimisation: quick speed check of the running local server (pp and gen tok/s)|PY scripts/inference_opt.py|||python scripts\inference_opt.py
 adv.licenses-json|Advanced: models & graph|All licenses as JSON (records nothing)|PY scripts/licenses.py list --json|||python scripts\licenses.py list --json
 adv.skills-paths|Advanced: agents|Folders of the skills enabled for an agent|PY scripts/skills.py paths --agent {AGENT:agent name [hermes]}|||python scripts\skills.py paths --agent {AGENT:agent name [hermes]}
 adv.hermes-selftest|Advanced: agents|Hermes: check that context compaction keeps facts|scripts/hermes.sh --selftest-compaction|lic||

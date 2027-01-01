@@ -1,0 +1,10 @@
+# familia — forward internal zone to NSD hub (authoritative-only; local-unbound conf.d)
+# Prefer forward-zone over stub-zone for a non-recursing NSD hub on FreeBSD local-unbound.
+# domain-insecure: the internal zone is unsigned; the validator otherwise SERVFAILs.
+# Regenerate: python3 scripts/emit_dns_zone.py unbound-stub --graph graph.yaml
+server:
+    private-domain: "@ZONE_DOT@"
+    domain-insecure: "@ZONE_DOT@"
+forward-zone:
+    name: "@ZONE_DOT@"
+    forward-addr: @NSD_ADDR@

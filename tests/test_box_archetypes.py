@@ -22,19 +22,22 @@ def test_shapes_complete_and_sensible():
         assert "roles" in shape and "reserve_ram_mib" in shape
         assert "transports" in shape and "notes" in shape
         assert isinstance(shape["reserve_ram_mib"], int) and shape["reserve_ram_mib"] > 0
-    assert ba.shape_for("phone")["roles"][0] == "decision"
+    assert ba.shape_for("phone")["roles"][0] == "coder"
+    assert "decision" not in ba.shape_for("phone")["roles"]
     assert "coder" in ba.shape_for("desktop")["roles"]
-    assert "coder" not in ba.shape_for("console")["roles"]
+    assert "coder" in ba.shape_for("console")["roles"]
+    assert "decision" not in ba.shape_for("console")["roles"]
     assert ba.shape_for("1U")["reserve_ram_mib"] < ba.shape_for("3U")["reserve_ram_mib"]
 
 
 def test_merge_shape_roles_orders_and_keeps_extras():
-    ordered = ba.merge_shape_roles({"embed": 1, "coder": 1, "custom": 1}, "laptop")
-    assert ordered[:3] == ["coder", "chat", "embed"]
+    ordered = ba.merge_shape_roles({"vision": 1, "coder": 1, "custom": 1}, "laptop")
+    assert ordered[:3] == ["coder", "chat", "vision"]
     assert "custom" in ordered
 
 
 def test_shape_header_mentions_kind():
     lines = ba.shape_header_lines("drone", "sky1")
     assert any("platform kind: drone" in l for l in lines)
-    assert any("decision" in l for l in lines)
+    assert any("coder" in l for l in lines)
+    assert not any("decision" in l for l in lines)

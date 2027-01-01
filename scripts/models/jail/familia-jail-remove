@@ -1,0 +1,14 @@
+#!/bin/sh
+# familia-jail-remove: remove the fixed jail "familia-qual" if it exists
+# (this ends every process in it) and unmount what familia-jail-create
+# mounted. Takes NO arguments. Safe to run when nothing exists.
+LIB=/usr/local/libexec/familia-jail/familia-jail-lib.sh
+[ -f "$LIB" ] || { echo "familia-jail-remove: missing $LIB" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$LIB"
+
+[ $# -eq 0 ] || { echo "familia-jail-remove: takes no arguments" >&2; exit 64; }
+[ "$(id -u)" = 0 ] || die "must run as root through sudo"
+[ -d "$ROOT" ] && [ ! -L "$ROOT" ] && [ "$(stat -f %u "$ROOT")" = 0 ] || exit 0
+jail_cleanup
+exit 0

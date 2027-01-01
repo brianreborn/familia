@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import start_graph  # noqa: E402
 import validate_graph  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 GRAPH = validate_graph.load(os.path.join(ROOT, "graph.yaml"))
 
 
@@ -29,19 +30,21 @@ def test_host_selection_requires_an_exact_declared_graph_host(tmp_path):
 
 def test_local_topology_starts_only_local_active_nodes_and_routes():
     nodes, remote, gateways, omitted, remote_gateways = start_graph.local_topology(graph(), "miryam")
-    # embed is planned since 146b712 (#38 defers EmbeddingGemma-2): listed in omitted, not started
-    assert nodes == ["coder"]
-    assert {name for name, _ in remote} >= {"cuda-sm11-decision", "cpu-resident-coder"}
+    # Small LFM3 install: coder, chat/general, VL, and Omni. Decision and embed nodes are gone.
+    assert nodes == ["coder", "laptop-chat", "laptop-omni", "laptop-vision"]
+    assert {name for name, _ in remote} >= {"freebsd-coder"}  # formerly angel-coder (#848)
     assert len(gateways) == 1
     name, gateway, aliases = gateways[0]
     assert name == "roomz"
     assert gateway["port"] == 9931
-    assert aliases == {
-        "coder": {"kind": "chat", "url": "http://127.0.0.1:9941", "tools": True},
-        "general": {"kind": "chat", "url": "http://127.0.0.1:9941", "tools": True},
-    }
-    # planned/unbuilt roles on miryam are listed, not started (graph.yaml)
-    assert {role for role, _node, host in omitted} == {"defender", "embed", "guardian", "pentest", "safe-build"}
+    assert set(aliases) == {"coder", "chat", "general", "vision", "vl", "omni"}
+    assert aliases["coder"]["url"] == "http://127.0.0.1:9941"
+    assert aliases["chat"]["url"] == "http://127.0.0.1:9942"
+    assert aliases["general"]["url"] == "http://127.0.0.1:9942"
+    assert aliases["vision"]["url"] == "http://127.0.0.1:9943"
+    assert aliases["omni"]["url"] == "http://127.0.0.1:9944"
+    # planned guardian seats are listed, not routed
+    assert {role for role, _node, host in omitted} == {"defender", "guardian", "pentest"}
     assert all(host == "miryam" for _r, _n, host in omitted)
     assert remote_gateways == []
 
@@ -53,8 +56,8 @@ def test_router_models_list_includes_omitted_greenroom_aliases():
     name, gateway, aliases = gateways[0]
     cfg = start_graph.router_routes(aliases, omitted)
     compiled = graph_router.compile_config(cfg)
-    assert set(compiled["routes"]) == {"coder", "general"}
-    assert set(compiled["refused_routes"]) == {"defender", "embed", "guardian", "pentest", "safe-build"}
+    assert set(compiled["routes"]) == {"coder", "chat", "general", "vision", "vl", "omni"}
+    assert set(compiled["refused_routes"]) == {"defender", "guardian", "pentest"}
     srv = graph_router.make_server(compiled, "127.0.0.1", 0)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -64,17 +67,17 @@ def test_router_models_list_includes_omitted_greenroom_aliases():
     finally:
         srv.shutdown()
     by_id = {m["id"]: m for m in models["data"]}
-    assert set(by_id) == {"coder", "general", "defender", "embed", "guardian", "pentest", "safe-build"}
-    assert by_id["coder"]["familia"]["status"] == "ready"
-    assert by_id["general"]["familia"]["status"] == "ready"
-    for name in ("defender", "embed", "guardian", "pentest", "safe-build"):
+    assert set(by_id) == {"coder", "chat", "general", "vision", "vl", "omni", "defender", "guardian", "pentest"}
+    for name in ("coder", "chat", "general", "vision", "vl", "omni"):
+        assert by_id[name]["familia"]["status"] == "ready"
+    for name in ("defender", "guardian", "pentest"):
         assert by_id[name]["familia"]["status"] == "unavailable"
         assert "omitted" in by_id[name]["familia"]["reason"]
     argv = start_graph.gateway_command("miryam", name, gateway, aliases, "/gr", omitted_aliases=omitted)
     assert any(str(a).endswith("graph_router.py") for a in argv)
     routes_path = [a for a in argv if str(a).endswith(".json")][0]
     written = json.loads(open(routes_path, encoding="utf-8").read())
-    assert set(written["refused_routes"]) == {"defender", "embed", "guardian", "pentest", "safe-build"}
+    assert set(written["refused_routes"]) == {"defender", "guardian", "pentest"}
 
 
 def test_local_node_auth_does_not_depend_on_server_tools(tmp_path, monkeypatch):
@@ -94,20 +97,138 @@ def test_local_node_auth_does_not_depend_on_server_tools(tmp_path, monkeypatch):
 
 
 def test_freebsd_host_runs_its_nodes_without_starting_a_gateway():
-    # Angel has one active, hardware-fitting coder node; the gateway stays local.
+    # Angel carries the small LFM3 install; the gateway stays local.
     nodes, remote, gateways, omitted, remote_gateways = start_graph.local_topology(graph(), "angel")
-    assert nodes == ["angel-coder"]
+    assert sorted(nodes) == ["freebsd-chat", "freebsd-coder", "freebsd-omni", "freebsd-vision"]
     assert remote
     assert gateways == []
     assert omitted == []
     assert remote_gateways == [("roomz", "miryam")]
 
 
+@pytest.mark.parametrize(("host", "node"), [
+    ("galaxy1", "lfm3-vision-chat-1"),
+    ("galaxy2", "lfm3-vision-chat-2"),
+])
+def test_phone_vision_requires_explicit_graph_activation(host, node, tmp_path, monkeypatch, capsys):
+    import yaml
+
+    def unexpected_gate(*args):
+        pytest.fail("an inactive phone topology must not gate or fetch models")
+
+    monkeypatch.setattr(start_graph, "_run_gate_and_sync", unexpected_gate)
+    selected = graph()
+    selected["nodes"][node]["status"] = "active"
+    path = tmp_path / "vision.yaml"
+    path.write_text(yaml.safe_dump(selected), encoding="utf-8")
+    assert start_graph.run(["--host", host, "--graph", str(path), "--dry-run"]) == 0
+    output = capsys.readouterr().out
+    assert f"node {node}:" in output
+    assert "--mmproj" in output
+
+
 def test_local_active_node_with_unimplemented_runtime_fails_closed():
-    g = graph()
+    from retired_hosts import with_retired  # cuda-sm11-decision now lives only in a test fixture
+    g = with_retired(graph())
     g["nodes"]["cuda-sm11-decision"]["host"] = "miryam"
     with pytest.raises(start_graph.StartupError, match="unsupported runtime kind"):
         start_graph.validate_local_nodes(g, "miryam", ["cuda-sm11-decision"], check_files=False)
+
+
+def test_phone_memory_usage_safety(tmp_path, monkeypatch, capsys):
+    g = graph()
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemAvailable: 3072000 kB\n")
+    real_open = open
+
+    def fake_open(path, *args, **kwargs):
+        return real_open(meminfo if path == "/proc/meminfo" else path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", fake_open)
+    with pytest.raises(start_graph.StartupError, match="--memory-usage-safety"):
+        start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "warn")
+    assert "WARNING" in capsys.readouterr().err
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "off")
+    assert not capsys.readouterr().err
+    meminfo.write_text("MemAvailable: 4096000 kB\n")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    meminfo.unlink()
+    with pytest.raises(start_graph.StartupError, match="cannot determine"):
+        start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "on")
+    start_graph.check_phone_memory_headroom(g, "galaxy1", ["lfm3-vision-chat-1"], {"galaxy1": 1754}, "warn")
+    assert "cannot determine" in capsys.readouterr().err
+    start_graph.check_phone_memory_headroom(g, "miryam", ["coder"], {}, "on")
+
+
+@pytest.mark.parametrize(("model_name", "pick"), [
+    ("lfm3-vl-2b-q4km", "lfm3-vl"),
+    ("lfm3-omni-2b-q4km", "lfm3-omni"),
+    ("lfm3-audio-2b-q4km", "lfm3-audio"),
+])
+def test_missing_model_projector_fetches_once_and_existing_files_are_preserved(
+        tmp_path, monkeypatch, model_name, pick):
+    fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+    fetcher.parent.mkdir(parents=True)
+    fetcher.touch()
+    weights = tmp_path / "model.gguf"
+    projector = tmp_path / "mmproj.gguf"
+    g = graph()
+    g["models"][model_name].update(gguf=str(weights), mmproj=str(projector))
+    g["nodes"]["lfm3-vision-chat-1"]["model"] = model_name
+    calls = []
+
+    def fake_run(argv, *, cwd, env):
+        calls.append((argv, cwd, env))
+        wrapper_dir = env["PATH"].split(os.pathsep)[0]
+        wrapper = os.path.join(wrapper_dir, "curl")
+        assert env["FAMILIA_CURL_HTTP"] == "1.1"
+        assert os.access(wrapper, os.X_OK)
+        wrapper_text = open(wrapper, encoding="utf-8").read()
+        assert "--http1.1" in wrapper_text
+        assert "--retry-all-errors" in wrapper_text
+        assert "--retry-max-time 3600" in wrapper_text
+        weights.write_bytes(b"existing model")
+        projector.write_bytes(b"downloaded projector")
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(start_graph.subprocess, "run", fake_run)
+    start_graph.ensure_local_models(tmp_path, g, ["lfm3-vision-chat-1"], {})
+    assert len(calls) == 1
+    assert calls[0][0] == ["sh", str(fetcher), "--pick", pick]
+    assert projector.read_bytes() == b"downloaded projector"
+
+    weights.write_bytes(b"preserve model")
+    start_graph.ensure_local_models(tmp_path, g, ["lfm3-vision-chat-1"], {})
+    assert len(calls) == 1
+    assert weights.read_bytes() == b"preserve model"
+
+
+def test_missing_lfm3_and_dflash2_are_auto_fetched_for_active_graph_node(tmp_path, monkeypatch):
+    fetcher = tmp_path / "code-bootstraps-llama.cpp" / "scripts" / "fetch-models.sh"
+    fetcher.parent.mkdir(parents=True)
+    fetcher.touch()
+    main = tmp_path / "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf"
+    draft = tmp_path / "LFM3-1.7B-DFlash2-Q4_K_M.gguf"
+    g = graph()
+    g["models"]["lfm3-17b-uncensored-q4km"].update(gguf=str(main), fetch_pick="default")
+    g["models"]["lfm3-dflash2-q4km"]["gguf"] = str(draft)
+    calls = []
+
+    def fake_run(argv, *, cwd, env):
+        pick = argv[-1]
+        calls.append(pick)
+        if pick == "default":
+            main.write_bytes(b"LFM3")
+        elif pick == "lfm3-dflash2":
+            draft.write_bytes(b"DFlash2")
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(start_graph.subprocess, "run", fake_run)
+    start_graph.ensure_local_models(tmp_path, g, ["freebsd-coder"], {})
+    assert calls == ["default", "lfm3-dflash2"]
+    assert main.read_bytes() == b"LFM3"
+    assert draft.read_bytes() == b"DFlash2"
 
 
 def test_graph_proxy_manifest_preserves_graph_routes_without_remote_aliases():
@@ -291,6 +412,18 @@ def test_dry_run_prints_full_command_per_node(tmp_path):
     assert argv[0] == "llama-server" and argv[1] == "-m" and "--port" in argv and "-t" in argv
 
 
+@pytest.mark.parametrize("mode", ["off", "warn", "on"])
+def test_memory_usage_safety_option_passes_through_launcher(tmp_path, mode):
+    import subprocess, yaml
+    p = tmp_path / "g.yaml"
+    p.write_text(yaml.safe_dump(_two_host()))
+    r = subprocess.run(["sh", os.path.join(ROOT, "start.sh"), "--dry-run", "--graph", str(p),
+                        "--host", "h1", "--fleet", "--memory-usage-safety", mode],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    assert "node chat:" in r.stdout
+
+
 def test_launch_preflight_checks_the_real_binary(monkeypatch):
     """--launch used to take argv[0] ('-m') as the binary: preflight must look at llama-server itself."""
     g = _two_host()
@@ -455,3 +588,63 @@ def test_start_graph_prefers_untracked_host_local_sidecar(tmp_path):
     assert "graph-miryam.local.yaml" not in r2.stderr
     assert "graph-miryam.yaml" in r2.stderr
 
+
+
+def test_graph_type_selection_order_and_no_hostname(tmp_path):
+    st = start_graph.select_graph_type
+    b = tmp_path / "b.yaml"; b.write_text("graph_type: small\n")
+    assert st(None, {}, binding=tmp_path / "none.yaml") is None          # OS hostname never selects
+    assert st(None, {}, binding=b) == "small"
+    assert st(None, {"FAMILIA_GRAPH_TYPE": "large"}, binding=b) == "large"
+    assert st("minimal", {"FAMILIA_GRAPH_TYPE": "large"}, binding=b) == "minimal"
+    with pytest.raises(start_graph.StartupError):
+        st("../x", {})
+
+
+def test_sample_graph_types_validate_and_start_by_type():
+    import subprocess
+    for t in ("medium", "large"):
+        assert os.path.isfile(os.path.join(ROOT, "generated", f"graph-{t}.yaml"))
+    for t in ("minimal", "small"):
+        g = validate_graph.load(os.path.join(ROOT, "generated", f"graph-{t}.yaml"))
+        errs, _ = validate_graph.validate(g, check_files=False)
+        assert not errs, (t, errs)
+    env = dict(os.environ, FAMILIA_GRAPH_TYPE="minimal")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "start_graph.py"), "--host", "miryam", "--dry-run"],
+                       cwd=ROOT, capture_output=True, text=True, env=env)
+    assert "graph-minimal.yaml" in r.stderr and "graph-miryam" not in r.stderr, r.stderr
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "start_graph.py"), "--graph-type", "nope", "--host", "miryam", "--dry-run"],
+                       cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode != 0 and "unknown graph type" in r.stderr + r.stdout
+
+
+def test_os_hostname_alone_does_not_load_a_host_named_graph(tmp_path):
+    import shutil, subprocess
+    from pathlib import Path
+    shutil.copy(Path(ROOT) / "graph.yaml", tmp_path / "graph-miryam.yaml")
+    env = {k: v for k, v in os.environ.items() if k != "FAMILIA_HOST"}
+    env["FAMILIA_GENERATED_DIR"] = str(tmp_path)
+    env["XDG_STATE_HOME"] = str(tmp_path)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "start_graph.py"), "--dry-run"],
+                       cwd=ROOT, capture_output=True, text=True, env=env)
+    assert "using private topology" not in r.stderr
+
+
+def test_miryam_small_lfm3_install_has_no_decision_or_embed():
+    """Decision and embed nodes were removed. The small LFM3 install is coder, chat, VL, and Omni."""
+    g = graph()
+    roles = {n.get("role") for n in g["nodes"].values()}
+    assert "embed" not in roles and "decision" not in roles
+    assert "embed" not in g["aliases"] and "safe-build" not in g["aliases"]
+    for name in ("coder", "laptop-chat", "laptop-vision", "laptop-omni"):
+        assert g["nodes"][name]["host"] == "miryam"
+        assert g["nodes"][name]["status"] == "active"
+    # guardian / pentest gating untouched
+    assert g["nodes"]["fleet-guardian"]["status"] == "planned"
+    nodes, _remote, gateways, omitted, _rg = start_graph.local_topology(g, "miryam")
+    assert {"coder", "laptop-chat", "laptop-vision", "laptop-omni"} <= set(nodes)
+    assert "embed" not in gateways[0][2]
+    assert "safe-build" not in gateways[0][2]
+    assert "safe-build" not in {alias for alias, _n, _h in omitted}
+    drafts = {sp["target"] for sp in g["speculative"].values() if sp.get("spec_type") == "draft-dflash2"}
+    assert {"coder", "laptop-chat"} <= drafts

@@ -1,5 +1,7 @@
 # HANDOFF — 2026-10-10
 
+Current fleet checkpoint: [checkpoint-2026-12-24.md](checkpoint-2026-12-24.md) and issue [#1028](https://github.com/brianreborn/familia/issues/1028). That note has the live phone, angel, and miryam state, the LFM3 default, and the resume order.
+
 Public-safe resume index after the 2026-10-10 sprint (Grok Bot credits exhausted). Label: `handoff-2026-10-10`. Private ops/SSH notes live in the private repo only.
 
 ## Landed on main (highlights)

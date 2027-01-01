@@ -2,8 +2,8 @@
 """Node role / private-topology helpers.
 
 Design law (2026-10-27, Brian): node TYPE implies capability. Placement is
-hosts via the host: field. Fleet graph.yaml keys are capability names
-(removed-large-coder, cuda-sm11-decision, fleet-guardian), not hostnames.
+hosts via the host: field. Fleet graph.yaml keys are role/capability names
+(freebsd-coder, cuda-sm11-decision, fleet-guardian), never machine names (#848).
 Private per-host graphs (generated/graph-HOST.yaml) collapse those to the
 type name only (coder, chat, guardian). Host-prefixed ids are legacy.
 """
@@ -13,21 +13,18 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 # Matches models.role enum in graph_types (+ general as phone/chat stand-in).
 NODE_ROLES = frozenset(
-    {"chat", "coder", "decision", "reasoning", "embed", "vision", "diffusion", "pentest", "guardian", "general"}
-)
-
-# Hostnames / aliases that appear as prefixes in transitional fleet keys.
-_DEFAULT_HOST_PREFIXES = (
-    "angel", "gabriel", "miryam", "qodesh", "box", "galaxy1", "galaxy2",
-    "phone7", "phone8", "godslove", "shalom", "centos10",
+    {"chat", "coder", "decision", "reasoning", "embed", "vision", "omni", "diffusion", "pentest", "guardian", "general"}
 )
 
 
 def host_prefixes(graph: dict) -> Tuple[str, ...]:
-    hosts = list((graph.get("hosts") or {}).keys())
-    extra = [h for h in _DEFAULT_HOST_PREFIXES if h not in hosts]
-    # Longest first so phone7 beats phone
-    return tuple(sorted(hosts + extra, key=len, reverse=True))
+    """Host keys declared by this graph, longest first (a longer key wins a shared prefix).
+
+    #848 item 4: there is no built-in table of machine names. Only the hosts the
+    graph itself declares can prefix a legacy node id.
+    """
+    hosts = [str(h) for h in (graph.get("hosts") or {}).keys()]
+    return tuple(sorted(hosts, key=len, reverse=True))
 
 
 def prefer_public_role(role: str) -> str:
@@ -134,7 +131,7 @@ def private_topology(graph: dict, host: str) -> dict:
             )
         node = dict(node)
         node["role"] = role
-        # Spill paths stay as declared (angel-coder / angel-chat). Renaming the
+        # Spill paths stay as declared (existing spill dir names). Renaming the
         # node must not empty the slot cache the next launch restores.
         new_nodes[role] = node
         rename[old_name] = role
@@ -173,6 +170,10 @@ def private_topology(graph: dict, host: str) -> dict:
     aliases_out = {}
     for role in local_keys:
         aliases_out[role] = {"node": role, "gateway": gw0}
+    if "chat" in local_keys:
+        aliases_out.setdefault("general", {"node": "chat", "gateway": gw0})
+    if "vision" in local_keys:
+        aliases_out.setdefault("vl", {"node": "vision", "gateway": gw0})
     # Keep any already-local aliases that still resolve
     for k, v in (g.get("aliases") or {}).items():
         if isinstance(v, dict) and v.get("gateway") in gateways and \
@@ -213,6 +214,11 @@ def private_topology(graph: dict, host: str) -> dict:
         k: v for k, v in (g.get("pentests") or {}).items()
         if isinstance(v, dict) and v.get("node") in local_keys
     }
+    if isinstance(g.get("augmentations"), dict):
+        g["augmentations"] = {
+            k: v for k, v in g["augmentations"].items()
+            if isinstance(v, dict) and v.get("target") in local_keys
+        }
     # Pentests / harnesses may reference agents hosted elsewhere in the fleet
     # (e.g. pentest-ops on miryam). Keep those agent descriptors so private
     # graphs still validate (ref=agents). Remap aliases onto local type names.
@@ -304,7 +310,28 @@ def private_topology(graph: dict, host: str) -> dict:
                     continue
             kept[k] = v
         g[sec] = kept
+    _sync_agent_context_lengths(g)
     return g
+
+
+def _sync_agent_context_lengths(g: dict) -> None:
+    """Private graphs remap alias targets; match agent context_length to main per-slot ctx."""
+    import graph_types as gt
+
+    agents = g.get("agents") or {}
+    for av in agents.values():
+        if not isinstance(av, dict):
+            continue
+        main_alias = (av.get("aliases") or {}).get("main")
+        if not isinstance(main_alias, str):
+            continue
+        alias_rec = gt.lookup(g, "aliases", main_alias)
+        if alias_rec is None:
+            continue
+        node = gt.lookup(g, "nodes", gt.alias_primary(alias_rec))
+        s = gt.slot_ctx(node) if node else None
+        if s is not None:
+            av["context_length"] = s
 
 
 

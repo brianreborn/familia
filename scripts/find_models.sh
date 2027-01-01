@@ -77,7 +77,7 @@ GOAL=$(choose "What do you want the next model for?" \
   "Cancel") || GOAL="Cancel"
 
 case "$GOAL" in
-  Cancel|"") say "Cancelled."; exit 0 ;;
+  Cancel|Quit|quit|q|Q|"") say "Cancelled."; exit 0 ;;
   "Coding / agents")
     REPO="Qwen/Qwen2.5-Coder-7B-Instruct-GGUF"
     QUANT="Q4_K_M"
@@ -97,6 +97,11 @@ case "$GOAL" in
     REPO="ggml-org/Qwen2.5-VL-3B-Instruct-GGUF"
     QUANT="Q4_K_M"
     HINT="Multimodal VL; needs a vision-capable runtime."
+    ;;
+  *)
+    # Unknown answer (for example a gum build that returns "Quit" on Esc).
+    say "Cancelled."
+    exit 0
     ;;
 esac
 

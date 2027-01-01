@@ -23,6 +23,13 @@ def test_install_gum_script_parses_and_dry_run_mentions_local_bin(tmp_path):
     assert "gum" in out.lower()
 
 
+def test_install_gum_download_is_resilient():
+    text = open(GUM, encoding="utf-8").read()
+    assert "--http1.1" in text
+    assert "--retry-all-errors" in text
+    assert "--retry-max-time 600" in text
+
+
 def test_install_sh_dry_run_mentions_gum_and_prelim_stock():
     r = subprocess.run(["sh", INSTALL, "--dry-run"], cwd=ROOT,
                        capture_output=True, text=True, timeout=30)
@@ -61,8 +68,8 @@ def test_prefetch_and_pilot_hud_parse():
 
 def test_setup_goals_and_home_mention_prefetch_or_hud():
     sg = open(os.path.join(ROOT, "scripts/setup_goals.sh")).read()
-    assert "prefetch-first-models.sh" in sg
-    assert "pilot_hud" in sg or "PREFETCHING ORDNANCE" in sg
+    assert "exec sh \"$inst\"" in sg
+    assert "Skipped install" not in sg
     home = open(os.path.join(ROOT, "scripts/familia_home.sh")).read()
     assert "install-gum.sh" in home
     assert "prefetch-first-models.sh" in home

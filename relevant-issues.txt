@@ -1,0 +1,42 @@
+Relevant issue tracking for the Nail-Qwen4-35B-A3B card-complete launch.
+
+Project dashboard:
+https://github.com/users/brianreborn/projects/2
+brianreborn/familia (+PQFreeBSD) CI/CD
+
+Super-issue:
+- https://github.com/brianreborn/familia/issues/1000 — Card-complete Nail-Qwen4-35B-A3B integration
+
+In scope:
+- https://github.com/brianreborn/familia/issues/51 [closed] Full Hugging Face repository, card sampling, context, stop/template, and required-artifact ingestion.
+- https://github.com/brianreborn/familia/issues/855 [open] Qwen4 GGUF quantization integration, split shards, mmproj, hashes, and host storage.
+- https://github.com/brianreborn/familia/issues/826 [open] Thinking-mode card-set selection and default sampling for Qwen3.5; directly relevant to Qwen4 thinking controls.
+- https://github.com/brianreborn/familia/issues/56 [open] Multimodal vision/doc/image model support and image/vision role classification.
+- https://github.com/brianreborn/familia/issues/980 [closed] Pair-programming mode demonstrates per-request thinking with chat_template_kwargs.enable_thinking.
+- https://github.com/brianreborn/familia/issues/741 [open] ZFS/HVVRAM capacity admission without trusting df/statvfs alone.
+- https://github.com/brianreborn/familia/issues/818 [open] Prevent serve.sh from selecting an unsafe oversized context profile.
+- https://github.com/brianreborn/familia/issues/846 [open] Context-shift, context-size, and effective preset behavior.
+- https://github.com/brianreborn/familia/issues/109 [closed] Tokenizer/vocabulary and thinking-level correctness.
+- https://github.com/brianreborn/familia/issues/120 [open] Lossless graph/card metadata alignment.
+- https://github.com/brianreborn/familia/issues/619 [open] Evidence for registry hashes and license paths.
+- https://github.com/brianreborn/familia/issues/220 [closed] Model registry SHA mismatch precedent.
+- https://github.com/brianreborn/familia/issues/107 [closed] Already-on-disk detection and HF lookup fallback.
+- https://github.com/brianreborn/familia/issues/74 [closed] Model-script dry-run and yes behavior.
+
+- https://github.com/brianreborn/code-bootstraps-llama.cpp/issues/49 [open] mmproj/multimodal support and projector launch wiring.
+- https://github.com/brianreborn/code-bootstraps-llama.cpp/issues/15 [open] serve.sh profile context overrides.
+- https://github.com/brianreborn/code-bootstraps-llama.cpp/issues/102 [open] Forward stop signals to llama-server.
+- https://github.com/brianreborn/code-bootstraps-llama.cpp/issues/53 [closed] Fit runtime settings to real model limits.
+- https://github.com/brianreborn/code-bootstraps-llama.cpp/issues/100 [open] Runtime compatibility for architecture, split layout, and flags.
+- https://github.com/brianreborn/code-bootstraps-llama.cpp/issues/105 [closed] RAM and weight-repacking behavior.
+
+- https://github.com/brianreborn/green-roomz/issues/1 [open] Gateway vision path and mmproj routing.
+- https://github.com/brianreborn/green-roomz/issues/21 [closed] Runtime/model identity in gateway introspection.
+- https://github.com/brianreborn/green-roomz/issues/54 [open] Context reporting and multimodal/Responses behavior.
+- https://github.com/brianreborn/green-roomz/issues/55 [open] Image/vision route taxonomy.
+
+Out of scope for this particular launch:
+- Fleet activation, phone tiers, benchmark quality, and surveys of unrelated models.
+- Other quantization variants: they are inventory evidence only, not downloads.
+- Speculative decoding, cross-device sharding, agent routing, and Agent Reach.
+- General green-agentz planning unless it directly changes this local coder launch.

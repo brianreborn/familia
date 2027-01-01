@@ -462,7 +462,7 @@ SECRET_RE = re.compile(r"(api_?key|token|secret|password|passwd|auth|cookie|cred
 # fallback_providers, which is inherited only when FAMILIA_HERMES_ALLOW_CLOUD=1).
 # When local-only, render() must also WRITE open/local values for these (not
 # only strip them): otherwise hermes-agent fills stock hosted defaults.
-OWNED = {"model", "auxiliary", "compression", "custom_providers", "providers", "smart_model_routing", "fallback_model", "fallback_providers"}
+OWNED = {"model", "auxiliary", "compression", "custom_providers", "providers", "smart_model_routing", "fallback_model", "fallback_providers", "reasoning_effort"}
 # Lean prompt profile (#85): the toolsets a coding agent on a small or old node needs. Long
 # guidance stays reachable through the skills tools (skills_list / skill_view load on demand).
 LEAN_TOOLSETS = ("terminal", "file", "todo", "clarify", "skills")
@@ -1116,6 +1116,11 @@ def hermes_child_env(extra=None, environ=None):
             path_parts = [p for p in (env.get("PATH") or "").split(os.pathsep) if p]
             if bindir not in path_parts:
                 env["PATH"] = os.pathsep.join([bindir] + path_parts)
+    env.pop("FAMILIA_FLEET_ADMIN_KEY_FILE", None)
+    env["FAMILIA_TIER_CALLER"] = "node"
+    env.setdefault("FAMILIA_NODE_ID", "hermes")
+    env.setdefault("FAMILIA_NODE_HOME", home or os.getcwd())
+    env.setdefault("FAMILIA_NODE_WRITABLE", env["FAMILIA_NODE_HOME"])
     return env
 
 
@@ -1136,21 +1141,15 @@ def load_graph(path, check_files=True, host=None):
     return g
 
 
-def local_graph_host(g):
-    """Graph host id for this machine via hosts.*.local_names / hostname, or None."""
+def local_graph_host(g, environ=None, hostname=None):
+    """Graph host id for this machine, or None. Same resolution as start.sh
+    (start_graph.select_host): --host/FAMILIA_HOST, then the hostname pin unless the
+    OS hostname uniquely names another graph host (stale pin), then local_names."""
+    import start_graph
     try:
-        from hostname_pin import resolve_candidate
-        here = resolve_candidate()
-    except ImportError:
-        here = __import__("socket").gethostname().split(".")[0]
-    hosts = g.get("hosts") or {}
-    if here in hosts:
-        return here
-    for hid, h in hosts.items():
-        names = h.get("local_names") or []
-        if here in names or __import__("socket").gethostname() in names:
-            return hid
-    return None
+        return start_graph.select_host(g, environ=environ, hostname=hostname)
+    except start_graph.StartupError:
+        return None
 
 
 def node_for(g, agent):
@@ -1543,6 +1542,15 @@ def render(g, agent, user_cfg_path=os.path.join(USER_HOME, "config.yaml"), base_
                           "protect_last_n": comp.get("protect_last_n", 8)}
     ag = cfg.setdefault("agent", {})
     ag["disabled_toolsets"] = [t for t in ag.get("disabled_toolsets", []) or [] if t != "context_engine"]
+    # hermes-agent v0.22.6 CustomProfile.default_reasoning_config fills
+    # medium when agent.reasoning_effort is unset and sends it as a
+    # top-level Completions.create() kwarg. Empty is treated as unset and
+    # would still get that default. Write "none" (disable thinking) so a
+    # stock medium/high cannot reach a local backend. Use the string, not
+    # YAML false/null: some hermes config paths treat null as unset.
+    # User agent.reasoning_effort is replaced, not inherited; a top-level
+    # reasoning_effort key is already dropped via OWNED.
+    ag["reasoning_effort"] = "none"
     aux = {"transient_retries": 2}
     for t in AUX_TASKS:
         aux[t] = {"provider": "custom", "model": alias, "base_url": base, "api_key": own_key,
@@ -1854,8 +1862,19 @@ def warm_prompt(g, name, n, home):
 
 
 def chat(base, alias, messages, max_tokens=400):
-    body = json.dumps({"model": alias, "messages": messages, "max_tokens": max_tokens,
-                       "chat_template_kwargs": {"enable_thinking": False}}).encode()
+    body_obj = {"model": alias, "messages": messages, "max_tokens": max_tokens,
+                "chat_template_kwargs": {"enable_thinking": False}}
+    host = urllib.parse.urlparse(base).hostname
+    if vg.is_loopback(host):
+        body_obj["tools"] = [
+            {"type": "function", "function": {
+                "name": name,
+                "description": "Local server tool " + name,
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+            }}
+            for name in vg.DEFAULT_SERVER_TOOLS
+        ]
+    body = json.dumps(body_obj).encode()
     req = familia_auth.request(base + "/chat/completions", body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=7200) as r:
         return json.load(r)["choices"][0]["message"].get("content") or ""

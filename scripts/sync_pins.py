@@ -43,6 +43,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import sys
 
@@ -137,9 +138,11 @@ def read_pins(root):
             if cols[0] in ("node", "transport") or len(cols) < 3:
                 continue
             name, rev, url = cols[0].strip(), cols[1].strip(), cols[2].strip()
+            role = cols[3].strip() if len(cols) > 3 else ""
             if name and rev and url:
                 pins.append({"name": name, "rev": rev, "url": url,
-                             "engine": name.startswith("llama-server__") or name == "runtime"})
+                             "engine": name.startswith("llama-server__") or name == "runtime",
+                             "ondemand": "ondemand" in role.lower()})
     return pins
 
 
@@ -233,11 +236,16 @@ def resolve(path, rev):
     return None
 
 
-def plan(root, pins, engines):
+def plan(root, pins, engines, *, include_ondemand=False):
     out = []
     for p in pins:
         c = dict(p, path=os.path.join(root, p["name"]), have=None, want=None, state=None, note="")
         out.append(c)
+        if p.get("ondemand") and not include_ondemand:
+            c["state"], c["note"] = "skip", (
+                "on-demand pin (install when needed: python3 scripts/agent_reach.py install "
+                "or: python3 scripts/sync_pins.py --pin %s)" % p["name"])
+            continue
         exists = os.path.lexists(c["path"])
         if c["engine"] and not exists and p["name"].replace("llama-server__", "", 1) not in engines:
             c["state"], c["note"] = "skip", "engine pin not in use (asked for by an ENGINE_* setting)"
@@ -356,13 +364,14 @@ def apply(root, comps, quiet):
     try:
         for c in todo:
             if c["state"] == "clone":
-                tmp = c["path"] + ".sync-tmp"
-                if os.path.lexists(tmp):
-                    shutil.rmtree(tmp)
-                say("cloning %s from %s" % (c["name"], c["url"]))
-                if git(root, "clone", "-q", "--no-checkout", c["url"], tmp).returncode:
-                    raise RuntimeError("could not clone %s from %s" % (c["name"], c["url"]))
+                tmp = tempfile.mkdtemp(prefix=os.path.basename(c["path"]) + ".sync-tmp-",
+                                       dir=os.path.dirname(c["path"]))
                 temps.append(tmp)
+                say("cloning %s from %s" % (c["name"], c["url"]))
+                result = git(root, "clone", "-q", "--no-checkout", c["url"], tmp)
+                if result.returncode:
+                    raise RuntimeError("could not clone %s from %s: %s" %
+                                       (c["name"], c["url"], (result.stderr or result.stdout).strip()))
                 c["work"] = tmp
                 c["want"] = resolve(tmp, c["rev"]) or fetch(tmp, c["url"], c["rev"])
             else:
@@ -374,7 +383,7 @@ def apply(root, comps, quiet):
             if not c["want"]:
                 raise RuntimeError("pin %s@%s is not in %s (network down, or the commit is gone)"
                                    % (c["name"], c["rev"], c["url"]))
-    except RuntimeError as e:
+    except (RuntimeError, OSError) as e:
         for t in temps:
             shutil.rmtree(t, ignore_errors=True)
         say("FAILED: %s. Nothing was changed." % e)
@@ -568,6 +577,7 @@ def main(argv):
     dry = auto = quiet = hooks = check = update = False
     branch = None
     gate = "enforce"
+    pin_names = []
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -603,6 +613,11 @@ def main(argv):
             gate = a.split("=", 1)[1]
         elif a.startswith("--root="):
             root = os.path.abspath(a.split("=", 1)[1])
+        elif a == "--pin" and i + 1 < len(argv):
+            i += 1
+            pin_names.append(argv[i])
+        elif a.startswith("--pin="):
+            pin_names.append(a.split("=", 1)[1])
         else:
             say("unknown option '%s'. Try: scripts/sync_pins.py --help" % a)
             return 2
@@ -633,16 +648,27 @@ def main(argv):
         return 0
     if auto and os.path.normcase(os.environ.get("FAMILIA_SYNC_DONE", "")) == os.path.normcase(root):
         return 0
+    all_pins = read_pins(root)
+    if pin_names:
+        want = set(pin_names)
+        pins = [p for p in all_pins if p["name"] in want]
+        missing = want - {p["name"] for p in pins}
+        if missing:
+            say("unknown --pin name(s): %s (see pins.txt)" % ", ".join(sorted(missing)))
+            return 2
+    else:
+        pins = all_pins
     try:
-        return run(root, argv, pins=read_pins(root), dry=dry, auto=auto, quiet=quiet, check=check, gate=gate)
+        return run(root, argv, pins=pins, dry=dry, auto=auto, quiet=quiet, check=check, gate=gate,
+                   include_ondemand=bool(pin_names))
     except FileNotFoundError:
         say("git is needed to sync the pinned parts (Debian/Ubuntu: sudo apt install git; Termux: pkg install git; "
             "Windows: https://git-scm.com). Nothing was changed.")
         return 1
 
 
-def run(root, argv, pins, dry, auto, quiet, check, gate):
-    comps = plan(root, pins, requested_engines(root))
+def run(root, argv, pins, dry, auto, quiet, check, gate, include_ondemand=False):
+    comps = plan(root, pins, requested_engines(root), include_ondemand=include_ondemand)
     changes = [c for c in comps if c["state"] not in ("ok", "skip")]
     if check:
         for c in changes if not quiet else ():

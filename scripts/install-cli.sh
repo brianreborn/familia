@@ -91,6 +91,13 @@ do_install() {
   elif [ -e "$SHIM" ] || [ -L "$SHIM" ]; then
     if ! is_shim "$SHIM" && [ "$FORCE" != 1 ]; then
       die "$SHIM exists and is not a familia shim; move it away or use --force"; fi
+    # A shim for another checkout that still exists is that install's command: a second
+    # install (another prefix) must not take it over. --force moves it here.
+    _other=$(tail -n 1 "$SHIM" 2>/dev/null | sed -n "s/^exec '\{0,1\}\(.*\)\/familia'\{0,1\} \"\$@\"\$/\1/p")
+    if [ "$FORCE" != 1 ] && is_shim "$SHIM" && [ -n "$_other" ] && [ "$_other" != "$ROOT" ] && [ -x "$_other/familia" ]; then
+      say "kept $SHIM: it runs the checkout at $_other. To use this one instead: sh scripts/install-cli.sh --force"
+      return 0
+    fi
     if [ "$DRY" = 1 ]; then say "[dry-run] replace $SHIM (now: $(tail -n 1 "$SHIM" 2>/dev/null || echo '?'))"
     else rm -f "$SHIM"; printf '%s\n' "$want" > "$SHIM"; chmod 755 "$SHIM"; record "$SHIM"; say "updated $SHIM"; fi
   elif [ "$DRY" = 1 ]; then say "[dry-run] write $SHIM (2 lines):"; printf '%s\n' "$want" | sed 's/^/    /'

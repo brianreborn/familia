@@ -25,9 +25,10 @@ Usage:
     --channel bleeding|stable   release channel (default bleeding = unchanged; FAMILIA_CHANNEL)
     --stable-days N             stable: most stable release of the last N days, 1..365 (default 30)
                                 (docs/release-channels.md; resolver: scripts/channel.py)
-Preliminary stock (owned by this script): OS packages via install/deps.sh when anything
-base is missing, and Charm gum into ~/.local/bin via scripts/install-gum.sh (no sudo; soft-fail).
-llama.cpp is prebuilt-first: an existing build is reused, else the sha256-checked b12359 release
+Bare minimum before checkout: git on PATH (see install/bootstrap.sh). After clone,
+preliminary stock is installed via install/deps.sh (AUTO_DEPS=1 on desktop; Termux
+installs pkg packages automatically with --yes). Charm gum → ~/.local/bin (soft-fail).
+llama.cpp is prebuilt-first: an existing build is reused, else the sha256-checked b12977 release
 binary for this OS/arch; it builds from source only when none fits (FreeBSD, Termux) or BUILD=1.
 Example:
   p=familia                          && \
@@ -46,13 +47,33 @@ REPO_URL=${FAMILIA_REPO_URL:-${FEELD_REPO_URL:-https://github.com/brianreborn/fa
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 
+# Save the original arguments before parsing consumes them.
+_fi_reexecuted=0
+if [ "${FAMILIA_INSTALLER_REEXEC:-}" = 1 ]; then
+  _fi_reexecuted=1
+fi
+unset FAMILIA_INSTALLER_REEXEC
+# Saved installer arguments: begin
+_fi_saved_args=
+for _fi_arg do
+  _fi_encoded=$(printf '%sX' "$_fi_arg" | od -An -v -t o1 | tr -d ' \n')
+  _fi_saved_args="$_fi_saved_args$_fi_encoded:"
+done
+
+# Saved installer arguments: end
+
 DRY=0
 BRANCH=${FAMILIA_BRANCH:-}
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run|-n) DRY=1 ;;
     --branch) [ $# -ge 2 ] || die "--branch needs a branch name"; shift; BRANCH=$1 ;;
-    --yes|-y) INSTALL_ACK=yes; FAMILIA_ACCEPT_LICENSES=yes; export INSTALL_ACK FAMILIA_ACCEPT_LICENSES ;;
+    --yes|-y)
+      INSTALL_ACK=yes
+      FAMILIA_ACCEPT_LICENSES=yes
+      FAMILIA_ONESHOT_YES=1
+      export INSTALL_ACK FAMILIA_ACCEPT_LICENSES FAMILIA_ONESHOT_YES
+      ;;
     --auto-deps) AUTO_DEPS=1; export AUTO_DEPS ;;
     --accept-unknown) FAMILIA_ACCEPT_UNKNOWN_LICENSES=yes; export FAMILIA_ACCEPT_UNKNOWN_LICENSES ;;
     --no-start) INSTALL_NO_START=1 ;;
@@ -63,6 +84,20 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Preflight after checkout: full tool list, locale, disk, memory (install/lib/preflight.sh).
+run_preflight() {
+  # shellcheck disable=SC1091
+  . "$1/preflight.sh"
+  if ! preflight "$PREFIX"; then
+    die "preflight failed (see above); stopped before starting anything"
+  fi
+  if [ -f "$1/llama-runtime.sh" ]; then
+    # shellcheck disable=SC1091
+    . "$1/llama-runtime.sh"
+    llama_runtime_check || die "the llama-server on PATH is refused (see above); stopped before starting anything"
+  fi
+}
+
 # Release channel: strict allowlist and a plain 1..365 integer (scripts/channel.py re-validates).
 case "${FAMILIA_CHANNEL:-bleeding}" in bleeding|stable) ;; *) die "invalid --channel (use bleeding or stable)" ;; esac
 case "${FAMILIA_STABLE_DAYS:-30}" in ''|*[!0-9]*|0*|????*) die "invalid --stable-days (an integer 1..365)" ;; esac
@@ -78,10 +113,18 @@ if [ "$DRY" = 1 ]; then
   echo "install.sh: [dry-run] would run sh $PREFIX/scripts/configure.sh (syncs every pin in pins.txt together; scripts/sync_pins.py)" >&2
   [ "${INSTALL_NO_PATH:-0}" = 1 ] || echo "install.sh: [dry-run] would put familia on PATH: sh $PREFIX/scripts/install-cli.sh" >&2
   [ "${INSTALL_NO_START:-0}" = 1 ] || echo "install.sh: [dry-run] would start: sh $PREFIX/start.sh" >&2
+  _boot_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
+  if [ -f "$_boot_lib/call-oneshot.sh" ]; then
+    # shellcheck disable=SC1091
+    . "$_boot_lib/call-oneshot.sh"
+    call_oneshot 1 "$_boot_lib/oneshot.sh" || die "one-shot graph step failed"
+  else
+    echo "install.sh: [dry-run] one-shot graph: sh install/lib/oneshot.sh --dry-run" >&2
+  fi
   exit 0
 fi
 
-command -v git >/dev/null 2>&1 || die "git is required. Install it then re-run (Linux: sudo apt install git; Termux: pkg install git; after checkout: sh install/deps.sh --install). See docs/safe-mode-bootstrap.md."
+command -v git >/dev/null 2>&1 || die "git is required. Install git, then re-run, or use: sh install/bootstrap.sh (git-only). See docs/safe-mode-bootstrap.md."
 if [ -n "$BRANCH" ]; then
   git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || die "invalid branch name: $BRANCH"
 fi
@@ -89,6 +132,8 @@ fi
 # The second click. Paying is not required. The notice is not optional.
 # INSTALL_ACK=yes is the non-interactive answer.
 ack_notice() {
+  # Preserve the acknowledgement from the first invocation without changing its environment.
+  [ "$_fi_reexecuted" = 1 ] && return 0
   case "${INSTALL_ACK:-}" in
     yes) return 0 ;;
     no) die "not acknowledged" ;;
@@ -107,59 +152,123 @@ ack_notice() {
 }
 ack_notice
 
-if [ ! -d "$PREFIX/.git" ]; then
-  echo "install.sh: checking out FAMILIA into $PREFIX..." >&2
-  if [ -n "$BRANCH" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$PREFIX"
-  else git clone "$REPO_URL" "$PREFIX"; fi
-else
-  echo "install.sh: updating FAMILIA at $PREFIX..." >&2
-  if [ -n "$BRANCH" ]; then
-    git -C "$PREFIX" fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" ||
-      die "could not fetch origin/$BRANCH"
-    if git -C "$PREFIX" show-ref --verify --quiet "refs/heads/$BRANCH"; then
-      git -C "$PREFIX" switch "$BRANCH" || die "could not switch to $BRANCH; check for local changes"
-    else
-      git -C "$PREFIX" switch --track -c "$BRANCH" "origin/$BRANCH" ||
-        die "could not switch to $BRANCH; check for local changes"
+# Installer reexecution: begin
+# Parse the whole update block before Git can replace this file.
+_fi_update_familia() {
+  _fi_self=
+  _fi_before=
+  if [ -d "$PREFIX/.git" ] && [ -f "$0" ]; then
+    _fi_self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P || true)
+    _fi_target_dir=$(CDPATH='' cd -- "$PREFIX" 2>/dev/null && pwd -P || true)
+    if [ -n "$_fi_self_dir" ] && [ -n "$_fi_target_dir" ] &&
+       [ "$_fi_self_dir" = "$_fi_target_dir" ] && [ "${0##*/}" = install.sh ]; then
+      case "$0" in
+        /*) _fi_self=$0 ;;
+        *) _fi_self="$(pwd)/$0" ;;
+      esac
+      _fi_before=$(git -C "$PREFIX" rev-parse -q --verify HEAD 2>/dev/null || true)
     fi
-    git -C "$PREFIX" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" ||
-      die "could not set $BRANCH to track origin/$BRANCH"
-    git -C "$PREFIX" merge --ff-only --autostash "origin/$BRANCH" ||
-      die "could not fast-forward $BRANCH; local changes were preserved"
-  else
-    git -C "$PREFIX" pull --ff-only --autostash ||
-      die "could not fast-forward the current branch from its configured upstream; local changes were preserved"
   fi
+
+  if [ "$_fi_reexecuted" = 1 ]; then
+    : # The first invocation already updated the checkout.
+  else
+    # Interrupted-run recovery: a clone killed half way leaves a .git with no commit.
+    # Move it aside (never delete) and clone again. A non-empty folder that is not a
+    # checkout is someone's data: stop and say so.
+    if [ -d "$PREFIX/.git" ] && ! git -C "$PREFIX" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+      _aside="$PREFIX.partial-$(date +%Y%m%d%H%M%S)"
+      echo "install.sh: $PREFIX holds an unfinished checkout (an earlier run was interrupted); moving it to $_aside and cloning again" >&2
+      mv -- "$PREFIX" "$_aside" || die "could not move the unfinished checkout aside; remove $PREFIX and re-run"
+    fi
+    if [ ! -d "$PREFIX/.git" ] && [ -d "$PREFIX" ] && [ -n "$(ls -A -- "$PREFIX" 2>/dev/null)" ]; then
+      die "$PREFIX exists, is not empty and is not a familia checkout. Move it away or pick another place: INSTALL_PREFIX=/other/path sh install.sh"
+    fi
+    if [ ! -d "$PREFIX/.git" ]; then
+      echo "install.sh: checking out FAMILIA into $PREFIX..." >&2
+      mkdir -p -- "$(dirname -- "$PREFIX")" || die "cannot create $(dirname -- "$PREFIX")"
+      if [ -n "$BRANCH" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."
+      else git clone "$REPO_URL" "$PREFIX" || die "git clone failed (network?). Re-run the same command; it resumes safely."; fi
+    else
+      echo "install.sh: updating FAMILIA at $PREFIX..." >&2
+      if [ -n "$BRANCH" ]; then
+        git -C "$PREFIX" fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" ||
+          die "could not fetch origin/$BRANCH"
+        if git -C "$PREFIX" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+          git -C "$PREFIX" switch "$BRANCH" || die "could not switch to $BRANCH; check for local changes"
+        else
+          git -C "$PREFIX" switch --track -c "$BRANCH" "origin/$BRANCH" ||
+            die "could not switch to $BRANCH; check for local changes"
+        fi
+        git -C "$PREFIX" branch --set-upstream-to="origin/$BRANCH" "$BRANCH" ||
+          die "could not set $BRANCH to track origin/$BRANCH"
+        git -C "$PREFIX" merge --ff-only --autostash "origin/$BRANCH" ||
+          die "could not fast-forward $BRANCH; local changes were preserved"
+      else
+        git -C "$PREFIX" pull --ff-only --autostash ||
+          die "could not fast-forward the current branch from its configured upstream; local changes were preserved"
+      fi
+    fi
+  fi
+  # Git replaces the running script during an update. Start the new installer
+  # from the beginning of its file so it uses the updated code and pins.
+  if [ -n "$_fi_self" ] && [ "$_fi_reexecuted" != 1 ]; then
+    _fi_after=$(git -C "$PREFIX" rev-parse -q --verify HEAD 2>/dev/null || true)
+    if [ -n "$_fi_after" ] && [ "$_fi_before" != "$_fi_after" ] && [ -f "$_fi_self" ]; then
+      echo "install.sh: FAMILIA checkout updated; restarting with the new installer" >&2
+      set --
+      _fi_remaining=$_fi_saved_args
+      while [ -n "$_fi_remaining" ]; do
+        _fi_encoded=${_fi_remaining%%:*}
+        _fi_remaining=${_fi_remaining#*:}
+        _fi_escapes=$(printf '%s\n' "$_fi_encoded" | sed 's/\(...\)/\\0\1/g')
+        _fi_arg=$(printf "%b" "$_fi_escapes"; printf X)
+        _fi_arg=${_fi_arg%XX}
+        set -- "$@" "$_fi_arg"
+      done
+      FAMILIA_INSTALLER_REEXEC=1
+      export FAMILIA_INSTALLER_REEXEC
+      exec sh "$_fi_self" "$@"
+    fi
+  fi
+}
+_fi_update_familia
+# Installer reexecution: end
+
+if [ -f "$PREFIX/install/lib/preflight.sh" ]; then
+  run_preflight "$PREFIX/install/lib"
 fi
 
-# Preliminary stock (owned here — small and trivial): OS packages + Charm gum.
-# install/deps.sh and scripts/install-gum.sh are the helpers; this script triggers them
-# whenever anything in the base stock is missing (not only python3/curl).
-# Home of the build-helper AI: pinned code-bootstraps-llama.cpp.
-if [ -f "$PREFIX/install/deps.sh" ]; then
-  if sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
-    echo "install.sh: preliminary OS packages look present" >&2
-  else
+# Preliminary stock: install/deps.sh dispatches to the right OS package list.
+_ps_lib=""
+_ps_self=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || true)
+if [ -f "$PREFIX/install/lib/preliminary-stock.sh" ]; then
+  _ps_lib="$PREFIX/install/lib/preliminary-stock.sh"
+elif [ -n "$_ps_self" ] && [ -f "$_ps_self/install/lib/preliminary-stock.sh" ]; then
+  _ps_lib="$_ps_self/install/lib/preliminary-stock.sh"
+fi
+if [ -n "$_ps_lib" ]; then
+  # shellcheck disable=SC1090
+  . "$_ps_lib"
+  familia_preliminary_stock "$PREFIX" install.sh || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
+elif [ -f "$PREFIX/install/deps.sh" ]; then
+  if ! sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
     echo "install.sh: preliminary OS packages missing" >&2
     if [ "${AUTO_DEPS:-0}" != 1 ]; then
-      # No root without an explicit --auto-deps: print the packages and the command only.
       sh "$PREFIX/install/deps.sh" || true
-      if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-        echo "install.sh: trying PyYAML without root: python3 -m pip install --user pyyaml" >&2
+      if command -v python3 >/dev/null 2>&1 && ! python3 -c 'import yaml' >/dev/null 2>&1; then
         python3 -m pip install --user --quiet pyyaml >/dev/null 2>&1 \
           || python3 -m pip install --user --break-system-packages --quiet pyyaml >/dev/null 2>&1 || true
       fi
-      if sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
-        echo "install.sh: preliminary packages satisfied without root" >&2
-      else
+      if ! sh "$PREFIX/install/deps.sh" >/dev/null 2>&1; then
         die "install the packages with the command above, or re-run with --auto-deps (or AUTO_DEPS=1) to install them (needs root)"
       fi
     else
       echo "install.sh: WARNING: the next step installs OS packages AS ROOT (sudo / package manager)." >&2
-      if [ "${INSTALL_ACK:-}" = yes ]; then
-        sh "$PREFIX/install/deps.sh" --install --yes || die "deps install failed; see docs/safe-mode-bootstrap.md"
+      if [ "${INSTALL_ACK:-}" = yes ] || [ "${FAMILIA_ACCEPT_LICENSES:-}" = yes ]; then
+        sh "$PREFIX/install/deps.sh" --install --yes || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
       else
-        sh "$PREFIX/install/deps.sh" --install || die "deps install failed or declined; see: sh $PREFIX/install/deps.sh --help"
+        sh "$PREFIX/install/deps.sh" --install || die "preliminary stock install failed; see docs/safe-mode-bootstrap.md"
       fi
     fi
   fi
@@ -198,14 +307,61 @@ if ! sh "$PREFIX/scripts/configure.sh"; then
   echo "install.sh: pins are NOT git submodules (see pins.txt). Do not run git submodule update." >&2
   die "configure.sh failed"
 fi
+
+# FreeBSD has no compatible prebuilt llama.cpp release asset. Reuse the unified
+# Unix installer to build and validate the pinned native runtime even when the
+# top-level caller requested --no-start; startup remains controlled below.
+if [ "$(uname -s 2>/dev/null || echo unknown)" = FreeBSD ]; then
+  echo "install.sh: preparing the FreeBSD runtime and host graph through install/unix/install.sh..." >&2
+  INSTALL_PREFIX="$PREFIX" FAMILIA_BACKEND="${FAMILIA_BACKEND:-auto}" \
+    sh "$PREFIX/install/unix/install.sh" --yes --no-start --no-path ||
+    die "unified FreeBSD runtime/graph preparation failed"
+fi
 if [ "${INSTALL_NO_PATH:-0}" != 1 ] && [ -f "$PREFIX/scripts/install-cli.sh" ]; then
   sh "$PREFIX/scripts/install-cli.sh" >&2 || echo "install.sh: warning: could not put familia on PATH" >&2
 fi
 
-echo "install.sh: next steps: cd $PREFIX && ./familia   (Charm/gum home — Talk to the protomodel first; legacy: ./familia --legacy-menu)" >&2
+echo "install.sh: next steps: cd $PREFIX && ./familia   (everyday tasks first: Talk to the model, Start, Stop, Status; legacy: ./familia --legacy-menu)" >&2
+_boot_lib=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/install/lib
+if [ -f "$_boot_lib/call-oneshot.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$_boot_lib/call-oneshot.sh"
+  call_oneshot 0 "$_boot_lib/oneshot.sh" || die "one-shot graph step failed"
+elif [ -f "$PREFIX/install/lib/call-oneshot.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$PREFIX/install/lib/call-oneshot.sh"
+  call_oneshot 0 "$PREFIX/install/lib/oneshot.sh" || die "one-shot graph step failed"
+else
+  die "one-shot graph step missing (install/lib/oneshot.sh)"
+fi
 if [ "${INSTALL_NO_START:-0}" = "1" ]; then
   echo "install.sh: installation complete (not starting; you asked for --no-start)." >&2
-else
-  echo "install.sh: starting FAMILIA..." >&2
-  exec sh "$PREFIX/start.sh"
+  exit 0
 fi
+echo "install.sh: starting FAMILIA..." >&2
+# The installer starts the server the same way the menu's "Start the model" does (in the
+# background, pid recorded so Status and Stop find it), then proves it answers.
+rm -f "$PREFIX/.cache/start-mode" 2>/dev/null || true
+_start_rc=0
+( cd "$PREFIX" && python3 "$PREFIX/scripts/home_catalog.py" models start --apply ) || _start_rc=$?
+[ "$_start_rc" = 0 ] || die "start.sh failed (exit $_start_rc; see the message above). Fix it, then re-run: sh $PREFIX/start.sh"
+if [ "${INSTALL_SELFTEST:-1}" = 0 ]; then
+  echo "install.sh: self-test skipped (INSTALL_SELFTEST=0). Run it later: python3 $PREFIX/scripts/selftest.py" >&2
+  exit 0
+fi
+_mode=$(cat "$PREFIX/.cache/start-mode" 2>/dev/null || true)
+case "$_mode" in
+  single*)
+    _sport=${_mode#single }
+    echo "install.sh: self-test: asking the model one question (first start can take minutes while the model downloads)..." >&2
+    PORT=$_sport python3 "$PREFIX/scripts/selftest.py" >/dev/null ||
+      die "self-test failed: the model did not give a real answer (see above). Log: $PREFIX/.cache/server.log"
+    echo "install.sh: done. The model answers. Talk to it: cd $PREFIX && ./familia   (stop: ./familia then Stop the model)" >&2
+    ;;
+  graph*)
+    echo "install.sh: done. This host started its graph nodes (log $PREFIX/.cache/graph.log). Check: cd $PREFIX && ./familia" >&2
+    ;;
+  *)
+    echo "install.sh: done (start.sh ran; it did not record what it started). Check: cd $PREFIX && ./familia" >&2
+    ;;
+esac

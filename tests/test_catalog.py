@@ -32,7 +32,8 @@ def test_models_lists_fleet_and_database():
     assert "Model database" in r.stdout
     # Hostname is placement (host:), not the model key.
     assert "smollm2-135m-q4-miryam" not in r.stdout
-    assert "smollm2-135m-q4-linux" in r.stdout
+    assert "smollm2-135m-q4-linux" not in r.stdout
+    assert "lfm3-17b-uncensored-q4km" in r.stdout
 
 
 def test_graphs_lists_fleet_private_and_examples():
@@ -48,7 +49,7 @@ def test_graphs_lists_fleet_private_and_examples():
 def test_configure_fleet_is_read_only_and_shows_nodes():
     r = _run("configure", "graph.yaml")
     assert r.returncode == 0, r.stderr
-    assert "angel-coder" in r.stdout
+    assert "freebsd-coder" in r.stdout
     assert "fleet-guardian" in r.stdout
     assert "Nothing was written." in r.stdout
     assert "removed-large-coder" not in r.stdout

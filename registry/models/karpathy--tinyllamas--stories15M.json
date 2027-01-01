@@ -617,7 +617,6 @@
  },
  "base_repo_files": null,
  "found_in": [
-  "graph.yaml models.stories15m-fp32"
  ],
  "match": "LFS sha256 match",
  "local_check": null,

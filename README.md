@@ -21,9 +21,13 @@ familia is a **topology coordinator**. It doesn't replace your inference server 
 > | `lfm3-omni` | LiquidAI LFM3-Omni-2B Q4_K_M + mmproj | **images + audio** | 1.64 GB | partial tested (image OK, audio TODO) |
 > | `lfm3-audio` | LiquidAI LFM3-Audio-2B Q4_K_M + mmproj | **audio** input | 1.44 GB | partial tested (loads, audio TODO) |
 >
-> `lfm3-vl`, `lfm3-omni` and `lfm3-audio` are **Linux/macOS only for now**: `fetch-models.ps1` / `serve.ps1` do not fetch or pass the mmproj yet (TODO, #190).
+> Windows does not yet support these media picks: `fetch-models.ps1` / `serve.ps1` do not fetch or pass the mmproj (TODO, #190). Termux graph-based LFM3-VL is described below.
+>
+> **MiniCPM5-1B: an option, not a platform default.** [openbmb/MiniCPM5-1B-GGUF](https://huggingface.co/openbmb/MiniCPM5-1B-GGUF) `MiniCPM5-1B-Q4_K_M.gguf` (688065920 bytes, sha256 `81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa`, Apache-2.0, GGUF arch `llama`, supported by the pinned b12977). Catalog: `minicpm5-1b-q4km` in `graph.yaml` models, `minicpm5` in `install/lib/models.tsv`. Menu: **Models -> MiniCPM5-1B**. LFM3 stays the default; MiniCPM5 becomes a platform default only after a head-to-head on that platform shows it clearly better than LFM3 (quality on the existing smoke/eval, tok/s, RAM).
 >
 > After a download, restart; each media pick is served as its own model (`lfm3-vl`, `lfm3-omni`, `lfm3-audio`) with `--mmproj`, so the web UI's image/audio attach and OpenAI `image_url` / `input_audio` messages work. Benchmarks: [#183](https://github.com/brianreborn/familia/issues/183).
+>
+> **Galaxy graph vision opt-in:** Copy `graph.yaml` to a new private file (do not overwrite an existing graph), set `nodes.lfm3-vision-chat-1.status` to `active` for galaxy1 or `nodes.lfm3-vision-chat-2.status` for galaxy2, and run `familia-start --host galaxy1 --graph "$HOME/familia-vision.yaml"` (substitute galaxy2 and your file path as appropriate). Dry-run first with `--dry-run`; add `--yes` for non-interactive license acceptance. Activating a node permits fetching its missing weights and projector. Without activation the checked-in graph neither starts nor fetches these vision models. Pass the private graph on each start; `--fleet` without `--graph` selects the unmodified fleet graph. Existing running services are not changed.
 
 > **Status:** pre-release (targeting **v0.4.0**). FreeBSD is the first reference platform; Linux is the only one tested so far. **Want to help test? Start with [TESTING.md](TESTING.md).** See [Platform status](#platform-status) and [Known issues](docs/known-issues.md).
 
@@ -93,7 +97,7 @@ p=familia && o=brianreborn && h=raw.githubusercontent.com && u=https://$h/$o/$p/
 sh ./install-familia.sh --dry-run
 ```
 
-llama.cpp is **prebuilt-first**: the installer reuses an existing build, else downloads the sha256-checked b12359 release binary for your OS/arch (Linux, macOS, Windows), and builds from source only when none fits (FreeBSD, Termux) or you set `BUILD=1`.
+llama.cpp is **prebuilt-first**: the installer reuses an existing build, else downloads the sha256-checked b12977 release binary for your OS/arch (Linux, macOS, Windows), and builds from source only when none fits (FreeBSD, Termux) or you set `BUILD=1`.
 
 For the ordered checklist (measure host, place a model, validate, start), see [QUICKSTART.md — What you actually need](QUICKSTART.md#what-you-actually-need). That clones familia into `~/familia`, shows the license review, syncs the pinned sub-projects and starts the active local topology declared in `graph.yaml`. You type `yes` once to acknowledge the voluntary contribution notice (`INSTALL_ACK=yes` for unattended installs); paying is never required. The graph gateway is loopback-only at **http://127.0.0.1:9931**; use `GET /v1/models` to see the local aliases.
 
@@ -548,9 +552,24 @@ Start with [QUICKSTART.md](QUICKSTART.md), then [MANUAL.md](MANUAL.md).
 | [docs/monitoring.md](docs/monitoring.md) | `./familia-monitor`: SSH-based live console for every host, with process-death alerts |
 | [docs/install.md](docs/install.md), [docs/windows.md](docs/windows.md) | Installers and Windows startup |
 | [docs/release-channels.md](docs/release-channels.md) | Release channels: `bleeding` (default) or `stable` (most stable release of each dependency from the last N days) |
+| [docs/menu-gap-inventory.md](docs/menu-gap-inventory.md) | Menu gap inventory and M5 reachability harness (#733) |
 | [docs/known-issues.md](docs/known-issues.md) | Current problems and workarounds |
 | [docs/HANDOFF.md](docs/HANDOFF.md), [docs/offline-test-plan.md](docs/offline-test-plan.md) | Open work and the tests that resume it |
 | [docs/announcements/](docs/announcements/) | Release-note and announcement **drafts** (not published) |
+
+---
+
+## Menu test harness
+
+The interactive menus (home + legacy catalog) have an automated reachability harness for the #733 M5 inventory:
+
+```sh
+python3 tests/menu_harness.py                  # full report on stdout
+python3 tests/menu_harness.py --md report.md --json report.json
+python3 -m pytest -q tests/test_menu_harness.py
+```
+
+It walks every posix-visible catalog item by number under `--dry-run`, checks that invalid input and EOF are not a successful quit, and checks that Ctrl-C at the legacy prompt redraws the menu while `q` / `exit` still exits 0. It also reports arrow-key reachability. Heavy actions are not applied (no model downloads, no network-facing `--apply`). Arrow-key traversal is not implemented on the current legacy menu; those checks are expected to fail until M1 lands. See [docs/menu-gap-inventory.md](docs/menu-gap-inventory.md) and [TESTING.md](TESTING.md).
 
 ---
 

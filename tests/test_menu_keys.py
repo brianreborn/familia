@@ -283,7 +283,7 @@ def test_pty_familia_menu_arrows_and_numbers():
     p = subprocess.Popen(["bash", MENU, "--dry-run"], cwd=ROOT, stdin=slave, stdout=slave, stderr=slave, env=env)
     try:
         assert b"Choose 1-" in _read_until(master, b"Choose 1-")
-        os.write(master, b"\x1b[B\r")                     # group 2: Skills
+        os.write(master, b"\x1b[B\x1b[B\r")             # group 3: Skills (1 is Everyday)
         assert b"Skills:" in _read_until(master, b"or b: ")
         os.write(master, b"\x1b[B\r")                     # item 2: skills.list
         assert b"[dry-run] python3 scripts/skills.py list" in _read_until(master, b"Press Enter")
@@ -301,8 +301,9 @@ def test_pty_familia_menu_arrows_and_numbers():
 
 
 @needs_m2
-def test_pty_familia_menu_ctrl_c_restores_terminal_and_stops():
-    """Ctrl-C typed on the controlling terminal: the menu stops and the terminal is cooked again."""
+def test_pty_familia_menu_ctrl_c_redraws_and_q_restores_terminal():
+    """Ctrl-C typed on the controlling terminal: the legacy menu stays open and redraws (#751);
+    q quits 0 and the terminal is cooked again."""
     import fcntl
     master, slave = os.openpty()
     before = termios.tcgetattr(slave)
@@ -323,7 +324,12 @@ def test_pty_familia_menu_ctrl_c_restores_terminal_and_stops():
             time.sleep(0.05)
         assert not termios.tcgetattr(slave)[3] & termios.ICANON, "picker never took the terminal"
         os.write(master, b"\x03")
-        assert p.wait(timeout=20) != 0
+        out = _read_until(master, b"interrupted", timeout=10)
+        assert b"interrupted" in out, out[-400:]
+        _read_until(master, b"Choose 1-", timeout=10)
+        assert p.poll() is None, "Ctrl-C ended the menu"
+        os.write(master, b"q\n")
+        assert p.wait(timeout=20) == 0
         assert termios.tcgetattr(slave)[3] == before[3]
     finally:
         if p.poll() is None:

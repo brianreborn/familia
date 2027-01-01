@@ -164,6 +164,15 @@ def test_5b_non_shiftable_arch_still_gets_flags_with_a_logged_warning(capsys):
     assert "cannot shift" not in capsys.readouterr().err
 
 
+def test_5b2_qwen4exp_gets_no_default_shift_flags_but_honors_an_explicit_one():
+    g = _graph()
+    g["models"][g["nodes"]["coder"]["model"]]["arch"] = "qwen4exp"
+    g["nodes"]["coder"]["context_shift"] = None
+    assert vg.context_shift_argv(g, "coder") == []
+    g["nodes"]["coder"]["context_shift"] = 1024
+    assert vg.context_shift_argv(g, "coder")[:3] == ["--context-shift", "--keep", "1024"]
+
+
 def test_5c_every_non_embedding_node_gets_flags_embeddings_do_not():
     g = _graph()
     for name, x in g["nodes"].items():

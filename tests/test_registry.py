@@ -5,6 +5,17 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import registry as R  # noqa: E402
 import pytest
 
+# #848 item 5: the host -> hardware-profile map is an untracked operator file. These tests
+# supply the mapping they exercise instead of relying on a tracked inventory.
+_HOSTS = "miryam: intel-kbl-i5-7200u-hd620-linux\nphone8: samsung-a57-sm-a576u-exynos1680-android16\n"
+
+
+@pytest.fixture(autouse=True)
+def _host_map(tmp_path, monkeypatch):
+    f = tmp_path / "hosts.yaml"
+    f.write_text(_HOSTS, encoding="utf-8")
+    monkeypatch.setenv("FAMILIA_REGISTRY_HOSTS", str(f))
+
 def test_records_valid_and_labelled():
     recs = R.load()
     assert len(recs) >= 22

@@ -8,7 +8,7 @@ num(){ printf '%s' "$1" | grep -Eq '^[0-9]+([.][0-9]+)?$'; }
 tok(){ printf '%s' "$1" | grep -Eq '^[A-Za-z0-9._:-]+$'; }
 role_ok(){ case "$1" in none|thin-client|model-server|swarm-runner) return 0;; *) return 1;; esac; }
 mode_ok(){ case "$1" in live|triage|review|dry-run) return 0;; *) return 1;; esac; }
-CONFIG=${SWARM_CONFIG_FILE:-$HOME/swarm/swarm-pull.conf}; ROLE=none; MODE=dry-run; RUNNER=; MODEL_URL=; MODEL_KEY_FILE=; UPSTREAM_HOST=; UPSTREAM_PORT=9941; THINK=1; PASSES=3; MAX_TOKENS=8192; TRIAGE_MAX_TOKENS=8192; REVIEW_MAX_TOKENS=8192; THINK_TOKENS=800; MIN_MEM_GIB=; MAX_LOAD1=; MAX_API_CALLS=80; API_WINDOW_SEC=3600; ARM=0; DRY_RUN=0
+CONFIG=${SWARM_CONFIG_FILE:-$HOME/swarm/swarm-pull.conf}; ROLE=none; MODE=dry-run; RUNNER=; MODEL_URL=; MODEL_KEY_FILE=; UPSTREAM_HOST=; UPSTREAM_PORT=9941; THINK=1; PASSES=3; MAX_TOKENS=8192; TRIAGE_MAX_TOKENS=8192; REVIEW_MAX_TOKENS=8192; THINK_TOKENS=800; MIN_MEM_GIB=; MAX_LOAD1=; MAX_API_CALLS=0; API_WINDOW_SEC=3600; ARM=0; DRY_RUN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --config) [ $# -ge 2 ] || die '--config needs a path'; CONFIG=$2; shift 2;;

@@ -182,7 +182,7 @@ trap 'rm -rf -- "$TMP"' EXIT; trap 'exit 130' INT HUP TERM
 
 say "downloading $URL"
 if command -v curl >/dev/null 2>&1; then
-  curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 3 --retry-delay 1 -o "$TMP/$ASSET" "$URL" || die "download failed (curl); try later or: ./familia --legacy-menu"
+  curl --http1.1 --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 600 -o "$TMP/$ASSET" "$URL" || die "download failed (curl); try later or: ./familia --legacy-menu"
 elif command -v wget >/dev/null 2>&1; then
   wget --https-only -q -O "$TMP/$ASSET" "$URL" || die "download failed (wget); try later or: ./familia --legacy-menu"
 else

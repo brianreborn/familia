@@ -29,6 +29,10 @@ def admit_peak_mib(graph, name, *, gguf_meta, kv_mib) -> int:
     """
     n = graph["nodes"][name]
     m = graph["models"][n["model"]]
+    host = (graph.get("hosts") or {}).get(n.get("host")) or {}
+    hos = str(host.get("os") or "").lower()
+    phone = host.get("kind") == "phone" or hos.startswith("android")
+    work_mib = 768 if phone else 1536
     path = os.path.expanduser(m["gguf"])
     weight = (os.path.getsize(path) / 2**20) if os.path.isfile(path) else 0.0
     if vvram_spill_configured(n):
@@ -38,7 +42,7 @@ def admit_peak_mib(graph, name, *, gguf_meta, kv_mib) -> int:
             meta = {}
         arch = meta.get("general.architecture") or m.get("arch")
         kv = kv_mib(meta, arch, n["ctx"], n["kv_type"]) or 0
-        return int(kv + float(n.get("cache_ram_mib") or 0) + 1536)
+        return int(kv + float(n.get("cache_ram_mib") or 0) + work_mib)
     return int(weight * 1.15 + 768)
 
 

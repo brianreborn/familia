@@ -11,6 +11,10 @@
 #include "../include/nvso.h"
 #include "nvso_if.h"
 
+#ifdef _KERNEL
+#include <sys/types.h>
+#endif
+
 #ifndef NVSO_MAX_MAPS_PER_DOM
 #define NVSO_MAX_MAPS_PER_DOM   64
 #endif
@@ -21,6 +25,16 @@ struct nvso_map_ent {
         uint64_t        nvm_off;
         uint32_t        flags;
         uint32_t        used;           /* 0 = free slot */
+};
+
+struct nvso_tile_ent {
+        uint32_t        used;
+        uint32_t        tile_id;
+        uint64_t        host_va;
+        uint64_t        gpu_dst;
+        uint32_t        len;
+        uint32_t        wired;
+        pid_t           pid;            /* process whose map was wired */
 };
 
 struct nvso_domain {
@@ -36,6 +50,12 @@ struct nvso_domain {
         struct nvso_map_ent     maps[NVSO_MAX_MAPS_PER_DOM];
         int                     has_geom;
         struct nvssd_queue_geom geom;           /* soft export bookkeeping */
+        uint32_t                ntiles;
+        uint32_t                next_tile_id;
+        struct nvso_tile_ent    tiles[NVSO_MAX_TILES];
+        uint64_t                bytes_pinned;
+        uint64_t                pin_count;
+        uint64_t                unpin_count;
 };
 
 struct nvso_dma_summary {
@@ -60,6 +80,11 @@ struct nvso_domain *nvso_domain_lookup(struct nvso_softc *sc, uint32_t id);
 /* Backends (nvso_ssd.c / nvso_gpu.c) */
 int nvso_ssd_queue_export(struct nvso_softc *, struct nvssd_queue_export_req *);
 int nvso_gpu_dma_post(struct nvso_softc *, struct nvgpu_dma_post_req *);
+/* Kernel handlers. Names differ from ioctl aliases in nvso_ioctl.h. */
+int nvso_kern_tile_pin(struct nvso_softc *, struct thread *, struct nvso_tile_pin_req *);
+int nvso_kern_tile_unpin(struct nvso_softc *, struct thread *, struct nvso_tile_unpin_req *);
+int nvso_kern_tile_stats(struct nvso_softc *, struct nvso_tile_stats_req *);
+void nvso_tile_unpin_domain(struct nvso_softc *, struct thread *, struct nvso_domain *);
 
 
 #endif /* _NVSO_VAR_H_ */

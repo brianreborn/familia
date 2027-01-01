@@ -951,6 +951,8 @@ def required(inp, meta, desc, tmpl, stop, cmds, cur, problems, blockers):
                     if cf in ("--ubatch-size", "--batch-size") and any(i["flag"] == cf for i in items):
                         continue
                     items.append(item(REQ, cf, v, ex["source"], "the card's %s command sets it" % c["tool"]))
+                elif cf == "--no-reasoning-preserve" and c["tool"] in ("llama-server", "llama serve"):
+                    items.append(item(REC, cf, v, ex["source"], "the card's server command disables reasoning preservation"))
                 elif cf in CARD_SAMPLING_FLAGS:
                     items.append(item(REC, cf, v, ex["source"], "sampling in the card's %s command" % c["tool"]))
                 elif cf not in NA_FLAGS and cf not in ("--ctx-size",):

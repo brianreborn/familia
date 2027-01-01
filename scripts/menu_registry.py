@@ -58,9 +58,11 @@ CATEGORY_IDS = tuple(c for c, _ in CATEGORIES)
 
 # Default category for a legacy menu-items.txt group (used by --write for new rows).
 GROUP_CATEGORY = {
+    "Everyday": "models",
     "Set up": "apps",
     "Skills": "tools",
     "Reach tools (Agent-Reach)": "tools",
+    "Nexus chat (IRC)": "tools",
     "Models": "models",
     "Graphs": "models",
     "Agents (hermes)": "agents",

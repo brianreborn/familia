@@ -1,0 +1,147 @@
+.\" Copyright (c) 2026 familia / green-roomz R&D
+.\" SPDX-License-Identifier: BSD-2-Clause
+.Dd December 23, 2026
+.Dt NVSOCTL 1
+.Os
+.Sh NAME
+.Nm nvsoctl
+.Nd inspect and exercise the nvso(4) research ABI
+.Sh SYNOPSIS
+.Nm
+.Op Fl n | Fl l
+.Op Fl d Ar path
+.Nm
+.Fl h
+.Sh DESCRIPTION
+.Nm
+is the userspace control tool for
+.Xr nvso 4 .
+It prints the ABI, lists NVIDIA PCI identity, or runs a soft ioctl
+round-trip against
+.Pa /dev/nvso0 .
+.Pp
+.Nm
+does not load
+.Pa nvso.ko ,
+does not move GPU bytes, and does not replace the OS pager.
+A live round-trip requires a loaded module and permission to open the
+device node
+.Pq mode 0600 .
+.Sh OPTIONS
+.Bl -tag -width "-d path"
+.It Fl n
+Dry-run: print ABI version, capability bits, and ioctl numbers, then
+exit 0.
+Does not call
+.Xr open 2
+or
+.Xr ioctl 2 .
+.It Fl l
+Read-only NVIDIA PCI inventory.
+On Linux, reads
+.Pa /sys/bus/pci/devices
+or
+.Ev NVSO_PCI_SYSFS_ROOT .
+On FreeBSD, runs
+.Pa /sbin/pciconf -l .
+Prints vendor and device IDs for functions with vendor
+.Li 0x10de .
+Does not bind a driver or open
+.Pa /dev/nvso0 .
+.It Fl d Ar path
+Device path for the round-trip.
+Default
+.Pa /dev/nvso0 .
+Ignored with
+.Fl n
+and
+.Fl l .
+.It Fl h
+Print usage on stderr and exit 0.
+.El
+.Pp
+.Fl n
+and
+.Fl l
+together are rejected.
+An unknown option exits 1.
+.Sh ABI DUMP
+.Fl n
+prints
+.Dv NVSO_ABI_VERSION
+and the ioctl numbers for:
+.Pp
+.Bl -bullet -compact
+.It
+.Dv NVSO_DOMAIN_CREATE
+.It
+.Dv NVSO_MAP
+.It
+.Dv NVSSD_QUEUE_EXPORT
+.It
+.Dv NVGPU_DMA_POST
+.It
+.Dv NVSO_DOMAIN_GATE
+.It
+.Dv NVSO_IRQ_ATTACH
+.It
+.Dv NVSO_TILE_PIN
+.It
+.Dv NVSO_TILE_UNPIN
+.It
+.Dv NVSO_TILE_STATS
+.El
+.Sh ROUND-TRIP
+Without
+.Fl n
+or
+.Fl l ,
+.Nm
+opens the device and issues:
+.Dv DOMAIN_CREATE ,
+.Dv MAP ,
+.Dv GATE
+off and on,
+.Dv IRQ_ATTACH ,
+.Dv QUEUE_EXPORT ,
+.Dv DMA_POST ,
+then
+.Dv TILE_PIN ,
+.Dv TILE_STATS ,
+and
+.Dv TILE_UNPIN
+when those ioctls are present on the loaded module.
+Each step prints ioctl return, errno, and the request
+.Va status .
+A missing device exits 2.
+A failed step exits 3 and does not print
+.Dq soft round-trip done .
+.Pp
+The DMA post uses two descriptors and expects
+.Dv NVSO_POST_SOFT
+on the current soft driver.
+That result is bookkeeping, not hardware DMA.
+.Sh ENVIRONMENT
+.Bl -tag -width "NVSO_PCI_SYSFS_ROOT"
+.It Ev NVSO_PCI_SYSFS_ROOT
+Linux sysfs root for
+.Fl l
+fixture trees.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width "3"
+.It 0
+Success, dry-run, PCI list, or help.
+.It 1
+Usage error.
+.It 2
+Device open failed, or PCI inventory could not be read.
+.It 3
+An ioctl step failed or returned a non-zero
+.Va status .
+.El
+.Sh SEE ALSO
+.Xr nvso 4 ,
+.Xr nvso 9
+.Sh AUTHORS
+familia / green-roomz R&D

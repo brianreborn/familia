@@ -16,6 +16,12 @@ def load_controller():
     return module
 
 
+def write_enroll(tmp_path, text):
+    path = tmp_path / "enroll.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 def test_timed_out_command_preserves_partial_output():
     controller = load_controller()
     rc, output = controller.run(
@@ -74,23 +80,33 @@ def test_workflow_refuses_hosted_runner_before_executing_checked_out_code(tmp_pa
 def test_angel_controller_identity_uses_graph_hostnames(monkeypatch):
     controller = load_controller()
     for hostname, expected in [("angel", True), ("gabriel", True), ("hosted-runner", False)]:
-        monkeypatch.setattr(controller.socket, "gethostname", lambda: hostname)
-        assert controller.is_angel_controller() is expected
+        monkeypatch.setattr(controller.socket, "gethostname", lambda hostname=hostname: hostname)
+        assert controller.machine_matches_host("angel") is expected
+        if hostname == "hosted-runner":
+            assert controller.is_angel_controller() is False
+        else:
+            assert controller.is_angel_controller() is True
 
 
-def test_wrong_controller_refuses_before_any_deployment_or_retry(monkeypatch, capsys):
+def test_wrong_controller_refuses_before_any_deployment_or_retry(monkeypatch, capsys, tmp_path):
     controller = load_controller()
-    monkeypatch.setattr(controller, "is_angel_controller", lambda: False)
+    enroll = write_enroll(tmp_path, "hosts:\n  angel:\n    target: local\n  miryam:\n    root: ~/familia\n")
+    monkeypatch.setenv("FAMILIA_ENROLL_FILE", str(enroll))
+    monkeypatch.setenv("FAMILIA_DEPLOY_LEDGER", str(tmp_path / "ledger.jsonl"))
+    monkeypatch.setattr(controller, "machine_matches_host", lambda host: False)
     monkeypatch.setattr(controller, "deploy", lambda *a, **k: (_ for _ in ()).throw(AssertionError()))
     monkeypatch.setattr(sys, "argv", ["deploy_fleet.py", "--apply", "--retry"])
     assert controller.main() == 2
     result = json.loads(capsys.readouterr().out)
     assert result["host"] == "angel" and result["status"] == "refused"
+    assert not (tmp_path / "ledger.jsonl").exists()
 
 
-def test_wrong_controller_can_dry_run_and_deploy_remote_only(monkeypatch):
+def test_wrong_controller_can_dry_run_and_deploy_remote_only(monkeypatch, tmp_path):
     controller = load_controller()
-    monkeypatch.setattr(controller, "is_angel_controller", lambda: False)
+    enroll = write_enroll(tmp_path, "hosts:\n  angel:\n    target: local\n  miryam:\n    root: ~/familia\n")
+    monkeypatch.setenv("FAMILIA_ENROLL_FILE", str(enroll))
+    monkeypatch.setattr(controller, "machine_matches_host", lambda host: False)
     monkeypatch.setattr(controller, "record", lambda result: None)
     calls = []
     monkeypatch.setattr(controller, "deploy", lambda host, ref, **kw: (
@@ -105,9 +121,11 @@ def test_wrong_controller_can_dry_run_and_deploy_remote_only(monkeypatch):
     assert calls == [("miryam", True)]
 
 
-def test_angel_controller_can_deploy_angel(monkeypatch):
+def test_angel_controller_can_deploy_angel(monkeypatch, tmp_path):
     controller = load_controller()
-    monkeypatch.setattr(controller, "is_angel_controller", lambda: True)
+    enroll = write_enroll(tmp_path, "hosts:\n  angel:\n    target: local\n")
+    monkeypatch.setenv("FAMILIA_ENROLL_FILE", str(enroll))
+    monkeypatch.setattr(controller, "machine_matches_host", lambda host: host == "angel")
     monkeypatch.setattr(controller, "record", lambda result: None)
     calls = []
     monkeypatch.setattr(controller, "deploy", lambda host, ref, **kw: (

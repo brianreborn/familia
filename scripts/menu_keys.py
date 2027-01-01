@@ -247,7 +247,7 @@ def _posix_session(in_fd, out_fd, draw):
         enter_raw()
         draw(full=False)
         import time
-        reader = m2.KeyReader(in_fd)
+        reader = m2.KeyReader(in_fd, chunk=1)
         held = None  # when the decoder started holding a half-read sequence
         while True:
             try:
@@ -267,7 +267,7 @@ def _posix_session(in_fd, out_fd, draw):
                 if time.monotonic() - held > SEQ_HOLD_CAP:
                     # wall-clock cap: an endless sequence (e.g. OSC) is dropped with a fresh
                     # reader; Ctrl-C is a signal (ISIG on), so it is never blocked anyway
-                    reader = m2.KeyReader(in_fd)
+                    reader = m2.KeyReader(in_fd, chunk=1)
                     held = None
             else:
                 held = None

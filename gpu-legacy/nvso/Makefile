@@ -8,10 +8,13 @@ NVSO_CPPFLAGS = -Iinclude
 
 all: tools
 
-tools: tools/nvsoctl
+tools: tools/nvsoctl tools/nvso_stage2_sim
 
 tools/nvsoctl: tools/nvsoctl.c include/nvso.h include/nvso_ioctl.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(NVSO_CPPFLAGS) -o $@ tools/nvsoctl.c
+
+tools/nvso_stage2_sim: tools/nvso_stage2_sim.c include/nvso.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(NVSO_CPPFLAGS) -o $@ tools/nvso_stage2_sim.c
 
 kmod:
 	@if [ -f /usr/share/mk/bsd.kmod.mk ]; then \
@@ -29,4 +32,4 @@ smoke:
 	sh smoke-userspace.sh
 
 clean:
-	rm -f tools/nvsoctl nvso.ko *.o sys/*.o
+	rm -f tools/nvsoctl tools/nvso_stage2_sim nvso.ko *.o sys/*.o

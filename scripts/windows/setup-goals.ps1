@@ -36,53 +36,23 @@ function RunStep([string]$label, [scriptblock]$block) {
 
 switch ($Goal) {
   'first-time' {
-    Write-Host ''
-    Write-Host ('  ╔' + ('═' * 70) + '╗') -ForegroundColor Cyan
-    Write-Host ('  ║  ◈ FAMILIA PILOT LINK — FIRST-TIME SETUP'.PadRight(68) + '◈  ║') -ForegroundColor Cyan
-    Write-Host ('  ║  COCKPIT HUD  ·  FRAME SYNC  ·  ORDNANCE PREFETCH' + (' ' * 18) + '║') -ForegroundColor DarkCyan
-    Write-Host ('  ╚' + ('═' * 70) + '╝') -ForegroundColor Cyan
-    $deps = Join-Path $root 'install\windows\deps.ps1'
+    # One pass: this goal runs the Windows installer. It does not ask whether
+    # to skip the install. The installer asks the tier confirm itself.
     $install = Join-Path $root 'install\windows\install.ps1'
-    $cli = Join-Path $root 'scripts\windows\install-cli.ps1'
-    $pf = Join-Path $root 'scripts\windows\prefetch-first-models.ps1'
-    if (-not $WhatIfPreference -and (Test-Path $pf)) {
-      Write-Host '  [PREFETCHING ORDNANCE] first-try models → background' -ForegroundColor Yellow
-      Write-Host '  ┌ INSTRUMENT 1 — FOREGROUND: REACTOR BUILD (deps → sync → install)' -ForegroundColor Cyan
-      Write-Host '  └ INSTRUMENT 2 — BACKGROUND: ORDNANCE PREFETCH (.cache\prefetch-first-models.log)' -ForegroundColor Cyan
-      & powershell -NoProfile -ExecutionPolicy Bypass -File $pf -Background | Out-Null
-    } elseif ($WhatIfPreference) {
-      Say '[dry-run] would PREFETCHING ORDNANCE (models) in background'
-    }
-    if (Test-Path $deps) {
-      RunStep 'SYNCING FRAME — OS packages' { & powershell -NoProfile -ExecutionPolicy Bypass -File $deps -Install }
-    } else { Say "skip deps: $deps not found" }
-    $gumPs = Join-Path $root 'scripts\windows\install-gum.ps1'
-    if (Test-Path $gumPs) {
-      RunStep 'SYNCING FRAME — Charm gum (user-local)' {
-        $a = @('-NoProfile','-ExecutionPolicy','Bypass','-File', $gumPs, '-Yes')
-        & powershell @a
-      }
-    }
-    RunStep 'Review licenses' { & python (Join-Path $root 'scripts\licenses.py') review }
-    # configure.sh is POSIX-only; Windows uses sync_pins as the closest checkout setup step
-    RunStep 'Sync pinned parts (Windows stand-in for configure.sh)' { & python (Join-Path $root 'scripts\sync_pins.py') }
-    RunStep 'Install preview (dry-run)' { & powershell -NoProfile -ExecutionPolicy Bypass -File $install -DryRun }
+    Say 'Goal: one-pass install'
+    if (-not $env:HERMES_ACCEPT_LICENSES) { $env:HERMES_ACCEPT_LICENSES = '1' }
     if ($WhatIfPreference) {
-      Say '[dry-run] would ask: Apply install?'
-      Say '[dry-run] would offer: Put familia on PATH?'
-      Say '[dry-run] next: Hosts → start (hosts.start)'
+      Say '[dry-run] one-pass: powershell -File install\windows\install.ps1 -DryRun'
+      Say '[dry-run] phases: deps licenses hostname tier runtime graph path'
+      Say '[dry-run] tier confirm is the one prompt inside the installer'
       break
     }
-    if (ConfirmAsk 'Apply install on this host?') {
-      RunStep 'Install for real' { & powershell -NoProfile -ExecutionPolicy Bypass -File $install }
-    } else { Say 'Skipped install.' }
-    RunStep 'PATH preview' { & powershell -NoProfile -ExecutionPolicy Bypass -File $cli -WhatIf }
-    if (ConfirmAsk 'Put familia on your PATH?') {
-      RunStep 'Install familia CLI shim' { & powershell -NoProfile -ExecutionPolicy Bypass -File $cli }
-    } else { Say 'Skipped PATH.' }
-    Say ''
-    Write-Host '  LINK ESTABLISHED — First-time setup finished.' -ForegroundColor Green
-    Say 'Next: Talk to the protomodel — familia.cmd  (or Hosts → start)'
+    if ($Yes) {
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $install -Yes
+    } else {
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $install
+    }
+    if ($LASTEXITCODE) { throw 'one-pass install failed' }
   }
   'sync-pins' {
     Say 'Goal: sync pinned parts only'

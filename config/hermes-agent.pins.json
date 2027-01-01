@@ -5,10 +5,10 @@
   "python": "3.14",
   "channels": {
     "bleeding": {
-      "ref": "v0.22.6",
-      "commit": "f0d94882e89ab8d4098b5bb2f166adfb9ee0a0ab",
-      "published_at": "2026-11-02T17:18:36Z",
-      "note": "newest non-prerelease; equal to upstream main at reintegration (2026-11-02)"
+      "ref": "v1.1.2",
+      "commit": "d8778557d325ba4ad5c7da02ec9717c7e7b72e66",
+      "published_at": "2026-12-28T02:40:07Z",
+      "note": "upstream stable release v1.1.2; newest non-prerelease on the bleeding channel"
     },
     "stable": {
       "ref": "v0.22.5",
