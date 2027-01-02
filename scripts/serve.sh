@@ -45,6 +45,9 @@ case "${1:-}" in
   ""|-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 0; exit 2 ;;
 esac
 node="$1"; shift
+if [ "$node" = coder ] && [ -z "${FAMILIA_GRAPH:-}" ] && [ "${FAMILIA_HOST:-angel}" = angel ] && [ "$(uname -s 2>/dev/null)" = FreeBSD ]; then
+  node=freebsd-coder
+fi
 here="$(cd "$(dirname "$0")/.." && pwd)"
 MK_TAG=familia-serve; . "$here/lib/msg.mk"   # say
 graph="${FAMILIA_GRAPH:-$here/graph.yaml}"   # start_graph.py --graph passes its file here
@@ -114,7 +117,7 @@ case "$bin" in */*)
     _mh=${_mh%%.*}
     if [ "$_mh" = miryam ] && [ "${FAMILIA_MIRYAM_GPU:-1}" != 0 ]; then
       for _cand in \
-        "$here/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server \
+        "$here/../code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server \
         "$HOME/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server
       do
         if [ -x "$_cand" ]; then _fb="$_cand"; fi
@@ -162,7 +165,7 @@ if [ "$_miryam_host" = miryam ] && [ "${FAMILIA_MIRYAM_GPU:-1}" != 0 ]; then
     *)
       _vk_bin=""
       for _cand in \
-        "$here/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server \
+        "$here/../code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server \
         "$HOME/code-bootstraps-llama.cpp"/build-linux-x86_64-vulkan-*/bin/llama-server
       do
         if [ -x "$_cand" ]; then _vk_bin=$_cand; fi
@@ -210,7 +213,7 @@ esac
 if [ "$_nvso_hybrid" = 1 ]; then
   # The installer nests the Familia checkout under <prefix>/src/familia;
   # nv-sglrun-env.sh needs the sibling runtime path from this checkout root.
-  CBL=${CBL:-"$here/code-bootstraps-llama.cpp"}
+  CBL=${CBL:-"$here/../code-bootstraps-llama.cpp"}
   export CBL
   _ngl_sm11="$(argv_tool ngl)"
   case "${_ngl_sm11:-0}" in ''|*[!0-9]*) _ngl_sm11=0 ;; esac
