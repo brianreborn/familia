@@ -43,7 +43,7 @@ export SM11_CTX_FLAGS=${SM11_CTX_FLAGS:-4}
 # Familia root when this file is sourced. $0 is the caller, not this file.
 _nv_familia() {
   _nv_has_sm11() {
-    [ -d "$1/code-bootstraps-llama.cpp/llama.cpp/ggml/src/ggml-sm11" ]
+    [ -d "$1/code-bootstraps-llama.cpp/ggml/src/ggml-sm11" ]
   }
   if [ -n "${FAMILIA:-}" ] && _nv_has_sm11 "$FAMILIA"; then
     printf '%s\n' "$FAMILIA"
@@ -86,7 +86,7 @@ sm11_prepare_ptx() {
   fi
   _familia=$(_nv_familia) || return 1
   _cbl=${CBL:-$_familia/code-bootstraps-llama.cpp}
-  _dir="$_cbl/llama.cpp/ggml/src/ggml-sm11"
+  _dir="$_cbl/ggml/src/ggml-sm11"
   for _f in kernels_sm11.ptx kernels_sm11_extra.ptx kernels_sm11_fattn.ptx kernels_sm11_kquant.ptx; do
     if [ ! -r "$_dir/$_f" ]; then
       echo "nv-sglrun-env: missing $_dir/$_f (run GGML_SM11 CMake copy or ship PTX)" >&2
@@ -100,7 +100,7 @@ sm11_llama_env() {
   sm11_prepare_ptx
   _familia=$(_nv_familia) || return 1
   _cbl=${CBL:-$_familia/code-bootstraps-llama.cpp}
-  _bin="$_cbl/build-freebsd-amd64-sm11-b12977/bin"
+  _bin="$_cbl/build-freebsd-amd64-sm11/bin"
   export LD_LIBRARY_PATH="$_bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   export GGML_BACKEND_PATH="$_bin/libggml-sm11.so"
   export FAMILIA_BACKEND=${FAMILIA_BACKEND:-sm11}

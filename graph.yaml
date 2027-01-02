@@ -392,7 +392,7 @@ runtimes:
     build: b13574 (fork master + ggml-sm11, FreeBSD x86_64)
     min_build: 13450
     commit: d715e10a4e92cf3c7fbec4902691272ae64372c1
-    bin: code-bootstraps-llama.cpp/build-freebsd-amd64-sm11-b12977/bin/llama-server
+    bin: ../code-bootstraps-llama.cpp/build-freebsd-amd64-sm11/bin/llama-server
     hosts: [angel, godslove]
     supported_archs: [llama, lfm3, dflash, qwen2, qwen35, gpt-oss]
     backends: [cpu, cuda-sm11-ptx]
@@ -736,11 +736,11 @@ nodes:
     ctx: 65536
     parallel: 1
     kv_type: f16
-    flash_attn: false
+    flash_attn: true
     threads: 3
     batch: 256
     ubatch: 128
-    offload: {backend: cpu, ngl: 0, split: none, main_gpu: 0}
+    offload: {backend: cuda-sm11-ptx, ngl: 99, split: none, main_gpu: 1}
     bind: 127.0.0.1
     port: 18200
     cache_ram_mib: 128
